@@ -1,0 +1,67 @@
+#!/usr/bin/env bash
+# kit-status — where every spec stands, computed from files and git, never from an agent's memory.
+#
+# Read (anyone, any checkout):
+#   kit-status                          one screen: every active spec
+#   kit-status <slug> [--json]          detail: tasks in DAG order, critical path, decisions
+#   kit-status <slug> --line            one line; every hand-off opens with it
+#   kit-status --line [--quiet-if-none] one line for the whole repo
+#   kit-status --check [<slug>]         status file vs. git and files; exit 1 on a mismatch
+#   kit-status --report [--since <date>] [--no-record]   plain-language update to paste for a manager
+# The user reports what agents never do:
+#   kit-status mark <slug> pr-open|merged|closed [--at <date>]
+#   kit-status mark <slug> deployed <stage> [--at <date>]
+#   kit-status mark <slug> milestone <id> [--at <date>]
+#   kit-status mark <slug> phase <phase>   correct a wrong mark
+# Skills and the lead (main checkout only; worktree agents report to the lead instead):
+#   kit-status init <slug> [--title <text>]
+#   kit-status sync <slug>              import ## Milestones (requirements.md), ## Task index (plan.md)
+#   kit-status set <slug> phase <drafting|approved|planned|in-progress|review|verified|handoff>
+#   kit-status set <slug> task <id> start|done|block|unblock|reset [--owner <agent>] [--branch <b>]
+#                                       [--reason <text> | --reason-file <f>] [--at <date>]
+#   kit-status set <slug> link review|evidence <path>
+#   kit-status set <slug> stages <a,b,c>   the deploy stages this spec must reach
+# Decisions (<log> is a slug, or "repo" for the cross-cutting log):
+#   kit-status decision add <log> --file <brief.md> [--by <agent>] [--supersedes D-<n>]
+#   kit-status decision answer <log> D-<n> --status decided|deferred-with-default|superseded|decided-by-hawthorne
+#                                       (--answer-file <f> | --answer <text>) [--at <date>]
+#   kit-status decision list <log>|--all [--open] [--review] [--json]   earliest-blocking first
+#   kit-status decision show <log> D-<n>
+# Pass any text naming a deploy command or env file through a file: the shell guard scans command lines.
+# State: .agent/status/<slug>.json in the main checkout, the same on every branch.
+# Exit: 0 fine, 1 --check found a mismatch, 2 refused or usage. KIT_STATUS_NOW fakes the clock in tests.
+set -uo pipefail
+
+KIT_HOME=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+SLIB="$KIT_HOME/slib"
+# shellcheck source-path=SCRIPTDIR source=hooks/lib-common.sh
+. "$KIT_HOME/hooks/lib-common.sh"
+for m in store write decisions render check report; do
+  # shellcheck source=/dev/null
+  . "$SLIB/$m.sh"
+done
+
+case "${1:-}" in
+  -h|--help|help) sed -n '2,32p' "$0"; exit 0 ;;
+esac
+
+# The SessionStart line stays silent wherever the kit isn't on: outside git, or in a repo not enabled.
+quiet=0
+for a in "$@"; do [[ "$a" == --quiet-if-none ]] && quiet=1; done
+if (( quiet )); then status_env 2>/dev/null || exit 0
+else status_env || exit 2; fi
+
+case "${1:-}" in
+  "") cmd_screen ;;
+  --line) cmd_repo_line "$quiet" ;;
+  --quiet-if-none) cmd_repo_line 1 ;;
+  --check) shift; cmd_check "$@" ;;
+  --report) shift; cmd_report "$@" ;;
+  init) shift; cmd_init "$@" ;;
+  sync) shift; cmd_sync "$@" ;;
+  set) shift; cmd_set "$@" ;;
+  mark) shift; cmd_mark "$@" ;;
+  decision) shift; cmd_decision "$@" ;;
+  -*) die "unknown flag: $1 (see kit-status --help)" ;;
+  *) cmd_detail "$@" ;;
+esac

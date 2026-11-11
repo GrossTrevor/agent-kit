@@ -1,0 +1,64 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154  # MAIN, SPECS_DIR, SLIB, ... come from store.sh and lib/status
+# kit-status screens: the summary, one spec's detail, and the one-liners.
+
+render() {  # render <jq def from render.jq>  (stdin: a view)
+  jq -r -L "$SLIB" "include \"render\"; $1"
+}
+cmd_detail() {
+  local slug=$1 mode=detail; shift
+  check_slug "$slug"
+  while (( $# )); do
+    case "$1" in
+      --json) mode=json ;;
+      --line) mode=line ;;
+      *) die "unknown argument: $1 (see kit-status --help)" ;;
+    esac
+    shift
+  done
+  store_exists "$slug" || {
+    spec_exists_anywhere "$slug" && die "$slug has a spec but no status file yet. Start tracking it: kit-status init $slug && kit-status sync $slug"
+    die "no spec or status called '$slug'. See kit-status."
+  }
+  case "$mode" in
+    json) view_json "$slug" ;;
+    line) view_json "$slug" | render line ;;
+    *) view_json "$slug" | render detail ;;
+  esac
+}
+all_views() {  # one JSON view per line, every spec with a status file
+  local s
+  for s in $(active_slugs); do view_json "$s" | jq -c .; done
+}
+cmd_screen() {
+  local views untracked hidden
+  views=$(all_views)
+  hidden=$(jq -s 'map(select(.active | not)) | length' <<<"$views")
+  untracked=$(untracked_specs | tr '\n' ' ')
+  printf '%s · %s\n' "$(basename "$MAIN")" "$(current_branch)"
+  if [[ -z "$views" ]] || [[ "$(jq -s 'map(select(.active)) | length' <<<"$views")" == 0 ]]; then
+    echo "No active specs."
+  else
+    jq -rs -L "$SLIB" 'include "render";
+      map(select(.active)) as $a
+      | "\(plural($a | length; "active spec")) · \(plural($a | map(.open_decisions | length) | add; "decision")) waiting on you",
+        "",
+        ($a[] | block, ""),
+        "Forecast basis: \($a[0].throughput.note)"' <<<"$views"
+  fi
+  (( hidden > 0 )) && echo "($hidden finished, hidden: closed or deployed to every stage)"
+  [[ -z "$untracked" ]] || echo "Specs with no status file: ${untracked% } (start tracking one: kit-status init <slug> && kit-status sync <slug>)"
+  return 0
+}
+cmd_repo_line() {  # the session-start line
+  local quiet=$1 views
+  views=$(all_views)
+  if [[ -z "$views" ]] || [[ "$(jq -s 'map(select(.active)) | length' <<<"$views")" == 0 ]]; then
+    (( quiet )) || echo "kit-status: no active specs"
+    return 0
+  fi
+  jq -rs -L "$SLIB" 'include "view"; include "render";
+    map(select(.active)) as $a
+    | "kit-status: \(plural($a | length; "active spec")) · \(plural($a | map(.open_decisions | length) | add; "decision")) waiting on you · "
+      + (($a | map(select(.next.owner == "you"))[0] // $a[0]) | "\(.slug) next: \(.next.owner) — \(.next.action | clean)")' <<<"$views"
+}
