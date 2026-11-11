@@ -1,12 +1,19 @@
 #!/usr/bin/env bash
 # shellcheck source-path=SCRIPTDIR
 # shellcheck disable=SC2015  # "A && ok || bad": ok and bad never fail
-# make-release, sync-core and core-check, on a throwaway clone of this repo with a made-up version, vendored into a
-# throwaway kit. The clone's tests/run.sh is a stub, so syncing doesn't run the whole suite again.
+# make-release, sync-core and core-check, on a throwaway clone of this repo (or, in a vendored copy, a repo of its
+# files) with a made-up version, vendored into a throwaway kit. The clone's tests/run.sh is a stub, so syncing doesn't run the whole suite again.
 set -uo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
-src="$WORK/src"; git clone -q "$CORE" "$src" || { out="clone failed"; bad "clone the core"; finish; exit 1; }
+src="$WORK/src"
+if [[ "$(git -C "$CORE" rev-parse --show-toplevel 2>/dev/null)" == "$(cd "$CORE" && pwd -P)" ]]; then
+  git clone -q "$CORE" "$src" || { out="clone failed"; bad "clone the core"; finish; exit 1; }
+else  # a vendored copy, inside a kit's repo or none: a repo of its files, minus the release's MANIFEST
+  mkdir -p "$src" && (cd "$CORE" && tar -cf - --exclude=./MANIFEST .) | tar -xf - -C "$src" \
+    && git -C "$src" init -q && git -C "$src" add -A && git -C "$src" commit -qm "vendored core" \
+    || { out="copy failed"; bad "copy the vendored core"; finish; exit 1; }
+fi
 mkdir -p "$src/tools"; cp -a "$CORE/tools/." "$src/tools/"  # the tools as they are now, committed or not
 release() {  # release <version>: a committed release of the clone at that version
   printf '%s\n' "$1" > "$src/VERSION"

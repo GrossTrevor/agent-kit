@@ -21,4 +21,4 @@ Hawthorne tests pass against it unchanged (237 and 450).
 - **Tools**: `make-release.sh`, `sync-core.sh` (which pins the release in `core.lock` and reads the kit's adapter with
   the new core), `core-check.sh`.
 - **Tests**: contract tests on two mock kits (138), kit-info (118), the release tools (49), and a check that the core
-  holds no personal or employer-specific words.
+  holds no personal or employer-specific words. They all run in a vendored copy too, which is what sync-core does.
