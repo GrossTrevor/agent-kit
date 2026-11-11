@@ -8,7 +8,7 @@ report_scrub() {
   local extra; extra=$(cfg_get "$MAIN" IDENTIFIER_PATTERNS)
   sed -E \
     -e 's#https?://[^ )|]+#[link]#g' \
-    -e 's#arn:aws[a-z-]*:[^ )|]+#[id]#g' \
+    -e 's#(^|[^A-Za-z0-9])arn:[a-z][a-z-]*:[^ )|]+#\1[id]#g' \
     -e 's#(^|[^0-9])[0-9]{12}([^0-9]|$)#\1[id]\2#g' \
     -e 's#(^|[^0-9.])[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}([^0-9.]|$)#\1[ip]\2#g' \
     -e 's#[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+#[id]#g' \
