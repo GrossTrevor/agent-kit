@@ -9,7 +9,7 @@
 # directory holding kit/; @CORE@ is the core's own directory.
 
 CORE_HOME=${CORE_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
-CORE_VERSION=$(tr -d '[:space:]' < "$CORE_HOME/VERSION" 2>/dev/null); CORE_VERSION=${CORE_VERSION:-unknown}
+CORE_VERSION=""; read -r CORE_VERSION < "$CORE_HOME/VERSION" 2>/dev/null; CORE_VERSION=${CORE_VERSION//[[:space:]]/}; CORE_VERSION=${CORE_VERSION:-unknown}
 
 # KEY|kind|default|what it is. Kinds: s = one value (the last line wins); l = a list, one item a line, and setting
 # it replaces the default; a = a list the kit adds to, after the default. A default may name another key as {{KEY}}.
@@ -66,22 +66,23 @@ KA_KEYS=(
 )
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates)
 
-declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=()
+declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=() KA_CACHE=() KA_HAS=() KA_FILLING=()
 KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_FILE=""; KA_SH=""; KIT_DIR=""
 
-ka_unquote() {  # one value as written after KEY=: "..." or '...' kept whole, else a trailing " # comment" dropped
+ka_unquote() { ka_unquote_to "$1"; printf '%s' "$KA_V"; }
+ka_unquote_to() {  # sets KA_V to one value as written after KEY=: "..." or '...' kept whole, else a trailing " # comment" dropped
   local v=$1
   v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
   if [[ "$v" == \"*\" && ${#v} -ge 2 ]]; then v=${v:1:${#v}-2}; v=${v//\\\"/\"}
   elif [[ "$v" == \'*\' && ${#v} -ge 2 ]]; then v=${v:1:${#v}-2}
   else v=${v%%[[:space:]]#*}; v=${v%"${v##*[![:space:]]}"}; fi
-  v=${v//@KIT@/$KIT_DIR}; v=${v//@CORE@/$CORE_HOME}
-  printf '%s' "$v"
+  v=${v//@KIT@/"$KIT_DIR"}; v=${v//@CORE@/"$CORE_HOME"}
+  KA_V=$v
 }
 
 ka_load() {  # reads the defaults, then the adapter; safe to call more than once
   local e key kind def doc f line n=0 v
-  KA=(); KA_KIND=(); KA_DEFAULT=(); KA_DOC=(); KA_FROM=(); KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=()
+  KA=(); KA_KIND=(); KA_DEFAULT=(); KA_DOC=(); KA_FROM=(); KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_CACHE=(); KA_HAS=()
   for e in "${KA_KEYS[@]}"; do
     key=${e%%|*}; e=${e#*|}; kind=${e%%|*}; e=${e#*|}
     # The default may itself hold |, so the description is what follows the last |.
@@ -92,13 +93,13 @@ ka_load() {  # reads the defaults, then the adapter; safe to call more than once
   f=${KIT_ADAPTER:-"$CORE_HOME/../kit/adapter.env"}
   KA_FILE=""; KA_SH=""; KIT_DIR=""
   if [[ -f "$f" ]]; then
-    KA_FILE=$(readlink -f "$f"); KIT_DIR=$(dirname "$(dirname "$KA_FILE")")
-    [[ -f "$(dirname "$KA_FILE")/adapter.sh" ]] && KA_SH="$(dirname "$KA_FILE")/adapter.sh"
+    KA_FILE=$(readlink -f "$f"); KIT_DIR=${KA_FILE%/*}; KIT_DIR=${KIT_DIR%/*}; KIT_DIR=${KIT_DIR:-/}
+    [[ -f "${KA_FILE%/*}/adapter.sh" ]] && KA_SH="${KA_FILE%/*}/adapter.sh"
     while IFS= read -r line || [[ -n "$line" ]]; do
       n=$((n + 1))
       [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
       if [[ ! "$line" =~ ^[[:space:]]*([A-Z][A-Z0-9_]*)=(.*)$ ]]; then KA_BAD+=("line $n: $line"); continue; fi
-      key=${BASH_REMATCH[1]}; v=$(ka_unquote "${BASH_REMATCH[2]}")
+      key=${BASH_REMATCH[1]}; ka_unquote_to "${BASH_REMATCH[2]}"; v=$KA_V
       if [[ -z "${KA_KIND[$key]:-}" ]]; then KA_UNKNOWN+=("$key"); continue; fi
       if [[ "${KA_KIND[$key]}" == s ]]; then KA[$key]=$v
       elif [[ -z "${KA_FROM[$key]:-}" ]]; then KA[$key]=$v
@@ -109,22 +110,37 @@ ka_load() {  # reads the defaults, then the adapter; safe to call more than once
   KA_LOADED=1
 }
 
-ka_get() {  # ka_get <KEY>: the value, the adapter's or the default; a list comes one item a line
-  local key=$1 v
-  [[ -n "${KA_LOADED:-}" ]] || ka_load
+# Hooks call these on every tool call, so they're pure bash and remember each key: no subshell, no sed.
+ka__fill() {  # fills KA_CACHE[<KEY>]
+  local key=$1 v inner out="" l
+  [[ -n "${KA_CACHE[$key]+set}" ]] && return 0
   [[ -n "${KA_KIND[$key]:-}" ]] || { printf 'core: no adapter key %s\n' "$key" >&2; return 2; }
+  [[ -z "${KA_FILLING[$key]:-}" ]] || { printf 'core: adapter key %s refers to itself\n' "$key" >&2; return 2; }
   case "${KA_KIND[$key]}" in
     a) v=${KA_DEFAULT[$key]}; [[ -n "${KA_FROM[$key]:-}" ]] && v+=$'\n'"${KA[$key]}" ;;
     *) if [[ -n "${KA_FROM[$key]:-}" ]]; then v=${KA[$key]}; else v=${KA_DEFAULT[$key]}; fi ;;
   esac
   # A default that names another key ({{KEY}}) follows it.
+  KA_FILLING[$key]=1
   while [[ "$v" =~ \{\{([A-Z][A-Z0-9_]*)\}\} ]]; do
-    local inner=${BASH_REMATCH[1]} rep
-    rep=$(ka_get "$inner") || return 2
-    v=${v//"{{$inner}}"/$rep}
+    inner=${BASH_REMATCH[1]}
+    ka__fill "$inner" || { unset 'KA_FILLING[$key]'; return 2; }
+    v=${v//"{{$inner}}"/"${KA_CACHE[$inner]}"}
   done
-  v=${v//@KIT@/$KIT_DIR}; v=${v//@CORE@/$CORE_HOME}
-  printf '%s\n' "$v" | sed '/^[[:space:]]*$/d'
+  unset 'KA_FILLING[$key]'
+  v=${v//@KIT@/"$KIT_DIR"}; v=${v//@CORE@/"$CORE_HOME"}
+  while IFS= read -r l; do [[ "$l" =~ ^[[:space:]]*$ ]] || out+="${out:+$'\n'}$l"; done <<<"$v"
+  KA_CACHE[$key]=$out
+}
+ka_get() {  # ka_get <KEY>: the value, the adapter's or the default; a list comes one item a line
+  [[ -n "${KA_LOADED:-}" ]] || ka_load
+  ka__fill "$1" || return 2
+  [[ -z "${KA_CACHE[$1]}" ]] || printf '%s\n' "${KA_CACHE[$1]}"
+}
+ka_val() {  # ka_val <var> <KEY>: the same value, into a variable, without a subshell
+  [[ -n "${KA_LOADED:-}" ]] || ka_load
+  ka__fill "$2" || return 2
+  printf -v "$1" '%s' "${KA_CACHE[$2]}"
 }
 ka_list() { ka_get "$1"; }  # the same thing, named for readability at call sites that loop
 ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo default; fi; }
@@ -134,7 +150,10 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 ka_has() {
   [[ -n "${KA_LOADED:-}" ]] || ka_load
   [[ -n "$KA_SH" ]] || return 1
-  bash -c 'source "$1" >/dev/null 2>&1; declare -F "$2" >/dev/null' _ "$KA_SH" "$1" 2>/dev/null
+  if [[ -z "${KA_HAS[$1]+set}" ]]; then
+    if bash -c 'source "$1" >/dev/null 2>&1; declare -F "$2" >/dev/null' _ "$KA_SH" "$1" 2>/dev/null; then KA_HAS[$1]=1; else KA_HAS[$1]=0; fi
+  fi
+  [[ "${KA_HAS[$1]}" == 1 ]]
 }
 ka_call() {
   local fn=$1; shift
@@ -144,3 +163,6 @@ ka_call() {
 }
 
 ka_kit_name() { ka_get KIT_NAME; }
+
+# Loaded once, here, so that values read in $(...) subshells come from the parent and aren't parsed again.
+ka_load

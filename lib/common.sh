@@ -10,7 +10,7 @@
 main_root() {
   local common
   common=$(git -C "$1" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || { echo "$1"; return; }
-  if [[ "$(basename "$common")" == ".git" ]]; then dirname "$common"; else echo "$1"; fi
+  if [[ "${common##*/}" == .git ]]; then common=${common%/*}; echo "${common:-/}"; else echo "$1"; fi
 }
 is_linked_worktree() {
   local gd cd
@@ -19,18 +19,18 @@ is_linked_worktree() {
   [[ "$gd" != "$cd" ]]
 }
 repo_root() { git -C "$1" rev-parse --show-toplevel 2>/dev/null; }
-kc_multi() { [[ "$(ka_get WORKSPACE_MODE)" == multi-repo-workspace ]]; }
+kc_multi() { local m; ka_val m WORKSPACE_MODE; [[ "$m" == multi-repo-workspace ]]; }
 
 # kc_find_root <dir>: the kit root for a directory, or nothing. Repo mode: the repo's root when it (or its main
 # checkout) holds the marker. Workspace mode: the nearest directory above, or at, <dir> that holds it.
 kc_find_root() {
-  local d=$1 marker r m; marker=$(ka_get ENABLE_MARKER)
+  local d=$1 marker r m; ka_val marker ENABLE_MARKER
   if kc_multi; then
     d=$(cd "$d" 2>/dev/null && pwd) || return 1
     while :; do
       [[ -f "$d/$marker" ]] && { echo "$d"; return 0; }
       [[ "$d" == / ]] && return 1
-      d=$(dirname "$d")
+      d=${d%/*}; d=${d:-/}
     done
   fi
   r=$(repo_root "$d") || return 1
@@ -43,11 +43,14 @@ kc_main() { if kc_multi; then echo "$1"; else main_root "$1"; fi; }
 
 # Config files, in load order (later wins), each from the root or else its main checkout.
 config_files() {
-  local r=$1 m c; m=$(kc_main "$r")
+  local r=$1 m="" c list
+  ka_val list REPO_CONFIG
   while IFS= read -r c; do
     [[ -n "$c" ]] || continue
-    if [[ -f "$r/$c" ]]; then echo "$r/$c"; elif [[ -f "$m/$c" ]]; then echo "$m/$c"; fi
-  done < <(ka_get REPO_CONFIG)
+    if [[ -f "$r/$c" ]]; then echo "$r/$c"; continue; fi
+    [[ -n "$m" ]] || m=$(kc_main "$r")  # only when the root doesn't have it: from a worktree, say
+    [[ -f "$m/$c" ]] && echo "$m/$c"
+  done <<<"$list"
 }
 cfg_get() {  # cfg_get <root> <KEY> → value without sourcing; an environment variable of that name wins
   local key=$2 f v=""
