@@ -13,6 +13,11 @@ while IFS= read -r line; do
 done < MANIFEST
 extra=$(comm -13 <(sed 's/^[0-9a-f]*  //' MANIFEST | LC_ALL=C sort) <(find . -type f ! -name MANIFEST | sed 's|^\./||' | LC_ALL=C sort))
 if [[ -n "$extra" ]]; then while IFS= read -r f; do echo "not in the release: $f"; done <<<"$extra"; bad=1; fi
+lock="$dir/../core.lock"
+if [[ -f "$lock" ]]; then
+  want=$(sed -n 's/^version=//p' "$lock")
+  [[ "$want" == "$(cat VERSION 2>/dev/null)" ]] || { echo "core.lock pins $want, but core/ holds $(cat VERSION 2>/dev/null)"; bad=1; }
+fi
 if (( bad )); then
   echo "core-check: FAIL. $dir isn't agent-kit-core $(cat VERSION 2>/dev/null) as released. Don't edit the core in place: sync a release (tools/sync-core.sh)."
   exit 1

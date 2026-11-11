@@ -40,12 +40,22 @@ run "$src/tools/sync-core.sh" "$T" --into "$kit/lib/somewhere"; code "--into mus
 run "$src/tools/sync-core.sh" "$T" --into "$kit/lib/core"; code "sync vendors it" 0; has "with the checksum" 'checksum ok'; has "and the version" 'vendored 9\.9\.9'
 has "and runs the core's tests there" '# pass 1'
 [[ ! -e "$kit/lib/core/stale-file" ]] && ok || bad "the old core is replaced wholesale"
+has "a kit with no adapter yet is told to write one" 'no kit/adapter.conf'
+run cat "$kit/lib/core.lock"; has "core.lock pins the version" '^version=9\.9\.9$'; has "and the tarball's sha256" "^sha256=$first$"
 [[ -x "$kit/lib/core/bin/hawthorne" ]] && ok || bad "modes survive"
 run "$kit/lib/core/tools/core-check.sh"; code "core-check passes on a fresh sync" 0; has "and says so" 'matches its MANIFEST'
 echo "# local edit" >> "$kit/lib/core/bin/kit-info"; run "$kit/lib/core/tools/core-check.sh"; code "an edit fails core-check" 1; has "naming the file" 'changed or missing: bin/kit-info'
 run "$src/tools/sync-core.sh" "$T" --into "$kit/lib/core"; touch "$kit/lib/core/lib/extra.sh"; run "$kit/lib/core/tools/core-check.sh"; code "an added file fails" 1; has "naming it" 'not in the release: lib/extra.sh'
 rm "$kit/lib/core/lib/extra.sh" "$kit/lib/core/ADAPTER.md"; run "$kit/lib/core/tools/core-check.sh"; code "a removed file fails" 1; has "naming it" 'changed or missing: ADAPTER.md'
 run "$kit/lib/core/tools/core-check.sh" "$WORK"; code "a directory with no MANIFEST is a usage error" 2
+run "$src/tools/sync-core.sh" "$T" --into "$kit/lib/core"; sed -i 's/^version=.*/version=1.0.0/' "$kit/lib/core.lock"
+run "$kit/lib/core/tools/core-check.sh"; code "a core that isn't the version core.lock pins fails" 1; has "saying both" 'pins 1\.0\.0, but core/ holds 9\.9\.9'
+# The kit's adapter is read with the new core: a broken one stops the sync.
+cp "$CORE/tests/mocks/web/kit/"* "$kit/lib/kit/"; printf 'NOT A KEY LINE\n' >> "$kit/lib/kit/adapter.conf"
+run "$src/tools/sync-core.sh" "$T" --into "$kit/lib/core"; code "an adapter the core can't read fails the sync" 2; has "naming the line" 'FAIL adapter not KEY=value'
+cp "$CORE/tests/mocks/web/kit/adapter.conf" "$kit/lib/kit/"
+run "$src/tools/sync-core.sh" "$T" --into "$kit/lib/core"; code "a good adapter passes" 0; has "and says so" 'adapter reads cleanly'
+
 # An upgrade, run from the kit's current core, which it replaces as it runs.
 release 9.10.0; run "$src/tools/make-release.sh"; code "a second release" 0
 run "$kit/lib/core/tools/sync-core.sh" "$src/dist/agent-kit-core-9.10.0.tar.gz" --into "$kit/lib/core"; code "an upgrade from the old core's own script" 0

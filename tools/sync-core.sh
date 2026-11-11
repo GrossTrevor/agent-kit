@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # sync-core.sh — vendor a release of agent-kit-core into a kit: check the tarball against its .sha256, check every
-# file against the MANIFEST inside, replace <core dir> wholesale, then run the core's own tests there.
+# file against the MANIFEST inside, replace <core dir> wholesale, record it in <core dir>/../core.lock, run the core's
+# own tests there, and check the kit's adapter (<core dir>/../kit/adapter.conf) with the new core.
 # Usage: sync-core.sh <agent-kit-core-X.Y.Z.tar.gz> --into <core dir>
 #   The .sha256 must sit next to the tarball. Nothing in <core dir> is kept: the core is never edited in place.
 #   Run it from the release you're installing, or from the kit's current core: it reads itself fully before it starts.
@@ -30,9 +31,20 @@ main() {
   old=""; if [[ -e "$into" ]]; then old="$tmp/old"; mv "$into" "$old"; fi
   mv "$new" "$into"
   echo "vendored $(cat "$into/VERSION") into $into$( [[ -n "$old" && -f "$old/VERSION" ]] && printf ' (was %s)' "$(cat "$old/VERSION")")"
+  printf '# Written by sync-core.sh: the agent-kit-core release vendored in core/. core-check.sh compares against it.\nversion=%s\ntarball=%s\nsha256=%s\n' \
+    "$(cat "$into/VERSION")" "$(basename "$tgz")" "$(cut -d' ' -f1 "$sum")" > "$(dirname "$into")/core.lock"
   if [[ -x "$into/tests/run.sh" ]]; then
     echo "running the core's tests there (several minutes)..."
     "$into/tests/run.sh" || die "the core's tests failed in $into: it's vendored, but don't ship the kit until they pass"
+  fi
+  local adapter; adapter="$(dirname "$into")/kit/adapter.conf"
+  if [[ -f "$adapter" ]]; then
+    local h; h=$(KIT_ADAPTER=$adapter "$into/bin/kit-info" health --no-verify 2>&1 | grep -E '^(FAIL|WARN) adapter' || true)
+    [[ -z "$h" ]] || printf '%s\n' "$h"
+    ! grep -q '^FAIL' <<<"$h" || die "the kit's adapter has problems with this core (above): fix kit/adapter.conf"
+    echo "the kit's adapter reads cleanly with this core"
+  else
+    echo "note: no kit/adapter.conf next to core/ yet: write one (ADAPTER.md)"
   fi
 }
 die() { printf 'sync-core: %s\n' "$*" >&2; exit 2; }
