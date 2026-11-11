@@ -58,22 +58,47 @@ hw_section_decided() {
   st -r '.decisions[] | "### \(.slug) \(.d)\(if .task then " (\(.task))" else "" end): option \(.option)\n- **Why:** \(.why)\n- **To reverse it:** \(.reverse)\n- **What that costs:** \(.cost)\n"' | hw_clean
   say "These are \`decided-by-hawthorne\`: go through them with \`/decide <spec>\`, or change one with \`kit-status decision add <spec> --file <brief> --supersedes D-<n>\`."; say ""
 }
+# The kit's morning-actions template, filled in. Text for the user to read; nothing ever runs it.
+hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -> <repo>
+  local slug=$1 ship=$3 base=$4 ev=$5 repo=$6 tpl line t evq="" unit
+  tpl=$(ka_get MORNING_ACTIONS_TEMPLATE); unit=$(ka_get REVIEW_UNIT)
+  [[ -f "$tpl" ]] || { say "# the kit's morning-actions template is missing: $tpl"; return 0; }
+  t=$(hw_clean <<<"$2" | tr -d '"$`\\'); [[ "$ev" == - ]] || printf -v evq '%q' "$ev"
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    case "$line" in
+      "{{?EVIDENCE}}"*) [[ "$ev" != - ]] || continue; line=${line#"{{?EVIDENCE}}"} ;;
+      "{{!EVIDENCE}}"*) [[ "$ev" == - ]] || continue; line=${line#"{{!EVIDENCE}}"} ;;
+    esac
+    line=${line//"{{SHIP}}"/"$ship"}; line=${line//"{{BASE}}"/"$base"}; line=${line//"{{SLUG}}"/"$slug"}
+    line=${line//"{{TITLE}}"/"$t"}; line=${line//"{{EVIDENCE_Q}}"/"$evq"}; line=${line//"{{EVIDENCE}}"/"${ev#-}"}
+    line=${line//"{{REPO}}"/"$repo"}; line=${line//"{{REVIEW_UNIT}}"/"$unit"}
+    say "$line"
+  done < "$tpl"
+}
 hw_section_actions() {
-  local slug title ship partial ev done_n stages b any=0
+  local slug title ship partial ev done_n stages b any=0 r
   say "## Morning actions"; say ""
   say "Hawthorne pushed nothing, opened nothing, merged nothing and deployed nothing. These are yours, in order. Read the evidence file first."; say ""
   while IFS=$'\t' read -r slug title ship partial ev; do
     [[ -n "$slug" ]] || continue
     done_n=$(st --arg s "$slug" '[.tasks[] | select(.slug == $s and .status == "done")] | length')
-    if ! git -C "$MAIN" rev-parse --verify -q "refs/heads/$ship" >/dev/null || (( done_n == 0 )); then continue; fi
+    if ! hw_repo_with_branch "$ship" >/dev/null || (( done_n == 0 )); then continue; fi
     any=1
     say "### $slug"
     [[ "$partial" == false ]] || say "Partial: some tasks are parked. Push this only if you want an early review."
     [[ "$ev" == - ]] || say "Evidence: \`$ev\`"
     say ""; say '```bash'
-    say "git switch $ship"
-    say "git push -u origin $ship"
-    say "gh pr create --base $(st -r .base) --head $ship --title \"$(hw_clean <<<"$title" | tr -d '"$`\\')\"$(if [[ "$ev" != - ]]; then printf ' --body-file %q' "$ev"; else printf ' --fill'; fi)"
+    if kc_multi; then
+      # Each repo the spec touched has its own ship branch, and each needs its own review.
+      while IFS= read -r r; do
+        git -C "$r" rev-parse --verify -q "refs/heads/$ship" >/dev/null || continue
+        say "# $(kc_repo_name "$r" "$MAIN")"; say "cd $(printf '%q' "$r")"
+        hw_actions_for "$slug" "$title" "$ship" "$(hw_base_of "$r")" "$ev" "$(kc_repo_name "$r" "$MAIN")"
+      done < <(hw_repos)
+      say "cd $(printf '%q' "$MAIN")"
+    else
+      hw_actions_for "$slug" "$title" "$ship" "$(st -r .base)" "$ev" .
+    fi
     say "kit-status mark $slug pr-open"
     say "# once it's merged:"
     say "kit-status mark $slug merged"
@@ -86,7 +111,16 @@ hw_section_actions() {
   local branches; branches=$(st -r '[.tasks[] | select(.branch) | .branch] | unique | join(" ")')
   if [[ -n "$branches" ]]; then
     say "### Clean up merged worktree branches"; say ""
-    say '```bash'; say "git worktree prune && git branch -D $branches"; say '```'; say ""
+    say '```bash'
+    if kc_multi; then
+      local mine n
+      while IFS= read -r r; do
+        mine=""; for b in $branches; do git -C "$r" rev-parse --verify -q "refs/heads/$b" >/dev/null && mine+=" $b"; done
+        [[ -n "$mine" ]] || continue
+        n=$(printf '%q' "$(kc_repo_name "$r" "$MAIN")"); say "git -C $n worktree prune && git -C $n branch -D${mine}"
+      done < <(hw_repos)
+    else say "git worktree prune && git branch -D $branches"; fi
+    say '```'; say ""
   fi
 }
 hw_section_evidence() {
@@ -94,15 +128,21 @@ hw_section_evidence() {
   say "| spec | task | branch | verify |"; say "|---|---|---|---|"
   st -r '.tasks[] | select(.status == "done") | "| \(.slug) | \(.id) | \(.branch // "-") | \(.verify_line // "-" | gsub("\\|"; "/")) |"' | hw_clean
   say ""
-  local slug ship stat
+  local slug ship stat r s rc full
   while IFS=$'\t' read -r slug ship; do
     if [[ -n "$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .change_report // .level // .verify_line // ""')" ]]; then
       st -r --arg s "$slug" '.specs[] | select(.slug == $s) | "- **\(.slug):** change report \(.level // "not recorded")\(if .change_report then " (`\(.change_report)`)" else "" end)\(if .verify_line then "; \(.verify_line)" else "" end)"' | hw_clean
       continue
     fi
     # A run that stops first (budget, say) never reaches a spec's wrap-up, and its blast radius still matters.
-    stat=$(git -C "$MAIN" diff --shortstat "$(st -r .base)...$ship" 2>/dev/null | sed 's/^ *//')
-    if [[ -n "$stat" ]]; then say "- **$slug:** no change report, because the run stopped first. So far on \`$ship\`: $stat. For the full report: \`git switch $ship && agent-verify diff\`" | hw_clean
+    if kc_multi; then
+      stat=$(while IFS= read -r r; do
+        s=$(git -C "$r" diff --shortstat "$(hw_base_of "$r")...$ship" 2>/dev/null | sed 's/^ *//')
+        [[ -z "$s" ]] || printf '%s: %s; ' "$(kc_repo_name "$r" "$MAIN")" "$s"
+      done < <(hw_repos)); stat=${stat%; }
+    else stat=$(git -C "$MAIN" diff --shortstat "$(st -r .base)...$ship" 2>/dev/null | sed 's/^ *//'); fi
+    rc=$(ka_get RISK_REPORT_CMD); full=""; [[ -z "$rc" ]] || full=" For the full report: \`git switch $ship && $rc\`"
+    if [[ -n "$stat" ]]; then say "- **$slug:** no change report, because the run stopped first. So far on \`$ship\`: $stat.$full" | hw_clean
     else say "- **$slug:** no change report: nothing reached \`$ship\`." | hw_clean; fi
   done < <(st -r '.specs[] | [.slug, .ship] | @tsv')
   say ""

@@ -6,11 +6,13 @@
 # denies everything else, with a reason the agent can act on. Deny rules and PreToolUse guards ran before this.
 # Any failure means no answer, and in a run with --permission-prompts none that means denied.
 set -uo pipefail
-HOOK_DIR=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
-# shellcheck source=lib-common.sh
-. "$HOOK_DIR/lib-common.sh"
-# shellcheck source=../hlib/policy.sh
-. "$HOOK_DIR/../hlib/policy.sh"
+CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+# shellcheck source=../lib/adapter.sh
+. "$CORE_HOME/lib/adapter.sh"
+# shellcheck source=../lib/common.sh
+. "$CORE_HOME/lib/common.sh"
+# shellcheck source=../lib/hawthorne/policy.sh
+. "$CORE_HOME/lib/hawthorne/policy.sh"
 
 input=$(cat)
 tool=$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)
@@ -18,7 +20,12 @@ cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)
 cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null); cwd=${cwd:-$PWD}
 agent=$(jq -r '.agent_type // "lead"' <<<"$input" 2>/dev/null)
 nosb=$(jq -r '.tool_input.dangerouslyDisableSandbox // false' <<<"$input" 2>/dev/null)
-root=$(repo_root "$cwd" || true); main=$(main_root "${root:-$cwd}")
+# The base branch of the repo the command runs in: in a workspace each repo has its own.
+if kc_multi; then
+  root=$(kc_find_root "$cwd" || true); main=${root:-$cwd}; base=$(r=$(repo_root "$cwd") && base_branch "$r" "$main")
+else
+  root=$(repo_root "$cwd" || true); main=$(main_root "${root:-$cwd}"); base=$(base_branch "$main")
+fi
 dir="$main/.agent/hawthorne"; overlay="$dir/settings.json"
 
 record() {  # one line per answer; the morning report reads this
@@ -42,7 +49,7 @@ PARK="Nobody can approve this tonight. Don't look for a way around it: park the 
 [[ "$nosb" != true ]] || answer deny "This run never leaves the sandbox. $PARK"
 [[ -f "$overlay" ]] || answer deny "This run has no overlay at $overlay. $PARK"
 if why=$(hw_forbidden "$cmd"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
-if why=$(hw_touches_base "$cmd" "$cwd" "$(base_branch "$main")"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
+if why=$(hw_touches_base "$cmd" "$cwd" "$base"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
 hw_simple_command "$cmd" || answer deny "Only one plain command at a time can be approved: no &&, ;, pipes, redirects, \$(...), globs or heredocs. Run each step on its own. For a commit message use git commit -m 'single line', or write it to .agent/tmp/ and use git commit -F <file>."
 while IFS= read -r rule; do
   [[ -n "$rule" ]] && hw_rule_matches "$rule" "$cmd" && answer allow

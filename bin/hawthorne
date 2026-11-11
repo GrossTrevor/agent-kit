@@ -8,7 +8,7 @@
 #   hawthorne resume [run] [--budget 2h]    restart from the run file after a stop, crash or reboot
 #   hawthorne report [run]      write and print .agent/hawthorne/report-<run>.md
 # /hawthorne prep (you at the keyboard, with your agent):
-#   hawthorne preflight <slug...>   specs approved, tree clean, right branch, agent-verify fast on the base
+#   hawthorne preflight <slug...>   specs approved, tree clean, right branch, the kit's verify passes on the base
 #   hawthorne questions <slug...>   every question the run could hit: D-entries, plan, spec, proposals
 #   hawthorne init <slug...> --budget 8h --delegation-file <f> [--retries 3] [--max-usd N] [--heartbeat 2h]
 #   hawthorne dry-run [run]     every command the run needs, the rule it would match, what would happen
@@ -16,7 +16,7 @@
 #   hawthorne lint-overlay [file]   check an overlay; exit 2 if it holds anything forbidden
 #   hawthorne approve [run]     record your approval of exactly this overlay and scope
 #   hawthorne probe [run]       from your own shell: does an excluded command run outside the sandbox under the overlay?
-#                               start runs it when the overlay excludes docker compose; one short model call per overlay
+#                               start runs it when the overlay excludes the kit's probe command; one model call an overlay
 # /hawthorne run (the lead, unattended):
 #   hawthorne next [run]        JSON: the next task, a spec to wrap up, or stop and why
 #   hawthorne task <slug> <id> start | done --branch <b> --verify-line <line>
@@ -29,19 +29,21 @@
 # shellcheck source-path=SCRIPTDIR
 set -uo pipefail
 
-KIT_HOME=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
-HLIB="$KIT_HOME/hlib"
-# shellcheck source=hooks/lib-common.sh
-. "$KIT_HOME/hooks/lib-common.sh"
-# shellcheck source=hlib/policy.sh
+CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+HLIB="$CORE_HOME/lib/hawthorne"
+# shellcheck source=../lib/adapter.sh
+. "$CORE_HOME/lib/adapter.sh"
+# shellcheck source=../lib/common.sh
+. "$CORE_HOME/lib/common.sh"
+# shellcheck source=../lib/hawthorne/policy.sh
 . "$HLIB/policy.sh"
-# shellcheck source=hlib/run.sh
+# shellcheck source=../lib/hawthorne/run.sh
 . "$HLIB/run.sh"
-# shellcheck source=hlib/overlay.sh
+# shellcheck source=../lib/hawthorne/overlay.sh
 . "$HLIB/overlay.sh"
-# shellcheck source=hlib/session.sh
+# shellcheck source=../lib/hawthorne/session.sh
 . "$HLIB/session.sh"
-# shellcheck source=hlib/report.sh
+# shellcheck source=../lib/hawthorne/report.sh
 . "$HLIB/report.sh"
 
 case "${1:-}" in

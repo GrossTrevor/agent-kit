@@ -3,19 +3,26 @@
 # PreToolUse hook, in a Hawthorne run's overlay only. Exit 2 = block, before any permission rule is read.
 # It blocks what the user would have refused even at the keyboard: permission rules match command text, so
 # `git -C dir push` doesn't match an ask rule on `git push *`, and a sandboxed command that matches no rule runs with no prompt.
-# The kit's own guards (guard-bash.sh, guard-tests.sh) still run alongside this one.
+# The kit's own guards still run alongside this one.
 set -uo pipefail
-HOOK_DIR=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
-# shellcheck source=lib-common.sh
-. "$HOOK_DIR/lib-common.sh"
-# shellcheck source=../hlib/policy.sh
-. "$HOOK_DIR/../hlib/policy.sh"
+CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+# shellcheck source=../lib/adapter.sh
+. "$CORE_HOME/lib/adapter.sh"
+# shellcheck source=../lib/common.sh
+. "$CORE_HOME/lib/common.sh"
+# shellcheck source=../lib/hawthorne/policy.sh
+. "$CORE_HOME/lib/hawthorne/policy.sh"
 
 input=$(cat)
 tool=$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)
 cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null); cwd=${cwd:-$PWD}
 agent=$(jq -r '.agent_type // "lead"' <<<"$input" 2>/dev/null)
-root=$(repo_root "$cwd" || true); main=$(main_root "${root:-$cwd}")
+# The base branch of the repo the command runs in: in a workspace each repo has its own.
+if kc_multi; then
+  root=$(kc_find_root "$cwd" || true); main=${root:-$cwd}; base=$(r=$(repo_root "$cwd") && base_branch "$r" "$main")
+else
+  root=$(repo_root "$cwd" || true); main=$(main_root "${root:-$cwd}"); base=$(base_branch "$main")
+fi
 dir="$main/.agent/hawthorne"
 
 block() {  # block <what was tried> <why>
@@ -34,16 +41,18 @@ case "$tool" in
     cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null); [[ -n "$cmd" ]] || exit 0
     [[ "$(jq -r '.tool_input.dangerouslyDisableSandbox // false' <<<"$input" 2>/dev/null)" != true ]] || block "$cmd" "this run never leaves the sandbox"
     if why=$(hw_forbidden "$cmd"); then block "$cmd" "a run never does this: $why"; fi
-    if why=$(hw_touches_base "$cmd" "$cwd" "$(base_branch "$main")"); then block "$cmd" "a run never does this: $why"; fi
+    if why=$(hw_touches_base "$cmd" "$cwd" "$base"); then block "$cmd" "a run never does this: $why"; fi
     ;;
   Edit|Write|MultiEdit|NotebookEdit)
     file=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$input" 2>/dev/null); [[ -n "$file" ]] || exit 0
     [[ "$file" = /* ]] || file="$cwd/$file"
-    rel=$(realpath -m --relative-to="$(hook_root "$file" "$cwd")" "$file" 2>/dev/null); rel=${rel:-$file}
-    case "$rel" in
-      .agent/hawthorne/*|.agent/allow-*|.agent/deny-*|.agent/verify.local.env|.kit/*|.githooks/*|.claude/settings*)
-        block "$tool $rel" "this file controls the run, the kit or the guards" ;;
-    esac
+    # Relative to the file's repo, and in a workspace to the workspace root too, which holds the run's state.
+    for top in "$(hook_root "$file" "$cwd")" "$main"; do
+      [[ -n "$top" ]] || continue
+      rel=$(realpath -m --relative-to="$top" "$file" 2>/dev/null); rel=${rel:-$file}
+      [[ "$rel" == ../* ]] && continue
+      hw_protected_path "$rel" && block "$tool $rel" "this file controls the run, the kit or the guards"
+    done
     ;;
 esac
 exit 0

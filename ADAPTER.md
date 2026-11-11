@@ -115,7 +115,11 @@ and `kit-status mark` commands, answering a decision as the user, and writing th
 `hw_touches_base`. `kit-info forbidden` prints the whole list.
 
 `cmd:<words>` matches those words as a command: at the start, after a separator, or after a wrapper such as `env`,
-`xargs` or `bash -c '`. A message that only mentions them (`git commit -m "before cr"`) doesn't match.
+`xargs` or `bash -c '`. A message that only mentions them (`git commit -m "before cr"`) doesn't match. The words are an
+ERE in which a space matches any run of spaces, so `cmd:tool (sync|push)` covers both. `re:<ERE>` matches anywhere in
+the command. An entry whose ERE doesn't compile fails closed: until it's fixed, a run refuses every command, and
+`kit-info health` and `kit-info forbidden` say which entry it is. The edit guard checks `PROTECTED_PATHS` as globs
+against each edited file's path, relative to its repo (and, in a workspace, to the workspace root).
 
 ### Notifier
 
@@ -151,7 +155,8 @@ clean tree, and `VERIFY_BIN <fast mode>` on the base when every repo is clean an
 
 The core's skills (`skills/*/SKILL.md`) and rules (`rules/CORE-RULES.md`) are templates. A kit's installer renders
 them with `kit-info render <template> <out>`: `{{KEY}}` becomes the key's value, and a line starting `{{?KEY}}` stays
-only when the key is set (`{{!KEY}}`, only when it isn't). An unknown key is an error, so a typo can't ship.
+only when the key is set (`{{!KEY}}`, only when it isn't). `{{?WORKSPACE}}` is set only in a multi-repo workspace, and
+`{{CORE_VERSION}}` is the core's version. An unknown key is an error, in a condition too, so a typo can't ship.
 
 ## Versions
 

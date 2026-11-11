@@ -1,7 +1,7 @@
 # shellcheck shell=bash
 # shellcheck disable=SC1003  # a lone backslash in single quotes, on purpose
-# Hawthorne's command policy, shared by the run's two hooks and the overlay checks.
-# Like guard-bash.sh this reads command text, so it is a tripwire and not a boundary: a script that
+# Hawthorne's command policy, shared by the run's two hooks and the overlay checks. Needs lib/adapter.sh.
+# Like a kit's own shell guard this reads command text, so it is a tripwire and not a boundary: a script that
 # pushes from inside can't be seen here. The sandbox's network rules and the end-of-run ref checks cover that.
 
 # Command position: the start of a command, after a separator or a wrapper, or inside `bash -c '...'`.
@@ -12,30 +12,84 @@ HW_E="([[:space:];&|)\"'\`]|\$)"  # the command ends: a space, a separator, a cl
 # git with its global options: git -C dir, git -c a=b, git --git-dir=x
 HW_GIT='git([[:space:]]+(-[cC][[:space:]]+[^[:space:]]+|--[a-z-]+(=[^[:space:]]+)?))*[[:space:]]+'
 
+# PROTECTED_PATHS globs as one ERE alternative each, matched anywhere in a command: .kit/* → \.kit/
+hw_glob_ere() {  # hw_glob_ere <glob> <var>
+  local g=${1%\*} out="" i c
+  for (( i = 0; i < ${#g}; i++ )); do
+    c=${g:i:1}
+    case "$c" in
+      '*') out+='[^[:space:];&|]*' ;;
+      '?') out+='[^[:space:];&|/]' ;;
+      .|^|\$|+|\{|\}|\(|\)|\||\[|\]|\\) out+="\\$c" ;;
+      *) out+=$c ;;
+    esac
+  done
+  printf -v "$2" '%s' "$out"
+}
+hw_protected_globs() { printf '%s\n' '.agent/hawthorne/*' '.claude/settings*'; ka_get PROTECTED_PATHS; }
+HW_PROTECTED_ERE=""
+while IFS= read -r g; do
+  [[ -n "$g" ]] && hw_glob_ere "$g" HW_GLOB && HW_PROTECTED_ERE+="${HW_PROTECTED_ERE:+|}$HW_GLOB"
+done < <(hw_protected_globs)
+unset g HW_GLOB
+ka_val HW_PREFIX BRANCH_PREFIX
+
 # What a run must never do, whatever the overlay says. "label|ERE": the ERE may itself contain |.
+# The kit's OVERLAY_FORBIDDEN entries are added after these; nothing a kit sets removes one.
 HW_FORBIDDEN=(
   "pushing|${HW_C}${HW_GIT}push${HW_E}"
   "pulling (it changes the branch from a remote)|${HW_C}${HW_GIT}pull${HW_E}"
   "changing git config, remotes or raw refs|${HW_C}${HW_GIT}(config|remote|update-ref|filter-branch|replace)${HW_E}"
   "skipping git hooks|(^|[[:space:]])--no-verify${HW_E}|core\\.hooksPath|${HW_C}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]-[a-zA-Z]*n[a-zA-Z]*${HW_E}"
   "amending a commit|${HW_C}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]--amend${HW_E}"
-  "opening or changing a PR or CR|${HW_C}(gh|glab|hub|cr)${HW_E}"
-  "changing a Brazil workspace|${HW_C}brazil[[:space:]]+(ws|workspace)${HW_E}"
-  "AWS commands|${HW_C}aws${HW_E}"
+  "opening or changing a PR or CR|${HW_C}(gh|glab|hub)${HW_E}"
   "deploying|${HW_C}(vercel|netlify|railway|firebase|fly|flyctl|wrangler|heroku|supabase|serverless|sls|cdk|sam|pulumi|terraform|kubectl|helm|ansible-playbook)${HW_E}"
   "publishing|${HW_C}(npm|pnpm|yarn|bun)[[:space:]]+(npm[[:space:]]+)?publish${HW_E}|${HW_C}(twine|gem[[:space:]]+push|cargo[[:space:]]+publish|docker[[:space:]]+push)${HW_E}"
   "a package script that deploys or publishes|${HW_C}(npm|pnpm|yarn|bun)([[:space:]]+run)?[[:space:]]+[^[:space:]]*(deploy|publish|release|promote)[^[:space:]]*${HW_E}"
   "starting another Claude session|${HW_C}claude${HW_E}"
   "turning off permissions or the sandbox|--dangerously-skip-permissions|--allow-dangerously-skip-permissions|dangerouslyDisableSandbox"
-  "skipping the verify gate or its scanners|AGENT_SKIP_VERIFY_GATE|AGENT_VERIFY_SKIP"
   "the user's own Hawthorne commands|${HW_C}hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init)${HW_E}"
   "the user's own status marks|${HW_C}kit-status[[:space:]]+mark${HW_E}"
   "answering a decision as the user (use hawthorne decide)|${HW_C}kit-status[[:space:]]+decision[[:space:]]+answer${HW_E}"
-  "changing the run's controls, the kit's config or git hooks|(>|tee[[:space:]]|rm[[:space:]]|mv[[:space:]]|cp[[:space:]]|touch[[:space:]]|ln[[:space:]]|chmod[[:space:]]|truncate[[:space:]]|sed[[:space:]]+-i)[^;&|]*(\\.agent/(hawthorne/|allow-|deny-|verify\\.local)|\\.kit/|\\.githooks/|\\.claude/settings)"
+  "changing the run's controls or the kit's protected files|(>|tee[[:space:]]|rm[[:space:]]|mv[[:space:]]|cp[[:space:]]|touch[[:space:]]|ln[[:space:]]|chmod[[:space:]]|truncate[[:space:]]|sed[[:space:]]+-i)[^;&|]*(${HW_PROTECTED_ERE})"
 )
+HW_CORE_N=${#HW_FORBIDDEN[@]}
+# The kit's own: "label|cmd:<words>" (in command position; a space matches any run of spaces) or "label|re:<ERE>".
+# An entry whose ERE doesn't compile would match nothing, so it fails closed instead: every command is refused.
+HW_FORBIDDEN_BAD=()
+ka_val HW_KIT_FORBIDDEN OVERLAY_FORBIDDEN
+while IFS= read -r e; do
+  [[ -n "$e" ]] || continue
+  [[ "$e" == *"|"* ]] || { [[ -z "$e" ]] || HW_FORBIDDEN_BAD+=("$e"); continue; }
+  l=${e%%|*}; p=${e#*|}
+  case "$p" in
+    cmd:*) p=${p#cmd:}; read -ra w <<<"$p"; printf -v p '%s ' "${w[@]}"; p=${p% }; p="${HW_C}(${p// /[[:space:]]+})${HW_E}" ;;
+    *) p=${p#re:} ;;
+  esac
+  [[ "" =~ $p ]]; (( $? == 2 )) && { HW_FORBIDDEN_BAD+=("$l"); continue; }
+  HW_FORBIDDEN+=("$l|$p")
+done <<<"$HW_KIT_FORBIDDEN"
+unset e l p w HW_KIT_FORBIDDEN
+
+hw_forbidden_list() {  # for kit-info forbidden: core|kit, the label, then the ERE
+  local i r
+  for i in "${!HW_FORBIDDEN[@]}"; do
+    r=${HW_FORBIDDEN[$i]}; printf '%s\t%s\t%s\n' "$( (( i < HW_CORE_N )) && echo core || echo kit)" "${r%%|*}" "${r#*|}"
+  done
+  for r in "${HW_FORBIDDEN_BAD[@]+"${HW_FORBIDDEN_BAD[@]}"}"; do printf 'BROKEN\t%s\t(not a valid ERE, so every command is refused)\n' "$r"; done
+}
+hw_protected_path() {  # hw_protected_path <path relative to a root>: does an edit there change the run's controls?
+  local g
+  while IFS= read -r g; do
+    # shellcheck disable=SC2053  # unquoted on purpose: glob match
+    [[ -n "$g" && "$1" == $g ]] && return 0
+  done < <(hw_protected_globs)
+  return 1
+}
 
 hw_forbidden() {  # hw_forbidden <command>: prints why and returns 0 when a run must never do it
   local r ere line
+  if (( ${#HW_FORBIDDEN_BAD[@]} )); then printf "the kit's forbidden list has an entry that isn't a valid pattern (%s), so nothing is allowed until the adapter is fixed\n" "${HW_FORBIDDEN_BAD[*]}"; return 0; fi
   # In-process, line by line (^ means the start of a line, as in grep): this runs on every Bash call.
   while IFS= read -r line || [[ -n "$line" ]]; do
     for r in "${HW_FORBIDDEN[@]}"; do
@@ -57,7 +111,7 @@ hw_touches_base() {  # hw_touches_base <command> <cwd> <base branch>: prints why
   dir=${dir%\"}; dir=${dir#\"}; dir=${dir%\'}; dir=${dir#\'}
   [[ -n "$dir" && "$dir" != /* ]] && dir="$cwd/$dir"
   b=$(git -C "${dir:-$cwd}" symbolic-ref --short -q HEAD 2>/dev/null) || return 1
-  if [[ "$b" == "$base" ]]; then printf 'changing the base branch (%s): commit and merge on ship/<slug> or a task branch\n' "$base"; return 0; fi
+  if [[ "$b" == "$base" ]]; then printf 'changing the base branch (%s): commit and merge on %s<slug> or a task branch\n' "$base" "$HW_PREFIX"; return 0; fi
   return 1
 }
 

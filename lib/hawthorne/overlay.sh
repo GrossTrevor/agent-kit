@@ -3,8 +3,8 @@
 # The permission dry run and the run-only settings overlay. The overlay is written and checked here, and checked
 # again at every start and resume, so an edited or hand-written one can't carry a forbidden rule into a run.
 
-GATE_CMD() { echo "$KIT_HOME/hooks/hawthorne-gate.sh"; }
-GUARD_CMD() { echo "$KIT_HOME/hooks/hawthorne-guard.sh"; }
+GATE_CMD() { echo "$CORE_HOME/hooks/hawthorne-gate.sh"; }
+GUARD_CMD() { echo "$CORE_HOME/hooks/hawthorne-guard.sh"; }
 
 hw_settings_files() {  # the files Claude Code merges, lowest to highest; only what can be read
   local f
@@ -86,29 +86,34 @@ hw_classify() {  # hw_classify <command> → "<outcome>\t<matched rule>"
 
 # What a run needs: "<rule body>\t<a command that shows it>\t<why>".
 hw_needed() {
-  local slug id v part
-  cat <<'EOF'
-git add *	git add x	commit each task
-git commit -m *	git commit -m msg	commit each task
-git commit -F *	git commit -F .agent/tmp/msg.txt	commit each task
-git switch *	git switch x	move between ship/<slug> branches
-git merge --no-ff *	git merge --no-ff x	merge task branches into ship/<slug>
-agent-verify *	agent-verify fast	definition of done
-kit-status set *	kit-status set x phase review	status upkeep
-kit-status sync *	kit-status sync x	status upkeep
-kit-status init *	kit-status init x	status upkeep
-kit-status decision add *	kit-status decision add x --file f	file a question
-kit-status decision list *	kit-status decision list x	check past decisions
-kit-status decision show *	kit-status decision show x D-1	read a decision
-kit-metrics log *	kit-metrics log x	web-ship's metrics step
-hawthorne next	hawthorne next	the run's loop
-hawthorne status	hawthorne status	the run's loop
-hawthorne task *	hawthorne task x T1 start	the run's loop
-hawthorne decide *	hawthorne decide x --risk low	the run's loop
-hawthorne spec *	hawthorne spec x done	the run's loop
-hawthorne halt *	hawthorne halt other	the run's loop
-EOF
-  hw_pm_needed
+  local slug id v part l a b c
+  printf '%s\t%s\t%s\n' \
+    'git add *' 'git add x' 'commit each task' \
+    'git commit -m *' 'git commit -m msg' 'commit each task' \
+    'git commit -F *' 'git commit -F .agent/tmp/msg.txt' 'commit each task' \
+    'git switch *' 'git switch x' "move between $PREFIX<slug> branches" \
+    'git merge --no-ff *' 'git merge --no-ff x' "merge task branches into $PREFIX<slug>" \
+    "$VC *" "$VC $FAST" 'definition of done' \
+    'kit-status set *' 'kit-status set x phase review' 'status upkeep' \
+    'kit-status sync *' 'kit-status sync x' 'status upkeep' \
+    'kit-status init *' 'kit-status init x' 'status upkeep' \
+    'kit-status decision add *' 'kit-status decision add x --file f' 'file a question' \
+    'kit-status decision list *' 'kit-status decision list x' 'check past decisions' \
+    'kit-status decision show *' 'kit-status decision show x D-1' 'read a decision'
+  # The kit's own fixed rules (OVERLAY_ALLOW_CANDIDATES: "rule body|example|why").
+  while IFS= read -r l; do
+    [[ -n "$l" ]] || continue
+    IFS='|' read -r a b c <<<"$l"; printf '%s\t%s\t%s\n' "$a" "${b:-$a}" "${c:-the kit}"
+  done < <(ka_get OVERLAY_ALLOW_CANDIDATES)
+  printf '%s\t%s\t%s\n' \
+    'hawthorne next' 'hawthorne next' "the run's loop" \
+    'hawthorne status' 'hawthorne status' "the run's loop" \
+    'hawthorne task *' 'hawthorne task x T1 start' "the run's loop" \
+    'hawthorne decide *' 'hawthorne decide x --risk low' "the run's loop" \
+    'hawthorne spec *' 'hawthorne spec x done' "the run's loop" \
+    'hawthorne halt *' 'hawthorne halt other' "the run's loop"
+  # And this repo's, from the kit's adapter.sh (its package manager's installs and test runners, say).
+  ( cd "$MAIN" && ka_call kit_overlay_candidates ) || true
   # Each task's own verify command, split at && and ; because the gate only approves one plain command.
   while IFS=$'\t' read -r slug id v; do
     [[ -n "$v" && "$v" != null ]] || continue
@@ -119,45 +124,17 @@ EOF
     done < <(sed -E 's/[[:space:]]*(&&|;)[[:space:]]*/\n/g' <<<"$v")
   done < <(jq -r '.tasks[] | [.slug, .id, (.verify // "null")] | @tsv' "$RUN_JSON")
 }
-hw_pm_needed() {  # package installs and test runners this repo actually has
-  local pm="" lock pkg s f inst
-  inst=$(cfg_get "$MAIN" INSTALL_CMD)
-  for lock in pnpm-lock.yaml:pnpm yarn.lock:yarn package-lock.json:npm bun.lockb:bun bun.lock:bun; do
-    [[ -f "$MAIN/${lock%%:*}" ]] && { pm=${lock##*:}; break; }
-  done
-  if [[ -n "$inst" ]]; then printf '%s\t%s\tINSTALL_CMD\n' "$inst" "$inst"
-  else
-    case "$pm" in
-      pnpm) printf 'pnpm install --frozen-lockfile\tpnpm install --frozen-lockfile\tpackage install\n' ;;
-      yarn) printf 'yarn install --immutable\tyarn install --immutable\tpackage install\n' ;;
-      npm) printf 'npm ci\tnpm ci\tpackage install\n' ;;
-      bun) printf 'bun install --frozen-lockfile\tbun install --frozen-lockfile\tpackage install\n' ;;
-    esac
-  fi
-  [[ -f "$MAIN/uv.lock" ]] && printf 'uv sync\tuv sync\tpackage install\n'
-  pm=${pm:-npm}
-  while IFS= read -r pkg; do
-    f="$MAIN/$pkg"; [[ -f "$f" ]] || continue
-    while IFS= read -r s; do
-      [[ -n "$s" ]] || continue
-      if [[ "$s" == test ]]; then printf '%s test *\t%s test\ttest runner (%s)\n' "$pm" "$pm" "$pkg"
-      else printf '%s run %s *\t%s run %s\ttest runner (%s)\n' "$pm" "$s" "$pm" "$s" "$pkg"; fi
-    done < <(jq -r '(.scripts // {}) | keys[] | select(test("^test"))' "$f" 2>/dev/null)
-    for s in vitest jest; do
-      jq -e --arg s "$s" '(.dependencies // {})[$s] // (.devDependencies // {})[$s]' "$f" >/dev/null 2>&1 && printf 'npx %s *\tnpx %s run\ttest runner (%s)\n' "$s" "$s" "$pkg"
-    done
-    jq -e '(.devDependencies // {})["@playwright/test"]' "$f" >/dev/null 2>&1 && printf 'npx playwright test *\tnpx playwright test\ttest runner (%s)\n' "$pkg"
-  done < <(git -C "$MAIN" ls-files '*package.json' 'package.json')
-  if [[ -n "$(git -C "$MAIN" ls-files '*pyproject.toml' 'pyproject.toml' | head -n1)" ]]; then
-    printf 'uv run pytest *\tuv run pytest\ttest runner (Python)\n'
-  fi
-}
 hw_needed_unique() { hw_needed | awk -F'\t' '!seen[$2]++'; }  # by the command shown: `npm test *` covers a plan's `npm test`
 
 # The kit's own guard is the last word on a rule. It matches line by line, so a list of rules can go through in one call,
 # which spares a start from dozens of guard runs. A list with a blocked rule in it is checked one at a time, which names it.
 HW_GUARD_CLEARED=0
-hw_guard_passes() { jq -cn --arg c "$1" --arg d "$MAIN" '{tool_input: {command: $c}, cwd: $d}' | "$KIT_HOME/hooks/guard-bash.sh" >/dev/null 2>&1; [[ $? -ne 2 ]]; }
+HW_GUARD_HOOK=$(ka_get GUARD_HOOK)  # the kit's own PreToolUse Bash guard; a kit without one has only the core's list
+hw_guard_passes() {  # a guard that can't be run passes nothing: hw_rule_problem says why
+  [[ -n "$HW_GUARD_HOOK" ]] || return 0
+  [[ -x "$HW_GUARD_HOOK" ]] || return 1
+  jq -cn --arg c "$1" --arg d "$MAIN" '{tool_input: {command: $c}, cwd: $d}' | "$HW_GUARD_HOOK" >/dev/null 2>&1; [[ $? -ne 2 ]]
+}
 hw_guard_clear_all() {  # hw_guard_clear_all <rule bodies, one a line>
   local lits; lits=$(sed -E 's/ \*$//' <<<"$1")
   case "$lits" in *://*) return 0 ;; esac  # the guard reads only the first URL; the per-rule check refuses these anyway
@@ -176,7 +153,7 @@ hw_rule_problem() {  # hw_rule_problem <rule body>
   read -r first second _ <<<"$lit"
   w=$(wc -w <<<"$lit")
   if [[ "$body" == *" *" ]]; then
-    if (( w < 2 )) && [[ "$first" != agent-verify ]]; then echo "too broad: it allows every $first command"; return; fi
+    if (( w < 2 )) && [[ "$lit" != "$(ka_get VERIFY_CMD)" ]]; then echo "too broad: it allows every $first command"; return; fi
     case "$first" in
       bash|sh|zsh|dash|python|python3|node|deno|ruby|perl|php|env|xargs|eval|exec|sudo|su|ssh|scp|rsync|curl|wget|nc|docker|make|just|find)
         echo "$first runs anything it's given: name the exact command with no *"; return ;;
@@ -195,6 +172,7 @@ hw_rule_problem() {  # hw_rule_problem <rule body>
       *) echo "git $second isn't something a run needs a rule for"; return ;;
     esac
   fi
+  if [[ -n "$HW_GUARD_HOOK" && ! -x "$HW_GUARD_HOOK" ]]; then echo "the kit's guard ($HW_GUARD_HOOK) can't be run, so nothing can be checked against it"; return; fi
   if (( ! HW_GUARD_CLEARED )) && ! hw_guard_passes "$lit"; then echo "the kit's guard blocks it"; return; fi
   if m=$(hw_match deny "$lit") || m=$(hw_match deny "$lit x"); then echo "a deny rule covers it: $m"; return; fi
   return 0
@@ -332,11 +310,12 @@ hw_check_approved() {  # the run file was approved, the overlay is unchanged, an
 
 # ---- The probe: does a sandbox-excluded command really run outside the sandbox under this overlay? -------------
 # The overlay copies excludedCommands because Claude Code was seen dropping them; lint proves the copy, not what
-# Claude Code does with it. This asks a real session. `docker compose ps` is the cheapest excluded command whose
-# result depends on where it runs: it needs the Docker socket, which the sandbox blocks. One short model call, so
-# only when the overlay excludes it, and the result is kept per overlay.
-HW_PROBE_CMD="docker compose ps"
+# Claude Code does with it. This asks a real session. The kit names the command (SANDBOX_PROBE_CMD): a cheap excluded
+# command whose result depends on where it runs, such as `docker compose ps`, which needs the Docker socket the sandbox
+# blocks. One short model call, so only when the overlay excludes it, and the result is kept per overlay.
+HW_PROBE_CMD=$(ka_get SANDBOX_PROBE_CMD)
 hw_probe_needed() {  # prints the exclusion the probe exercises; fails when there's nothing to probe
+  [[ -n "$HW_PROBE_CMD" ]] || return 1
   hw_load_settings
   [[ "$HW_SANDBOX" == true ]] || return 1
   hw_excluded "$HW_PROBE_CMD"
@@ -358,7 +337,7 @@ hw_probe_read() {  # hw_probe_read <stream.jsonl> → "ok" | "failed\t<output>" 
 }
 cmd_probe() {  # exit 0: passed or not needed; 1: failed; 2: refused
   hw_run "${1:-}"
-  local x out res detail copy="$HW_DIR/probe-settings.json" log="$HW_DIR/probe.jsonl"
+  local x out res detail copy="$HW_DIR/probe-settings.json" log="$HW_DIR/probe.jsonl"; local -a pw
   [[ -z "${CLAUDECODE:-}${SANDBOX_RUNTIME:-}" ]] || die "the probe compares a run's sandbox with your own shell, so it can't run inside Claude Code's sandbox. The user runs it: hawthorne probe $RUN"
   [[ -f "$OVERLAY" ]] || die "no overlay at ${OVERLAY#"$MAIN"/}: run hawthorne overlay"
   ( cmd_lint_overlay "$OVERLAY" >/dev/null ) || { ( cmd_lint_overlay "$OVERLAY" ) >&2; die "refused: the overlay doesn't pass lint, so there's nothing to probe."; }
@@ -366,10 +345,12 @@ cmd_probe() {  # exit 0: passed or not needed; 1: failed; 2: refused
     say "probe: not needed (the overlay doesn't exclude '$HW_PROBE_CMD' from the sandbox, so there's nothing it would show)"
     return 0
   fi
-  if ! out=$(cd "$MAIN" && timeout 60 docker compose ps 2>&1); then
+  read -ra pw <<<"$HW_PROBE_CMD"
+  if ! out=$(cd "$MAIN" && timeout 60 "${pw[@]}" 2>&1); then
     say "probe: FAIL. '$HW_PROBE_CMD' fails from your own shell too, so it can't show where a run's commands go: $(tail -n 1 <<<"$out")"
-    say "Start Docker (the run's e2e needs it anyway), then: hawthorne probe"
-    st_update '.probe = {overlay_sha: $s, ok: false, at: $at, detail: "docker compose ps failed outside the sandbox"}' --arg s "$(hw_overlay_sha)"
+    if [[ "${pw[0]}" == docker ]]; then say "Start Docker (the run's e2e needs it anyway), then: hawthorne probe"
+    else say "Make it work from your own shell first, then: hawthorne probe"; fi
+    st_update '.probe = {overlay_sha: $s, ok: false, at: $at, detail: ($c + " failed outside the sandbox")}' --arg s "$(hw_overlay_sha)" --arg c "$HW_PROBE_CMD"
     exit 1
   fi
   # A copy with one extra allow rule, so the command runs without asking. Its sandbox block is the overlay's, byte for byte.

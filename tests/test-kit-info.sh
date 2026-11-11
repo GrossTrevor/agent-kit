@@ -77,7 +77,8 @@ has "says there's no adapter" '^WARN adapter no adapter found'; has "names the m
 run kit-info credentials 8; code "no credential check is UNKNOWN, exit 3" 3; has "and says so" '^UNKNOWN '
 
 # ---- A kit that sets every key --------------------------------------------------------------------------
-K="$WORK/kit"; mkdir -p "$K/kit" "$K/tpl"; export KIT_ADAPTER="$K/kit/adapter.env"
+K="$WORK/kit"; mkdir -p "$K/kit" "$K/tpl" "$K/hooks"; export KIT_ADAPTER="$K/kit/adapter.env"
+printf '#!/usr/bin/env bash\nexit 0\n' > "$K/hooks/guard.sh"; chmod +x "$K/hooks/guard.sh"  # the GUARD_HOOK the fixture names
 printf 'git switch {{SHIP}}\n' > "$K/tpl/actions.txt"
 cat > "$KIT_ADAPTER" <<'EOF'
 # A comment, then every key.

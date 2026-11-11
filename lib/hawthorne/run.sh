@@ -9,17 +9,45 @@ LOCKED=""
 hw_unlock() { if [[ -n "$LOCKED" ]]; then rmdir "$LOCKED" 2>/dev/null; LOCKED=""; fi; return 0; }
 trap hw_unlock EXIT
 
-hw_env() {  # sets ROOT, MAIN, HW_DIR, OVERLAY, BASE, SPECS
-  ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || die "not inside a git repo"
-  kit_enabled "$ROOT" || die "this repo isn't kit-enabled (no .kit/verify.env): run enable-repo.sh first"
-  MAIN=$(main_root "$ROOT")
+hw_env() {  # sets ROOT, MAIN, HW_DIR, OVERLAY, BASE, SPECS, PREFIX, VC and the verify command
+  local marker hint; marker=$(ka_get ENABLE_MARKER); hint=$(ka_get ENABLE_HINT)
+  if kc_multi; then
+    ROOT=$(kc_find_root "$PWD") || die "not inside a $(ka_get KIT_NAME) workspace (no $marker here or above): $hint first"
+  else
+    ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || die "not inside a git repo"
+    kc_find_root "$ROOT" >/dev/null || die "this repo isn't kit-enabled (no $marker): $hint first"
+  fi
+  MAIN=$(kc_main "$ROOT")
   HW_DIR="$MAIN/.agent/hawthorne"; OVERLAY="$HW_DIR/settings.json"
-  BASE=$(base_branch "$MAIN")
-  SPECS=$(cfg_get "$MAIN" SPECS_DIR); SPECS=${SPECS:-docs/specs}; SPECS=${SPECS%/}
+  # In a workspace each repo has its own base; BASE is the first repo's, for the run file and messages.
+  if kc_multi; then local first; first=$(hw_repos | head -n1); BASE=$(if [[ -n "$first" ]]; then hw_base_of "$first"; else cfg_get "$MAIN" BASE_BRANCH; fi); BASE=${BASE:-main}
+  else BASE=$(base_branch "$MAIN"); fi
+  SPECS=$(kc_specs_dir "$MAIN")
+  PREFIX=$(ka_get BRANCH_PREFIX); VC=$(ka_get VERIFY_CMD); FAST=$(ka_get VERIFY_FAST_MODE)
+  read -ra HW_VERIFY <<<"$(ka_get VERIFY_BIN)"
   mkdir -p "$HW_DIR" 2>/dev/null || true
 }
+hw_repos() { kc_repos "$MAIN"; }
+hw_base_of() { base_branch "$1" "$MAIN"; }  # hw_base_of <repo>
+hw_label() { if kc_multi; then printf '%s: ' "$(kc_repo_name "$1" "$MAIN")"; fi; }  # "<repo>: " in a workspace
+hw_repo_with_branch() {  # hw_repo_with_branch <branch>: the first repo that has it
+  local r
+  while IFS= read -r r; do
+    git -C "$r" rev-parse --verify -q "refs/heads/$1" >/dev/null && { echo "$r"; return 0; }
+  done < <(hw_repos)
+  return 1
+}
+hw_base_shas() {  # the base's commit; in a workspace "<repo> <sha>" a line. Fails when a base is missing.
+  if ! kc_multi; then git -C "$MAIN" rev-parse --verify -q "$BASE"; return; fi
+  local r s rc=0
+  while IFS= read -r r; do
+    s=$(git -C "$r" rev-parse --verify -q "$(hw_base_of "$r")") || { rc=1; s=missing; }
+    printf '%s %s\n' "$(kc_repo_name "$r" "$MAIN")" "$s"
+  done < <(hw_repos)
+  return $rc
+}
 require_main_checkout() {
-  is_linked_worktree "$ROOT" && die "this is an agent worktree. Only the lead in the main checkout records run state: put this in your final message."
+  is_linked_worktree "$PWD" && die "this is an agent worktree. Only the lead in the main checkout records run state: put this in your final message."
   return 0
 }
 hw_now() { echo "${HAWTHORNE_NOW:-$(date +%s)}"; }
@@ -37,8 +65,8 @@ hw_seconds() {  # 8h, 90m, 1h30m, 45s, or plain seconds
 hw_duration() {  # seconds → 1h 05m
   local s=${1%.*}; printf '%dh %02dm' "$((s / 3600))" "$(((s % 3600) / 60))"
 }
-hw_kit() { ( cd "$MAIN" && "$KIT_HOME/status" "$@" ); }
-hw_verify() { ( cd "$MAIN" && "$KIT_HOME/verify" "$@" ); }
+hw_kit() { ( cd "$MAIN" && "$CORE_HOME/bin/kit-status" "$@" ); }
+hw_verify() { ( cd "$MAIN" && "${HW_VERIFY[@]}" "$@" ); }
 
 hw_lock() {  # mkdir is atomic; the run has one lead, but the supervisor and `hawthorne stop` write too
   local l="$HW_DIR/.lock" i
@@ -98,35 +126,55 @@ hw_render() {
 }
 
 hw_tree_dirty() {  # paths git counts as changed; sandbox masks (devices that git lists as untracked) don't count
-  local e p
-  while IFS= read -r -d '' e; do
-    p=${e:3}
-    [[ -e "$MAIN/$p" && ! -f "$MAIN/$p" && ! -L "$MAIN/$p" ]] && continue
-    printf '%s\n' "$p"
-  done < <(git -C "$MAIN" status --porcelain -z --untracked-files=all)
+  local e p r pre
+  while IFS= read -r r; do
+    pre=""; kc_multi && pre="$(kc_repo_name "$r" "$MAIN")/"
+    while IFS= read -r -d '' e; do
+      p=${e:3}
+      [[ -e "$r/$p" && ! -f "$r/$p" && ! -L "$r/$p" ]] && continue
+      printf '%s\n' "$pre$p"
+    done < <(git -C "$r" status --porcelain -z --untracked-files=all)
+  done < <(hw_repos)
 }
-hw_spec_cat() {  # hw_spec_cat <slug> <file>: the live copy, wherever it is
+hw_spec_cat() {  # hw_spec_cat <slug> <file>: the live copy, wherever it is. A workspace's specs aren't in git.
   local rel="$SPECS/$1/$2"
-  if git -C "$MAIN" cat-file -e "ship/$1:$rel" 2>/dev/null; then git -C "$MAIN" show "ship/$1:$rel"; return; fi
+  if kc_multi; then [[ -f "$MAIN/$rel" ]] && cat "$MAIN/$rel"; return; fi
+  if git -C "$MAIN" cat-file -e "$PREFIX$1:$rel" 2>/dev/null; then git -C "$MAIN" show "$PREFIX$1:$rel"; return; fi
   if [[ -f "$MAIN/$rel" ]]; then cat "$MAIN/$rel"; return; fi
   git -C "$MAIN" show "$BASE:$rel" 2>/dev/null
 }
-hw_refs_hash() { git -C "$MAIN" for-each-ref --format='%(refname) %(objectname)' refs/remotes | sha256sum | cut -d' ' -f1; }
+hw_refs_hash() {
+  local r
+  while IFS= read -r r; do git -C "$r" for-each-ref --format='%(refname) %(objectname)' refs/remotes; done < <(hw_repos) | sha256sum | cut -d' ' -f1
+}
 
 # ---- prep ---------------------------------------------------------------------------------------------
 cmd_preflight() {
   (( $# )) || die "usage: hawthorne preflight <slug...>"
-  local bad=0 slug j phase dirty help cur
+  local bad=0 slug j phase dirty help cur r b lab onbase=1
   check() { if [[ "$1" == ok ]]; then say "ok    $2"; else say "FAIL  $2"; bad=1; fi; }
   help=$(claude --help 2>&1 || true)
   if grep -q -- '--settings' <<<"$help" && grep -q -- '--permission-prompts' <<<"$help"; then check ok "claude has --settings and --permission-prompts"
   else check bad "this claude lacks --settings or --permission-prompts: a run depends on both. Update Claude Code."; fi
-  check ok "repo is kit-enabled"
-  [[ -n "$(base_ref "$MAIN")" ]] && check ok "base branch $BASE exists" || check bad "base branch $BASE doesn't exist: set BASE_BRANCH in .kit/verify.env"
+  if kc_multi; then
+    [[ -n "$(hw_repos | head -n1)" ]] && check ok "workspace is kit-enabled, with $(hw_repos | wc -l | tr -d ' ') repos" || check bad "workspace has no repos: see WORKSPACE_REPOS in the kit's adapter"
+  else check ok "repo is kit-enabled"; fi
+  while IFS= read -r r; do
+    lab=$(hw_label "$r"); b=$(hw_base_of "$r")
+    [[ -n "$(base_ref "$r" "$MAIN")" ]] && check ok "${lab}base branch $b exists" || check bad "${lab}base branch $b doesn't exist: set BASE_BRANCH in $(kc_config_name)"
+  done < <(hw_repos)
   dirty=$(hw_tree_dirty)
   [[ -z "$dirty" ]] && check ok "working tree is clean" || check bad "working tree isn't clean: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"
-  cur=$(git -C "$MAIN" symbolic-ref --short -q HEAD || echo DETACHED)
-  [[ "$cur" == "$BASE" ]] && check ok "on the base branch" || check bad "on $cur, not $BASE: git switch $BASE, so verify checks what the run builds on"
+  while IFS= read -r r; do
+    lab=$(hw_label "$r"); b=$(hw_base_of "$r")
+    cur=$(git -C "$r" symbolic-ref --short -q HEAD || echo DETACHED)
+    if [[ "$cur" == "$b" ]]; then check ok "${lab}on the base branch"
+    else
+      onbase=0
+      if kc_multi; then check bad "${lab}on $cur, not $b: git -C $(kc_repo_name "$r" "$MAIN") switch $b, so verify checks what the run builds on"
+      else check bad "on $cur, not $b: git switch $b, so verify checks what the run builds on"; fi
+    fi
+  done < <(hw_repos)
   for slug in "$@"; do
     if ! j=$(hw_kit "$slug" --json 2>/dev/null); then check bad "$slug has no status file: kit-status init $slug && kit-status sync $slug"; continue; fi
     phase=$(jq -r .phase <<<"$j")
@@ -136,16 +184,16 @@ cmd_preflight() {
       *) check ok "$slug is approved (phase $phase)" ;;
     esac
     if [[ "$(jq '[.tasks[] | select(.source != "tasks.md")] | length' <<<"$j")" -gt 0 ]]; then check ok "$slug has a plan with $(jq '.tasks | length' <<<"$j") tasks"
-    else check bad "$slug has no plan with a ## Task index: run web-planner now, so its questions come up while the user is here"; fi
-    if git -C "$MAIN" rev-parse --verify -q "refs/heads/ship/$slug" >/dev/null; then say "note  ship/$slug exists: the run continues on it"; fi
+    else check bad "$slug has no plan with a ## Task index: run $(ka_get AGENT_PLANNER) now, so its questions come up while the user is here"; fi
+    if hw_repo_with_branch "$PREFIX$slug" >/dev/null; then say "note  $PREFIX$slug exists: the run continues on it"; fi
   done
-  if [[ "$cur" == "$BASE" && -z "$dirty" ]]; then
+  if (( onbase )) && [[ -z "$dirty" ]]; then
     local vout vrc
-    vout=$(hw_verify fast 2>&1); vrc=$?
-    if (( vrc == 0 )); then check ok "$(grep -E '^VERIFY|VERIFY fast' <<<"$vout" | tail -n1)"
-    else check bad "agent-verify fast fails on the base: $(tail -n1 <<<"$vout")"; fi
+    vout=$(hw_verify "$FAST" 2>&1); vrc=$?
+    if (( vrc == 0 )); then check ok "$(grep -E "$(ka_get VERIFY_LINE_REGEX)" <<<"$vout" | tail -n1)"
+    else check bad "$VC $FAST fails on the base: $(tail -n1 <<<"$vout")"; fi
   else
-    check bad "agent-verify fast not run: the tree must be clean and on $BASE first"
+    check bad "$VC $FAST not run: the tree must be clean and on $(if kc_multi; then echo "each repo's base"; else echo "$BASE"; fi) first"
   fi
   if (( bad == 0 )); then
     # init reads this: a run on a base that already fails would park every task and waste the night. Docs aren't in the
@@ -177,7 +225,7 @@ cmd_questions() {
       [[ -f "$f" ]] && section "$slug: unfiled question from a test-writer: ${f#"$MAIN"/}" "$(cat "$f")"
     done
   done
-  for f in "$MAIN"/docs/proposals/*.md; do
+  for f in "$MAIN/$(ka_get PROPOSALS_DIR)"/*.md; do
     [[ -f "$f" ]] && section "Unfiled proposal: ${f#"$MAIN"/}" "$(head -n 3 "$f")"
   done
   printf '\nquestions: %d groups\n' "$found"
@@ -229,7 +277,7 @@ cmd_init() {
   local slug j verifies tasks='[]' specs='[]' scoped
   for slug in "${slugs[@]}"; do
     j=$(hw_kit "$slug" --json) || die "$slug has no status file: kit-status init $slug && kit-status sync $slug"
-    [[ "$(jq '[.tasks[] | select(.source != "tasks.md")] | length' <<<"$j")" -gt 0 ]] || die "$slug has no plan with a ## Task index: run web-planner during prep"
+    [[ "$(jq '[.tasks[] | select(.source != "tasks.md")] | length' <<<"$j")" -gt 0 ]] || die "$slug has no plan with a ## Task index: run $(ka_get AGENT_PLANNER) during prep"
     verifies=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
     scoped=$(jq -c --arg slug "$slug" --argjson v "$verifies" '
       [.tasks[] | select(.eff == "done") | .id] as $done
@@ -239,7 +287,7 @@ cmd_init() {
             parked: (if (.waiting // []) | length > 0 then {kind: "decision", d: .waiting[0], waiting: "You: /decide \($slug) \(.waiting | join(", "))", command: null, log: null} else null end),
             branch: null, verify_line: null, started: null, finished: null}]' <<<"$j")
     tasks=$(jq -c --argjson add "$scoped" '. + $add' <<<"$tasks")
-    specs=$(jq -c --arg slug "$slug" --arg t "$(jq -r .title <<<"$j")" '. + [{slug: $slug, title: $t, ship: "ship/\($slug)", finished: false, verify_line: null, evidence: null, level: null, change_report: null, partial: false}]' <<<"$specs")
+    specs=$(jq -c --arg slug "$slug" --arg t "$(jq -r .title <<<"$j")" --arg p "$PREFIX" '. + [{slug: $slug, title: $t, ship: "\($p)\($slug)", finished: false, verify_line: null, evidence: null, level: null, change_report: null, partial: false}]' <<<"$specs")
   done
 
   local id now; now=$(hw_now); id=$(jq -rn --argjson t "$now" '$t | strftime("%Y%m%dT%H%M%SZ")')
@@ -334,13 +382,17 @@ task_done() {
       *) die "unknown argument: $1" ;;
     esac
   done
-  grep -Eq 'VERIFY [a-z0-9]+: PASS' <<<"$line" || die "--verify-line must be agent-verify's passing summary, pasted: VERIFY fast: PASS (...). If it didn't pass, this is hawthorne task $slug $id fail."
-  [[ -n "$branch" ]] && git -C "$MAIN" rev-parse --verify -q "refs/heads/$branch" >/dev/null || die "--branch must name the task's local branch"
-  git -C "$MAIN" merge-base --is-ancestor "$branch" "ship/$slug" 2>/dev/null || die "$branch isn't merged into ship/$slug yet. Merge it, run agent-verify fast, then mark it done."
+  grep -Eq -- "$(ka_get VERIFY_PASS_REGEX)" <<<"$line" || die "--verify-line must be $VC's passing summary, pasted$(hw_example_line). If it didn't pass, this is hawthorne task $slug $id fail."
+  local repo; [[ -n "$branch" ]] && repo=$(hw_repo_with_branch "$branch") || die "--branch must name the task's local branch"
+  git -C "$repo" merge-base --is-ancestor "$branch" "$PREFIX$slug" 2>/dev/null || die "$branch isn't merged into $PREFIX$slug yet. Merge it, run $VC $FAST, then mark it done."
   st_update '.tasks |= map(if .slug == $s and .id == $i then .status = "done" | .branch = $b | .verify_line = $l | .finished = $at | .parked = null else . end) | note("\($s)/\($i) done: \($l)")' \
     --arg s "$slug" --arg i "$id" --arg b "$branch" --arg l "$line"
   hw_kit_task "$slug" task "$id" "done" --branch "$branch"
   say "$slug/$id done"
+}
+hw_example_line() {  # what a pasted summary line looks like, for messages; only the core's own format is known
+  [[ "$(ka_source VERIFY_PASS_REGEX)" == default ]] && printf ': VERIFY %s: PASS (...)' "$FAST"
+  return 0
 }
 task_fail() {
   local slug=$1 id=$2 log="" infra="" note="" n max; shift 2
@@ -477,12 +529,13 @@ cmd_spec() {
   done
   require_main_checkout; hw_run ""
   st -e --arg s "$slug" 'any(.specs[]; .slug == $s)' >/dev/null || die "this run has no spec $slug"
-  grep -Eq 'VERIFY [a-z0-9]+: (PASS|FAIL)' <<<"$line" || die "--verify-line must be agent-verify's summary line, pasted"
+  grep -Eq -- "$(ka_get VERIFY_LINE_REGEX)" <<<"$line" || die "--verify-line must be $VC's summary line, pasted"
   # The change report is rewritten for each spec, so each one is kept with the run.
-  local keep="" level=null src="$MAIN/.agent/change-report.md"
+  local keep="" level=null src; src="$MAIN/$(ka_get RISK_REPORT_FILE)"
   if [[ -f "$src" ]]; then
     keep=".agent/hawthorne/change-$RUN-$slug.md"; cp "$src" "$MAIN/$keep"
-    level=$(sed -nE '1s/^# Change report: ([A-Z]+).*/\1/p' "$src" | jq -Rs 'sub("\\s+$"; "") | if . == "" then null else . end')
+    level=$(head -n1 "$src" | jq -Rs --arg re "$(ka_get RISK_LEVEL_REGEX)" 'sub("\\s+$"; "") | (match($re) | .captures[0].string) // null' 2>/dev/null) || level=null
+    [[ -n "$level" ]] || level=null
   fi
   st_update '.specs |= map(if .slug == $s then .finished = true | .verify_line = $l | .evidence = (if $e == "" then null else $e end) | .level = $v | .change_report = (if $k == "" then null else $k end) | .partial = $p else . end) | note("\($s) wrapped up: \($l)")' \
     --arg s "$slug" --arg l "$line" --arg e "$ev" --argjson v "$level" --arg k "$keep" --argjson p "$partial"

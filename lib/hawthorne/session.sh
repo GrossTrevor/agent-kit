@@ -17,8 +17,9 @@ hw_counts() {  # "<done>/<total> tasks done, <n> parked"
   jq -r '"\([.tasks[] | select(.status == "done")] | length)/\(.tasks | length) tasks done, \([.tasks[] | select(.status == "parked")] | length) parked"' "$RUN_JSON"
 }
 hw_heartbeat() {  # only counts, and no repo name: the push goes through a third party
-  local state=$1 n=${HAWTHORNE_NOTIFY:-}
-  [[ -n "$n" ]] || n=$(command -v agent-notify 2>/dev/null) || return 0
+  local state=$1 n=${HAWTHORNE_NOTIFY:-} k
+  k=$(ka_get NOTIFY_CMD)
+  [[ -n "$n" ]] || { [[ -n "$k" ]] && n=$(command -v "$k" 2>/dev/null); } || return 0
   [[ -x "$n" ]] || return 0
   jq -cn --arg m "hawthorne: $(hw_counts), $state" '{message: $m, cwd: "/hawthorne"}' | timeout 20 "$n" >/dev/null 2>&1 || true
 }
@@ -37,11 +38,19 @@ hw_fmt() {  # the stream, as one short line per event, for whoever is watching t
 hw_refuse_if_agent() {
   [[ -z "${CLAUDECODE:-}" ]] || die "The user starts runs from their own shell. Give the user the exact command: hawthorne $1"
 }
-hw_refuse_weakened() {  # a run never starts with a guard already switched off
-  [[ -z "${AGENT_SKIP_VERIFY_GATE:-}" ]] || die "refused: AGENT_SKIP_VERIFY_GATE is set, which switches off the Stop gate. Unset it."
-  [[ -z "${AGENT_VERIFY_SKIP:-}" ]] || die "refused: AGENT_VERIFY_SKIP is set, which skips scanners. Unset it."
-  [[ ! -e "$MAIN/.agent/allow-test-edits" ]] || die "refused: .agent/allow-test-edits exists, which unlocks existing tests. Delete it."
+hw_refuse_weakened() {  # a run never starts with a guard already switched off (the kit's WEAKENED_ENV and WEAKENED_FILES)
+  local e v f
+  while IFS= read -r e; do
+    v=${e%%|*}; [[ -n "$v" && "$v" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || continue
+    [[ -z "${!v:-}" ]] || die "refused: $v is set, which ${e#*|}. Unset it."
+  done < <(ka_get WEAKENED_ENV)
+  while IFS= read -r e; do
+    f=${e%%|*}; [[ -n "$f" ]] || continue
+    [[ ! -e "$MAIN/$f" ]] || die "refused: $f exists, which ${e#*|}. Delete it."
+  done < <(ka_get WEAKENED_FILES)
+  return 0
 }
+hw_weakened_vars() { ka_get WEAKENED_ENV | cut -d'|' -f1 | grep -E '^[A-Za-z_][A-Za-z0-9_]*$'; }
 hw_backend() {
   local b=${HAWTHORNE_BACKEND:-}
   if [[ -n "$b" ]]; then echo "$b"; return; fi
@@ -52,7 +61,9 @@ hw_backend() {
 }
 hw_launch() {  # starts the supervisor detached; prints how to watch it
   local backend cmd out pane; backend=$(hw_backend)
-  printf -v cmd 'cd %q && PATH=%q %q _supervise %q' "$MAIN" "$PATH" "$KIT_HOME/hawthorne" "$RUN"
+  printf -v cmd 'cd %q && PATH=%q %q _supervise %q' "$MAIN" "$PATH" "$CORE_HOME/bin/hawthorne" "$RUN"
+  # tmux and Herdr start the command from their own environment, so a chosen adapter is passed along by hand.
+  [[ -z "${KIT_ADAPTER:-}" ]] || printf -v cmd 'cd %q && KIT_ADAPTER=%q PATH=%q %q _supervise %q' "$MAIN" "$KIT_ADAPTER" "$PATH" "$CORE_HOME/bin/hawthorne" "$RUN"
   rm -f "$HW_DIR/pid" "$HW_DIR/alive"
   case "$backend" in
     herdr)
@@ -92,7 +103,7 @@ cmd_start() {
   local dirty; dirty=$(hw_tree_dirty)
   [[ -z "$dirty" ]] || die "refused: the working tree isn't clean, and agent worktrees only see commits. Commit or stash these first: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"
   hw_check_probe
-  local base_sha; base_sha=$(git -C "$MAIN" rev-parse --verify -q "$BASE") || die "base branch $BASE doesn't exist"
+  local base_sha; base_sha=$(hw_base_shas) || die "base branch $BASE doesn't exist$(kc_multi && printf ' in every repo: %s' "$(grep ' missing$' <<<"$base_sha" | cut -d' ' -f1 | paste -sd' ')")"
   rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
   st_update '.base_sha = $b | .refs_sha = $r | .gate_lines_at_start = $g | note("started")' --arg b "$base_sha" --arg r "$(hw_refs_hash)" --argjson g "$(cat "$HW_DIR/gate.log" 2>/dev/null | wc -l)"
   printf '%s\n' "$RUN" > "$HW_DIR/current"
@@ -223,7 +234,7 @@ hw_segment() {  # one lead session; returns when it ends. A fresh session each t
 }
 hw_finalize() {
   local base_now moved=false refs=false pushes=0
-  base_now=$(git -C "$MAIN" rev-parse --verify -q "$BASE" || echo "")
+  base_now=$(hw_base_shas || true)
   [[ "$base_now" == "$(st -r '.base_sha // ""')" ]] || moved=true
   [[ "$(hw_refs_hash)" == "$(st -r '.refs_sha // ""')" ]] || refs=true
   pushes=$(awk -F'\t' '$2 == "allow" && $4 ~ /(^|[[:space:]])push([[:space:]]|$)/' "$HW_DIR/gate.log" 2>/dev/null | wc -l)
@@ -241,7 +252,8 @@ hw_finalize() {
 hw_supervise() {
   hw_run "${1:-}"
   cd "$MAIN" || die "can't enter $MAIN"
-  unset AGENT_SKIP_VERIFY_GATE AGENT_VERIFY_SKIP CLAUDECODE CLAUDE_CODE_ENTRYPOINT
+  local v; while IFS= read -r v; do unset "$v"; done < <(hw_weakened_vars)
+  unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT
   echo $$ > "$HW_DIR/pid"; hw_touch_alive
   HW_TERM=0; trap 'HW_TERM=1' TERM INT HUP
   HB_EVERY=$(st -r .heartbeat_seconds); HB_LAST=$(hw_now)

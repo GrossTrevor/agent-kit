@@ -14,6 +14,7 @@
 #   kit-info root                    the kit root for this directory (a repo, or a workspace)
 #   kit-info repos                   the git repos the kit works on here
 #   kit-info render <template> [<out>]   fill {{KEY}}; a line starting {{?KEY}} stays only if KEY is set, {{!KEY}} only if not
+#   kit-info forbidden               what a Hawthorne run may never do: the core's list, then the kit's additions
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.env (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -66,10 +67,16 @@ cmd_health() {
   case "$(ka_get WORKSPACE_MODE)" in repo|multi-repo-workspace) ;; *) hline FAIL adapter "WORKSPACE_MODE must be repo or multi-repo-workspace, not '$(ka_get WORKSPACE_MODE)'" ;; esac
   case "$(ka_get REVIEW_UNIT)" in PR|CR) ;; *) hline FAIL adapter "REVIEW_UNIT must be PR or CR" ;; esac
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
+  a=$(ka_get GUARD_HOOK); [[ -z "$a" || -x "$a" ]] || hline FAIL adapter "GUARD_HOOK $a isn't an executable file: a run's overlay can't be checked against it"
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
     [[ "$line" == *"|cmd:"* || "$line" == *"|re:"* ]] || hline FAIL adapter "OVERLAY_FORBIDDEN entry isn't 'label|cmd:...' or 'label|re:...': $line"
   done < <(ka_get OVERLAY_FORBIDDEN)
+  while IFS= read -r a; do
+    hline FAIL adapter "OVERLAY_FORBIDDEN '$a' isn't a valid pattern: until it's fixed, a run refuses every command"
+  done < <(
+    # shellcheck source=../lib/hawthorne/policy.sh
+    . "$CORE_HOME/lib/hawthorne/policy.sh"; for a in "${HW_FORBIDDEN_BAD[@]+"${HW_FORBIDDEN_BAD[@]}"}"; do echo "$a"; done )
   # Tools.
   for tool in $(ka_get REQUIRED_TOOLS); do
     if command -v "$tool" >/dev/null 2>&1; then hline PASS tool "$tool"; else hline FAIL tool "$tool isn't on PATH"; fi
@@ -141,6 +148,7 @@ cmd_credentials() {
 render_value() {
   case "$1" in
     CORE_VERSION) echo "$CORE_VERSION" ;;
+    WORKSPACE) if kc_multi; then echo yes; fi ;;  # for {{?WORKSPACE}} lines: set only in a multi-repo workspace
     *) ka_get "$1" | paste -sd'\t' | sed 's/\t/, /g' ;;
   esac
 }
@@ -153,7 +161,7 @@ cmd_render() {
     while [[ "$l" =~ \{\{([A-Z][A-Z0-9_]*)\}\} ]]; do
       key=${BASH_REMATCH[1]}
       if [[ -z "${cache[$key]+x}" ]]; then
-        [[ "$key" == CORE_VERSION || -n "${KA_KIND[$key]:-}" ]] || { printf 'kit-info: %s names an unknown key {{%s}}\n' "$tpl" "$key" >&2; return 2; }
+        [[ "$key" == CORE_VERSION || "$key" == WORKSPACE || -n "${KA_KIND[$key]:-}" ]] || { printf 'kit-info: %s names an unknown key {{%s}}\n' "$tpl" "$key" >&2; return 2; }
         cache[$key]=$(render_value "$key")
       fi
       l=${l//"{{$key}}"/${cache[$key]}}
@@ -164,7 +172,9 @@ cmd_render() {
     while IFS= read -r line || [[ -n "$line" ]]; do
       keep=1
       if [[ "$line" =~ ^\{\{([?!])([A-Z][A-Z0-9_]*)\}\}(.*)$ ]]; then
-        key=${BASH_REMATCH[2]}; val=$(render_value "$key")
+        key=${BASH_REMATCH[2]}
+        [[ "$key" == CORE_VERSION || "$key" == WORKSPACE || -n "${KA_KIND[$key]:-}" ]] || { printf 'kit-info: %s names an unknown key {{%s}}\n' "$tpl" "$key" >&2; exit 2; }
+        val=$(render_value "$key")
         if [[ "${BASH_REMATCH[1]}" == '?' ]]; then [[ -n "$val" ]] || keep=0; else [[ -z "$val" ]] || keep=0; fi
         line=${BASH_REMATCH[3]}
       fi
@@ -176,7 +186,7 @@ cmd_render() {
 
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,17p' "$0" ;;
+  -h|--help|help) sed -n '3,18p' "$0" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;
   get) [[ -n "${2:-}" ]] || die "usage: kit-info get <KEY>"; ka_get "$2" ;;
@@ -185,5 +195,10 @@ case "${1:-}" in
   root) kc_find_root "$PWD" || die "not inside a kit-enabled repo or workspace ($(ka_get ENABLE_MARKER))" ;;
   repos) r=$(kc_find_root "$PWD") || die "not inside a kit-enabled repo or workspace"; kc_repos "$(kc_main "$r")" ;;
   render) shift; cmd_render "$@" ;;
+  forbidden)
+    # shellcheck source=../lib/hawthorne/policy.sh
+    . "$CORE_HOME/lib/hawthorne/policy.sh"
+    hw_forbidden_list
+    (( ${#HW_FORBIDDEN_BAD[@]} == 0 )) || exit 1 ;;
   *) die "unknown command: $1 (see kit-info --help)" ;;
 esac
