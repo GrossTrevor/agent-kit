@@ -14,7 +14,7 @@ KIT_NAME	agent-kit
 KIT_VERSION	0.0.0
 MOAB_STATUS	off
 ENABLE_MARKER	.kit/kit.env
-ENABLE_HINT	create .kit/kit.env to turn the kit on here
+ENABLE_HINT	create .kit/kit.env
 REPO_CONFIG	.kit/kit.env ;; .agent/kit.local.env
 SPECS_DIR	docs/specs
 BRANCH_PREFIX	ship/

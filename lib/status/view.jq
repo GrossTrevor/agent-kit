@@ -106,7 +106,7 @@ def milestone_view($tasks; $tp; $today):
     };
 
 # ---- The single next action, and who owns it -----------------------------------------------------
-def next_action($s; $open; $tasks; $ready; $files; $review; $evidence):
+def next_action($s; $open; $tasks; $ready; $files; $review; $evidence; $names):
   ($s.slug) as $slug
   | ($tasks | map(select(.eff == "in_progress"))) as $doing
   | ($tasks | map(select(.eff == "blocked"))) as $blocked
@@ -119,24 +119,24 @@ def next_action($s; $open; $tasks; $ready; $files; $review; $evidence):
     elif $s.phase == "drafting" then
       (if ($files.requirements and $files.design and $files.tasks) then
          {owner: "you", action: "read the spec and approve it (the agent then runs kit-status set \($slug) phase approved)", plain: "Spec is written and waiting on my approval."}
-       else {owner: "agent", action: "/web-spec \($slug) (finish the spec)", plain: "Finish writing the spec."} end)
-    elif $s.phase == "approved" then {owner: "agent", action: "/web-ship \($slug) (plan it)", plain: "Plan the work."}
+       else {owner: "agent", action: "/\($names.spec) \($slug) (finish the spec)", plain: "Finish writing the spec."} end)
+    elif $s.phase == "approved" then {owner: "agent", action: "/\($names.ship) \($slug) (plan it)", plain: "Plan the work."}
     # A phase past in-progress with unfinished tasks is wrong (--check says so); the work still comes first.
     elif $s.phase == "planned" or $s.phase == "in-progress"
          or (($s.phase | IN("review", "verified", "handoff")) and ($tasks | length) > 0 and ($alldone | not)) then
-      (if $alldone then {owner: "agent", action: "/web-ship \($slug) (integrate, then review)", plain: "Integrate the work and start review."}
-       elif ($ready | length) > 0 then {owner: "agent", action: "/web-ship \($slug) (start \($ready | map(.id) | join(", ")))", plain: "Continue with \($ready[0].goal)."}
+      (if $alldone then {owner: "agent", action: "/\($names.ship) \($slug) (integrate, then review)", plain: "Integrate the work and start review."}
+       elif ($ready | length) > 0 then {owner: "agent", action: "/\($names.ship) \($slug) (start \($ready | map(.id) | join(", ")))", plain: "Continue with \($ready[0].goal)."}
        elif ($doing | length) > 0 then {owner: "agent", action: "finish \($doing | map(.id) | join(", "))", plain: "Finish \($doing[0].goal)."}
        elif ($blocked | length) > 0 then {owner: "you", action: "unblock \($blocked[0].id): \($blocked[0].reason // "waiting on a decision")", plain: "Clear a blocker: \($blocked[0].reason // "waiting on a decision")."}
-       else {owner: "agent", action: "/web-ship \($slug)", plain: "Continue the work."} end)
+       else {owner: "agent", action: "/\($names.ship) \($slug)", plain: "Continue the work."} end)
     elif $s.phase == "review" then
-      (if ($rv | test("^fix-needed")) then {owner: "agent", action: "/web-ship \($slug) (fix the confirmed findings, re-review)", plain: "Fix what review found."}
+      (if ($rv | test("^fix-needed")) then {owner: "agent", action: "/\($names.ship) \($slug) (fix the confirmed findings, re-review)", plain: "Fix what review found."}
        elif ($rv | test("^spec-question")) then {owner: "you", action: "answer the reviewer's spec question: \($review.path)", plain: "Answer a question from review."}
-       elif ($rv | test("^approve")) then {owner: "agent", action: "/web-ship \($slug) (run web-verifier)", plain: "Run final verification."}
-       else {owner: "agent", action: "/web-ship \($slug) (run web-reviewer)", plain: "Finish review."} end)
+       elif ($rv | test("^approve")) then {owner: "agent", action: "/\($names.ship) \($slug) (run \($names.verifier))", plain: "Run final verification."}
+       else {owner: "agent", action: "/\($names.ship) \($slug) (run \($names.reviewer))", plain: "Finish review."} end)
     elif $s.phase == "verified" then
       (if ($evidence.first | test("^NOT READY")) then {owner: "agent", action: "fix what the verifier found: \($evidence.first)", plain: "Fix what final verification found."}
-       else {owner: "agent", action: "/web-ship \($slug) (hand off)", plain: "Prepare the hand-off."} end)
+       else {owner: "agent", action: "/\($names.ship) \($slug) (hand off)", plain: "Prepare the hand-off."} end)
     elif $s.phase == "handoff" then
       {owner: "you", action: "review \($evidence.path), push and open the PR, then: kit-status mark \($slug) pr-open", plain: "Review the work and open the pull request."}
     elif $s.phase == "pr-open" then {owner: "you", action: "merge the PR, then: kit-status mark \($slug) merged", plain: "Get the pull request reviewed and merged."}
@@ -145,7 +145,7 @@ def next_action($s; $open; $tasks; $ready; $files; $review; $evidence):
        | if ($todo | length) > 0 then {owner: "you", action: "deploy to \($todo[0]), then: kit-status mark \($slug) deployed \($todo[0])", plain: "Deploy to \($todo[0])."}
          elif ($s.stages | length) > 0 then {owner: "you", action: "kit-status mark \($slug) closed", plain: "Deployed everywhere planned."}
          else {owner: "you", action: "deploy, then kit-status mark \($slug) deployed <stage>; or kit-status mark \($slug) closed", plain: "Deploy it."} end)
-    else {owner: "agent", action: "/web-ship \($slug)", plain: "Continue the work."} end;
+    else {owner: "agent", action: "/\($names.ship) \($slug)", plain: "Continue the work."} end;
 
 # ---- The view ------------------------------------------------------------------------------------
 def view:
@@ -197,6 +197,6 @@ def view:
       active: (if $s.phase == "closed" then false
                elif ($s.phase == "merged" or $s.phase == "deployed") and ($s.stages | length) > 0 and (($s.stages - ($s.deployed | keys)) | length) == 0 then false
                else true end),
-      next: next_action($s; $open; $tasks; $ready; $i.files; $i.review; $i.evidence),
+      next: next_action($s; $open; $tasks; $ready; $i.files; $i.review; $i.evidence; $i.names),
       review: $i.review, evidence: $i.evidence, files: $i.files, metrics_rows: $i.metrics_rows
     };

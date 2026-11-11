@@ -18,7 +18,7 @@ KA_KEYS=(
   "KIT_VERSION|s|0.0.0|the kit's own version"
   "MOAB_STATUS|s|off|the multi-night campaign tier: off in this core version"
   "ENABLE_MARKER|s|.kit/kit.env|a file, relative to a repo (or workspace) root, that turns the kit on there"
-  "ENABLE_HINT|s|create {{ENABLE_MARKER}} to turn the kit on here|what to do when the marker is missing"
+  "ENABLE_HINT|s|create {{ENABLE_MARKER}}|what turns the kit on, for errors that end with: ... first"
   "REPO_CONFIG|l|{{ENABLE_MARKER}}|.agent/kit.local.env|per-repo config files, KEY=value, read without sourcing; later wins"
   "SPECS_DIR|s|docs/specs|where specs live, relative to the root (a repo's own SPECS_DIR config wins)"
   "BRANCH_PREFIX|s|ship/|a spec's integration branch is <prefix><slug>"

@@ -39,7 +39,7 @@ copy), and `@CORE@` is the core's own directory.
 | key | default | |
 |---|---|---|
 | `ENABLE_MARKER` | `.kit/kit.env` | a file, relative to a repo (or workspace) root, that turns the kit on there |
-| `ENABLE_HINT` | `create {{ENABLE_MARKER}} to turn the kit on here` | what an error says to do when it's missing |
+| `ENABLE_HINT` | `create {{ENABLE_MARKER}}` | what turns the kit on, for errors that end "… first" |
 | `REPO_CONFIG` | `{{ENABLE_MARKER}}`, `.agent/kit.local.env` | list: per-repo config, `KEY=value`, read with a sed parse; later wins. The core reads `BASE_BRANCH`, `SPECS_DIR` and `IDENTIFIER_PATTERNS` from it. An environment variable of the same name wins |
 | `SPECS_DIR` | `docs/specs` | where specs live; a repo's own `SPECS_DIR` config wins |
 | `BRANCH_PREFIX` | `ship/` | a spec's integration branch is `<prefix><slug>` |

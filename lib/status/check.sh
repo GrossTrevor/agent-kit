@@ -13,7 +13,7 @@ rank_of() { jq -r -L "$SLIB" 'include "view"; .phase | phase_rank' "$1"; }
 task_evidence() {  # task_evidence <slug> <task id> <branch or -> <created>: is there real work behind this task?
   local slug=$1 id=$2 branch=$3 created=$4 base into subjects re
   base=$(base_ref "$MAIN"); into=$base
-  has_branch "ship/$slug" && into="ship/$slug"
+  has_branch "$PREFIX$slug" && into="$PREFIX$slug"
   [[ -n "$into" ]] || return 1
   # An unmerged branch: its own commits. Measured from ship/<slug>, because a branch cut from it inherits its history.
   if [[ "$branch" != - ]] && has_branch "$branch" \
@@ -21,7 +21,7 @@ task_evidence() {  # task_evidence <slug> <task id> <branch or -> <created>: is 
   # Worktree branches are deleted after merging, so subjects are the lasting trace: feat(T3): … or the merge itself.
   re="^[a-z]+\\(${id//./\\.}\\)"
   [[ "$branch" != - ]] && re="$re|^Merge branch '${branch//./\\.}'"
-  if [[ "$into" == "ship/$slug" && -n "$base" ]]; then subjects=$(git -C "$MAIN" log --format=%s "$base..$into" 2>/dev/null)
+  if [[ "$into" == "$PREFIX$slug" && -n "$base" ]]; then subjects=$(git -C "$MAIN" log --format=%s "$base..$into" 2>/dev/null)
   else subjects=$(git -C "$MAIN" log --format=%s --since="$created" "$into" 2>/dev/null); fi
   grep -Eq "$re" <<<"$subjects" && return 0
   # After the merge, ship/<slug> has nothing left beyond the base: look at the base itself.
@@ -39,9 +39,9 @@ check_tasks() {  # check_tasks <slug> <view file>
       if ! task_evidence "$slug" "$id" "$branch" "$created"; then
         if [[ "$ticked" == true ]]; then cnote "$id is marked done with no commits found; it is ticked in tasks.md, so it may have been done outside the pipeline"
         elif (( merged )); then cnote "$id: can't confirm from git after the merge (squashed, or branches deleted)"
-        elif [[ "$branch" == - ]]; then mismatch "$id marked done, but no branch was recorded and no commit named '($id)' exists on ship/$slug"
+        elif [[ "$branch" == - ]]; then mismatch "$id marked done, but no branch was recorded and no commit named '($id)' exists on $PREFIX$slug"
         elif has_branch "$branch"; then mismatch "$id marked done, but its branch $branch has no commits"
-        else mismatch "$id marked done, but its branch $branch doesn't exist and no commit named '($id)' exists on ship/$slug"; fi
+        else mismatch "$id marked done, but its branch $branch doesn't exist and no commit named '($id)' exists on $PREFIX$slug"; fi
       fi
       [[ "$has_box" == true && "$ticked" != true ]] && unticked+=" $id"
     fi
@@ -85,14 +85,14 @@ check_phase() {
   phase=$(jq -r .phase "$v")
   rank=$(rank_of "$v")
   base=$(base_ref "$MAIN")
-  has_branch "ship/$slug" && ship=1
-  (( ship )) && [[ -n "$base" ]] && ahead=$(git -C "$MAIN" rev-list --count "$base..ship/$slug" 2>/dev/null || echo 0)
+  has_branch "$PREFIX$slug" && ship=1
+  (( ship )) && [[ -n "$base" ]] && ahead=$(git -C "$MAIN" rev-list --count "$base..$PREFIX$slug" 2>/dev/null || echo 0)
   all_ext=$(jq -r '(.tasks | length) > 0 and (.tasks | all(.eff != "done" or .external))' "$v")
-  (( rank >= 1 )) && ! spec_has "$slug" requirements.md && mismatch "phase is $phase, but requirements.md isn't in the checkout, on ship/$slug or on the base branch"
+  (( rank >= 1 )) && ! spec_has "$slug" requirements.md && mismatch "phase is $phase, but requirements.md isn't in the checkout, on $PREFIX$slug or on the base branch"
   (( rank >= 2 )) && ! spec_has "$slug" plan.md && [[ "$all_ext" != true ]] && mismatch "phase is $phase, but there's no plan.md"
   if (( rank >= 4 && rank <= 7 && ! ship )); then
-    if [[ "$all_ext" == true ]]; then cnote "no ship/$slug branch; the tasks were all done outside the pipeline"
-    else mismatch "phase is $phase, but ship/$slug doesn't exist"; fi
+    if [[ "$all_ext" == true ]]; then cnote "no $PREFIX$slug branch; the tasks were all done outside the pipeline"
+    else mismatch "phase is $phase, but $PREFIX$slug doesn't exist"; fi
   fi
   rv=$(jq -r .review.path "$v"); rfirst=$(jq -r .review.first "$v")
   ev=$(jq -r .evidence.path "$v"); efirst=$(jq -r .evidence.first "$v")
@@ -101,18 +101,19 @@ check_phase() {
     elif ! grep -qi '^approve' <<<"$rfirst"; then mismatch "phase is $phase, but the review verdict is '$rfirst'"; fi
     if [[ ! -f "$MAIN/$ev" ]]; then mismatch "phase is $phase, but the evidence file $ev doesn't exist"
     elif ! grep -q '^READY' <<<"$efirst"; then mismatch "phase is $phase, but the evidence file says '$efirst'"; fi
-    [[ "$ev" == ".agent/evidence/ship-$slug.md" ]] || [[ ! -f "$MAIN/$ev" ]] || cnote "evidence is at $ev; web-ship and the README name .agent/evidence/ship-$slug.md"
+    local doc; doc=$(ka_get EVIDENCE_DOCUMENTED); [[ -n "$doc" ]] && doc=$(path_of "$doc" "$slug")
+    [[ -z "$doc" || "$ev" == "$doc" ]] || [[ ! -f "$MAIN/$ev" ]] || cnote "evidence is at $ev; $(ka_get SKILL_SHIP) and the README name $doc"
   fi
   local l; for l in review evidence; do
     local p; p=$(jq -r --arg l "$l" '.links[$l] // empty' "$(status_file "$slug")")
     [[ -n "$p" && ! -f "$MAIN/$p" ]] && mismatch "the $l link points at $p, which doesn't exist"
   done
   if (( ship && ahead > 0 && rank >= 8 && rank <= 9 )); then
-    mismatch "marked $phase, but ship/$slug has $ahead commits that aren't on the base branch (if you squash-merged, this is expected)"
+    mismatch "marked $phase, but $PREFIX$slug has $ahead commits that aren't on the base branch (if you squash-merged, this is expected)"
   elif (( ship && ahead == 0 && rank >= 6 && rank <= 7 )); then
-    mismatch "phase is $phase, but ship/$slug is already on the base branch. If it merged: kit-status mark $slug merged"
+    mismatch "phase is $phase, but $PREFIX$slug is already on the base branch. If it merged: kit-status mark $slug merged"
   fi
-  (( rank >= 8 && ! ship )) && cnote "ship/$slug is gone, so the merge can't be confirmed from git"
+  (( rank >= 8 && ! ship )) && cnote "$PREFIX$slug is gone, so the merge can't be confirmed from git"
   local s; for s in $(jq -r 'if (.stages | length) > 0 then (.deployed | keys) - .stages | .[] else empty end' "$v"); do
     cnote "deployed to $s, which isn't one of the planned stages"
   done
@@ -142,14 +143,15 @@ check_decisions() {
   [[ "$snap" == "$live" ]] || mismatch "the status file lists open decisions $snap, but decisions.md has $live (hand-edited?). Run: kit-status sync $slug"
   return 0
 }
-check_verify() {  # how stale is the last passing agent-verify in this checkout?
-  local slug=$1 v=$2 rank stamp age cur fp=""
-  rank=$(rank_of "$v")
-  stamp="$MAIN/.agent/verify-stamp"; cur=$(current_branch)
-  (( rank >= 4 && rank <= 6 )) && [[ "$cur" == "ship/$slug" ]] || return 0
-  if [[ ! -f "$stamp" ]]; then mismatch "phase is $(jq -r .phase "$v"), but agent-verify has no passing run in this checkout"; return 0; fi
+check_verify() {  # how stale is the last passing verify in this checkout? Only for a kit whose verify leaves a stamp.
+  local slug=$1 v=$2 rank stamp age cur fp="" vc
+  [[ -n "$(ka_get VERIFY_STAMP)" ]] || return 0
+  rank=$(rank_of "$v"); vc=$(ka_get VERIFY_CMD)
+  stamp="$MAIN/$(ka_get VERIFY_STAMP)"; cur=$(current_branch)
+  (( rank >= 4 && rank <= 6 )) && [[ "$cur" == "$PREFIX$slug" ]] || return 0
+  if [[ ! -f "$stamp" ]]; then mismatch "phase is $(jq -r .phase "$v"), but $vc has no passing run in this checkout"; return 0; fi
   fp=$(kit_fingerprint "$MAIN")
-  [[ "$fp" == "$(cat "$stamp")" ]] || { age=$(( ( $(now_epoch) - $(epoch_of "$stamp") ) / 86400 )); mismatch "phase is $(jq -r .phase "$v"), but source changed since the last passing agent-verify ($age days ago). Run: agent-verify full"; }
+  [[ "$fp" == "$(cat "$stamp")" ]] || { age=$(( ( $(now_epoch) - $(epoch_of "$stamp") ) / 86400 )); mismatch "phase is $(jq -r .phase "$v"), but source changed since the last passing $vc ($age days ago). Run: $vc $(ka_get VERIFY_FULL_MODE)"; }
   return 0
 }
 check_one() {
@@ -160,8 +162,7 @@ check_one() {
   fi
   view_json "$slug" > "$v" || return 0
   check_sources "$slug" "$v"
-  check_tasks "$slug" "$v"
-  check_phase "$slug" "$v"
+  if ! kc_multi; then check_tasks "$slug" "$v"; check_phase "$slug" "$v"; fi
   check_decisions "$slug" "$v"
   check_verify "$slug" "$v"
 }
@@ -180,13 +181,17 @@ cmd_check() {
     CHECK_SLUG=repo
     for s in $(untracked_specs); do cnote "$s has a spec but no status file (kit-status init $s && kit-status sync $s)"; done
   fi
-  CHECK_SLUG=repo; stamp="$MAIN/.agent/verify-stamp"
-  if [[ -f "$stamp" ]]; then
-    age=$(( ( $(now_epoch) - $(epoch_of "$stamp") ) / 86400 ))
-    (( age < 0 )) && age=0
-    if [[ "$(kit_fingerprint "$MAIN")" == "$(cat "$stamp")" ]]; then cnote "last passing agent-verify: $(count_of "$age" day days) ago, on this exact tree ($(current_branch))"
-    else cnote "last passing agent-verify: $(count_of "$age" day days) ago; source has changed since ($(current_branch))"; fi
-  else cnote "no passing agent-verify run in this checkout yet"; fi
+  CHECK_SLUG=repo; local vc; vc=$(ka_get VERIFY_CMD)
+  kc_multi && cnote "git checks not run in multi-repo-workspace mode: task commits, branches and merges are for you to confirm"
+  if [[ -n "$(ka_get VERIFY_STAMP)" ]]; then
+    stamp="$MAIN/$(ka_get VERIFY_STAMP)"
+    if [[ -f "$stamp" ]]; then
+      age=$(( ( $(now_epoch) - $(epoch_of "$stamp") ) / 86400 ))
+      (( age < 0 )) && age=0
+      if [[ "$(kit_fingerprint "$MAIN")" == "$(cat "$stamp")" ]]; then cnote "last passing $vc: $(count_of "$age" day days) ago, on this exact tree ($(current_branch))"
+      else cnote "last passing $vc: $(count_of "$age" day days) ago; source has changed since ($(current_branch))"; fi
+    else cnote "no passing $vc run in this checkout yet"; fi
+  fi
   printf 'CHECK: %s, %s (%s)\n' "$(count_of "$MISMATCHES" mismatch mismatches)" "$(count_of "$NOTES" note notes)" "$(count_of "$count" spec specs)"
   (( MISMATCHES == 0 )) || exit 1
 }

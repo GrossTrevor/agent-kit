@@ -51,8 +51,8 @@ dec_lint() {  # dec_lint <file>; prints each problem
 # The live copy may be on ship/<slug>; writing to an older copy here would fork the log.
 dec_write_guard() {
   [[ "$1" == repo ]] && return 0
-  ship_elsewhere "$1" || return 0
-  die "ship/$1 has the live decisions.md, and this checkout is on $(current_branch). Switch first: git switch ship/$1"
+  ship_elsewhere "$1" || return 0  # never true in a workspace, where the log is a plain file at its root
+  die "$PREFIX$1 has the live decisions.md, and this checkout is on $(current_branch). Switch first: git switch $PREFIX$1"
 }
 refresh_decision_links() {
   local slug=$1 ids; [[ "$slug" == repo ]] && return 0

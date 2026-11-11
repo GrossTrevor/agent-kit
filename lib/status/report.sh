@@ -3,7 +3,7 @@
 # kit-status --report: an update to paste for a manager. Only the last-report record is written.
 
 # Goals and reasons are free text, so anything path- or identifier-shaped comes out here. Uses the same
-# IDENTIFIER_PATTERNS as agent-verify's risky-values scan.
+# IDENTIFIER_PATTERNS as the kit's own risky-values scan, if it has one.
 report_scrub() {
   local extra; extra=$(cfg_get "$MAIN" IDENTIFIER_PATTERNS)
   sed -E \

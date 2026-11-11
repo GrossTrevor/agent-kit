@@ -11,12 +11,18 @@ trap cleanup EXIT
 die() { printf 'kit-status: %s\n' "$*" >&2; exit 2; }
 say_err() { printf 'kit-status: %s\n' "$*" >&2; }
 
-status_env() {  # sets ROOT, MAIN, SPECS_DIR, STATUS_DIR; prints why and fails when the kit isn't on here
-  ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { say_err "not inside a git repo"; return 1; }
-  kit_enabled "$ROOT" || { say_err "this repo isn't kit-enabled (no .kit/verify.env) — run enable-repo.sh"; return 1; }
-  MAIN=$(main_root "$ROOT")
-  SPECS_DIR=$(cfg_get "$MAIN" SPECS_DIR); SPECS_DIR=${SPECS_DIR:-docs/specs}; SPECS_DIR=${SPECS_DIR%/}
+status_env() {  # sets ROOT, MAIN, SPECS_DIR, STATUS_DIR, PREFIX; prints why and fails when the kit isn't on here
+  ka_load
+  if kc_multi; then
+    ROOT=$(kc_find_root "$PWD") || { say_err "this isn't inside a kit-enabled workspace (no $(ka_get ENABLE_MARKER) above here) — $(ka_get ENABLE_HINT)"; return 1; }
+  else
+    git rev-parse --show-toplevel >/dev/null 2>&1 || { say_err "not inside a git repo"; return 1; }
+    ROOT=$(kc_find_root "$PWD") || { say_err "this repo isn't kit-enabled (no $(ka_get ENABLE_MARKER)) — $(ka_get ENABLE_HINT)"; return 1; }
+  fi
+  MAIN=$(kc_main "$ROOT")
+  SPECS_DIR=$(kc_specs_dir "$MAIN")
   STATUS_DIR="$MAIN/.agent/status"
+  PREFIX=$(ka_get BRANCH_PREFIX)
   CTX=$(mktemp -d) || { say_err "can't create a temp directory"; return 1; }
 }
 
@@ -43,11 +49,14 @@ read_text() {  # read_text <inline text> <file>: whichever was given
 # Writes happen only in the main checkout: worktree agents may not reach it from their sandbox, and
 # their copies of the spec files would diverge. The lead records what they report.
 require_writable() {
-  is_linked_worktree "$ROOT" && die "this is an agent worktree. Status and decisions are written from the main checkout: put this in your final message (or docs/proposals/<task-id>.md) and let the lead record it."
-  local ex; ex=$(git -C "$MAIN" rev-parse --git-path info/exclude)
-  [[ "$ex" == /* ]] || ex="$MAIN/$ex"
-  mkdir -p "$STATUS_DIR" "$(dirname "$ex")"
-  grep -qxF '.agent/' "$ex" 2>/dev/null || grep -qE '^/?\.agent/?$' "$MAIN/.gitignore" 2>/dev/null || echo '.agent/' >> "$ex"
+  is_linked_worktree "$ROOT" && die "this is an agent worktree. Status and decisions are written from the main checkout: put this in your final message (or $(ka_get PROPOSALS_DIR)/<task-id>.md) and let the lead record it."
+  mkdir -p "$STATUS_DIR"
+  if [[ -e "$MAIN/.git" ]]; then  # a workspace root isn't a repo, so there's no exclude file to keep .agent/ out of
+    local ex; ex=$(git -C "$MAIN" rev-parse --git-path info/exclude)
+    [[ "$ex" == /* ]] || ex="$MAIN/$ex"
+    mkdir -p "$(dirname "$ex")"
+    grep -qxF '.agent/' "$ex" 2>/dev/null || grep -qE '^/?\.agent/?$' "$MAIN/.gitignore" 2>/dev/null || echo '.agent/' >> "$ex"
+  fi
   lock_acquire
 }
 lock_acquire() {  # mkdir is atomic and needs no flock, which macOS lacks. Parallel fan-out makes this real.
@@ -82,39 +91,57 @@ store_update() {
     || die "couldn't update the status for '$slug'; nothing was changed"
   store_write "$slug" "$out"
 }
-spec_exists_anywhere() { [[ -d "$MAIN/$SPECS_DIR/$1" ]] || git -C "$MAIN" cat-file -e "ship/$1:$SPECS_DIR/$1" 2>/dev/null; }
+spec_exists_anywhere() { [[ -d "$MAIN/$SPECS_DIR/$1" ]] || git -C "$MAIN" cat-file -e "$PREFIX$1:$SPECS_DIR/$1" 2>/dev/null; }
 
 # ---- Spec files: the checkout's branch may not be the one holding the spec -----------------------
-has_branch() { git -C "$MAIN" rev-parse --verify -q "refs/heads/$1" >/dev/null; }
-current_branch() { git -C "$MAIN" symbolic-ref --short -q HEAD || echo DETACHED; }
-ship_elsewhere() {  # ship/<slug> holds work this checkout doesn't have
-  local b="ship/$1"
+# In a workspace the specs sit at its root, outside any repo, so there's only the copy on disk; a spec's branch
+# lives in each repo it touched, so "has the branch" means any of them.
+main_is_repo() { [[ -e "$MAIN/.git" ]]; }
+has_branch() {
+  local r
+  if main_is_repo; then git -C "$MAIN" rev-parse --verify -q "refs/heads/$1" >/dev/null; return; fi
+  while IFS= read -r r; do git -C "$r" rev-parse --verify -q "refs/heads/$1" >/dev/null && return 0; done < <(kc_repos "$MAIN")
+  return 1
+}
+current_branch() { if main_is_repo; then git -C "$MAIN" symbolic-ref --short -q HEAD || echo DETACHED; else echo workspace; fi; }
+ship_elsewhere() {  # <prefix><slug> holds work this checkout doesn't have
+  local b="$PREFIX$1"
+  main_is_repo || return 1
   has_branch "$b" && [[ "$(current_branch)" != "$b" ]] && ! git -C "$MAIN" merge-base --is-ancestor "$b" HEAD 2>/dev/null
 }
 spec_cat() {  # spec_cat <slug> <file>: the live copy of a spec file, wherever it is
   local rel="$SPECS_DIR/$1/$2" ref base
-  if ship_elsewhere "$1" && git -C "$MAIN" cat-file -e "ship/$1:$rel" 2>/dev/null; then git -C "$MAIN" show "ship/$1:$rel"; return; fi
+  if ship_elsewhere "$1" && git -C "$MAIN" cat-file -e "$PREFIX$1:$rel" 2>/dev/null; then git -C "$MAIN" show "$PREFIX$1:$rel"; return; fi
   if [[ -f "$MAIN/$rel" ]]; then cat "$MAIN/$rel"; return; fi
+  main_is_repo || return 1
   base=$(base_ref "$MAIN")
-  for ref in "ship/$1" ${base:+"$base"}; do
+  for ref in "$PREFIX$1" ${base:+"$base"}; do
     git -C "$MAIN" cat-file -e "$ref:$rel" 2>/dev/null && { git -C "$MAIN" show "$ref:$rel"; return; }
   done
   return 1
 }
 spec_has() { spec_cat "$1" "$2" >/dev/null 2>&1; }
 
-# The verifier writes .agent/evidence/<branch>.md (ship/<slug>.md); web-ship and the README name
-# ship-<slug>.md. Both are accepted, and --check notes the difference.
+# Where the reviewer and verifier write: REVIEW_PATHS and EVIDENCE_PATHS, {slug} and {branch} filled in. A kit whose
+# verifier may write somewhere its docs don't name lists both; the first that exists wins, and --check notes it.
+path_of() { local p=$1; p=${p//\{slug\}/$2}; p=${p//\{branch\}/$PREFIX$2}; echo "$p"; }
 review_path() {
-  local l; l=$(jq -r '.links.review // empty' "$(status_file "$1")" 2>/dev/null)
+  local l p; l=$(jq -r '.links.review // empty' "$(status_file "$1")" 2>/dev/null)
   [[ -n "$l" ]] && { echo "$l"; return; }
-  echo ".agent/review/ship/$1.md"
+  while IFS= read -r p; do p=$(path_of "$p" "$1"); [[ -f "$MAIN/$p" ]] && { echo "$p"; return; }; done < <(ka_get REVIEW_PATHS)
+  path_of "$(ka_get REVIEW_PATHS | head -n1)" "$1"
 }
 evidence_path() {
   local l p; l=$(jq -r '.links.evidence // empty' "$(status_file "$1")" 2>/dev/null)
   [[ -n "$l" ]] && { echo "$l"; return; }
-  for p in ".agent/evidence/ship/$1.md" ".agent/evidence/ship-$1.md"; do [[ -f "$MAIN/$p" ]] && { echo "$p"; return; }; done
-  echo ".agent/evidence/ship/$1.md"
+  while IFS= read -r p; do p=$(path_of "$p" "$1"); [[ -f "$MAIN/$p" ]] && { echo "$p"; return; }; done < <(ka_get EVIDENCE_PATHS)
+  path_of "$(ka_get EVIDENCE_PATHS | head -n1)" "$1"
+}
+last_commit_on() {  # last_commit_on <branch>: its newest commit time, across the workspace's repos
+  local r t max=0
+  if main_is_repo; then git -C "$MAIN" log -1 --format=%ct "$1" 2>/dev/null || echo 0; return; fi
+  while IFS= read -r r; do t=$(git -C "$r" log -1 --format=%ct "$1" 2>/dev/null || echo 0); (( ${t:-0} > max )) && max=$t; done < <(kc_repos "$MAIN")
+  echo "$max"
 }
 epoch_of() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null; }
 
@@ -128,15 +155,15 @@ history_file() {  # finished tasks with real timestamps, across every spec in th
   fi
   echo "$h"
 }
-metrics_rows() { local c="$MAIN/.agent/metrics.csv"; if [[ -f "$c" ]]; then echo $(( $(wc -l < "$c") - 1 )); else echo 0; fi; }
+metrics_rows() { local c; c="$MAIN/$(ka_get METRICS_FILE)"; if [[ -f "$c" ]]; then echo $(( $(wc -l < "$c") - 1 )); else echo 0; fi; }
 view_json() {  # view_json <slug> → the computed view
   local slug=$1 st="$CTX/st-$1.json" rv ev rverdict="" rconf=0 everdict="" last ship=false f
   store_load "$slug" > "$st"
   rv=$(review_path "$slug"); ev=$(evidence_path "$slug")
   if [[ -f "$MAIN/$rv" ]]; then rverdict=$(head -n1 "$MAIN/$rv"); rconf=$(grep -c '^- \[confirmed\]' "$MAIN/$rv"); fi
   [[ -f "$MAIN/$ev" ]] && everdict=$(head -n1 "$MAIN/$ev")
-  has_branch "ship/$slug" && ship=true
-  last=0; [[ $ship == true ]] && last=$(git -C "$MAIN" log -1 --format=%ct "ship/$slug" 2>/dev/null || echo 0)
+  has_branch "$PREFIX$slug" && ship=true
+  last=0; [[ $ship == true ]] && last=$(last_commit_on "$PREFIX$slug")
   dec_json "$slug" > "$CTX/dec-$slug.json"
   { spec_cat "$slug" tasks.md 2>/dev/null || true; } | boxes_json > "$CTX/box-$slug.json"
   local files='{}'
@@ -146,11 +173,17 @@ view_json() {  # view_json <slug> → the computed view
   jq -n -L "$SLIB" --slurpfile s "$st" --slurpfile d "$CTX/dec-$slug.json" --slurpfile b "$CTX/box-$slug.json" \
     --slurpfile h "$(history_file)" --argjson files "$files" --arg now "$(now_ts)" --arg today "$(today)" \
     --arg rv "$rv" --arg rverdict "$rverdict" --argjson rconf "${rconf:-0}" --arg ev "$ev" --arg everdict "$everdict" \
-    --argjson ship "$ship" --argjson last "${last:-0}" --argjson metrics "$(metrics_rows)" \
+    --argjson ship "$ship" --argjson last "${last:-0}" --argjson metrics "$(metrics_rows)" --argjson names "$(names_json)" \
     'include "view"; {status: $s[0], decisions: $d[0], boxes: $b[0], history: $h[0], files: $files, now: $now, today: $today,
       review: {path: $rv, first: $rverdict, confirmed: $rconf}, evidence: {path: $ev, first: $everdict},
-      git: {ship: $ship, last_commit: $last}, metrics_rows: $metrics} | view' \
+      git: {ship: $ship, last_commit: $last}, metrics_rows: $metrics, names: $names} | view' \
     || die "couldn't compute the view for '$slug' (kit bug or a hand-edited status file)"
+}
+NAMES_JSON=""
+names_json() {  # the kit's skill and agent names, for the next action
+  [[ -n "$NAMES_JSON" ]] || NAMES_JSON=$(jq -cn --arg spec "$(ka_get SKILL_SPEC)" --arg ship "$(ka_get SKILL_SHIP)" \
+    --arg reviewer "$(ka_get AGENT_REVIEWER)" --arg verifier "$(ka_get AGENT_VERIFIER)" '{spec: $spec, ship: $ship, reviewer: $reviewer, verifier: $verifier}')
+  echo "$NAMES_JSON"
 }
 boxes_json() {  # stdin: tasks.md → [{key, checked, text}]; "T3", "3." and "**T3**" all name T3; Kiro ticks these
   jq -Rn '[inputs | capture("^\\s*[-*] \\[(?<c>[ xX])\\]\\s*(?<t>.*)$")?

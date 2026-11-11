@@ -32,10 +32,12 @@
 # Exit: 0 fine, 1 --check found a mismatch, 2 refused or usage. KIT_STATUS_NOW fakes the clock in tests.
 set -uo pipefail
 
-KIT_HOME=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
-SLIB="$KIT_HOME/slib"
-# shellcheck source-path=SCRIPTDIR source=hooks/lib-common.sh
-. "$KIT_HOME/hooks/lib-common.sh"
+CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+SLIB="$CORE_HOME/lib/status"
+# shellcheck source-path=SCRIPTDIR source=../lib/adapter.sh
+. "$CORE_HOME/lib/adapter.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/common.sh
+. "$CORE_HOME/lib/common.sh"
 for m in store write decisions render check report; do
   # shellcheck source=/dev/null
   . "$SLIB/$m.sh"
