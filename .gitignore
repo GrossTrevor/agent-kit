@@ -1,1 +1,4 @@
 dist/
+# Claude Code sandbox masks (/dev/null devices), not part of the core
+/.mcp.json
+/.claude/
