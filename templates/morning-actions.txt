@@ -1,0 +1,4 @@
+git switch {{SHIP}}
+git push -u origin {{SHIP}}
+# then open a {{REVIEW_UNIT}} from {{SHIP}} into {{BASE}}, titled "{{TITLE}}"
+{{?EVIDENCE}}# describe it with {{EVIDENCE}}

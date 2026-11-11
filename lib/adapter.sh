@@ -1,0 +1,146 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034  # KA_* and KIT_DIR are read by the scripts that source this
+# The adapter contract (ADAPTER.md). A kit describes itself in kit/adapter.env, which is parsed here and never
+# sourced, and may add functions in kit/adapter.sh, which run only in a child bash (ka_call), so nothing a kit
+# writes can replace a core function or change the core's own state.
+#
+# Where the adapter is: $KIT_ADAPTER, else <core>/../kit/adapter.env. Vendored, a kit holds core/ and kit/ side by
+# side, so the same path works in the kit's checkout and where its installer copies it. @KIT@ in a value is the
+# directory holding kit/; @CORE@ is the core's own directory.
+
+CORE_HOME=${CORE_HOME:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)}
+CORE_VERSION=$(tr -d '[:space:]' < "$CORE_HOME/VERSION" 2>/dev/null); CORE_VERSION=${CORE_VERSION:-unknown}
+
+# KEY|kind|default|what it is. Kinds: s = one value (the last line wins); l = a list, one item a line, and setting
+# it replaces the default; a = a list the kit adds to, after the default. A default may name another key as {{KEY}}.
+KA_KEYS=(
+  "KIT_NAME|s|agent-kit|the kit's name, in messages and kit-info --version"
+  "KIT_VERSION|s|0.0.0|the kit's own version"
+  "MOAB_STATUS|s|off|the multi-night campaign tier: off in this core version"
+  "ENABLE_MARKER|s|.kit/kit.env|a file, relative to a repo (or workspace) root, that turns the kit on there"
+  "ENABLE_HINT|s|create {{ENABLE_MARKER}} to turn the kit on here|what to do when the marker is missing"
+  "REPO_CONFIG|l|{{ENABLE_MARKER}}|.agent/kit.local.env|per-repo config files, KEY=value, read without sourcing; later wins"
+  "SPECS_DIR|s|docs/specs|where specs live, relative to the root (a repo's own SPECS_DIR config wins)"
+  "BRANCH_PREFIX|s|ship/|a spec's integration branch is <prefix><slug>"
+  "AGENT_PLANNER|s|planner|the subagent that turns a spec into a task plan"
+  "AGENT_TEST_WRITER|s|test-writer|the subagent that writes a task's tests first"
+  "AGENT_IMPLEMENTER|s|implementer|the subagent that implements one task"
+  "AGENT_REVIEWER|s|reviewer|the subagent that reviews a branch"
+  "AGENT_VERIFIER|s|verifier|the subagent that assembles the evidence"
+  "SKILL_SPEC|s|spec|the skill that writes a spec"
+  "SKILL_SHIP|s|ship|the skill that runs a spec through the pipeline"
+  "SKILL_VERIFY|s|verify|the skill that explains verification"
+  "SKILL_ONBOARD|s|onboard|the skill that onboards a repo"
+  "SKILL_STATUS|s|status|the core's status skill, installed under this name"
+  "WORKSPACE_MODE|s|repo|repo: one git repo; multi-repo-workspace: a directory of git repos"
+  "WORKSPACE_REPOS|l|src/*|globs, relative to the workspace root, naming its repos (or define kit_list_repos)"
+  "VERIFY_CMD|s||the verify command agents run, as they type it (required)"
+  "VERIFY_BIN|s|{{VERIFY_CMD}}|the verify command the core runs itself, when that differs from what agents type"
+  "VERIFY_FAST_MODE|s|fast|the verify mode for one task"
+  "VERIFY_FULL_MODE|s|full|the verify mode for a finished spec"
+  "VERIFY_PASS_REGEX|s|VERIFY [a-z0-9]+: PASS|matches a passing summary line"
+  "VERIFY_LINE_REGEX|s|VERIFY [a-z0-9]+: (PASS|FAIL)|matches any summary line"
+  "VERIFY_STAMP|s||a file the verify command writes on a pass, holding the tree's fingerprint (empty: none)"
+  "RISK_REPORT_CMD|s||the command that writes the change (risk) report"
+  "RISK_REPORT_FILE|s|.agent/change-report.md|where it writes it"
+  "RISK_LEVEL_REGEX|s|^# Change report: ([A-Z]+)|reads the level from the report's first line"
+  "REVIEW_UNIT|s|PR|PR or CR: what the user opens in the morning"
+  "MORNING_ACTIONS_TEMPLATE|s|@CORE@/templates/morning-actions.txt|text for the human, never executed"
+  "REVIEW_PATHS|l|.agent/review/{branch}.md|where the reviewer writes its verdict ({slug}, {branch})"
+  "EVIDENCE_PATHS|l|.agent/evidence/{branch}.md|where the verifier writes the evidence; the first that exists wins"
+  "EVIDENCE_DOCUMENTED|s||the evidence path the kit's docs name, when the verifier may write another"
+  "OVERLAY_ALLOW_CANDIDATES|l||a rule body, an example command and why, separated by bars: offered to a run's overlay"
+  "OVERLAY_FORBIDDEN|l||a label, a bar, then cmd:<words> or re:<ERE>: added to the core's list, which nothing removes from"
+  "OVERLAY_FORBIDDEN_SUMMARY|s||prose for the hawthorne skill: what the kit forbids beyond the core, ending ', '"
+  "PROTECTED_PATHS|l||globs, relative to the root, a run may never write (the core adds its own)"
+  "WEAKENED_ENV|l||a variable, a bar, what it switches off: a run refuses to start with it set"
+  "WEAKENED_FILES|l||a path, a bar, what it unlocks: a run refuses to start while it exists"
+  "GUARD_HOOK|s||the kit's PreToolUse Bash guard, asked about every overlay rule"
+  "SANDBOX_PROBE_CMD|s||a sandbox-excluded command whose result shows where it ran (empty: no probe)"
+  "NOTIFY_CMD|s||reads one JSON line {message} on stdin and pushes it; content-free"
+  "FINGERPRINT_EXCLUDE|s|^(\\.agent/|docs/|\\.claude/worktrees/)|\\.md\$|an ERE: paths that aren't source"
+  "REQUIRED_TOOLS|a|git jq claude|tools health checks for"
+  "METRICS_FILE|s|.agent/metrics.csv|one row per finished task, if the kit keeps metrics"
+  "PROPOSALS_DIR|s|docs/proposals|where worktree agents leave unfiled proposals"
+  "MIN_DISK_MB|s|1024|health fails below this much free disk"
+)
+KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates)
+
+declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=()
+KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_FILE=""; KA_SH=""; KIT_DIR=""
+
+ka_unquote() {  # one value as written after KEY=: "..." or '...' kept whole, else a trailing " # comment" dropped
+  local v=$1
+  v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
+  if [[ "$v" == \"*\" && ${#v} -ge 2 ]]; then v=${v:1:${#v}-2}; v=${v//\\\"/\"}
+  elif [[ "$v" == \'*\' && ${#v} -ge 2 ]]; then v=${v:1:${#v}-2}
+  else v=${v%%[[:space:]]#*}; v=${v%"${v##*[![:space:]]}"}; fi
+  v=${v//@KIT@/$KIT_DIR}; v=${v//@CORE@/$CORE_HOME}
+  printf '%s' "$v"
+}
+
+ka_load() {  # reads the defaults, then the adapter; safe to call more than once
+  local e key kind def doc f line n=0 v
+  KA=(); KA_KIND=(); KA_DEFAULT=(); KA_DOC=(); KA_FROM=(); KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=()
+  for e in "${KA_KEYS[@]}"; do
+    key=${e%%|*}; e=${e#*|}; kind=${e%%|*}; e=${e#*|}
+    # The default may itself hold |, so the description is what follows the last |.
+    doc=${e##*|}; def=${e%|*}
+    KA_KIND[$key]=$kind; KA_DOC[$key]=$doc; KA_ORDER+=("$key")
+    if [[ "$kind" == s ]]; then KA_DEFAULT[$key]=$def; else KA_DEFAULT[$key]=${def//|/$'\n'}; fi
+  done
+  f=${KIT_ADAPTER:-"$CORE_HOME/../kit/adapter.env"}
+  KA_FILE=""; KA_SH=""; KIT_DIR=""
+  if [[ -f "$f" ]]; then
+    KA_FILE=$(readlink -f "$f"); KIT_DIR=$(dirname "$(dirname "$KA_FILE")")
+    [[ -f "$(dirname "$KA_FILE")/adapter.sh" ]] && KA_SH="$(dirname "$KA_FILE")/adapter.sh"
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      n=$((n + 1))
+      [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
+      if [[ ! "$line" =~ ^[[:space:]]*([A-Z][A-Z0-9_]*)=(.*)$ ]]; then KA_BAD+=("line $n: $line"); continue; fi
+      key=${BASH_REMATCH[1]}; v=$(ka_unquote "${BASH_REMATCH[2]}")
+      if [[ -z "${KA_KIND[$key]:-}" ]]; then KA_UNKNOWN+=("$key"); continue; fi
+      if [[ "${KA_KIND[$key]}" == s ]]; then KA[$key]=$v
+      elif [[ -z "${KA_FROM[$key]:-}" ]]; then KA[$key]=$v
+      else KA[$key]+=$'\n'"$v"; fi
+      KA_FROM[$key]=adapter
+    done < "$KA_FILE"
+  fi
+  KA_LOADED=1
+}
+
+ka_get() {  # ka_get <KEY>: the value, the adapter's or the default; a list comes one item a line
+  local key=$1 v
+  [[ -n "${KA_LOADED:-}" ]] || ka_load
+  [[ -n "${KA_KIND[$key]:-}" ]] || { printf 'core: no adapter key %s\n' "$key" >&2; return 2; }
+  case "${KA_KIND[$key]}" in
+    a) v=${KA_DEFAULT[$key]}; [[ -n "${KA_FROM[$key]:-}" ]] && v+=$'\n'"${KA[$key]}" ;;
+    *) if [[ -n "${KA_FROM[$key]:-}" ]]; then v=${KA[$key]}; else v=${KA_DEFAULT[$key]}; fi ;;
+  esac
+  # A default that names another key ({{KEY}}) follows it.
+  while [[ "$v" =~ \{\{([A-Z][A-Z0-9_]*)\}\} ]]; do
+    local inner=${BASH_REMATCH[1]} rep
+    rep=$(ka_get "$inner") || return 2
+    v=${v//"{{$inner}}"/$rep}
+  done
+  v=${v//@KIT@/$KIT_DIR}; v=${v//@CORE@/$CORE_HOME}
+  printf '%s\n' "$v" | sed '/^[[:space:]]*$/d'
+}
+ka_list() { ka_get "$1"; }  # the same thing, named for readability at call sites that loop
+ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo default; fi; }
+
+# ka_call <function> [args...]: runs one adapter.sh function in a child bash, in the current directory, with KIT_DIR,
+# CORE_HOME and KIT_ROOT exported. Returns 127, without running anything, when the kit doesn't define it.
+ka_has() {
+  [[ -n "${KA_LOADED:-}" ]] || ka_load
+  [[ -n "$KA_SH" ]] || return 1
+  bash -c 'source "$1" >/dev/null 2>&1; declare -F "$2" >/dev/null' _ "$KA_SH" "$1" 2>/dev/null
+}
+ka_call() {
+  local fn=$1; shift
+  ka_has "$fn" || return 127
+  KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" \
+    bash -c 'set -uo pipefail; source "$1" || exit 2; shift; "$@"' _ "$KA_SH" "$fn" "$@"
+}
+
+ka_kit_name() { ka_get KIT_NAME; }
