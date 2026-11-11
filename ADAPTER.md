@@ -1,0 +1,161 @@
+# The adapter contract
+
+agent-kit-core is the generic part of an agent kit: Hawthorne (the unattended overnight run), kit-status (where specs
+stand, and the decision log), the `/decide`, `/hawthorne` and status skills, and the core rules. A kit vendors it
+as a pinned, checksummed copy and describes itself through an **adapter**. The core knows nothing about any kit
+except what its adapter says, and a kit reaches into the core only through the commands below.
+
+```
+<kit>/<dir>/core/             the vendored core, replaced wholesale by tools/sync-core.sh, never edited
+<kit>/<dir>/kit/adapter.env   required: KEY=value lines
+<kit>/<dir>/kit/adapter.sh    optional: functions, run by the core in a child bash
+```
+
+The core finds the adapter at `$KIT_ADAPTER`, or else `<core>/../kit/adapter.env`. Vendor `core/` and `kit/` side by
+side under the directory your installer copies, so the same path works in the kit's checkout and where it's
+installed. In values, `@KIT@` is the directory holding `kit/` (the kit's checkout of that directory, or its installed
+copy), and `@CORE@` is the core's own directory.
+
+## adapter.env
+
+- One `KEY=value` a line. Blank lines and lines starting with `#` are ignored. A value may be wrapped in `"…"` or
+  `'…'`; otherwise a ` # comment` after it is dropped.
+- **It is parsed, never sourced.** `$(...)`, `$VAR` and backticks are kept as text. Nothing in it runs.
+- A **list** key takes one item a line: repeat the key. Setting a list key replaces its default, except where the
+  table says the kit adds to it.
+- An unknown key is a `WARN` in `kit-info health`, and a line that isn't `KEY=value` is a `FAIL`.
+- `kit-info` shows every key, its value, and whether the kit set it.
+
+### Identity
+
+| key | default | |
+|---|---|---|
+| `KIT_NAME` | `agent-kit` | the kit's name, in messages; `kit-info --version` prints it with `KIT_VERSION` |
+| `KIT_VERSION` | `0.0.0` | the kit's own version |
+| `MOAB_STATUS` | `off` | the multi-night campaign tier; `off` in core 0.1 |
+
+### Layout and names
+
+| key | default | |
+|---|---|---|
+| `ENABLE_MARKER` | `.kit/kit.env` | a file, relative to a repo (or workspace) root, that turns the kit on there |
+| `ENABLE_HINT` | `create {{ENABLE_MARKER}} to turn the kit on here` | what an error says to do when it's missing |
+| `REPO_CONFIG` | `{{ENABLE_MARKER}}`, `.agent/kit.local.env` | list: per-repo config, `KEY=value`, read with a sed parse; later wins. The core reads `BASE_BRANCH`, `SPECS_DIR` and `IDENTIFIER_PATTERNS` from it. An environment variable of the same name wins |
+| `SPECS_DIR` | `docs/specs` | where specs live; a repo's own `SPECS_DIR` config wins |
+| `BRANCH_PREFIX` | `ship/` | a spec's integration branch is `<prefix><slug>` |
+| `AGENT_PLANNER`, `AGENT_TEST_WRITER`, `AGENT_IMPLEMENTER`, `AGENT_REVIEWER`, `AGENT_VERIFIER` | `planner`, `test-writer`, `implementer`, `reviewer`, `verifier` | the kit's subagents |
+| `SKILL_SPEC`, `SKILL_SHIP`, `SKILL_VERIFY`, `SKILL_ONBOARD` | `spec`, `ship`, `verify`, `onboard` | the kit's skills, as `/name` |
+| `SKILL_STATUS` | `status` | the name the core's status skill is installed under. Claude Code has a built-in `/status`, so pick another |
+| `PROPOSALS_DIR` | `docs/proposals` | where agents in a worktree leave proposals for the lead to file |
+| `METRICS_FILE` | `.agent/metrics.csv` | one row a finished task, if the kit keeps metrics |
+
+### Repo shape
+
+| key | default | |
+|---|---|---|
+| `WORKSPACE_MODE` | `repo` | `repo`: one git repo. `multi-repo-workspace`: a directory holding `ENABLE_MARKER`, with git repos below it |
+| `WORKSPACE_REPOS` | `src/*` | list of globs, relative to the workspace root, naming its repos. `kit_list_repos` replaces it |
+
+In a workspace, run state (`.agent/`) and specs live at the workspace root, a spec's branch is made in each repo a
+task touches, the safety checks and morning actions cover every repo, and `kit-status --check`'s git checks say
+they weren't run.
+
+### Verification
+
+| key | default | |
+|---|---|---|
+| `VERIFY_CMD` | none: **required** | the verify command as agents type it, such as `agent-verify` |
+| `VERIFY_BIN` | `{{VERIFY_CMD}}` | the command the core runs itself, when that's a path rather than what's on PATH |
+| `VERIFY_FAST_MODE`, `VERIFY_FULL_MODE` | `fast`, `full` | modes: one task; a finished spec |
+| `VERIFY_PASS_REGEX` | `VERIFY [a-z0-9]+: PASS` | a passing summary line |
+| `VERIFY_LINE_REGEX` | `VERIFY [a-z0-9]+: (PASS\|FAIL)` | any summary line |
+| `VERIFY_STAMP` | none | a file verify writes on a pass, holding `kit_fingerprint`; `kit-status --check` compares it |
+| `FINGERPRINT_EXCLUDE` | `^(\.agent/\|docs/\|\.claude/worktrees/)\|\.md$` | an ERE of paths that aren't source. It must match what your verify command uses for `VERIFY_STAMP` |
+| `RISK_REPORT_CMD` | none | the command that writes the change (risk) report |
+| `RISK_REPORT_FILE` | `.agent/change-report.md` | where it writes it; a run keeps a copy per spec |
+| `RISK_LEVEL_REGEX` | `^# Change report: ([A-Z]+)` | reads the level from the report's first line |
+
+### Reviews
+
+| key | default | |
+|---|---|---|
+| `REVIEW_UNIT` | `PR` | `PR` or `CR`: what the user opens in the morning |
+| `MORNING_ACTIONS_TEMPLATE` | `@CORE@/templates/morning-actions.txt` | the commands the morning report suggests, per spec (and per repo in a workspace). **Text for the human; nothing ever runs it** |
+| `REVIEW_PATHS` | `.agent/review/{branch}.md` | list: where the reviewer writes its verdict (first line `approve`, `fix-needed` or `spec-question`) |
+| `EVIDENCE_PATHS` | `.agent/evidence/{branch}.md` | list: where the verifier writes evidence (first line `READY` or `NOT READY`); the first that exists wins |
+| `EVIDENCE_DOCUMENTED` | none | the evidence path your docs name, when the verifier may write another; `--check` notes the difference |
+
+`{slug}` and `{branch}` (`<BRANCH_PREFIX><slug>`) are filled in. The morning-actions template takes:
+
+- `{{SHIP}}`, `{{BASE}}`, `{{SLUG}}`, `{{TITLE}}` (quotes, `$`, backticks and backslashes removed), `{{EVIDENCE}}`,
+  `{{EVIDENCE_Q}}` (shell-quoted), `{{REPO}}` (the repo's path in a workspace, `.` otherwise), `{{REVIEW_UNIT}}`.
+- A line starting `{{?EVIDENCE}}` stays only when there is an evidence file, `{{!EVIDENCE}}` only when there isn't.
+
+The `kit-status mark` lines that follow are the core's.
+
+### A run's overlay
+
+| key | default | |
+|---|---|---|
+| `OVERLAY_ALLOW_CANDIDATES` | none | list: `rule body\|example command\|why`, rules a run may need, offered to the dry run |
+| `OVERLAY_FORBIDDEN` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Added to the core's list |
+| `OVERLAY_FORBIDDEN_SUMMARY` | none | prose for `/hawthorne prep`: what the kit forbids beyond the core, ending `, ` |
+| `PROTECTED_PATHS` | none | list: globs, relative to the root, that a run may never write, by command or by edit |
+| `WEAKENED_ENV` | none | list: `VAR\|what it switches off`. A run won't start with it set, and the supervisor unsets it |
+| `WEAKENED_FILES` | none | list: `path\|what it unlocks`. A run won't start while it exists |
+| `GUARD_HOOK` | none | the kit's own PreToolUse Bash guard. Every overlay rule must pass it |
+| `SANDBOX_PROBE_CMD` | none | a sandbox-excluded command whose result shows where it ran. When the overlay excludes it, `start` runs it once under the overlay in a short headless session and refuses if it ran sandboxed |
+
+**The core's forbidden list always applies, and a kit can only add to it.** No adapter key removes or narrows a core
+pattern. The core forbids, in command position: pushing, pulling, git config/remote/raw refs, skipping hooks,
+amending, opening or changing a PR or CR (`gh`, `glab`, `hub`), deploy CLIs, publishing, package scripts that
+deploy or publish, nested `claude`, `--dangerously-*` and `dangerouslyDisableSandbox`, the user's own `hawthorne`
+and `kit-status mark` commands, answering a decision as the user, and writing the run's controls
+(`.agent/hawthorne/`, `.claude/settings*`) or any `PROTECTED_PATHS`. Merging into the base branch is refused by
+`hw_touches_base`. `kit-info forbidden` prints the whole list.
+
+`cmd:<words>` matches those words as a command: at the start, after a separator, or after a wrapper such as `env`,
+`xargs` or `bash -c '`. A message that only mentions them (`git commit -m "before cr"`) doesn't match.
+
+### Notifier
+
+| key | default | |
+|---|---|---|
+| `NOTIFY_CMD` | none | reads one JSON line, `{"message": …}`, on stdin. The core sends counts and a state, never a repo name or task text. `$HAWTHORNE_NOTIFY` overrides it |
+
+### Health
+
+| key | default | |
+|---|---|---|
+| `REQUIRED_TOOLS` | `git jq claude` | the kit adds to these; health checks each is on PATH |
+| `MIN_DISK_MB` | `1024` | health fails below this much free disk |
+
+## adapter.sh
+
+Optional. The core runs a function from it as `bash -c 'source adapter.sh; <function> <args>'`, in the repo or
+workspace root, with `KIT_DIR`, `CORE_HOME` and `KIT_ROOT` set. Because it's a child process, nothing in it can
+replace a core function or change the core's state. A function the file doesn't define is reported as not defined;
+the core never guesses its answer.
+
+| function | |
+|---|---|
+| `kit_health` | prints `PASS\|WARN\|FAIL <check> <message>` lines; `kit-info health` adds them after its own. Lines in another shape become a `WARN`, and a nonzero exit a `FAIL` |
+| `kit_credentials_ok_for <hours>` | exit 0 if the credentials the work needs will last that many hours, nonzero if not; print one line saying why. Undefined: `UNKNOWN`, which a caller that needs an answer treats as a stop |
+| `kit_list_repos` | prints the workspace's repos, one a line, absolute or relative to the root. Replaces `WORKSPACE_REPOS` |
+| `kit_overlay_candidates` | prints `rule body<TAB>example command<TAB>why` lines for this repo, such as its package manager's test commands. They go through the same checks as every other rule |
+
+The core's own health checks are: the adapter itself, `REQUIRED_TOOLS`, free disk, each repo's base branch and
+clean tree, and `VERIFY_BIN <fast mode>` on the base when every repo is clean and on it.
+
+## Skills and rules
+
+The core's skills (`skills/*/SKILL.md`) and rules (`rules/CORE-RULES.md`) are templates. A kit's installer renders
+them with `kit-info render <template> <out>`: `{{KEY}}` becomes the key's value, and a line starting `{{?KEY}}` stays
+only when the key is set (`{{!KEY}}`, only when it isn't). An unknown key is an error, so a typo can't ship.
+
+## Versions
+
+`VERSION` is the core's version. `tools/make-release.sh` builds `dist/agent-kit-core-<ver>.tar.gz`, its `.sha256` and
+a `MANIFEST` of every file's sha256. In a kit, `tools/sync-core.sh <tarball>` checks the checksum, replaces `core/`
+wholesale and runs the contract tests; `tools/core-check.sh` fails if `core/` differs from its `MANIFEST`. Kits never
+share files or history with each other, only a release of the core.
