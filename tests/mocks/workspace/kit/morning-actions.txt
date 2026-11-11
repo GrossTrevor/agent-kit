@@ -1,0 +1,3 @@
+git switch {{SHIP}}
+wsctl review create --repo {{REPO}} --branch {{SHIP}} --onto {{BASE}} --title "{{TITLE}}"
+{{?EVIDENCE}}# attach {{EVIDENCE}} to the {{REVIEW_UNIT}}

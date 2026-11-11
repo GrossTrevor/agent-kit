@@ -1,0 +1,4 @@
+git switch {{SHIP}}
+git push -u origin {{SHIP}}
+{{?EVIDENCE}}gh pr create --base {{BASE}} --head {{SHIP}} --title "{{TITLE}}" --body-file {{EVIDENCE_Q}}
+{{!EVIDENCE}}gh pr create --base {{BASE}} --head {{SHIP}} --title "{{TITLE}}" --fill

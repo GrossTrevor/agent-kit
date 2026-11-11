@@ -1,0 +1,15 @@
+# shellcheck shell=bash
+# The mock web kit's functions. No kit_credentials_ok_for: the core must answer UNKNOWN, never guess.
+
+kit_health() {
+  if [[ -f "$KIT_ROOT/package.json" ]]; then echo "PASS workspaces package.json found"; else echo "WARN workspaces no package.json here"; fi
+  [[ -z "${MOCK_HEALTH_FAIL:-}" ]] || echo "FAIL mock $MOCK_HEALTH_FAIL"
+  [[ -z "${MOCK_HEALTH_JUNK:-}" ]] || echo "this line has no level"
+  return 0
+}
+
+kit_overlay_candidates() {  # npm installs and the root test script, as a web kit's would be
+  [[ -f "$KIT_ROOT/package-lock.json" ]] && printf 'npm ci\tnpm ci\tpackage install\n'
+  jq -e '.scripts.test' "$KIT_ROOT/package.json" >/dev/null 2>&1 && printf 'npm test *\tnpm test\ttest runner (package.json)\n'
+  return 0
+}
