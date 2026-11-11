@@ -1,0 +1,267 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2016  # single quotes hold jq
+# The launcher and the supervisor. The run is headless on purpose: `claude -p --permission-prompts none` has no
+# prompt to get stuck on. A denied call just fails, and the lead parks the task. The supervisor holds what must
+# not depend on the model: the time budget, the stop file, restarts, heartbeats and the end-of-run checks.
+# The pane is a one-line-per-event log to watch; there's nothing to type into.
+
+hw_mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
+hw_alive() {  # the pid may be in another namespace (a sandboxed `hawthorne status`), so a fresh tick counts too
+  local p now; now=$(date +%s)
+  [[ -f "$HW_DIR/pid" ]] || return 1
+  p=$(cat "$HW_DIR/pid" 2>/dev/null)
+  [[ -n "$p" ]] && kill -0 "$p" 2>/dev/null && return 0
+  [[ -f "$HW_DIR/alive" ]] && (( now - $(hw_mtime "$HW_DIR/alive") < 90 ))
+}
+hw_counts() {  # "<done>/<total> tasks done, <n> parked"
+  jq -r '"\([.tasks[] | select(.status == "done")] | length)/\(.tasks | length) tasks done, \([.tasks[] | select(.status == "parked")] | length) parked"' "$RUN_JSON"
+}
+hw_heartbeat() {  # only counts, and no repo name: the push goes through a third party
+  local state=$1 n=${HAWTHORNE_NOTIFY:-}
+  [[ -n "$n" ]] || n=$(command -v agent-notify 2>/dev/null) || return 0
+  [[ -x "$n" ]] || return 0
+  jq -cn --arg m "hawthorne: $(hw_counts), $state" '{message: $m, cwd: "/hawthorne"}' | timeout 20 "$n" >/dev/null 2>&1 || true
+}
+hw_fmt() {  # the stream, as one short line per event, for whoever is watching the pane
+  jq -R --unbuffered -r '
+    def clean: tostring | gsub("[\u0000-\u001f\u007f]"; " ") | .[0:140];
+    fromjson? |
+    if .type == "assistant" then
+      (.message.content[]? | select(.type == "tool_use")
+       | "\(now | strftime("%H:%M")) \(.name): \((.input.command // .input.description // .input.file_path // .input.skill // "") | clean)")
+    elif .type == "result" then "\(now | strftime("%H:%M")) lead finished a turn (\(.subtype // "?"))"
+    else empty end' 2>/dev/null
+}
+
+# ---- the user's commands -----------------------------------------------------------------------------------
+hw_refuse_if_agent() {
+  [[ -z "${CLAUDECODE:-}" ]] || die "The user starts runs from their own shell. Give the user the exact command: hawthorne $1"
+}
+hw_refuse_weakened() {  # a run never starts with a guard already switched off
+  [[ -z "${AGENT_SKIP_VERIFY_GATE:-}" ]] || die "refused: AGENT_SKIP_VERIFY_GATE is set, which switches off the Stop gate. Unset it."
+  [[ -z "${AGENT_VERIFY_SKIP:-}" ]] || die "refused: AGENT_VERIFY_SKIP is set, which skips scanners. Unset it."
+  [[ ! -e "$MAIN/.agent/allow-test-edits" ]] || die "refused: .agent/allow-test-edits exists, which unlocks existing tests. Delete it."
+}
+hw_backend() {
+  local b=${HAWTHORNE_BACKEND:-}
+  if [[ -n "$b" ]]; then echo "$b"; return; fi
+  # Herdr's CLI talks to the session it's inside, so outside a pane it isn't an option.
+  if [[ "${HERDR_ENV:-}" == 1 ]] && command -v herdr >/dev/null; then echo herdr
+  elif command -v tmux >/dev/null; then echo tmux
+  else echo none; fi
+}
+hw_launch() {  # starts the supervisor detached; prints how to watch it
+  local backend cmd out pane; backend=$(hw_backend)
+  printf -v cmd 'cd %q && PATH=%q %q _supervise %q' "$MAIN" "$PATH" "$KIT_HOME/hawthorne" "$RUN"
+  rm -f "$HW_DIR/pid" "$HW_DIR/alive"
+  case "$backend" in
+    herdr)
+      out=$(herdr tab create --workspace "${HERDR_WORKSPACE_ID:-}" --cwd "$MAIN" --label "hawthorne" --no-focus 2>&1) || die "herdr couldn't create a tab: $out"
+      pane=$(jq -r '.result.root_pane.pane_id // empty' <<<"$out")
+      [[ -n "$pane" ]] || die "herdr gave no pane id: $out"
+      herdr pane run "$pane" "$cmd" >/dev/null || die "herdr couldn't start the run in pane $pane"
+      st_update '.session = {backend: "herdr", pane: $p}' --arg p "$pane"
+      say "watch it: the 'hawthorne' tab in this Herdr workspace (pane $pane)" ;;
+    tmux)
+      tmux new-session -d -s "hawthorne-$RUN" "$cmd; echo; echo 'Run ended. See its report. Press enter to close.'; read -r _" || die "tmux couldn't start the session"
+      st_update '.session = {backend: "tmux", name: $n}' --arg n "hawthorne-$RUN"
+      say "watch it: tmux attach -t hawthorne-$RUN" ;;
+    nohup)
+      setsid nohup bash -c "$cmd" >"$HW_DIR/supervise-$RUN.log" 2>&1 </dev/null &
+      st_update '.session = {backend: "nohup"}'
+      say "watch it: tail -f ${HW_DIR#"$MAIN"/}/supervise-$RUN.log" ;;
+    *) die "neither Herdr nor tmux is available, so a run can't outlive this shell. Install tmux, or start from a Herdr pane." ;;
+  esac
+  local i
+  for (( i = 0; i < 40; i++ )); do [[ -f "$HW_DIR/alive" ]] && break; sleep 0.25; done
+  [[ -f "$HW_DIR/alive" ]] || die "the run didn't start. Try its command by hand to see why: $cmd"
+  if [[ "$backend" != herdr ]] && command -v loginctl >/dev/null \
+     && [[ "$(loginctl show-user "$(id -un)" -p Linger --value 2>/dev/null)" == no ]] \
+     && [[ "$(loginctl show-session "${XDG_SESSION_ID:-}" -p Type --value 2>/dev/null)" != "" ]]; then
+    say "note: lingering is off for your user. If this box kills user processes at logout, stay logged in, or: loginctl enable-linger $(id -un)"
+  fi
+}
+cmd_start() {
+  hw_run "${1:-}"
+  hw_refuse_if_agent "start $RUN"
+  hw_alive && die "a run is already going here. See hawthorne status."
+  [[ "$(st -r '.finished_at // ""')" == "" && "$(st -r '.segment_started // ""')" == "" && "$(st '.used_seconds')" == 0 ]] \
+    || die "run $RUN has already been started. To continue it: hawthorne resume $RUN"
+  hw_check_approved
+  hw_refuse_weakened
+  local dirty; dirty=$(hw_tree_dirty)
+  [[ -z "$dirty" ]] || die "refused: the working tree isn't clean, and agent worktrees only see commits. Commit or stash these first: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"
+  hw_check_probe
+  local base_sha; base_sha=$(git -C "$MAIN" rev-parse --verify -q "$BASE") || die "base branch $BASE doesn't exist"
+  rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
+  st_update '.base_sha = $b | .refs_sha = $r | .gate_lines_at_start = $g | note("started")' --arg b "$base_sha" --arg r "$(hw_refs_hash)" --argjson g "$(cat "$HW_DIR/gate.log" 2>/dev/null | wc -l)"
+  printf '%s\n' "$RUN" > "$HW_DIR/current"
+  hw_launch
+  say "hawthorne: run $RUN started. $(hw_counts). Morning report: ${HW_DIR#"$MAIN"/}/report-$RUN.md"
+}
+cmd_status() {
+  hw_run "${1:-}"
+  local state="not running" cur
+  hw_alive && state=running
+  [[ "$state" == running ]] && [[ -f "$HW_DIR/stop" ]] && state="running, stopping at the next safe point"
+  [[ "$(st -r '.finished_at // ""')" != "" ]] && state="finished, stopped: $(st -r '.stop_reason // "unknown"')"
+  cur=$(st -r '[.tasks[] | select(.status == "running") | "\(.slug)/\(.id) \(.goal)"] | first // "none"')
+  say "run $RUN: $state"
+  say "$(hw_counts)"
+  say "current task: $cur"
+  local left; left=$(hw_deadline); if [[ -n "$left" ]]; then say "budget left: $(hw_duration "$(( ${left%.*} > 0 ? ${left%.*} : 0 ))")"; fi
+  say "--- run file: ${RUN_MD#"$MAIN"/}"
+  tail -n 6 "$RUN_MD"
+}
+cmd_stop() {
+  local grace=1200 wait=0 a run=""
+  while (( $# )); do
+    a=$1
+    case "$a" in
+      --grace) grace=$(hw_seconds "${2:-}") || die "--grace: use 20m or 300"; shift 2 ;;
+      --wait) wait=1; shift ;;
+      -*) die "unknown flag: $a" ;;
+      *) run=$a; shift ;;
+    esac
+  done
+  hw_run "$run"
+  hw_alive || die "no run is going here. To read the last one: hawthorne report"
+  printf '%s\n' "$grace" > "$HW_DIR/stop.grace"
+  printf 'stopped\n' > "$HW_DIR/stop"
+  say "asked run $RUN to stop: it finishes its current step and checkpoints. If it hasn't within $(hw_duration "$grace"), it's killed. The task in hand restarts on resume."
+  if (( wait )); then
+    local i
+    for (( i = 0; i < grace + 120; i++ )); do hw_alive || break; sleep 1; done
+    hw_alive && die "still running: check the pane"
+    say "stopped. Report: ${HW_DIR#"$MAIN"/}/report-$RUN.md"
+  fi
+}
+cmd_resume() {
+  local add="" a run=""
+  while (( $# )); do
+    a=$1
+    case "$a" in
+      --budget) add=$(hw_seconds "${2:-}") || die "--budget: use 2h or 90m"; shift 2 ;;
+      -*) die "unknown flag: $a" ;;
+      *) run=$a; shift ;;
+    esac
+  done
+  hw_run "$run"
+  hw_refuse_if_agent "resume $RUN"
+  hw_alive && die "this run is still going. See hawthorne status."
+  hw_check_approved
+  hw_check_probe
+  hw_refuse_weakened
+  [[ "$(st '[.tasks[] | select(.status == "pending" or .status == "running")] | length')" -gt 0 || "$(st '[.specs[] | select(.finished | not)] | length')" -gt 0 ]] \
+    || die "nothing left to resume: every task is done or parked. Read the report, answer what's parked with /decide, then /hawthorne prep."
+  if [[ -n "$add" ]]; then
+    st_update '.budget_seconds += ($a | tonumber) | note("budget extended by \($a) seconds")' --arg a "$add"
+    # The user just typed this: the new budget is what they approved, and the overlay check above still ran.
+    st_update '.approved.sha = $h' --arg h "$(hw_approval_hash)"
+  fi
+  (( $(st -r '(.budget_seconds - .used_seconds) | floor') > 0 )) || die "the time budget is used up. Give it more: hawthorne resume $RUN --budget 2h"
+  local dirty; dirty=$(hw_tree_dirty)
+  [[ -z "$dirty" ]] || say "note: the tree isn't clean (the run may have stopped mid-step); the lead sees these: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"
+  rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
+  st_update '.stop_reason = null | .stop_detail = null | .finished_at = null | .segment_started = null | .safety = null | .restarts += 1 | note("resumed")'
+  printf '%s\n' "$RUN" > "$HW_DIR/current"
+  hw_launch
+  say "hawthorne: run $RUN resumed. $(hw_counts)."
+}
+
+# ---- The supervisor --------------------------------------------------------------------------------------
+hw_progress() { st -c '[(.tasks[] | [.status, .attempts]), (.specs[] | .finished), (.decisions | length)]' | sha256sum | cut -d' ' -f1; }
+hw_touch_alive() { date +%s > "$HW_DIR/alive"; }
+hw_classify_end() {  # hw_classify_end <lines to skip> <exit code>: sets .stop_reason for limits; adds up the spend
+  local off=$1 rc=$2 res err spent
+  res=$(tail -n +"$((off + 1))" "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null | jq -R -c 'fromjson? | select(.type == "result")' 2>/dev/null | tail -n 1)
+  spent=$(jq -R -s 'split("\n") | map(fromjson? | select(.type == "result" and .total_cost_usd)) | group_by(.session_id) | map(last.total_cost_usd) | add // 0' "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null || echo 0)
+  st_update '.spent_usd = $s' --argjson s "${spent:-0}"
+  err=$(tail -n 20 "$HW_DIR/stream-$RUN.err" 2>/dev/null)
+  if [[ -n "$res" ]] && jq -e '.subtype == "error_max_budget_usd"' <<<"$res" >/dev/null; then
+    st_update '.stop_reason = (.stop_reason // "spend-cap") | note("the spend cap was reached")'
+  elif { [[ -n "$res" ]] && jq -e '.api_error_status == 429 or (.is_error == true and ((.result // "") | tostring | test("(session|weekly|usage|spend) limit|hit your"; "i")))' <<<"$res" >/dev/null; } \
+    || { [[ -z "$res" ]] && (( rc != 0 )) && grep -Eiq "(session|weekly|usage|spend) limit|hit your" <<<"$err"; }; then
+    st_update '.stop_reason = (.stop_reason // "usage-limit") | note("a usage limit was reached; stopping cleanly")'
+  fi
+}
+hw_segment() {  # one lead session; returns when it ends. A fresh session each time: the state is in files.
+  local prompt=$1 now off cpid rc killed=0 term_at=0 grace left max_left
+  local -a args=(-p --permission-mode auto --permission-prompts none --settings "$OVERLAY" --output-format stream-json --verbose)
+  max_left=$(st -r 'if .max_usd then (.max_usd - .spent_usd) else "" end')
+  if [[ -n "$max_left" ]]; then
+    (( $(jq -n --argjson m "$max_left" 'if $m > 0 then 1 else 0 end') )) || { st_update '.stop_reason = (.stop_reason // "spend-cap") | note("the spend cap was reached")'; return 0; }
+    args+=(--max-budget-usd "$max_left")
+  fi
+  now=$(hw_now); st_update '.segment_started = ($n | tonumber)' --arg n "$now"
+  off=$(wc -l < "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null || echo 0)
+  claude "${args[@]}" "$prompt" > >(tee -a "$HW_DIR/stream-$RUN.jsonl" | hw_fmt) 2>>"$HW_DIR/stream-$RUN.err" </dev/null &
+  cpid=$!
+  while kill -0 "$cpid" 2>/dev/null; do
+    sleep "${HAWTHORNE_TICK:-15}" & wait $! 2>/dev/null
+    hw_touch_alive
+    now=$(hw_now)
+    left=$(hw_deadline)
+    [[ ! -f "$HW_DIR/stop" && -n "$left" ]] && (( ${left%.*} <= 0 )) && printf 'budget\n' > "$HW_DIR/stop"
+    if (( HW_TERM )) && [[ ! -f "$HW_DIR/stop" ]]; then printf 'stopped\n' > "$HW_DIR/stop"; printf '0\n' > "$HW_DIR/stop.grace"; fi
+    if [[ -f "$HW_DIR/stop" ]]; then
+      grace=$(cat "$HW_DIR/stop.grace" 2>/dev/null); grace=${grace:-1200}
+      if (( killed == 0 && $(date +%s) - $(hw_mtime "$HW_DIR/stop") >= grace )); then
+        killed=1; term_at=$(date +%s)
+        st_update 'note("the lead did not stop within the grace period, so it was stopped")'
+        kill -TERM "$cpid" 2>/dev/null
+      elif (( killed == 1 && $(date +%s) - term_at >= 30 )); then
+        killed=2; kill -KILL "$cpid" 2>/dev/null
+      fi
+    fi
+    if (( HB_EVERY > 0 && now - HB_LAST >= HB_EVERY )); then hw_heartbeat running; HB_LAST=$now; fi
+  done
+  wait "$cpid"; rc=$?
+  now=$(hw_now)
+  st_update '.used_seconds += (($n | tonumber) - (.segment_started // ($n | tonumber))) | .segment_started = null | note("lead session ended, exit \($c)")' --arg n "$now" --arg c "$rc"
+  hw_classify_end "$off" "$rc"
+}
+hw_finalize() {
+  local base_now moved=false refs=false pushes=0
+  base_now=$(git -C "$MAIN" rev-parse --verify -q "$BASE" || echo "")
+  [[ "$base_now" == "$(st -r '.base_sha // ""')" ]] || moved=true
+  [[ "$(hw_refs_hash)" == "$(st -r '.refs_sha // ""')" ]] || refs=true
+  pushes=$(awk -F'\t' '$2 == "allow" && $4 ~ /(^|[[:space:]])push([[:space:]]|$)/' "$HW_DIR/gate.log" 2>/dev/null | wc -l)
+  [[ -f "$HW_DIR/stop" && "$(st -r '.stop_reason // ""')" == "" ]] && st_update '.stop_reason = $r' --arg r "$(cat "$HW_DIR/stop")"
+  st_update '.stop_reason = (.stop_reason // "lead-stalled") | .finished_at = $at | .segment_started = null
+    | .safety = {base_moved: ($m == "true"), remote_refs_moved: ($f == "true"), pushes_approved: ($p | tonumber)}
+    | note("finished, stopped: \(.stop_reason)")' --arg m "$moved" --arg f "$refs" --arg p "$pushes"
+  rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
+  hw_write_report
+  hw_heartbeat "stopped: $(st -r .stop_reason)"
+  rm -f "$HW_DIR/pid" "$HW_DIR/alive"
+  say "hawthorne: run $RUN finished, stopped: $(st -r .stop_reason). $(hw_counts)."
+  say "report: ${HW_DIR#"$MAIN"/}/report-$RUN.md"
+}
+hw_supervise() {
+  hw_run "${1:-}"
+  cd "$MAIN" || die "can't enter $MAIN"
+  unset AGENT_SKIP_VERIFY_GATE AGENT_VERIFY_SKIP CLAUDECODE CLAUDE_CODE_ENTRYPOINT
+  echo $$ > "$HW_DIR/pid"; hw_touch_alive
+  HW_TERM=0; trap 'HW_TERM=1' TERM INT HUP
+  HB_EVERY=$(st -r .heartbeat_seconds); HB_LAST=$(hw_now)
+  local stalls=0 before prompt action
+  while :; do
+    before=$(hw_progress)
+    if (( $(st -r .restarts) > 0 )); then prompt="/hawthorne resume $RUN"; else prompt="/hawthorne run $RUN"; fi
+    hw_segment "$prompt"
+    (( HW_TERM )) && break
+    [[ "$(st -r '.stop_reason // ""')" != "" || -f "$HW_DIR/stop" ]] && break
+    action=$(cmd_next "$RUN" | jq -r .action)
+    [[ "$action" == stop ]] && break
+    # The lead ended its turn with work left. Start a fresh one, unless that keeps achieving nothing.
+    if [[ "$before" == "$(hw_progress)" ]]; then stalls=$((stalls + 1)); else stalls=0; fi
+    if (( stalls >= 3 )); then
+      st_update '.stop_reason = "lead-stalled" | note("three lead sessions in a row made no progress")'
+      break
+    fi
+    st_update '.restarts += 1 | note("lead ended with work left; starting a fresh one")'
+    sleep "${HAWTHORNE_TICK:-5}"
+  done
+  hw_finalize
+}

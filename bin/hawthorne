@@ -1,0 +1,73 @@
+#!/usr/bin/env bash
+# hawthorne — an overnight run that never stops to ask. /hawthorne prep sets it up; this script runs it.
+#
+# You:
+#   hawthorne start [run]       start the run in a detached session (Herdr tab, else tmux)
+#   hawthorne status [run]      running or not, the current task, the end of the run file
+#   hawthorne stop [--grace 20m] [--wait]   ask it to checkpoint and stop; killed only after the grace period
+#   hawthorne resume [run] [--budget 2h]    restart from the run file after a stop, crash or reboot
+#   hawthorne report [run]      write and print .agent/hawthorne/report-<run>.md
+# /hawthorne prep (you at the keyboard, with your agent):
+#   hawthorne preflight <slug...>   specs approved, tree clean, right branch, agent-verify fast on the base
+#   hawthorne questions <slug...>   every question the run could hit: D-entries, plan, spec, proposals
+#   hawthorne init <slug...> --budget 8h --delegation-file <f> [--retries 3] [--max-usd N] [--heartbeat 2h]
+#   hawthorne dry-run [run]     every command the run needs, the rule it would match, what would happen
+#   hawthorne overlay [run] [--add '<rule body>']...   write .agent/hawthorne/settings.json; forbidden rules are refused
+#   hawthorne lint-overlay [file]   check an overlay; exit 2 if it holds anything forbidden
+#   hawthorne approve [run]     record your approval of exactly this overlay and scope
+#   hawthorne probe [run]       from your own shell: does an excluded command run outside the sandbox under the overlay?
+#                               start runs it when the overlay excludes docker compose; one short model call per overlay
+# /hawthorne run (the lead, unattended):
+#   hawthorne next [run]        JSON: the next task, a spec to wrap up, or stop and why
+#   hawthorne task <slug> <id> start | done --branch <b> --verify-line <line>
+#                               | fail --log <path> [--infra <kind>] | park --kind question|blocked|decision ...
+#   hawthorne decide <slug> --brief-file <f> --answer-file <f> --risk low|medium|high [--task <id>]
+#   hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial]
+#   hawthorne halt verify-broken|same-failure|context|usage|other [--detail <text>]
+# State: .agent/hawthorne/run-<ts>.json, rendered to run-<ts>.md after every change. Exit: 0 fine, 2 refused,
+# 3 outside the rules (the lead parks the task instead). HAWTHORNE_NOW (epoch seconds) fakes the clock in tests.
+# shellcheck source-path=SCRIPTDIR
+set -uo pipefail
+
+KIT_HOME=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+HLIB="$KIT_HOME/hlib"
+# shellcheck source=hooks/lib-common.sh
+. "$KIT_HOME/hooks/lib-common.sh"
+# shellcheck source=hlib/policy.sh
+. "$HLIB/policy.sh"
+# shellcheck source=hlib/run.sh
+. "$HLIB/run.sh"
+# shellcheck source=hlib/overlay.sh
+. "$HLIB/overlay.sh"
+# shellcheck source=hlib/session.sh
+. "$HLIB/session.sh"
+# shellcheck source=hlib/report.sh
+. "$HLIB/report.sh"
+
+case "${1:-}" in
+  ""|-h|--help|help) sed -n '2,28p' "$0"; exit 0 ;;
+esac
+hw_env
+sub=$1; shift
+case "$sub" in
+  start) cmd_start "$@" ;;
+  status) cmd_status "$@" ;;
+  stop) cmd_stop "$@" ;;
+  resume) cmd_resume "$@" ;;
+  report) cmd_report "$@" ;;
+  preflight) cmd_preflight "$@" ;;
+  questions) cmd_questions "$@" ;;
+  init) cmd_init "$@" ;;
+  dry-run) cmd_dry_run "$@" ;;
+  overlay) cmd_overlay "$@" ;;
+  lint-overlay) cmd_lint_overlay "$@" ;;
+  approve) cmd_approve "$@" ;;
+  probe) cmd_probe "$@" ;;
+  next) cmd_next "$@" ;;
+  task) cmd_task "$@" ;;
+  decide) cmd_decide "$@" ;;
+  spec) cmd_spec "$@" ;;
+  halt) cmd_halt "$@" ;;
+  _supervise) hw_supervise "$@" ;;
+  *) die "unknown command: $sub (see hawthorne --help)" ;;
+esac

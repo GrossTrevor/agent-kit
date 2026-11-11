@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
+# PermissionRequest hook, in a Hawthorne run's overlay only. It answers the prompts the user would have answered:
+# an allow rule can't beat an ask rule ("deny, then ask, then allow"), and asking nobody all night is the stall
+# Hawthorne exists to remove. It approves only one plain command that matches the overlay's allow list; it
+# denies everything else, with a reason the agent can act on. Deny rules and PreToolUse guards ran before this.
+# Any failure means no answer, and in a run with --permission-prompts none that means denied.
+set -uo pipefail
+HOOK_DIR=$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")
+# shellcheck source=lib-common.sh
+. "$HOOK_DIR/lib-common.sh"
+# shellcheck source=../hlib/policy.sh
+. "$HOOK_DIR/../hlib/policy.sh"
+
+input=$(cat)
+tool=$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)
+cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)
+cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null); cwd=${cwd:-$PWD}
+agent=$(jq -r '.agent_type // "lead"' <<<"$input" 2>/dev/null)
+nosb=$(jq -r '.tool_input.dangerouslyDisableSandbox // false' <<<"$input" 2>/dev/null)
+root=$(repo_root "$cwd" || true); main=$(main_root "${root:-$cwd}")
+dir="$main/.agent/hawthorne"; overlay="$dir/settings.json"
+
+record() {  # one line per answer; the morning report reads this
+  local what=$1 why=$2 line
+  line=$(printf '%s' "${cmd:-$tool}" | tr '\n\t' '  ' | cut -c1-300)
+  printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$what" "$agent" "$line" "$why" >> "$dir/gate.log" 2>/dev/null
+}
+answer() {  # answer allow | answer deny <why>
+  if [[ "$1" == allow ]]; then
+    record allow ""
+    echo '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}'
+  else
+    record deny "$2"
+    jq -cn --arg m "$2" '{hookSpecificOutput: {hookEventName: "PermissionRequest", decision: {behavior: "deny", message: $m}}}'
+  fi
+  exit 0
+}
+PARK="Nobody can approve this tonight. Don't look for a way around it: park the task with hawthorne task <slug> <id> park --kind blocked, put this exact command in --command-file, and move on."
+
+[[ "$tool" == Bash ]] || answer deny "$tool needs approval. $PARK"
+[[ "$nosb" != true ]] || answer deny "This run never leaves the sandbox. $PARK"
+[[ -f "$overlay" ]] || answer deny "This run has no overlay at $overlay. $PARK"
+if why=$(hw_forbidden "$cmd"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
+if why=$(hw_touches_base "$cmd" "$cwd" "$(base_branch "$main")"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
+hw_simple_command "$cmd" || answer deny "Only one plain command at a time can be approved: no &&, ;, pipes, redirects, \$(...), globs or heredocs. Run each step on its own. For a commit message use git commit -m 'single line', or write it to .agent/tmp/ and use git commit -F <file>."
+while IFS= read -r rule; do
+  [[ -n "$rule" ]] && hw_rule_matches "$rule" "$cmd" && answer allow
+done < <(jq -r '.permissions.allow[]? // empty' "$overlay" 2>/dev/null)
+answer deny "This command isn't on the run's allow list, which the user approved before they left. $PARK"

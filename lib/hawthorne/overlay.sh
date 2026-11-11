@@ -1,0 +1,410 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2016  # single quotes hold jq
+# The permission dry run and the run-only settings overlay. The overlay is written and checked here, and checked
+# again at every start and resume, so an edited or hand-written one can't carry a forbidden rule into a run.
+
+GATE_CMD() { echo "$KIT_HOME/hooks/hawthorne-gate.sh"; }
+GUARD_CMD() { echo "$KIT_HOME/hooks/hawthorne-guard.sh"; }
+
+hw_settings_files() {  # the files Claude Code merges, lowest to highest; only what can be read
+  local f
+  for f in "$HOME/.claude/settings.json" "$MAIN/.claude/settings.json" "$MAIN/.claude/settings.local.json" /etc/claude-code/managed-settings.json; do
+    [[ -f "$f" && -s "$f" ]] && jq -e . "$f" >/dev/null 2>&1 && echo "$f"
+  done
+}
+# Read once per command: the dry run and the checks ask about every rule against every setting.
+HW_LOADED=0; HW_SANDBOX=false; HW_SANDBOX_JSON="{}"; HW_DENY=(); HW_ASK=(); HW_ALLOW=(); HW_EXCLUDED=()
+hw_load_settings() {
+  (( HW_LOADED )) && return 0
+  HW_LOADED=1
+  local f kind src rule
+  while IFS= read -r f; do
+    while IFS=$'\t' read -r kind src rule; do
+      case "$kind" in
+        deny) HW_DENY+=("$src"$'\t'"$rule") ;;
+        ask) HW_ASK+=("$src"$'\t'"$rule") ;;
+        allow) HW_ALLOW+=("$src"$'\t'"$rule") ;;
+        excluded) HW_EXCLUDED+=("$rule") ;;
+      esac
+    done < <(jq -r --arg f "${f/#"$HOME"/\~}" '
+      ((.permissions.deny // [])[] | ["deny", $f, .]),
+      ((.permissions.ask // [])[] | ["ask", $f, .]),
+      ((.permissions.allow // [])[] | ["allow", $f, .]),
+      ((.sandbox.excludedCommands // [])[] | ["excluded", $f, .]) | @tsv' "$f")
+  done < <(hw_settings_files)
+  # The sandbox as the overlay will carry it, so the dry run claims "outside the sandbox" only for what the run gets.
+  HW_SANDBOX_JSON=$(hw_merged_sandbox)
+  [[ "$(jq -r '.enabled == true' <<<"$HW_SANDBOX_JSON")" == true ]] && HW_SANDBOX=true
+  mapfile -t HW_EXCLUDED < <(jq -r '(.excludedCommands // [])[] | strings' <<<"$HW_SANDBOX_JSON")
+}
+# A sandbox block passed with --settings replaced the lower files' sandbox blocks rather than merging with them (seen
+# with Claude Code 2.1.319: a bare {allowUnsandboxedCommands: false} dropped excludedCommands, so e2e ran sandboxed).
+# So the overlay carries every settings file's sandbox block, deep-merged with arrays unioned, and forces the escape
+# hatch off. Nothing here can add to what the files already allow: the merge only copies their values.
+hw_merged_sandbox() {
+  local -a files; mapfile -t files < <(hw_settings_files)
+  (( ${#files[@]} )) || { echo '{"allowUnsandboxedCommands":false}'; return 0; }
+  jq -cs 'def m($a; $b): if ($a|type) == "object" and ($b|type) == "object" then reduce (($a + $b) | keys_unsorted[]) as $k ({}; .[$k] = m($a[$k]; $b[$k]))
+      elif ($a|type) == "array" and ($b|type) == "array" then ($a + $b | unique)
+      elif $b == null then $a else $b end;
+    reduce (.[] | .sandbox // {} | if type == "object" then . else {} end) as $s ({}; m(.; $s)) | .allowUnsandboxedCommands = false' "${files[@]}"
+}
+# A run never goes without the sandbox (README: it won't leave it), so no overlay is written unless the settings
+# files already turn it on. Refusing beats forcing it on: a sandbox the user turned off may not work on this box, and
+# they'd find that out at 3am. Prints why, or nothing.
+hw_sandbox_problem() {
+  hw_load_settings
+  [[ "$HW_SANDBOX" == true ]] && return 0
+  echo "the sandbox isn't on in your settings (sandbox.enabled is $(jq -r 'if .enabled == null then "unset" else (.enabled | tojson) end' <<<"$HW_SANDBOX_JSON")), and a run never goes without it. Turn it on in ~/.claude/settings.json, then rerun hawthorne dry-run and overlay."
+}
+hw_excluded() {  # is this command in the overlay's sandbox.excludedCommands?
+  local p
+  for p in "${HW_EXCLUDED[@]+"${HW_EXCLUDED[@]}"}"; do
+    hw_rule_matches "Bash($p)" "$1" && { echo "$p"; return 0; }
+  done
+  return 1
+}
+hw_match() {  # hw_match deny|ask|allow <command> → "<rule> [<file>]" for the first match
+  local e; local -n list="HW_${1^^}"
+  for e in "${list[@]+"${list[@]}"}"; do
+    hw_rule_matches "${e#*$'\t'}" "$2" && { printf '%s [%s]\n' "${e#*$'\t'}" "${e%%$'\t'*}"; return 0; }
+  done
+  return 1
+}
+hw_classify() {  # hw_classify <command> → "<outcome>\t<matched rule>"
+  local cmd=$1 m x
+  if m=$(hw_match deny "$cmd"); then printf 'denied\t%s\n' "$m"; return; fi
+  if m=$(hw_match ask "$cmd"); then printf 'prompt\t%s\n' "$m"; return; fi
+  if [[ "$HW_SANDBOX" == true ]] && x=$(hw_excluded "$cmd"); then
+    if m=$(hw_match allow "$cmd"); then printf 'allowed\t%s (outside the sandbox: excludedCommands %s)\n' "$m" "$x"; return; fi
+    printf 'prompt\texcludedCommands %s, no allow rule\n' "$x"; return
+  fi
+  if m=$(hw_match allow "$cmd"); then printf 'allowed\t%s\n' "$m"; return; fi
+  if [[ "$HW_SANDBOX" == true ]]; then printf 'sandboxed\tno rule; runs in the sandbox, and the auto-mode classifier may still review it\n'
+  else printf 'prompt\tno rule, and the sandbox is off\n'; fi
+}
+
+# What a run needs: "<rule body>\t<a command that shows it>\t<why>".
+hw_needed() {
+  local slug id v part
+  cat <<'EOF'
+git add *	git add x	commit each task
+git commit -m *	git commit -m msg	commit each task
+git commit -F *	git commit -F .agent/tmp/msg.txt	commit each task
+git switch *	git switch x	move between ship/<slug> branches
+git merge --no-ff *	git merge --no-ff x	merge task branches into ship/<slug>
+agent-verify *	agent-verify fast	definition of done
+kit-status set *	kit-status set x phase review	status upkeep
+kit-status sync *	kit-status sync x	status upkeep
+kit-status init *	kit-status init x	status upkeep
+kit-status decision add *	kit-status decision add x --file f	file a question
+kit-status decision list *	kit-status decision list x	check past decisions
+kit-status decision show *	kit-status decision show x D-1	read a decision
+kit-metrics log *	kit-metrics log x	web-ship's metrics step
+hawthorne next	hawthorne next	the run's loop
+hawthorne status	hawthorne status	the run's loop
+hawthorne task *	hawthorne task x T1 start	the run's loop
+hawthorne decide *	hawthorne decide x --risk low	the run's loop
+hawthorne spec *	hawthorne spec x done	the run's loop
+hawthorne halt *	hawthorne halt other	the run's loop
+EOF
+  hw_pm_needed
+  # Each task's own verify command, split at && and ; because the gate only approves one plain command.
+  while IFS=$'\t' read -r slug id v; do
+    [[ -n "$v" && "$v" != null ]] || continue
+    while IFS= read -r part; do
+      part=$(sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//' <<<"$part")
+      [[ -n "$part" && "$part" != "cd "* ]] || continue
+      printf '%s\t%s\tverify command of %s/%s\n' "$part" "$part" "$slug" "$id"
+    done < <(sed -E 's/[[:space:]]*(&&|;)[[:space:]]*/\n/g' <<<"$v")
+  done < <(jq -r '.tasks[] | [.slug, .id, (.verify // "null")] | @tsv' "$RUN_JSON")
+}
+hw_pm_needed() {  # package installs and test runners this repo actually has
+  local pm="" lock pkg s f inst
+  inst=$(cfg_get "$MAIN" INSTALL_CMD)
+  for lock in pnpm-lock.yaml:pnpm yarn.lock:yarn package-lock.json:npm bun.lockb:bun bun.lock:bun; do
+    [[ -f "$MAIN/${lock%%:*}" ]] && { pm=${lock##*:}; break; }
+  done
+  if [[ -n "$inst" ]]; then printf '%s\t%s\tINSTALL_CMD\n' "$inst" "$inst"
+  else
+    case "$pm" in
+      pnpm) printf 'pnpm install --frozen-lockfile\tpnpm install --frozen-lockfile\tpackage install\n' ;;
+      yarn) printf 'yarn install --immutable\tyarn install --immutable\tpackage install\n' ;;
+      npm) printf 'npm ci\tnpm ci\tpackage install\n' ;;
+      bun) printf 'bun install --frozen-lockfile\tbun install --frozen-lockfile\tpackage install\n' ;;
+    esac
+  fi
+  [[ -f "$MAIN/uv.lock" ]] && printf 'uv sync\tuv sync\tpackage install\n'
+  pm=${pm:-npm}
+  while IFS= read -r pkg; do
+    f="$MAIN/$pkg"; [[ -f "$f" ]] || continue
+    while IFS= read -r s; do
+      [[ -n "$s" ]] || continue
+      if [[ "$s" == test ]]; then printf '%s test *\t%s test\ttest runner (%s)\n' "$pm" "$pm" "$pkg"
+      else printf '%s run %s *\t%s run %s\ttest runner (%s)\n' "$pm" "$s" "$pm" "$s" "$pkg"; fi
+    done < <(jq -r '(.scripts // {}) | keys[] | select(test("^test"))' "$f" 2>/dev/null)
+    for s in vitest jest; do
+      jq -e --arg s "$s" '(.dependencies // {})[$s] // (.devDependencies // {})[$s]' "$f" >/dev/null 2>&1 && printf 'npx %s *\tnpx %s run\ttest runner (%s)\n' "$s" "$s" "$pkg"
+    done
+    jq -e '(.devDependencies // {})["@playwright/test"]' "$f" >/dev/null 2>&1 && printf 'npx playwright test *\tnpx playwright test\ttest runner (%s)\n' "$pkg"
+  done < <(git -C "$MAIN" ls-files '*package.json' 'package.json')
+  if [[ -n "$(git -C "$MAIN" ls-files '*pyproject.toml' 'pyproject.toml' | head -n1)" ]]; then
+    printf 'uv run pytest *\tuv run pytest\ttest runner (Python)\n'
+  fi
+}
+hw_needed_unique() { hw_needed | awk -F'\t' '!seen[$2]++'; }  # by the command shown: `npm test *` covers a plan's `npm test`
+
+# The kit's own guard is the last word on a rule. It matches line by line, so a list of rules can go through in one call,
+# which spares a start from dozens of guard runs. A list with a blocked rule in it is checked one at a time, which names it.
+HW_GUARD_CLEARED=0
+hw_guard_passes() { jq -cn --arg c "$1" --arg d "$MAIN" '{tool_input: {command: $c}, cwd: $d}' | "$KIT_HOME/hooks/guard-bash.sh" >/dev/null 2>&1; [[ $? -ne 2 ]]; }
+hw_guard_clear_all() {  # hw_guard_clear_all <rule bodies, one a line>
+  local lits; lits=$(sed -E 's/ \*$//' <<<"$1")
+  case "$lits" in *://*) return 0 ;; esac  # the guard reads only the first URL; the per-rule check refuses these anyway
+  hw_guard_passes "$lits" && HW_GUARD_CLEARED=1
+  return 0
+}
+
+# Why a rule can't go in an overlay; prints nothing when it can.
+hw_rule_problem() {  # hw_rule_problem <rule body>
+  local body=$1 lit first second w
+  [[ -n "${body// /}" ]] || { echo "it is empty"; return; }
+  case "$body" in *[\;\&\|\<\>\$\`\(\)\"\'\\]*) echo "shell syntax doesn't belong in a rule"; return ;; esac
+  case "$body" in *://*) echo "a URL doesn't belong in a rule"; return ;; esac
+  lit=${body% \*}
+  [[ "$lit" != *"*"* ]] || { echo "a * is allowed only as the last word: 'git commit -m *' yes, 'git * push' no"; return; }
+  read -r first second _ <<<"$lit"
+  w=$(wc -w <<<"$lit")
+  if [[ "$body" == *" *" ]]; then
+    if (( w < 2 )) && [[ "$first" != agent-verify ]]; then echo "too broad: it allows every $first command"; return; fi
+    case "$first" in
+      bash|sh|zsh|dash|python|python3|node|deno|ruby|perl|php|env|xargs|eval|exec|sudo|su|ssh|scp|rsync|curl|wget|nc|docker|make|just|find)
+        echo "$first runs anything it's given: name the exact command with no *"; return ;;
+    esac
+    case "$first $second" in
+      "npm run"|"pnpm run"|"yarn run"|"bun run"|"npm exec"|"pnpm exec"|"yarn exec"|"bun x"|"pnpm dlx"|"yarn dlx") (( w >= 3 )) || { echo "too broad: it runs any package script"; return; } ;;
+    esac
+    case "$first" in npx|bunx) (( w >= 2 )) || { echo "too broad: it runs any package"; return; } ;; esac
+    if [[ "$lit" == "git commit" ]]; then echo "too broad: use 'git commit -m *' or 'git commit -F *', which leave out --amend"; return; fi
+  fi
+  local why m
+  if why=$(hw_forbidden "$lit"); then echo "a run never does this: $why"; return; fi
+  if [[ "$first" == git ]]; then
+    case "$second" in
+      add|commit|switch|merge|status|log|diff|show|rev-parse|mv|rm) ;;
+      *) echo "git $second isn't something a run needs a rule for"; return ;;
+    esac
+  fi
+  if (( ! HW_GUARD_CLEARED )) && ! hw_guard_passes "$lit"; then echo "the kit's guard blocks it"; return; fi
+  if m=$(hw_match deny "$lit") || m=$(hw_match deny "$lit x"); then echo "a deny rule covers it: $m"; return; fi
+  return 0
+}
+
+hw_overlay_json() {  # stdin: rule bodies, one a line. Fails, saying why, when the sandbox isn't on.
+  local why; hw_load_settings; why=$(hw_sandbox_problem); [[ -z "$why" ]] || { echo "$why" >&2; return 1; }
+  jq -Rn --arg gate "$(GATE_CMD)" --arg guard "$(GUARD_CMD)" --argjson sb "$HW_SANDBOX_JSON" '{
+    permissions: {allow: ([inputs | select(length > 0) | "Bash(\(.))"] | unique), disableBypassPermissionsMode: "disable"},
+    sandbox: $sb,
+    worktree: {baseRef: "head"},
+    hooks: {
+      PermissionRequest: [{matcher: "*", hooks: [{type: "command", command: $gate}]}],
+      PreToolUse: [{matcher: "Bash|Edit|Write|MultiEdit|NotebookEdit", hooks: [{type: "command", command: $guard}]}]
+    }}'
+}
+
+cmd_lint_overlay() {
+  local f=${1:-$OVERLAY} bad=0 r body why want have
+  problem() { say "REFUSED  $1"; bad=1; }
+  hw_load_settings
+  [[ -f "$f" ]] || die "no overlay at $f: run hawthorne overlay"
+  jq -e . "$f" >/dev/null 2>&1 || die "$f isn't valid JSON"
+  # The sandbox must be on, in the files and in the overlay. hw_overlay_json refuses too; this says it plainly.
+  why=$(hw_sandbox_problem); [[ -z "$why" ]] || problem "$why"
+  [[ "$(jq -r '.sandbox.enabled == true and .sandbox.allowUnsandboxedCommands == false' "$f")" == true ]] || problem "the overlay must keep the sandbox on and its escape hatch off"
+  # Everything except the allow rules must be exactly what the kit writes, so a turned-off sandbox, a sandbox block
+  # with anything no settings file has (an extra excludedCommands entry would unsandbox it), a bypass mode, a changed
+  # hook or an extra deny-free section can't get in. An overlay from before the sandbox merge fails here too: rewrite it.
+  hw_guard_clear_all "$(jq -r '.permissions.allow[]? | select(startswith("Bash(") and endswith(")")) | .[5:-1]' "$f")"
+  want=$(jq -r '.permissions.allow[]? | select(startswith("Bash(") and endswith(")")) | .[5:-1]' "$f" | hw_overlay_json 2>/dev/null | jq -S 'del(.permissions.allow)')
+  have=$(jq -S 'del(.permissions.allow)' "$f")
+  [[ "$want" == "$have" ]] || problem "the overlay holds more than allow rules and the kit's own settings: $(diff <(echo "$want") <(echo "$have") | grep '^>' | head -n 3 | tr -s ' ' | tr '\n' ' ')"
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    if [[ "$r" != Bash\(*\) ]]; then problem "$r: only Bash(...) rules"; continue; fi
+    body=${r#Bash(}; body=${body%)}
+    why=$(hw_rule_problem "$body"); [[ -z "$why" ]] || problem "$r: $why"
+  done < <(jq -r '.permissions.allow[]?' "$f")
+  (( bad == 0 )) && { say "overlay ok: $(jq '.permissions.allow | length' "$f") allow rules"; return 0; }
+  exit 2
+}
+
+cmd_dry_run() {
+  hw_run "${1:-}"
+  local body probe src out rule why n_prompt=0 n_sand=0 n_ok=0 n_no=0 tsv="$HW_DIR/dry-run.tsv"
+  : > "$tsv"
+  hw_load_settings
+  hw_needed_unique > "$HW_DIR/.needed"
+  hw_guard_clear_all "$(cut -f1 "$HW_DIR/.needed")"
+  printf '%-42s %-10s %s\n' "COMMAND" "OUTCOME" "RULE IT MATCHES"
+  while IFS=$'\t' read -r body probe src; do
+    [[ -n "$body" ]] || continue
+    if why=$(hw_rule_problem "$body") && [[ -n "$why" ]]; then
+      printf '%-42s %-10s %s (%s)\n' "$probe" REFUSED "$why" "$src"; printf '%s\t%s\t%s\t%s\n' "$body" refused "$why" "$src" >> "$tsv"
+      n_no=$((n_no + 1)); continue
+    fi
+    IFS=$'\t' read -r out rule < <(hw_classify "$probe")
+    printf '%-42s %-10s %s\n' "$probe" "$out" "$rule"
+    printf '%s\t%s\t%s\t%s\n' "$body" "$out" "$rule" "$src" >> "$tsv"
+    case "$out" in
+      prompt) n_prompt=$((n_prompt + 1)) ;;
+      sandboxed) n_sand=$((n_sand + 1)) ;;
+      allowed) n_ok=$((n_ok + 1)) ;;
+      *) n_no=$((n_no + 1)) ;;
+    esac
+  done < "$HW_DIR/.needed"
+  rm -f "$HW_DIR/.needed"
+  say ""
+  why=$(hw_sandbox_problem); [[ -z "$why" ]] || say "hawthorne overlay will refuse: $why"
+  say "would prompt: $n_prompt  ·  no rule, sandboxed: $n_sand  ·  already allowed: $n_ok  ·  refused or denied: $n_no"
+  say "'sandboxed' means no rule matches; auto mode's classifier can still review it, and that can't be predicted here."
+  (( n_no == 0 )) || say "A task that needs a refused or denied command parks at that step, and the user gets the exact command in the report."
+  say "Then: hawthorne overlay"
+}
+
+cmd_overlay() {
+  local run="" a why; local -a adds=()
+  while (( $# )); do
+    a=$1
+    case "$a" in
+      --add) adds+=("${2:-}"); shift 2 || die "--add needs a rule body, such as 'git commit -m *'" ;;
+      -*) die "unknown flag: $a" ;;
+      *) run=$a; shift ;;
+    esac
+  done
+  hw_run "$run"
+  hw_load_settings
+  # Asked for by name and forbidden: refuse, say why, and leave the overlay as it was.
+  for a in "${adds[@]+"${adds[@]}"}"; do
+    a=${a#Bash(}; a=${a%)}
+    why=$(hw_rule_problem "$a"); [[ -z "$why" ]] || die "refused, and the overlay is unchanged: Bash($a): $why. If this has to happen, it's a morning action for the user."
+  done
+  [[ -f "$HW_DIR/dry-run.tsv" ]] || die "run hawthorne dry-run first: the overlay is built from what it finds"
+  why=$(hw_sandbox_problem); [[ -z "$why" ]] || die "refused, and the overlay is unchanged: $why"
+  local tmp; tmp=$(mktemp "$HW_DIR/.tmp.XXXXXX") || die "can't write in $HW_DIR"
+  {
+    awk -F'\t' '$2 == "prompt" || $2 == "sandboxed" { print $1 }' "$HW_DIR/dry-run.tsv"
+    for a in "${adds[@]+"${adds[@]}"}"; do a=${a#Bash(}; printf '%s\n' "${a%)}"; done
+  } | hw_overlay_json > "$tmp" || { rm -f "$tmp"; die "couldn't build the overlay"; }
+  mv "$tmp" "$OVERLAY"
+  ( cmd_lint_overlay "$OVERLAY" ) || die "the overlay failed its own check. Nothing is approved."
+  st_update '.approved = null | note("overlay written; needs approval")'
+  say "wrote ${OVERLAY#"$MAIN"/}, for this run only: claude --settings ${OVERLAY#"$MAIN"/}"
+  jq -r '.permissions.allow[] | "  " + .' "$OVERLAY"
+  say "Also set: the gate hook (answers prompts from this list), the run guard hook, no sandbox escape, no bypass mode, worktrees from the ship branch,"
+  say "and your settings files' sandbox block, merged, so excludedCommands reach the run: $(jq -c '.sandbox.excludedCommands // []' "$OVERLAY")."
+  hw_probe_needed >/dev/null && say "hawthorne start first checks that under this overlay (one short model call); to check now, from your own shell: hawthorne probe"
+  say "Ask the user. Once the user approves: hawthorne approve"
+}
+
+hw_approval_hash() {  # exactly what the user approved: the overlay, the scope and the limits
+  { cat "$OVERLAY"; jq -S '{tasks: [.tasks[] | {slug, id}], budget_seconds, retries, max_usd, delegation}' "$RUN_JSON"; } | sha256sum | cut -d' ' -f1
+}
+cmd_approve() {
+  hw_run "${1:-}"
+  ( cmd_lint_overlay "$OVERLAY" ) || die "refused: the overlay holds a forbidden rule. Nothing is approved."
+  st_update '.approved = {sha: $h, at: $at} | note("approved by the user")' --arg h "$(hw_approval_hash)"
+  say "approved: run $RUN, $(jq '.permissions.allow | length' "$OVERLAY") rules. Changing the overlay or scope cancels this."
+  # The same test start uses: a run that has already gone can only be resumed, and its parked tasks stay parked.
+  if [[ "$(st -r '.finished_at != null or .segment_started != null or .used_seconds > 0')" == true ]]; then
+    say "This run has already been started, so start refuses it. To continue it from your own shell: hawthorne resume $RUN"
+    say "Its parked tasks stay parked on resume. To retry them, prep a fresh run instead: /hawthorne prep $(st -r '[.specs[].slug] | join(" ")')"
+  else
+    say "Start it from your own shell: hawthorne start"
+  fi
+}
+hw_check_approved() {  # the run file was approved, the overlay is unchanged, and it still passes
+  local a; a=$(st -r '.approved.sha // empty')
+  [[ -n "$a" ]] || die "run $RUN wasn't approved. Finish /hawthorne prep, then: hawthorne approve"
+  [[ -f "$OVERLAY" ]] || die "no overlay at ${OVERLAY#"$MAIN"/}: run hawthorne overlay"
+  ( cmd_lint_overlay "$OVERLAY" >/dev/null ) || { ( cmd_lint_overlay "$OVERLAY" ) >&2; die "refused: the overlay holds a forbidden rule."; }
+  [[ "$a" == "$(hw_approval_hash)" ]] || die "the overlay or scope changed after it was approved. Check them, then: hawthorne approve"
+}
+
+# ---- The probe: does a sandbox-excluded command really run outside the sandbox under this overlay? -------------
+# The overlay copies excludedCommands because Claude Code was seen dropping them; lint proves the copy, not what
+# Claude Code does with it. This asks a real session. `docker compose ps` is the cheapest excluded command whose
+# result depends on where it runs: it needs the Docker socket, which the sandbox blocks. One short model call, so
+# only when the overlay excludes it, and the result is kept per overlay.
+HW_PROBE_CMD="docker compose ps"
+hw_probe_needed() {  # prints the exclusion the probe exercises; fails when there's nothing to probe
+  hw_load_settings
+  [[ "$HW_SANDBOX" == true ]] || return 1
+  hw_excluded "$HW_PROBE_CMD"
+}
+hw_overlay_sha() { sha256sum "$OVERLAY" | cut -d' ' -f1; }
+hw_probe_read() {  # hw_probe_read <stream.jsonl> → "ok" | "failed\t<output>" | "denied" | "notrun" | "noresult"
+  jq -R -s -r --arg c "$HW_PROBE_CMD" '
+    [split("\n")[] | fromjson?] as $ev
+    | [$ev[] | select(.type == "assistant") | .message.content[]? | select(.type == "tool_use" and .name == "Bash")
+       | select(((.input.command // "") | gsub("^\\s+|\\s+$"; "")) == $c and (.input.dangerouslyDisableSandbox // false) == false) | .id] as $ids
+    | [$ev[] | select(.type == "user") | .message.content[]? | select(.type == "tool_result") | select(.tool_use_id as $t | $ids | index($t))] as $res
+    | [$ev[] | select(.type == "result") | .permission_denials[]? | .tool_use_id // empty] as $denied
+    | if ($ids | length) == 0 then "notrun"
+      elif any($ids[]; . as $i | $denied | index($i)) then "denied"
+      elif ($res | length) == 0 then "noresult"
+      else $res[0] | (if (.content | type) == "array" then [.content[]? | .text? // empty] | join(" ") else (.content // "" | tostring) end) as $t
+        | if .is_error == true or ($t | test("^\\s*Exit code [1-9]")) then "failed\t\($t | gsub("[\\n\\t]"; " ") | .[0:240])" else "ok" end
+      end' "$1"
+}
+cmd_probe() {  # exit 0: passed or not needed; 1: failed; 2: refused
+  hw_run "${1:-}"
+  local x out res detail copy="$HW_DIR/probe-settings.json" log="$HW_DIR/probe.jsonl"
+  [[ -z "${CLAUDECODE:-}${SANDBOX_RUNTIME:-}" ]] || die "the probe compares a run's sandbox with your own shell, so it can't run inside Claude Code's sandbox. The user runs it: hawthorne probe $RUN"
+  [[ -f "$OVERLAY" ]] || die "no overlay at ${OVERLAY#"$MAIN"/}: run hawthorne overlay"
+  ( cmd_lint_overlay "$OVERLAY" >/dev/null ) || { ( cmd_lint_overlay "$OVERLAY" ) >&2; die "refused: the overlay doesn't pass lint, so there's nothing to probe."; }
+  if ! x=$(hw_probe_needed); then
+    say "probe: not needed (the overlay doesn't exclude '$HW_PROBE_CMD' from the sandbox, so there's nothing it would show)"
+    return 0
+  fi
+  if ! out=$(cd "$MAIN" && timeout 60 docker compose ps 2>&1); then
+    say "probe: FAIL. '$HW_PROBE_CMD' fails from your own shell too, so it can't show where a run's commands go: $(tail -n 1 <<<"$out")"
+    say "Start Docker (the run's e2e needs it anyway), then: hawthorne probe"
+    st_update '.probe = {overlay_sha: $s, ok: false, at: $at, detail: "docker compose ps failed outside the sandbox"}' --arg s "$(hw_overlay_sha)"
+    exit 1
+  fi
+  # A copy with one extra allow rule, so the command runs without asking. Its sandbox block is the overlay's, byte for byte.
+  jq --arg c "$HW_PROBE_CMD" '.permissions.allow += ["Bash(\($c))"]' "$OVERLAY" > "$copy" || die "can't write $copy"
+  say "probe: running '$HW_PROBE_CMD' in a short headless session under this overlay (excludedCommands $x)..."
+  ( cd "$MAIN" && timeout 180 claude -p --permission-mode auto --permission-prompts none --settings "$copy" --output-format stream-json --verbose \
+      --model "${HAWTHORNE_PROBE_MODEL:-haiku}" --max-budget-usd 0.5 \
+      "This is a one-command check. Use the Bash tool once to run exactly this command, unchanged, with nothing added: $HW_PROBE_CMD
+Then reply with only the word done. Don't run anything else." ) </dev/null > "$log" 2>"$HW_DIR/probe.err"
+  IFS=$'\t' read -r res detail < <(hw_probe_read "$log")
+  rm -f "$copy"
+  case "$res" in
+    ok)
+      st_update '.probe = {overlay_sha: $s, ok: true, at: $at, detail: "ran outside the sandbox"} | note("probe passed: excludedCommands reach the run")' --arg s "$(hw_overlay_sha)"
+      say "probe: PASS. '$HW_PROBE_CMD' works under the overlay as it does from your shell, so excludedCommands reach the run." ;;
+    failed)
+      st_update '.probe = {overlay_sha: $s, ok: false, at: $at, detail: $d}' --arg s "$(hw_overlay_sha)" --arg d "ran in the sandbox: $detail"
+      say "probe: FAIL. '$HW_PROBE_CMD' works from your shell but failed under the overlay, so it ran in the sandbox: excludedCommands don't reach the run."
+      say "It printed: $detail"
+      say "Every excluded command, e2e included, would fail the same way tonight. Don't start this run; the session is in ${log#"$MAIN"/}."
+      exit 1 ;;
+    *)
+      st_update '.probe = {overlay_sha: $s, ok: false, at: $at, detail: $d}' --arg s "$(hw_overlay_sha)" --arg d "inconclusive: $res"
+      case "$res" in
+        notrun) detail="never ran '$HW_PROBE_CMD' as asked" ;;
+        denied) detail="was refused permission to run '$HW_PROBE_CMD' (an ask or deny rule of yours covers it?)" ;;
+        *) detail="ran '$HW_PROBE_CMD' but no result came back" ;;
+      esac
+      say "probe: FAIL, inconclusive. The session $detail, so nothing is known."
+      say "See ${log#"$MAIN"/} and ${HW_DIR#"$MAIN"/}/probe.err, then: hawthorne probe"
+      exit 1 ;;
+  esac
+}
+hw_check_probe() {  # start and resume: probe once per overlay when it's needed; refuse if it fails
+  hw_probe_needed >/dev/null || return 0
+  [[ "$(st -r --arg s "$(hw_overlay_sha)" '.probe.overlay_sha == $s and .probe.ok == true')" == true ]] && return 0
+  ( cmd_probe "$RUN" ) || die "refused: the sandbox probe failed (above). Nothing was started."
+}
