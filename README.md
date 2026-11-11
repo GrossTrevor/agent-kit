@@ -11,12 +11,12 @@ What it holds:
 - **kit-status** (`bin/kit-status`, `skills/status/`): where each spec stands, computed from files and git, with a
   forecast labelled as an estimate; and the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks.
 - **kit-info** (`bin/kit-info`): the adapter's keys, health checks and credential checks.
-- **Core rules** (`rules/CORE-RULES.md`): decision briefs, unattended runs and status, for every kit.
+- **Core rules** (`rules/CORE-RULES.md`): truthfulness, decision briefs, unattended runs and status, for every kit.
 
 ## Layout
 
 ```
-VERSION  ADAPTER.md  CHANGELOG.md
+VERSION  ADAPTER.md  CHANGELOG.md  AGENTS.md (for agents changing the core)
 bin/        kit-info  hawthorne  kit-status
 hooks/      the run's two hooks: the gate (PermissionRequest) and the guard (PreToolUse)
 lib/        adapter.sh  common.sh  hawthorne/  status/
