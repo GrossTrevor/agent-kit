@@ -12,7 +12,9 @@ set -uo pipefail
 defaults=$(sed 's/[[:space:]]*$//' <<EOF
 KIT_NAME	agent-kit
 KIT_VERSION	0.0.0
-MOAB_STATUS	off
+MOAB_STATUS	experimental
+MOAB_MAX_UNATTENDED_NIGHTS	2
+KIT_CREDENTIALS
 ENABLE_MARKER	.kit/kit.env
 ENABLE_HINT	create .kit/kit.env
 REPO_CONFIG	.kit/kit.env ;; .agent/kit.local.env
@@ -85,6 +87,7 @@ cat > "$KIT_ADAPTER" <<'EOF'
 KIT_NAME=demo-kit
 KIT_VERSION="1.2.3"
 MOAB_STATUS=off
+MOAB_MAX_UNATTENDED_NIGHTS=1
 ENABLE_MARKER=.demo/on
 ENABLE_HINT='run demo-enable first'
 REPO_CONFIG=.demo/on
@@ -140,6 +143,8 @@ expect=$(sed 's/[[:space:]]*$//' <<EOF
 KIT_NAME	demo-kit
 KIT_VERSION	1.2.3
 MOAB_STATUS	off
+MOAB_MAX_UNATTENDED_NIGHTS	1
+KIT_CREDENTIALS
 ENABLE_MARKER	.demo/on
 ENABLE_HINT	run demo-enable first
 REPO_CONFIG	.demo/on ;; .agent/demo.local
@@ -208,6 +213,15 @@ head -n -3 "$KIT_ADAPTER" > "$WORK/a" && mv "$WORK/a" "$KIT_ADAPTER"
 run kit-info health --no-verify; hasnt "a well-formed adapter has no adapter FAILs" '^FAIL adapter'
 printf 'OVERLAY_FORBIDDEN=no prefix here\n' >> "$KIT_ADAPTER"
 run kit-info health --no-verify; has "a forbidden entry without cmd: or re: is a FAIL" '^FAIL adapter OVERLAY_FORBIDDEN entry'
+head -n -1 "$KIT_ADAPTER" > "$WORK/a" && mv "$WORK/a" "$KIT_ADAPTER"
+for bad in 'MOAB_STATUS=maybe' 'MOAB_MAX_UNATTENDED_NIGHTS=3' 'KIT_CREDENTIALS=some'; do
+  printf '%s\n' "$bad" >> "$KIT_ADAPTER"
+  run kit-info health --no-verify; has "health FAILs $bad" "^FAIL adapter ${bad%%=*}"
+  head -n -1 "$KIT_ADAPTER" > "$WORK/a" && mv "$WORK/a" "$KIT_ADAPTER"
+done
+run kit-info credentials 8; code "no function and no statement: UNKNOWN" 3
+printf 'KIT_CREDENTIALS=none\n' >> "$KIT_ADAPTER"
+run kit-info credentials 8; code "KIT_CREDENTIALS=none with no function: OK" 0; has "saying so" '^OK the kit declares no credentials of its own'
 head -n -1 "$KIT_ADAPTER" > "$WORK/a" && mv "$WORK/a" "$KIT_ADAPTER"
 
 # ---- adapter.sh: functions in a child bash -----------------------------------------------------------------

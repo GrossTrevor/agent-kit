@@ -66,6 +66,9 @@ cmd_health() {
   [[ -n "$(ka_get VERIFY_CMD)" ]] || hline FAIL adapter "VERIFY_CMD isn't set: nothing can say when work is done"
   case "$(ka_get WORKSPACE_MODE)" in repo|multi-repo-workspace) ;; *) hline FAIL adapter "WORKSPACE_MODE must be repo or multi-repo-workspace, not '$(ka_get WORKSPACE_MODE)'" ;; esac
   case "$(ka_get REVIEW_UNIT)" in PR|CR) ;; *) hline FAIL adapter "REVIEW_UNIT must be PR or CR" ;; esac
+  case "$(ka_get MOAB_STATUS)" in experimental|off) ;; *) hline FAIL adapter "MOAB_STATUS must be experimental or off" ;; esac
+  case "$(ka_get MOAB_MAX_UNATTENDED_NIGHTS)" in 1|2) ;; *) hline FAIL adapter "MOAB_MAX_UNATTENDED_NIGHTS must be 1 or 2: never more than 2 nights without a check-in" ;; esac
+  case "$(ka_get KIT_CREDENTIALS)" in ""|none) ;; *) hline FAIL adapter "KIT_CREDENTIALS must be empty or none" ;; esac
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   a=$(ka_get GUARD_HOOK); [[ -z "$a" || -x "$a" ]] || hline FAIL adapter "GUARD_HOOK $a isn't an executable file: a run's overlay can't be checked against it"
   while IFS= read -r line; do
@@ -139,7 +142,9 @@ cmd_credentials() {
   out=$(ka_call kit_credentials_ok_for "$hours" 2>&1); rc=$?
   case "$rc" in
     0) echo "OK ${out:-credentials last ${hours}h}"; return 0 ;;
-    127) echo "UNKNOWN the kit has no credential check (kit_credentials_ok_for), so nobody knows whether they last ${hours}h"; return 3 ;;
+    127)
+      if [[ "$(ka_get KIT_CREDENTIALS)" == none ]]; then echo "OK the kit declares no credentials of its own (KIT_CREDENTIALS=none)"; return 0; fi
+      echo "UNKNOWN the kit has no credential check (kit_credentials_ok_for), so nobody knows whether they last ${hours}h"; return 3 ;;
     *) echo "EXPIRED ${out:-credentials do not last ${hours}h}"; return 1 ;;
   esac
 }

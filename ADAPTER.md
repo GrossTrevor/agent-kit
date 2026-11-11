@@ -34,7 +34,9 @@ copy), and `@CORE@` is the core's own directory.
 |---|---|---|
 | `KIT_NAME` | `agent-kit` | the kit's name, in messages; `kit-info --version` prints it with `KIT_VERSION` |
 | `KIT_VERSION` | `0.0.0` | the kit's own version |
-| `MOAB_STATUS` | `off` | the multi-night campaign tier; `off` in core 0.1 |
+| `MOAB_STATUS` | `experimental` | the multi-night campaign tier (`moab`, `/moab`): `experimental`, or `off` to refuse it |
+| `MOAB_MAX_UNATTENDED_NIGHTS` | `2` | how many nights in a row a campaign may run without a check-in: `1` or `2`. A campaign's own `UNATTENDED_NIGHTS` can only be lower, and nothing allows more than 2 |
+| `KIT_CREDENTIALS` | empty | `none`: the kit's runs need no credentials beyond Claude's login, so `kit-info credentials` says OK without `kit_credentials_ok_for`. Empty: ask that function, and without it the answer is UNKNOWN, which stops a Moab stage |
 
 ### Layout and names
 
@@ -149,6 +151,8 @@ the core never guesses its answer.
 | `kit_credentials_ok_for <hours>` | exit 0 if the credentials the work needs will last that many hours, nonzero if not; print one line saying why. Undefined: `UNKNOWN`, which a caller that needs an answer treats as a stop |
 | `kit_list_repos` | prints the workspace's repos, one a line, absolute or relative to the root. Replaces `WORKSPACE_REPOS` |
 | `kit_overlay_candidates` | prints `rule body<TAB>example command<TAB>why` lines for this repo, such as its package manager's test commands. They go through the same checks as every other rule |
+
+Moab's preflight always checks Claude's own login too (`claude auth status`), whatever the kit says.
 
 The core's own health checks are: the adapter itself, `REQUIRED_TOOLS`, free disk, each repo's base branch and
 clean tree, and `VERIFY_BIN <fast mode>` on the base when every repo is clean and on it.

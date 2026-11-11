@@ -121,6 +121,20 @@ kit_fingerprint() {  # kit_fingerprint <main>
         | xargs -0 -r sha256sum 2>/dev/null | sed "s|  |  ${r#"$main"/}/|" )
   done < <(kc_repos "$main") | sha256sum | cut -d' ' -f1
 }
+kc_now() { echo "${MOAB_NOW:-${HAWTHORNE_NOW:-$(date +%s)}}"; }  # epoch seconds; the tests fake it
+# Claude's own login, which every kit's runs need: "OK|EXPIRED|UNKNOWN <why>", exit 0, 1 or 3. Never a guess.
+kc_claude_login() {  # kc_claude_login <hours>
+  local hours=$1 j exp left need
+  if ! j=$(timeout 30 claude auth status 2>/dev/null) || ! jq -e . <<<"$j" >/dev/null 2>&1; then
+    echo "UNKNOWN claude auth status gave no answer, so nobody knows whether the login lasts ${hours}h"; return 3
+  fi
+  jq -e '.loggedIn == true' <<<"$j" >/dev/null || { echo "EXPIRED claude isn't logged in: claude auth login"; return 1; }
+  exp=$(jq -r '.loginExpiresAt // empty | sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601? // empty' <<<"$j")
+  [[ -n "$exp" ]] || { echo "OK logged in, and the login has no expiry"; return 0; }
+  left=$(( exp - $(kc_now) )); need=$(jq -n --arg h "$hours" '$h | tonumber * 3600 | floor')
+  if (( left >= need )); then echo "OK the Claude login lasts $(( left / 3600 ))h more, past the ${hours}h asked for"; return 0; fi
+  echo "EXPIRED the Claude login ends in $(( left > 0 ? left / 60 : 0 ))m, under the ${hours}h asked for: claude auth login"; return 1
+}
 hook_root() {  # repo root for a hook payload: the edited file's repo, else cwd's
   local file=$1 cwd=$2 r=""
   [[ -n "$file" ]] && r=$(repo_root "$(dirname "$file")")

@@ -16,7 +16,9 @@ CORE_VERSION=""; read -r CORE_VERSION < "$CORE_HOME/VERSION" 2>/dev/null; CORE_V
 KA_KEYS=(
   "KIT_NAME|s|agent-kit|the kit's name, in messages and kit-info --version"
   "KIT_VERSION|s|0.0.0|the kit's own version"
-  "MOAB_STATUS|s|off|the multi-night campaign tier: off in this core version"
+  "MOAB_STATUS|s|experimental|the multi-night campaign tier (/moab): experimental, or off to refuse it"
+  "MOAB_MAX_UNATTENDED_NIGHTS|s|2|nights a campaign may run without a check-in: 1 or 2, and never more than 2"
+  "KIT_CREDENTIALS|s||none: the kit's runs need no credentials of their own beyond Claude's login (empty: ask kit_credentials_ok_for)"
   "ENABLE_MARKER|s|.kit/kit.env|a file, relative to a repo (or workspace) root, that turns the kit on there"
   "ENABLE_HINT|s|create {{ENABLE_MARKER}}|what turns the kit on, for errors that end with: ... first"
   "REPO_CONFIG|l|{{ENABLE_MARKER}}|.agent/kit.local.env|per-repo config files, KEY=value, read without sourcing; later wins"
