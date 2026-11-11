@@ -1,10 +1,10 @@
 # shellcheck shell=bash
 # shellcheck disable=SC2034  # KA_* and KIT_DIR are read by the scripts that source this
-# The adapter contract (ADAPTER.md). A kit describes itself in kit/adapter.env, which is parsed here and never
+# The adapter contract (ADAPTER.md). A kit describes itself in kit/adapter.conf, which is parsed here and never
 # sourced, and may add functions in kit/adapter.sh, which run only in a child bash (ka_call), so nothing a kit
 # writes can replace a core function or change the core's own state.
 #
-# Where the adapter is: $KIT_ADAPTER, else <core>/../kit/adapter.env. Vendored, a kit holds core/ and kit/ side by
+# Where the adapter is: $KIT_ADAPTER, else <core>/../kit/adapter.conf. Vendored, a kit holds core/ and kit/ side by
 # side, so the same path works in the kit's checkout and where its installer copies it. @KIT@ in a value is the
 # directory holding kit/; @CORE@ is the core's own directory.
 
@@ -90,7 +90,7 @@ ka_load() {  # reads the defaults, then the adapter; safe to call more than once
     KA_KIND[$key]=$kind; KA_DOC[$key]=$doc; KA_ORDER+=("$key")
     if [[ "$kind" == s ]]; then KA_DEFAULT[$key]=$def; else KA_DEFAULT[$key]=${def//|/$'\n'}; fi
   done
-  f=${KIT_ADAPTER:-"$CORE_HOME/../kit/adapter.env"}
+  f=${KIT_ADAPTER:-"$CORE_HOME/../kit/adapter.conf"}
   KA_FILE=""; KA_SH=""; KIT_DIR=""
   if [[ -f "$f" ]]; then
     KA_FILE=$(readlink -f "$f"); KIT_DIR=${KA_FILE%/*}; KIT_DIR=${KIT_DIR%/*}; KIT_DIR=${KIT_DIR:-/}

@@ -7,20 +7,22 @@ except what its adapter says, and a kit reaches into the core only through the c
 
 ```
 <kit>/<dir>/core/             the vendored core, replaced wholesale by tools/sync-core.sh, never edited
-<kit>/<dir>/kit/adapter.env   required: KEY=value lines
+<kit>/<dir>/kit/adapter.conf   required: KEY=value lines
 <kit>/<dir>/kit/adapter.sh    optional: functions, run by the core in a child bash
 ```
 
-The core finds the adapter at `$KIT_ADAPTER`, or else `<core>/../kit/adapter.env`. Vendor `core/` and `kit/` side by
+The core finds the adapter at `$KIT_ADAPTER`, or else `<core>/../kit/adapter.conf`. Vendor `core/` and `kit/` side by
 side under the directory your installer copies, so the same path works in the kit's checkout and where it's
 installed. In values, `@KIT@` is the directory holding `kit/` (the kit's checkout of that directory, or its installed
 copy), and `@CORE@` is the core's own directory.
 
-## adapter.env
+## adapter.conf
 
 - One `KEY=value` a line. Blank lines and lines starting with `#` are ignored. A value may be wrapped in `"…"` or
   `'…'`; otherwise a ` # comment` after it is dropped.
 - **It is parsed, never sourced.** `$(...)`, `$VAR` and backticks are kept as text. Nothing in it runs.
+- It holds no secrets, and must not: it is committed with the kit. It is `.conf` rather than `.env` because kits' secret
+  guards treat any `*.env` file as one.
 - A **list** key takes one item a line: repeat the key. Setting a list key replaces its default, except where the
   table says the kit adds to it.
 - An unknown key is a `WARN` in `kit-info health`, and a line that isn't `KEY=value` is a `FAIL`.
@@ -161,6 +163,8 @@ only when the key is set (`{{!KEY}}`, only when it isn't). `{{?WORKSPACE}}` is s
 ## Versions
 
 `VERSION` is the core's version. `tools/make-release.sh` builds `dist/agent-kit-core-<ver>.tar.gz`, its `.sha256` and
-a `MANIFEST` of every file's sha256. In a kit, `tools/sync-core.sh <tarball>` checks the checksum, replaces `core/`
-wholesale and runs the contract tests; `tools/core-check.sh` fails if `core/` differs from its `MANIFEST`. Kits never
+a `MANIFEST` of every file's sha256. In a kit, `core/tools/sync-core.sh <tarball> --into <dir>/core` checks the
+checksum and every file's, replaces `core/` wholesale, pins the release in `<dir>/core.lock`, runs the core's tests and
+reads the kit's adapter with the new core. `core/tools/core-check.sh` fails if `core/` differs from its `MANIFEST` or
+from the version `core.lock` pins. Kits never
 share files or history with each other, only a release of the core.

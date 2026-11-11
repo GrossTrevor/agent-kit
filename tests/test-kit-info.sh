@@ -2,7 +2,7 @@
 # shellcheck source-path=SCRIPTDIR
 # shellcheck disable=SC2015  # "A && ok || bad": ok and bad never fail
 # shellcheck disable=SC2016  # single quotes hold the adapter.sh bodies and literal $(...)
-# kit-info: every adapter key and its default, how adapter.env is parsed (never sourced), adapter.sh run in a child,
+# kit-info: every adapter key and its default, how adapter.conf is parsed (never sourced), adapter.sh run in a child,
 # health's output, credentials, workspace repos and template rendering. Synthetic data only.
 set -uo pipefail
 # shellcheck source=lib.sh
@@ -61,7 +61,7 @@ PROPOSALS_DIR	docs/proposals
 MIN_DISK_MB	1024
 EOF
 )
-export KIT_ADAPTER="$WORK/none/adapter.env"
+export KIT_ADAPTER="$WORK/none/adapter.conf"
 got=$(kit-info --json | jq -r '.keys | to_entries[] | "\(.key)\t\(.value | if type == "array" then join(" ;; ") else . end)"' | sed 's/[[:space:]]*$//')
 eq "every key has its documented default, and no key is missing or extra" "$got" "$defaults"
 while IFS=$'\t' read -r k v; do
@@ -77,7 +77,7 @@ has "says there's no adapter" '^WARN adapter no adapter found'; has "names the m
 run kit-info credentials 8; code "no credential check is UNKNOWN, exit 3" 3; has "and says so" '^UNKNOWN '
 
 # ---- A kit that sets every key --------------------------------------------------------------------------
-K="$WORK/kit"; mkdir -p "$K/kit" "$K/tpl" "$K/hooks"; export KIT_ADAPTER="$K/kit/adapter.env"
+K="$WORK/kit"; mkdir -p "$K/kit" "$K/tpl" "$K/hooks"; export KIT_ADAPTER="$K/kit/adapter.conf"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$K/hooks/guard.sh"; chmod +x "$K/hooks/guard.sh"  # the GUARD_HOOK the fixture names
 printf 'git switch {{SHIP}}\n' > "$K/tpl/actions.txt"
 cat > "$KIT_ADAPTER" <<'EOF'

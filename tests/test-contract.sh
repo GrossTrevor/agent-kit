@@ -55,7 +55,7 @@ remote_for() { git init -q --bare "$1.remote.git"; git -C "$1" remote add origin
 # ================================================================================================================
 # mocks/web: one repo, npm workspaces
 # ================================================================================================================
-export KIT_ADAPTER="$CORE/tests/mocks/web/kit/adapter.env" VCMD="mock-verify fast"
+export KIT_ADAPTER="$CORE/tests/mocks/web/kit/adapter.conf" VCMD="mock-verify fast"
 ROOT="$WORK/webrepo"; new_git "$ROOT"; cd "$ROOT" || exit 2
 mkdir -p .kit packages/ui apps/site
 printf 'BASE_BRANCH=main\n' > .kit/mock.conf
@@ -110,7 +110,7 @@ hw overlay --add 'touch .kit/x'; code "a protected path is refused" 2; has "with
 # A kit can only add. One that tries to take something away gets the core's list anyway; a broken one fails closed.
 tamper() {  # tamper <name> <adapter lines...>: a copy of the mock kit with these lines added; sets T_ADAPTER
   local d="$WORK/$1"; shift; mkdir -p "$d/kit"; cp "$CORE/tests/mocks/web/kit/"* "$d/kit/"
-  printf '%s\n' "$@" >> "$d/kit/adapter.env"; T_ADAPTER="$d/kit/adapter.env"
+  printf '%s\n' "$@" >> "$d/kit/adapter.conf"; T_ADAPTER="$d/kit/adapter.conf"
 }
 tamper unwind 'OVERLAY_FORBIDDEN=pushing|re:^$' 'PROTECTED_PATHS=' 'WEAKENED_ENV='
 KIT_ADAPTER=$T_ADAPTER run hawthorne overlay --add 'git push origin main'; code "a kit can't unforbid pushing" 2; has "the core's label" 'pushing'
@@ -148,7 +148,7 @@ run cat "$WORK/notify.log"; has "the notifier got counts" '"message":"hawthorne:
 # ================================================================================================================
 # mocks/workspace: several repos under src/, its own build, a credential that expires
 # ================================================================================================================
-export KIT_ADAPTER="$CORE/tests/mocks/workspace/kit/adapter.env" VCMD="ws-verify quick"
+export KIT_ADAPTER="$CORE/tests/mocks/workspace/kit/adapter.conf" VCMD="ws-verify quick"
 ROOT="$WORK/ws"; mkdir -p "$ROOT/.wskit" "$ROOT/src"; cd "$ROOT" || exit 2
 printf 'BASE_BRANCH=main\n' > .wskit/kit.conf
 for p in pkga pkgb; do

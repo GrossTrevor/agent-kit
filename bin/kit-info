@@ -15,7 +15,7 @@
 #   kit-info repos                   the git repos the kit works on here
 #   kit-info render <template> [<out>]   fill {{KEY}}; a line starting {{?KEY}} stays only if KEY is set, {{!KEY}} only if not
 #   kit-info forbidden               what a Hawthorne run may never do: the core's list, then the kit's additions
-# The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.env (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
+# The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 # shellcheck source=../lib/adapter.sh
