@@ -23,7 +23,7 @@ lib/        adapter.sh  common.sh  hawthorne/  status/
 skills/     hawthorne/  decide/  status/        (templates, rendered by the kit's installer)
 rules/      CORE-RULES.md                         (template)
 templates/  morning-actions.txt                   (the default)
-tests/      run.sh, the contract tests, and two mock adapters
+tests/      run.sh, the contract tests, two mock kits (mocks/web, mocks/workspace) and a stub lead
 tools/      make-release.sh  sync-core.sh  core-check.sh
 ```
 
@@ -33,5 +33,20 @@ tools/      make-release.sh  sync-core.sh  core-check.sh
 (`UV_TOOL_DIR=$TMPDIR/uv-tools uvx --from shellcheck-py shellcheck -x -S style <files>` works without installing it).
 Scripts are Bash with `set -uo pipefail`, and shellcheck-clean.
 
-A release: bump `VERSION`, add a `CHANGELOG.md` entry, commit, then `tools/make-release.sh`. Copy
-`dist/agent-kit-core-<ver>.tar.gz` and its `.sha256` to the kit, and run the kit's `tools/sync-core.sh` on it.
+A release: bump `VERSION`, add a `CHANGELOG.md` entry, commit, then `tools/make-release.sh`. It builds from the
+committed tree only, reproducibly. Copy `dist/agent-kit-core-<ver>.tar.gz` and its `.sha256` to the kit, then:
+
+```bash
+core/tools/sync-core.sh agent-kit-core-<ver>.tar.gz --into <kit>/<dir>/core   # the first time, from an extracted copy
+```
+
+It checks the checksum and every file's, replaces `core/` wholesale and runs the core's tests there. In the kit's own
+checks, `core/tools/core-check.sh` fails if anyone edited the vendored copy, and `core/tests/run.sh` reruns the
+contract tests. A change to the core is made here and released, never in a kit.
+
+## Writing an adapter
+
+Start from `tests/mocks/web/kit/` (one repo) or `tests/mocks/workspace/kit/` (several repos under one directory),
+put `kit/` next to `core/`, and read [ADAPTER.md](ADAPTER.md). Then, from a repo or workspace the kit is enabled in:
+`kit-info` shows every key and where its value came from, `kit-info health` checks the setup, and
+`kit-info forbidden` lists what a run may never do.

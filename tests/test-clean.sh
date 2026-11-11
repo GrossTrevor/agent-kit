@@ -21,7 +21,7 @@ out=$hits; [[ -z "$hits" ]] && ok || bad "no personal or employer-specific words
 # An email address other than the reserved example domains is somebody's.
 hits=$(for f in "${files[@]}"; do [[ -f "$f" ]] && grep -HnoE '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' "$f"; done | grep -vE '@(example\.(invalid|com|org)|anthropic\.com)' || true)
 out=$hits; [[ -z "$hits" ]] && ok || bad "no real email addresses"
-# AWS-style account ids and access keys.
+# Cloud account ids (twelve digits) and access keys.
 hits=$(for f in "${files[@]}"; do [[ -f "$f" ]] && grep -HnE '\b[0-9]{12}\b|AKIA[0-9A-Z]{16}' "$f"; done || true)
 out=$hits; [[ -z "$hits" ]] && ok || bad "no account ids or access keys"
 finish
