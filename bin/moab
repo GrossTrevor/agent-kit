@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+# moab — a campaign of nightly Hawthorne stages, with a check-in with the user each day. Experimental.
+#
+# Planning (/moab plan, with the user):
+#   moab plan <campaign>        write <specs>/<campaign>/campaign.md from the template, or check the one there
+#   moab lint <campaign>        is campaign.md complete: goal, done, limits, budget, stages, risks, rollback, delegation
+#   moab init <campaign>        create the campaign's state from campaign.md
+#   moab approve <campaign>     the user, from their own shell: approve campaign.md as it is now (again after a re-plan)
+# Each day (/moab checkin, with the user):
+#   moab checkin <campaign>     last night's outcome, what's parked and decided, reviews, journal, course check
+#   moab checkin <campaign> --record --verdict on-track|at-risk|off-track --why <text> [--merged S1,S2]
+#   moab prep <campaign> [--stage <id>] [--stack]   prepare tonight's stage: Hawthorne preflight, init, dry run, overlay
+#   moab preflight <campaign> [--usage-reset]       the user, from their shell: every start check, without starting
+#   moab start <campaign> [--usage-reset]           the user, from their shell: preflight (pulls the base), then hawthorne start
+# Any time:
+#   moab status <campaign> [--json|--line]          where it stands, and what's waiting on the user
+#   moab stop <campaign>        pause: the running stage finishes its step and checkpoints
+#   moab resume <campaign>      the user, from their shell: unpause, and continue a stage stopped mid-way
+#   moab close <campaign>       final report, the journal's lessons proposed for the agent docs, and the archive
+# A stage's lead (inside the run):
+#   moab journal <campaign> [add decision|lesson|dead-end|quirk --text <t> | --file <f>]
+#   moab exit <campaign> <stage> <n|all> pass|fail [--note <t>]
+# State: .agent/moab/<campaign>/ in the main checkout. MOAB_NOW (epoch seconds) fakes the clock in tests.
+# Exit: 0 fine, 1 a check failed (preflight, lint), 2 refused or usage.
+# shellcheck source-path=SCRIPTDIR
+set -uo pipefail
+CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+# shellcheck source=../lib/adapter.sh
+. "$CORE_HOME/lib/adapter.sh"
+# shellcheck source=../lib/common.sh
+. "$CORE_HOME/lib/common.sh"
+# shellcheck source=../lib/moab/campaign.sh
+. "$CORE_HOME/lib/moab/campaign.sh"
+# shellcheck source=../lib/moab/stage.sh
+. "$CORE_HOME/lib/moab/stage.sh"
+# shellcheck source=../lib/moab/checkin.sh
+. "$CORE_HOME/lib/moab/checkin.sh"
+
+cmd_plan() {
+  mb_campaign "${1:-}"; mb_require_main
+  if [[ -f "$MDFILE" ]]; then cmd_lint "$C"; return; fi
+  mkdir -p "$(dirname "$MDFILE")"
+  sed "s/{{CAMPAIGN}}/$C/g" "$CORE_HOME/templates/campaign.md" > "$MDFILE" || die "couldn't write $MDFILE"
+  say "wrote ${MDFILE#"$MAIN"/} from the template: fill in every section with the user, then: moab lint $C"
+}
+
+cmd=${1:-}; shift 2>/dev/null || true
+case "$cmd" in
+  ""|-h|--help|help) sed -n '2,24p' "$0"; exit 0 ;;
+esac
+mb_env
+case "$cmd" in
+  plan) cmd_plan "$@" ;;
+  lint) cmd_lint "$@" ;;
+  init) cmd_init "$@" ;;
+  approve) cmd_approve "$@" ;;
+  checkin) cmd_checkin "$@" ;;
+  prep) cmd_prep "$@" ;;
+  preflight) cmd_preflight "$@" ;;
+  start) cmd_start "$@" ;;
+  status) cmd_status "$@" ;;
+  stop) cmd_stop "$@" ;;
+  resume) cmd_resume "$@" ;;
+  close) cmd_close "$@" ;;
+  journal) cmd_journal "$@" ;;
+  exit) cmd_exit "$@" ;;
+  *) die "unknown command '$cmd': moab --help" ;;
+esac

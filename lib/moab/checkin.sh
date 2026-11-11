@@ -1,0 +1,167 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2016  # single quotes hold jq and markdown
+# The daily check-in, status and close. The check-in prints what the script knows; /moab checkin walks the user
+# through it and records the verdict. Needs campaign.sh and stage.sh.
+
+mb_section() {  # mb_section <file> <heading>: one "## heading" section of a markdown file, heading excluded
+  awk -v h="## $2" '$0 == h {on = 1; next} on && /^## / {exit} on' "$1" 2>/dev/null
+}
+mb_last_finished() { st -r '[.stages[] | select(.finished_at != null)] | sort_by(.finished_at) | last | .id // empty'; }
+
+cmd_checkin() {
+  mb_campaign "${1:-}"; mb_need_state; shift
+  if [[ "${1:-}" == --record ]]; then shift; mb_checkin_record "$@"; return; fi
+  [[ -z "${1:-}" ]] || die "usage: moab checkin <campaign> [--record --verdict on-track|at-risk|off-track --why <text> [--merged S1,S2]]"
+  mb_require_main; mb_sync
+  local v last rj rep since
+  v=$(mb_view view); last=$(mb_last_finished)
+  say "# Check-in: $(st -r .title) ($C), day $(jq -r .day <<<"$v") of $(jq -r .days_budget <<<"$v")  [Moab is experimental]"
+  say ""
+  if [[ -n "$last" ]]; then
+    rj=$(mb_run_json "$(st -r --arg s "$last" '.stages[] | select(.id == $s) | .run')"); rep=$(st -r --arg s "$last" '.stages[] | select(.id == $s) | .outcome.report')
+    say "## Last night: $last, $(st -r --arg s "$last" '.stages[] | select(.id == $s) | .title')"
+    say ""
+    st -r --arg s "$last" '.stages[] | select(.id == $s) | .outcome | "- \(.done)/\(.total) tasks done, \(.parked) parked; stopped: \(.stop_reason); spend $\(.spent_usd); \((.used_seconds / 3600 * 10 | round) / 10)h used"'
+    say "- Hawthorne's report: \`$rep\`"
+    say ""
+    say "## Parked: walk the user through each (/decide where there's a decision)"; say ""
+    jq -r '[.tasks[] | select(.status == "parked")] | if length == 0 then "Nothing parked." else .[] | "- \(.slug) \(.id): \(.goal). \(.parked.waiting // "see the report")" end' "$rj"
+    say ""
+    say "## Decided for the user: confirm or reverse each"; say ""
+    jq -r 'if (.decisions | length) == 0 then "Nothing was decided." else .decisions[] | "- \(.slug) \(.d) (\(.risk // "risk not recorded")): option \(.option). \(.why) To reverse: \(.reverse)" end' "$rj"
+    say ""
+    say "## Exit criteria"; say ""
+    st -r --arg s "$last" '.stages[] | select(.id == $s) | .exit[] | "- \(.n). \(.text): \(.result // "not checked")\(if .note then " (\(.note))" else "" end)"'
+    say ""
+    say "## Morning actions: push and open the review, from Hawthorne's report"; say ""
+    mb_section "$MAIN/$rep" "Morning actions" | sed '/^$/N;/^\n$/D'
+  else
+    say "No stage has run yet."
+  fi
+  say ""
+  say "## Reviews to merge"; say ""
+  st -r '[.stages[] | select(.status == "finished" and .merged_at == null)] | if length == 0 then "None waiting." else .[] | "- \(.id): \([.branches[].branch] | join(", ")). Once it is merged, record it with the verdict: --merged \(.id)" end'
+  say ""
+  since=$(st -r '([.checkins[]?.at] + [.approved.at] | map(select(. != null)) | max) // 0 | todate')
+  say "## Journal since the last check-in"; say ""
+  awk -v since="${since:0:16}" '/^- [0-9]{4}-/ && $2 >= since' "$JOURNAL" | grep . || say "Nothing new."
+  say ""
+  say "## Preflight failures since the last check-in"; say ""
+  st -r --argjson k "$(st -r '([.checkins[]?.at] + [.approved.at] | map(select(. != null)) | max) // 0')" \
+    '[.preflight[] | select(.at >= $k and (.ok | not))] | if length == 0 then "None." else .[] | "- \(.at | todate) \(.stage): \([.lines[] | select(startswith("FAIL"))] | join("; "))" end'
+  say ""
+  say "## Course check"; say ""
+  jq -r '"- Progress: \(.stages_done)/\(.stages_total) stages done; day \(.day) of \(.days_budget)",
+    "- Spend: $\(.spent_usd)\(if .usd_total then " of $\(.usd_total)" else "" end)\(if .stages_done > 0 then ", about $\((.spent_usd / .stages_done * 100 | round) / 100) a stage" else "" end)",
+    "- Forecast finish: \(.forecast.date // "-") (\(.forecast.basis))\(if .over_budget then ". PAST THE DAY BUDGET: propose a re-plan" else "" end)"' <<<"$v"
+  st -r '[.stages[] | select(.status != "finished")] | if length == 0 then "- Remaining stages: none. Close it: /moab close \(.name // "")" else "- Remaining stages:", (.[] | "  - \(.id) \(.title) (covers \([.covers[] | .slug + (if .tasks then ": " + (.tasks | join(" ")) else "" end)] | join("; ")); depends on \(if (.deps | length) == 0 then "nothing" else .deps | join(", ") end))") end'
+  if [[ -n "$last" ]] && [[ "$(st -r --arg s "$last" '.stages[] | select(.id == $s) | (.outcome.parked > 0) or any(.exit[]; .result != "pass")')" == true ]]; then
+    say "- $last didn't finish clean: check the stages after it still make sense, and propose a re-plan of campaign.md if not"
+  fi
+  [[ -z "$(awk -v since="${since:0:16}" '/\*\*(lesson|dead-end):\*\*/ && $2 >= since' "$JOURNAL")" ]] \
+    || say "- New lessons or dead ends above: weigh them against the remaining stages"
+  say ""
+  say "## Tonight"; say ""
+  local next deps; next=$(mb_next_stage)
+  if [[ -z "$next" ]]; then say "Every stage has finished: /moab close $C"
+  else
+    deps=$(mb_deps_state "$next")
+    case "$deps" in
+      ok) say "- Next: $next, from the base. Prepare it: moab prep $C" ;;
+      stack\ *) say "- Next: $next. It depends on ${deps#stack }, which isn't merged: merge that first, or stack $next on it: moab prep $C --stack" ;;
+      no\ *) say "- Next: $next can't start yet: ${deps#no }" ;;
+    esac
+    if [[ "$(st -r .options.unattended_nights)" == 2 ]]; then
+      local why; why=$(mb_unattended_ok)
+      if [[ -z "$why" ]]; then say "- UNATTENDED_NIGHTS=2: tomorrow may skip its check-in if tonight is clean too"
+      else say "- UNATTENDED_NIGHTS=2, but the next night needs a check-in: $(tr '\n' ';' <<<"$why" | sed 's/;$//; s/;/; /g')"; fi
+    fi
+  fi
+  say ""
+  say "Then record the verdict: moab checkin $C --record --verdict on-track|at-risk|off-track --why '<one line>' [--merged <stages>]"
+}
+mb_checkin_record() {
+  local verdict="" why="" merged=""
+  while (( $# )); do
+    case "$1" in
+      --verdict) verdict=${2:-}; shift 2 || die "--verdict needs a value" ;;
+      --why) why=${2:-}; shift 2 || die "--why needs text" ;;
+      --merged) merged=${2:-}; shift 2 || die "--merged needs stage ids" ;;
+      *) die "unknown argument: $1" ;;
+    esac
+  done
+  case "$verdict" in on-track|at-risk|off-track) ;; *) die "--verdict is on-track, at-risk or off-track" ;; esac
+  [[ -n "$why" ]] || die "--why: one line on why"
+  mb_require_main; mb_sync
+  local m; for m in ${merged//,/ }; do
+    st -e --arg m "$m" 'any(.stages[]; .id == $m and .status == "finished")' >/dev/null || die "--merged $m: no finished stage $m"
+  done
+  mb_update '.checkins += [{at: $now, verdict: $v, why: $w, merged: ($m | split(",") | map(select(. != "")))}]
+    | (.stages[] | select(.id as $i | $m | split(",") | index($i))) |= (.merged_at = $now)
+    | (.stages[] | select(.status == "finished")) |= (.parked_resolved = true)
+    | note("check-in: \($v)")' --arg v "$verdict" --arg w "$why" --arg m "$merged"
+  say "$C: ${verdict//-/ }: $why"
+}
+
+cmd_status() {
+  mb_campaign "${1:-}"; mb_need_state; shift
+  [[ -f "$STATE" ]] && ! is_linked_worktree "$PWD" && mb_sync
+  case "${1:-}" in
+    --json) mb_view view ;;
+    --line) mb_view line ;;
+    "") mb_view render ;;
+    *) die "usage: moab status <campaign> [--json|--line]" ;;
+  esac
+}
+
+# ---- close: the final report, the lessons to keep, the archive -------------------------------------------------
+cmd_close() {
+  mb_campaign "${1:-}"; mb_need_state; mb_require_main; mb_sync
+  [[ "$(st -r .status)" != closed ]] || die "campaign $C is already closed"
+  [[ -z "$(st -r '[.stages[] | select(.status == "running" or .status == "stopped")] | first | .id // empty')" ]] \
+    || die "a stage is running or stopped mid-stage: let it finish (or moab stop $C, then decide) before closing"
+  [[ ! -e "$MB_DIR/archive/$C" ]] || die "$MB_DIR/archive/$C already exists: move it away first"
+  local rep="$CD/final-report.md" les="$CD/lessons-proposal.md" v; v=$(mb_view view)
+  {
+    say "# Final report: $(st -r .title) ($C)"; say ""
+    say "**Goal:** $(mb_parse < "$MDFILE" | jq -r .goal)"; say ""
+    say "## Definition of done"; say ""; mb_parse < "$MDFILE" | jq -r .done; say ""
+    jq -r '"## Where it ended", "",
+      "- \(.stages_done) of \(.stages_total) stages finished, over \(.day) of \(.days_budget) days",
+      "- Spend: $\(.spent_usd)\(if .usd_total then " of $\(.usd_total)" else "" end)"' <<<"$v"
+    say ""
+    say "## Stages"; say ""
+    say "| stage | status | tasks | parked | exit criteria | branches | merged |"; say "|---|---|---|---|---|---|---|"
+    st -r '.stages[] | "| \(.id) \(.title) | \(.status) | \(.outcome.done // "-")/\(.outcome.total // "-") | \(.outcome.parked // "-") | \([.exit[] | .result // "?"] | map(if . == "pass" then "✓" elif . == "fail" then "✗" else "?" end) | join(" ")) | \([.branches[].branch] | join(", ")) | \(if .merged_at then "yes" else "no" end) |"'
+    say ""
+    say "## Decided without the user"; say ""
+    st -r '[.stages[] | .outcome.decisions[]? as $d | "- \(.id): \($d.slug) \($d.d), option \($d.option) (\($d.risk // "risk not recorded"))"] | if length == 0 then "None." else .[] end'
+    say ""
+    say "## Check-ins"; say ""
+    st -r 'if (.checkins | length) == 0 then "None." else .checkins[] | "- \(.at | todate | .[0:10]): \(.verdict), \(.why)" end'
+    say ""
+    say "## Re-plans"; say ""
+    st -r 'if (.replans | length) == 0 then "None." else .replans[] | "- \(.at | todate | .[0:10]): \(.stages | join(", "))" end'
+    say ""
+    say "## Left undone"; say ""
+    st -r '[.stages[] | select(.status != "finished") | "- \(.id) \(.title): \(.status)"] | if length == 0 then "Nothing: every stage finished." else .[] end'
+    say ""
+    say "The journal: \`.agent/moab/archive/$C/campaign-journal.md\`. Lessons proposed for the repo's agent docs: \`.agent/moab/archive/$C/lessons-proposal.md\`."
+  } > "$rep"
+  {
+    say "# Lessons from $C, proposed for the repo's agent docs"; say ""
+    say "Moab proposes; the user approves. Each one below would go into AGENTS.md (facts every agent needs) or CLAUDE.local.md"
+    say "(this machine's quirks). Edit, drop or keep each, then apply the ones the user approves."; say ""
+    say "## For AGENTS.md"; say ""
+    grep -E '\*\*(lesson|dead-end|decision):\*\*' "$JOURNAL" | sed -E 's/^- [^ ]+ \[([^]]+)\] \*\*([a-z-]+):\*\* (.*)$/- \3 (from \1, \2)/' || say "Nothing."
+    say ""
+    say "## For CLAUDE.local.md"; say ""
+    grep -E '\*\*quirk:\*\*' "$JOURNAL" | sed -E 's/^- [^ ]+ \[([^]]+)\] \*\*([a-z-]+):\*\* (.*)$/- \3 (from \1)/' || say "Nothing."
+  } > "$les"
+  mb_update '.status = "closed" | .closed_at = $now | note("closed: the final report and lessons proposal are written")'
+  mkdir -p "$MB_DIR/archive"
+  mv "$CD" "$MB_DIR/archive/$C"
+  say "moab: $C closed and archived in .agent/moab/archive/$C/"
+  say "  final report:     .agent/moab/archive/$C/final-report.md"
+  say "  lessons proposal: .agent/moab/archive/$C/lessons-proposal.md  (the user approves each before it goes into AGENTS.md or CLAUDE.local.md)"
+}

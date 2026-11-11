@@ -50,6 +50,13 @@ there to answer, so a question never waits. Inside the run's delegation rules, t
 otherwise park the task with its brief. A blocked command parks the task too. Commits stay local. Every other rule, here and in the kit's own,
 stands, including never pushing, opening PRs, deploying, or loosening a test. The rest of the night's rules are in the `hawthorne` skill.
 
+## Campaigns (/moab, experimental)
+A campaign is one Hawthorne stage a night with a check-in every morning, planned in `campaign.md`. The user approves the
+campaign and every re-plan, and starts and resumes stages, from their own shell (`moab approve|start|resume`); agents
+never run those. A stage's lead reads `moab journal <campaign>` first, records what later nights need with
+`moab journal ... add`, and records each exit criterion with `moab exit`, only after checking it. Quote
+`moab status` or `kit-status campaign`; never report a campaign's state from memory.
+
 ## Status
 `kit-status` computes where a spec stands from `.agent/status/<slug>.json`, files and git; quote it, and
 never report status from memory. `kit-status --check` lists where the status file and reality disagree.

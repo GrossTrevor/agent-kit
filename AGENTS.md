@@ -27,8 +27,8 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   (`lib/hawthorne/policy.sh`) is there for that.
 - **New adapter keys** get a default, a row in ADAPTER.md, a case in `tests/test-kit-info.sh`, and a value in at least
   one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently.
-- Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,28`, `kit-status` `2,32`,
-  `kit-info` `3,18`). Adjust the range when the header changes length.
+- Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,29`, `kit-status` `2,33`,
+  `kit-info` `3,18`, `moab` `2,24`). Adjust the range when the header changes length.
 
 ## kit-status (`bin/kit-status` → `lib/status/`)
 
@@ -60,6 +60,23 @@ and `report.sh` the morning report. `policy.sh` says what a run may never do, an
 - **Nothing in the core can turn a run's sandbox off.**
 - In a multi-repo workspace, every git step (tree, base, refs, task branches, cleanup, morning actions) is per repo.
   Test both shapes: `tests/mocks/web` and `tests/mocks/workspace`.
+
+## Moab (`bin/moab` → `lib/moab/`, `skills/moab/`, experimental)
+
+`campaign.sh` parses `campaign.md` (headings and bullet labels, so the template's must stay), lints it and owns the state
+in `.agent/moab/<campaign>/campaign.json` and the journal. `stage.sh` prepares a stage (Hawthorne's init with `--only`,
+`--ship`, `--from` and `--campaign`), runs preflight and wraps `hawthorne start|stop|resume`. `checkin.sh` has the
+check-in, status and close. `view.jq` is the one view that `moab status`, the check-in and `kit-status campaign` share.
+- **There's no Moab runner.** A stage is a Hawthorne run, so every Hawthorne rule holds; Moab only adds what spans
+  nights. The script, not the skill, enforces the locked defaults: one stage a night, a check-in unless the last night
+  was clean (at most 2 nights in a row), preflight before every start, approval of `campaign.md` as it is now.
+- **The user's commands refuse inside Claude Code** (`approve`, `preflight`, `start`, `resume`), and Hawthorne's
+  forbidden list stops a run's lead from running any of the user's Moab commands. The lead may only use `journal`,
+  `exit` and `status`.
+- **Preflight never forces.** It fast-forwards the base and merges it into a stage branch without a checkout; a
+  conflict is a FAIL listing the files.
+- `tests/test-moab.sh` runs a three-stage campaign with a fake clock (`MOAB_NOW`) on both mock kits. It's slow
+  (several real Hawthorne runs); keep new cases inside the existing nights where you can.
 
 ## Traps
 
