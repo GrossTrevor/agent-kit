@@ -36,6 +36,7 @@ cmd_report() {
   all_views | jq -s . > "$views" || die "couldn't read the status files"
   jq -r -L "$SLIB" --arg since "$since" --arg today "$(today)" --argjson seen "$seen" \
     'include "report"; report($since; $today; $seen)' "$views" > "$out.raw" || die "couldn't build the report (kit bug)"
+  campaign_report >> "$out.raw" || die "couldn't add the campaigns to the report (kit bug)"
   report_scrub < "$out.raw" > "$out" || die "couldn't apply IDENTIFIER_PATTERNS, so no report was printed. Check that value in .kit/verify.env."
   cat "$out"
   n=$(( $(grep -oE '\[(link|id|ip|host|path|file)\]' "$out" | wc -l) - $(grep -oE '\[(link|id|ip|host|path|file)\]' "$out.raw" | wc -l) ))
