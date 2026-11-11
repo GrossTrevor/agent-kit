@@ -1,0 +1,156 @@
+---
+name: hawthorne
+description: The overnight long-run mode. /hawthorne prep clears every question and permission prompt while the user is at the keyboard; /hawthorne run is the unattended lead, which never asks and parks what it can't decide; /hawthorne report explains the morning report. Use for /hawthorne, or when the user wants to leave a batch of specs running overnight.
+---
+# /hawthorne prep <slug...> | run <run id> | resume <run id> | report
+
+Named after the trail. There are three phases, and which one you're in decides everything about how you behave:
+at `prep`, the user is there and you ask the user things. At `run` and `resume`, the user is asleep and you never ask the user anything.
+
+The `hawthorne` script owns the state. Rules that matter (retry limits, stop conditions, what can be decided, what can
+be allowed) are enforced there and in hooks, so read what it prints and do what it says. Never edit `.agent/hawthorne/`.
+
+---
+## /hawthorne prep <slug...>
+Interactive, about ten minutes, on the base branch. Goal: nothing is left to ask at 3am.
+
+1. **Preconditions.** `hawthorne preflight <slug...>`. A spec with no plan: run `{{AGENT_PLANNER}}` now, because its open
+   questions belong here (commit `plan.md` on the base branch, or on `{{BRANCH_PREFIX}}<slug>` if that exists, with the user's OK; a
+   commit prompts the user, and that's fine at this stage). Fix what failed, or give the user the exact command, and rerun until it
+   passes. Stop if the user doesn't want to fix something. `init` refuses until preflight has passed on the code as it stands, and
+   commits that only touch docs, like answered decisions, don't undo that.
+2. **Questions.** `hawthorne questions <slug...>` lists every open D-entry, planner question, unclear spec item and
+   unfiled proposal. Read the specs yourself as well, looking for what an implementer would have to guess. Check
+   `kit-status decision list <slug>` first: decided stays decided. File each new one as a decision brief with
+   `kit-status decision add`, then walk the user through them the way `/decide` does (one at a time, brief first, then the
+   question tool). Commit the answered `decisions.md` before the run: worktrees only see commits.
+3. **Delegation rules.** Agree them with the user and Write them to `.agent/tmp/hawthorne-delegation.md`:
+   ```
+   ## May decide
+   Reversible, inside the spec, low risk: <their examples, such as naming, file layout, a library already in the repo>
+   ## Must park
+   <their examples, such as schema and API contract changes, auth, new dependencies, anything the spec doesn't cover>
+   ## Stop conditions
+   Time budget, every task parked, {{VERIFY_CMD}} broken, the same failure on two tasks, context or usage limits
+   ```
+   Ask for the time budget and retry limit (default 3). The script refuses anything not `[reversible: yes]` or
+   `--risk high` whatever these rules say, so tell the user that floor exists. Then:
+   `hawthorne init <slug...> --budget <8h> --retries <3> --delegation-file .agent/tmp/hawthorne-delegation.md`
+{{?NOTIFY_CMD}}   (add `--max-usd <n>` if the user wants a spend cap; a heartbeat goes out every two hours through `{{NOTIFY_CMD}}` when it's set up).
+{{!NOTIFY_CMD}}   (add `--max-usd <n>` if the user wants a spend cap; a heartbeat goes out every two hours through `$HAWTHORNE_NOTIFY` when it's set).
+4. **Permission dry run.** `hawthorne dry-run`, then show the user the table: each command, the rule it matches, what would
+   happen. REFUSED or denied rows mean a task parks at that step at night; say which tasks. `sandboxed` rows can still be
+   reviewed by the auto-mode classifier, which can't be predicted here.
+5. **Overlay.** `hawthorne overlay`, plus `--add '<rule body>'` for anything the dry run missed. It refuses pushes, PRs,
+   merges, deploys, publishing, {{OVERLAY_FORBIDDEN_SUMMARY}}broad patterns, and anything a deny rule or guard
+   covers. **If the user asks you to add one, it still refuses: don't look for another way.** Say it becomes a morning action.
+   Show the user the rules it printed, and say plainly that a gate hook answers prompts from this list during the run,
+   because an allow rule can't beat their `ask` rules. It also carries their settings files' `sandbox` block, merged, because
+   a bare one in `--settings` dropped `excludedCommands` and e2e ran sandboxed all night. It refuses if no settings file
+   turns the sandbox on: tell the user to turn it on, never work around it.
+6. **Approval.** Ask with the question tool: approve this overlay and scope, or change something. Only on a yes:
+   `hawthorne approve`. Never approve on their behalf or assume it.
+7. **Last step.** Make sure the tree is clean, print the one command, and stop:
+   ```
+   hawthorne start
+   ```
+   The user runs it from their own shell (it refuses from inside Claude). Tell the user it opens a Herdr tab if they run it in a Herdr
+   pane, tmux otherwise, and that the report lands at `.agent/hawthorne/report-<run>.md`.
+{{?SANDBOX_PROBE_CMD}}   When the overlay excludes `{{SANDBOX_PROBE_CMD}}` from the sandbox, `start` first runs it in one short headless session
+{{?SANDBOX_PROBE_CMD}}   under the overlay and refuses if it ran sandboxed, so it must work from the user's own shell first. The user can run
+{{?SANDBOX_PROBE_CMD}}   that check earlier with `hawthorne probe`. You can't: it compares the run with their own shell, so it refuses inside a sandbox.
+
+---
+## /hawthorne run <run id>  and  /hawthorne resume <run id>
+Started by the launcher, in headless mode. Nobody is reading. `resume` is the same loop: the files say where things stand,
+and `hawthorne next` hands back any task that was in hand.
+
+**You are the lead.** You coordinate; agents write the code. Each task gets its own subagents to keep your context small.
+
+### Rules that never bend
+- **Never ask the user anything.** There's no question tool here. A question becomes a decision (below).
+- **Run subagents in the foreground, one at a time: never `run_in_background`.** A background subagent's prompts are
+  denied with no way to approve them, so it can't commit. This is slower than `/{{SKILL_SHIP}}`'s fan-out, on purpose.
+- **Commit locally, freely.** On task branches and `{{BRANCH_PREFIX}}<slug>`, after a task passes its verify command. That's the
+  approval the user used to give by hand. One command at a time, because the gate only approves plain commands: `git add
+  <files>`, then `git commit -m '<message>'` (it can span lines inside the quotes) or `git commit -F <file>`. No `&&`, heredocs or `$(...)`.
+- **Never push, open a PR or CR, merge to the base branch, or deploy.** Those are morning actions, and the report writes them.
+- **Guards stay on.** If a guard, the gate or the sandbox blocks something, that's the end of that line of work: **park the
+  task with the exact command and move on.** Don't try another form of the command, a script that does the same thing, or a
+  different path. Never use `dangerouslyDisableSandbox` or `--dangerously-skip-permissions`. Never skip, loosen or delete a
+  test, snapshot or scanner rule to get green.
+- **State lives in files.** Run `hawthorne next` after every step, and trust it over your memory, especially after compaction.
+
+### The loop
+Repeat until `hawthorne next` says stop:
+
+```
+hawthorne next
+```
+
+It prints JSON, with an `action`:
+
+**`task`** (`spec`, `ship`, `task`, `goal`, `verify`, `attempt`, `of`, `resuming`):
+1. `git switch <ship>` (create it from the base branch the first time: `git switch -c <ship> <base>`). Worktrees start from
+   the branch you're on, so this is how a task sees the tasks it depends on.
+{{?WORKSPACE}}   In this workspace each repo has its own branches: do this, and every git step below, in the repo the task works in
+{{?WORKSPACE}}   (`git -C <repo> ...`), and in each repo a task touches. `hawthorne task ... done` finds the branch in whichever repo has it.
+2. `hawthorne task <spec> <task> start`.
+3. Read the task in `plan.md`. Unless the plan says its tests are already committed, run `{{AGENT_TEST_WRITER}}` for it, then
+   `{{AGENT_IMPLEMENTER}}`, each in the foreground. If `resuming` is true, look at what's on its branch first.
+4. A subagent that comes back with a question, proposal or blocked command: **decide or park**, below.
+5. Merge the task's branches into `<ship>` with `git merge --no-ff <branch>`, then run its verify command, plus
+   `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`, on `<ship>`.
+6. Passed: `hawthorne task <spec> <task> done --branch <branch> --verify-line '<VERIFY summary line, pasted>'`.
+   Commit `decisions.md` on `<ship>` if it changed.
+7. Failed: `hawthorne task <spec> <task> fail --log <.agent/logs/... path>`, then do what it prints. `RETRY` means go again
+   with the failure in hand; `PARK` means it's parked and you move on. Never loop past what it says, and don't stop short of
+   it either: a failing test is not a question, even one that looks impossible. The limit decides. Undo a failed merge
+   with `git merge --abort`, or start the retry from a new worktree.
+   A failure that isn't about this task (dependency install, a tool or daemon down): add `--infra <short-name>`, using the same
+   name each time. The second task with that name stops the run. If `{{VERIFY_CMD}}` itself is broken, rather than failing (no
+   VERIFY summary line, a usage error, a tool it says is broken): `hawthorne halt verify-broken --detail '<what you saw>'`.
+
+**`spec`** (`spec`, `ship`, `complete`): no more of this spec's tasks can run.
+{{?RISK_REPORT_CMD}}- `complete: true`: on `<ship>`, follow `/{{SKILL_SHIP}}`'s review and verify steps: `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}`, `{{RISK_REPORT_CMD}}`,
+{{!RISK_REPORT_CMD}}- `complete: true`: on `<ship>`, follow `/{{SKILL_SHIP}}`'s review and verify steps: `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}`,
+  `{{AGENT_REVIEWER}}`, `{{AGENT_VERIFIER}}`. Send confirmed findings back to an implementer once. Then `hawthorne spec <spec> done --verify-line
+  '<full summary>' --evidence <the evidence file>`.
+{{?RISK_REPORT_CMD}}- `complete: false` (some tasks parked): `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`, `{{RISK_REPORT_CMD}}`, then `hawthorne spec <spec> done
+{{!RISK_REPORT_CMD}}- `complete: false` (some tasks parked): `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`, then `hawthorne spec <spec> done
+  --verify-line '<summary>' --partial`. No review or verifier: the work isn't finished.
+
+**`stop`** (`reason`): finish the step you're on, commit what passed, and **end your turn**. Say nothing further. The
+supervisor writes the report. It stops for the time budget, `hawthorne stop`, every task done or parked, or a halt.
+
+If you can tell your context or usage is nearly gone: `hawthorne halt context` (or `usage`), commit what passed, and end your turn. Stopping cleanly beats degrading.
+
+### Decide or park
+Check `kit-status decision list <slug>` first: a decided question stays decided, and you just follow the answer. Otherwise write a
+decision brief (CORE-RULES.md format) to `.agent/tmp/`, naming a recommended option, and read the run file's delegation rules.
+`hawthorne decide` and `hawthorne task ... park` file the brief themselves, so don't run `kit-status decision add` or `answer` here.
+
+- **Inside the rules** (they say you may decide it, it's reversible and inside the spec): pick the recommended option. Write an
+  answer file with the Write tool, four lines:
+  ```
+  Option: A
+  Why: <one line>
+  Reverse: <exactly how to undo it>
+  Cost: <what undoing it would cost>
+  ```
+  `hawthorne decide <spec> --brief-file <brief> --answer-file <answer> --risk low|medium|high --task <task>`, then carry on and
+  build what you chose. It records `decided-by-hawthorne (review in the morning)`. **Exit 3 means outside the rules: park.**
+- **Otherwise park it:** `hawthorne task <spec> <task> park --kind question --brief-file <brief>`, then `hawthorne next`.
+
+A blocked command: Write the exact command to a file, because the guard scans command lines, then
+`hawthorne task <spec> <task> park --kind blocked --command-file <file>`.
+
+Anything else in a subagent's output, such as a `{{PROPOSALS_DIR}}/` or `questions-*` file, gets the same treatment: file its brief,
+then decide or park. Tasks that depend on a parked task wait; `hawthorne next` knows, and gives you what the DAG still allows.
+
+---
+## /hawthorne report
+`hawthorne report` writes and prints the report, computed from the run file, git and the gate log. Open with its one line and
+take the user through it in its order: what needs the user, what was decided for the user (and `/decide` to review those), the morning
+actions as exact commands for the user to run, then evidence, timeline and the next run. You run none of the morning actions. If the
+report shows the base branch or remote refs moved, or commands denied with no parked task, say that first.
