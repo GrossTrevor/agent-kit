@@ -1,5 +1,30 @@
 # Changelog
 
+## 0.2.0 (2026-11-11)
+
+Adds Moab, the multi-night tier, marked experimental. Everything from 0.1.0 works as before; the Hawthorne changes are
+new flags and fields that a run without a campaign doesn't use.
+
+- **Moab** (`bin/moab`, `lib/moab/`, `skills/moab/`, `templates/campaign.md`): a campaign of nightly Hawthorne stages
+  with a daily check-in. `plan`, `lint`, `init`, `approve`, `checkin` (and `--record` with the one-line verdict),
+  `prep`, `preflight`, `start`, `status`, `stop`, `resume`, `close`, plus `journal` and `exit` for a stage's lead.
+  Locked defaults: one stage a night, each on its own branch; the next starts from the base after the merge, or stacks
+  on the last stage's branch if the user chose that; a check-in every morning, unless `UNATTENDED_NIGHTS: 2` and the
+  last night was clean, and never more than 2 nights in a row. Preflight before every stage: approval, days, USD,
+  a usage-limit stop, Claude's login, the kit's credentials (UNKNOWN stops), health, the base fast-forwarded and merged
+  into the stage branch (a conflict lists the files and doesn't start), and Hawthorne's preflight. `close` writes the
+  final report and a lessons proposal for AGENTS.md / CLAUDE.local.md, then archives the state.
+- **Hawthorne**: `init` takes `--only <slug>=<T1,T2>`, `--ship <slug>=<branch>`, `--from <slug>=<branch>` and
+  `--campaign <c>/<stage>`. `task done` checks the merge into the spec's own ship branch. Decisions record their risk.
+  A new forbidden entry, the user's own Moab commands, and `.agent/moab/*` is protected. The report reviews a stacked
+  branch onto the branch it stacks on, and a campaign stage points at `moab checkin` instead of `kit-status mark`.
+- **kit-status**: `kit-status campaign [<name>] [--json|--line]`, and a Campaigns section in `--report`.
+- **Adapter keys**: `MOAB_STATUS` now defaults to `experimental`; new `MOAB_MAX_UNATTENDED_NIGHTS` (1 or 2) and
+  `KIT_CREDENTIALS` (`none` for a kit whose runs need nothing beyond Claude's login).
+- **Rules**: CORE-RULES.md has a Campaigns section.
+- **Tests**: `test-moab.sh`, a three-stage campaign over simulated nights on both mock kits; new kit-info and contract
+  cases for the new keys and the Moab forbidden entry.
+
 ## 0.1.0 (2026-11-11)
 
 The first release, extracted from the web agent kit. With the web kit's adapter, the web kit's own kit-status and

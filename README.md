@@ -8,6 +8,11 @@ What it holds:
 - **Hawthorne** (`bin/hawthorne`, `skills/hawthorne/`): the unattended overnight run. `/hawthorne prep` clears every
   question and permission prompt while the user is at the keyboard; the run never asks, decides only inside the
   delegation rules, parks the rest, commits locally only, and writes a morning report.
+- **Moab** (`bin/moab`, `skills/moab/`, experimental): a campaign over several nights, one Hawthorne stage a night,
+  with a ten-minute check-in each morning. `/moab plan` writes `campaign.md` with the user (goal, done, budget,
+  one-night stages with exit criteria, risks, rollback, delegation); `/moab checkin` clears last night and prepares
+  tonight. Preflight before every stage pulls the base and checks the budget, the Claude login and the kit's
+  credentials, and a FAIL means the stage doesn't start. The `moab` launcher only wraps `hawthorne start`.
 - **kit-status** (`bin/kit-status`, `skills/status/`): where each spec stands, computed from files and git, with a
   forecast labelled as an estimate; and the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks.
 - **kit-info** (`bin/kit-info`): the adapter's keys, health checks and credential checks.
@@ -17,12 +22,12 @@ What it holds:
 
 ```
 VERSION  ADAPTER.md  CHANGELOG.md  AGENTS.md (for agents changing the core)
-bin/        kit-info  hawthorne  kit-status
+bin/        kit-info  hawthorne  kit-status  moab
 hooks/      the run's two hooks: the gate (PermissionRequest) and the guard (PreToolUse)
-lib/        adapter.sh  common.sh  hawthorne/  status/
-skills/     hawthorne/  decide/  status/        (templates, rendered by the kit's installer)
+lib/        adapter.sh  common.sh  hawthorne/  status/  moab/
+skills/     hawthorne/  moab/  decide/  status/  (templates, rendered by the kit's installer)
 rules/      CORE-RULES.md                         (template)
-templates/  morning-actions.txt                   (the default)
+templates/  morning-actions.txt (the default)  campaign.md (what /moab plan starts from)
 tests/      run.sh, the contract tests, two mock kits (mocks/web, mocks/workspace) and a stub lead
 tools/      make-release.sh  sync-core.sh  core-check.sh
 ```
