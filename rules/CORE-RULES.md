@@ -3,6 +3,12 @@
 These come with every kit built on agent-kit-core, next to the kit's own rules, which name its commands. Where the
 two disagree, the kit's rules win on facts and these win on safety.
 
+## Truthfulness
+- A package with no tests is untested: say so, whatever {{VERIFY_CMD}} reports.
+- Never skip, delete or loosen a test, assertion, snapshot or scanner rule to get green. No `.skip`,
+  `@ts-ignore`, `eslint-disable`, `# type: ignore`, `--passWithNoTests` or `-u` without the user.
+- If a tool is missing or verify itself is broken, say so plainly.
+
 ## Decision briefs
 Every question put to the user uses this format, wherever it comes from: spec self-critique, planner open
 questions, reviewer `spec-question`, hand-offs, onboarding, implementer proposals. Never a bare question.
@@ -41,8 +47,8 @@ spec directory, or `<specs dir>/decisions.md` (log name `repo`) for what isn't t
 ## Unattended runs (/hawthorne)
 Started by `hawthorne start` after the user approves an overlay at `/hawthorne prep`. These rules change only this: nobody is
 there to answer, so a question never waits. Inside the run's delegation rules, take the recommended option with `hawthorne decide`;
-otherwise park the task with its brief. A blocked command parks the task too. Every other rule, here and in the kit's own, stands, including never
-pushing, opening PRs, deploying, or loosening a test. The rest of the night's rules are in the `hawthorne` skill.
+otherwise park the task with its brief. A blocked command parks the task too. Commits stay local. Every other rule, here and in the kit's own,
+stands, including never pushing, opening PRs, deploying, or loosening a test. The rest of the night's rules are in the `hawthorne` skill.
 
 ## Status
 `kit-status` computes where a spec stands from `.agent/status/<slug>.json`, files and git; quote it, and
