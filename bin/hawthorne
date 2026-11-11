@@ -11,6 +11,7 @@
 #   hawthorne preflight <slug...>   specs approved, tree clean, right branch, the kit's verify passes on the base
 #   hawthorne questions <slug...>   every question the run could hit: D-entries, plan, spec, proposals
 #   hawthorne init <slug...> --budget 8h --delegation-file <f> [--retries 3] [--max-usd N] [--heartbeat 2h]
+#                               moab adds: --only <slug>=<T1,T2> --ship <slug>=<branch> --from <slug>=<branch> --campaign <c>/<stage>
 #   hawthorne dry-run [run]     every command the run needs, the rule it would match, what would happen
 #   hawthorne overlay [run] [--add '<rule body>']...   write .agent/hawthorne/settings.json; forbidden rules are refused
 #   hawthorne lint-overlay [file]   check an overlay; exit 2 if it holds anything forbidden
@@ -47,7 +48,7 @@ HLIB="$CORE_HOME/lib/hawthorne"
 . "$HLIB/report.sh"
 
 case "${1:-}" in
-  ""|-h|--help|help) sed -n '2,28p' "$0"; exit 0 ;;
+  ""|-h|--help|help) sed -n '2,29p' "$0"; exit 0 ;;
 esac
 hw_env
 sub=$1; shift

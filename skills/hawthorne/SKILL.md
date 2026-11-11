@@ -80,6 +80,12 @@ and `hawthorne next` hands back any task that was in hand.
   different path. Never use `dangerouslyDisableSandbox` or `--dangerously-skip-permissions`. Never skip, loosen or delete a
   test, snapshot or scanner rule to get green.
 - **State lives in files.** Run `hawthorne next` after every step, and trust it over your memory, especially after compaction.
+- **A campaign stage** (the run file names a campaign): this run is one night of a `/moab` campaign. Before the first task,
+  read `moab journal <campaign>`: the decisions, lessons, dead ends and quirks of earlier nights outrank your guesses. When you
+  learn something a later night must know, record it then: `moab journal <campaign> add lesson|dead-end|quirk|decision --text
+  '<one sentence>'`. When `hawthorne next` says stop, check each of the stage's exit criteria (`moab status <campaign>` lists
+  them) and record each: `moab exit <campaign> <stage> <n> pass|fail --note '<the evidence>'`. One you can't check is `fail`,
+  with why. Moab's other commands are the user's.
 
 ### The loop
 Repeat until `hawthorne next` says stop:
@@ -91,8 +97,8 @@ hawthorne next
 It prints JSON, with an `action`:
 
 **`task`** (`spec`, `ship`, `task`, `goal`, `verify`, `attempt`, `of`, `resuming`):
-1. `git switch <ship>` (create it from the base branch the first time: `git switch -c <ship> <base>`). Worktrees start from
-   the branch you're on, so this is how a task sees the tasks it depends on.
+1. `git switch <ship>`. Create it the first time: `git switch -c <ship> <from>` when `next` gives a `from` (a stacked campaign
+   stage), else `git switch -c <ship> <base>`. Worktrees start from the branch you're on, so this is how a task sees the tasks it depends on.
 {{?WORKSPACE}}   In this workspace each repo has its own branches: do this, and every git step below, in the repo the task works in
 {{?WORKSPACE}}   (`git -C <repo> ...`), and in each repo a task touches. `hawthorne task ... done` finds the branch in whichever repo has it.
 2. `hawthorne task <spec> <task> start`.

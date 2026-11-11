@@ -83,7 +83,9 @@ has "verify on the base" '^PASS verify on the base: VERIFY fast: PASS'; has "the
 MOCK_HEALTH_FAIL="the mock says no" run kit-info health; code "a kit FAIL fails health" 1; has "and is passed through" '^FAIL mock the mock says no'
 MOCK_HEALTH_JUNK=1 run kit-info health; has "a line in another shape is a WARN" '^WARN kit_health not PASS/WARN/FAIL'
 echo stray > stray.txt; run kit-info health --no-verify; code "a dirty tree fails" 1; has "and says which" '^FAIL tree webrepo: not clean'; rm -f stray.txt
-run kit-info credentials 8; code "no credentials check: UNKNOWN, exit 3" 3; has "never a guess" '^UNKNOWN'
+run kit-info credentials 8; code "KIT_CREDENTIALS=none: OK" 0; has "and says why" 'declares no credentials of its own'
+mkdir -p "$WORK/nocred/kit"; cp "$CORE/tests/mocks/web/kit/"* "$WORK/nocred/kit/"; sed -i '/^KIT_CREDENTIALS=/d' "$WORK/nocred/kit/adapter.conf"
+KIT_ADAPTER="$WORK/nocred/kit/adapter.conf" run kit-info credentials 8; code "no check and no statement: UNKNOWN, exit 3" 3; has "never a guess" '^UNKNOWN'
 
 # ---- the forbidden list: the core's always, the kit's added
 run kit-info forbidden; code "forbidden lists cleanly" 0
@@ -208,11 +210,15 @@ for p in pkga pkgb; do run git ls-remote "$ROOT/src/$p.remote.git"; hasnt "nothi
 gate() { jq -cn --arg c "$1" --arg d "$2" '{tool_name: "Bash", tool_input: {command: $c}, cwd: $d}' | "$CORE/hooks/hawthorne-gate.sh"; }
 run gate "git push origin feature/ws1" "$ROOT/src/pkga"; has "the gate denies a push in a repo" '"behavior":"deny"'
 run gate "git add src-x.txt" "$ROOT/src/pkga"; has "and approves an overlay rule" '"behavior":"allow"'
-run gate "git commit -m x" "$ROOT/src/pkga"; has "a commit on a ship branch is fine" '"behavior":"allow"'
+git -C src/pkga switch -q feature/ws1; run gate "git commit -m x" "$ROOT/src/pkga"; has "a commit on a ship branch is fine" '"behavior":"allow"'
 git -C src/pkga switch -q main; run gate "git commit -m x" "$ROOT/src/pkga"; has "but not on that repo's base" 'changing the base branch \(main\)'
 edit() { jq -cn --arg f "$1" --arg d "$2" '{tool_name: "Write", tool_input: {file_path: $f}, cwd: $d}' | "$CORE/hooks/hawthorne-guard.sh" 2>&1; echo "exit=$?"; }
 run edit "$ROOT/.agent/hawthorne/settings.json" "$ROOT/src/pkga"; has "the run's controls can't be edited from a repo" 'exit=2'
 run edit "$ROOT/.wskit/kit.conf" "$ROOT/src/pkga"; has "nor the kit's protected file" 'exit=2'
 run edit "$ROOT/src/pkga/src-new.txt" "$ROOT/src/pkga"; has "a source file can" 'exit=0'
+cmdg() { jq -cn --arg c "$1" --arg d "$2" '{tool_name: "Bash", tool_input: {command: $c}, cwd: $d}' | "$CORE/hooks/hawthorne-guard.sh" 2>&1; echo "exit=$?"; }
+run cmdg "moab approve demo" "$ROOT/src/pkga"; has "the guard blocks the user's own Moab commands" 'exit=2'; has "naming the rule" "the user's own Moab commands"
+run cmdg "moab journal demo add lesson --text x" "$ROOT/src/pkga"; has "but not the lead's" 'exit=0'
+git -C src/pkga switch -q feature/ws1; run cmdg 'git commit -m "docs: how moab start works"' "$ROOT/src/pkga"; has "and a message naming one is fine" 'exit=0'
 
 finish

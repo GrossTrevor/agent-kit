@@ -105,10 +105,11 @@ st_update() {  # st_update <jq filter> [jq args...]: filter sees $at (timestamp)
 hw_render() {
   local tmp rules; tmp=$(mktemp "$HW_DIR/.tmp.XXXXXX") || return 0
   rules=$(jq -r '.permissions.allow[]? | "- `\(.)`"' "$OVERLAY" 2>/dev/null); rules=${rules:-"(no overlay yet)"}
-  jq -r --arg rules "$rules" --arg self "hawthorne start $RUN" '
+  jq -r --arg rules "$rules" --arg self "$(if [[ "$(jq -r '.campaign.name // ""' "$RUN_JSON" 2>/dev/null)" != "" ]]; then echo "moab start $(jq -r .campaign.name "$RUN_JSON")"; else echo "hawthorne start $RUN"; fi)" '
     def clean: tostring | gsub("[\u0000-\u0008\u000b-\u001f\u007f]"; "");
     "# Hawthorne run \(.id)", "",
     "**State:** \(if .finished_at then "finished, stopped: \(.stop_reason // "unknown")" elif .segment_started then "running" else "not started" end)  ·  **Approved:** \(if .approved then .approved.at else "no" end)  ·  **Base:** \(.base)", "",
+    (if .campaign then ("**Campaign:** \(.campaign.name), stage \(.campaign.stage). Read `moab journal \(.campaign.name)` first; record lessons there, and this stage'"'"'s exit criteria with `moab exit` before the run ends.", "") else empty end),
     "## Scope", "",
     "| spec | task | status | tries | branch | goal |", "|---|---|---|---|---|---|",
     (.tasks[] | "| \(.slug) | \(.id) | \(.status) | \(.attempts) | \(.branch // "-") | \(.goal | clean | gsub("\\|"; "/")) |"), "",
@@ -249,10 +250,22 @@ hw_plan_verifies() {  # hw_plan_verifies <slug> <ids, space separated> → "<id>
 }
 
 cmd_init() {
-  local budget="" retries=3 max_usd="" hb=7200 delegation="" a; local -a slugs=()
+  local budget="" retries=3 max_usd="" hb=7200 delegation="" a kv only='{}' ships='{}' froms='{}' campaign=null; local -a slugs=()
+  # --only, --ship and --from take <slug>=<value>: a Moab stage covers some of a spec's tasks, on its own branch,
+  # stacked on another branch if the user chose that. Without them a run is exactly as before.
+  pair() { kv=${2:-}; [[ "$kv" == ?*=?* ]] || die "$1 takes <slug>=<value>"; }
   while (( $# )); do
     a=$1
     case "$a" in
+      --only) pair --only "${2:-}"; only=$(jq -c --arg k "${kv%%=*}" --arg v "${kv#*=}" '.[$k] = ($v | split(",") | map(select(. != "")))' <<<"$only"); shift 2 ;;
+      --ship|--from)
+        pair "$a" "${2:-}"; git check-ref-format --branch "${kv#*=}" >/dev/null 2>&1 || die "$a: '${kv#*=}' isn't a valid branch name"
+        if [[ "$a" == --ship ]]; then ships=$(jq -c --arg k "${kv%%=*}" --arg v "${kv#*=}" '.[$k] = $v' <<<"$ships")
+        else froms=$(jq -c --arg k "${kv%%=*}" --arg v "${kv#*=}" '.[$k] = $v' <<<"$froms"); fi
+        shift 2 ;;
+      --campaign)
+        kv=${2:-}; [[ "$kv" =~ ^[a-z0-9][a-z0-9-]*/[A-Za-z0-9][A-Za-z0-9-]*$ ]] || die "--campaign takes <campaign>/<stage>"
+        campaign=$(jq -cn --arg c "${kv%%/*}" --arg s "${kv#*/}" '{name: $c, stage: $s}'); shift 2 ;;
       --budget) budget=${2:-}; shift 2 || die "--budget needs a value" ;;
       --retries) retries=${2:-}; shift 2 || die "--retries needs a value" ;;
       --max-usd) max_usd=${2:-}; shift 2 || die "--max-usd needs a value" ;;
@@ -262,7 +275,7 @@ cmd_init() {
       *) slugs+=("$a"); shift ;;
     esac
   done
-  (( ${#slugs[@]} )) || die "usage: hawthorne init <slug...> --budget 8h --delegation-file <f> [--retries 3] [--max-usd N] [--heartbeat 2h]"
+  (( ${#slugs[@]} )) || die "usage: hawthorne init <slug...> --budget 8h --delegation-file <f> [--retries 3] [--max-usd N] [--heartbeat 2h] [--only <slug>=<T1,T2>] [--ship <slug>=<branch>] [--from <slug>=<branch>] [--campaign <c>/<stage>]"
   require_main_checkout
   local secs; secs=$(hw_seconds "$budget") && (( secs > 0 )) || die "--budget is required: use 8h, 90m or 1h30m"
   [[ "$retries" =~ ^[1-9][0-9]*$ ]] || die "--retries must be a positive whole number"
@@ -273,29 +286,39 @@ cmd_init() {
   [[ -f "$pf" && "$(head -n1 "$pf")" == "$(kit_fingerprint "$MAIN")" ]] || die "the code hasn't passed preflight as it stands now. First: hawthorne preflight ${slugs[*]}"
   local passed; passed=$(tail -n +2 "$pf")
   for s in "${slugs[@]}"; do grep -qxF -- "$s" <<<"$passed" || die "$s hasn't been through preflight. First: hawthorne preflight ${slugs[*]}"; done
+  for s in $(jq -r '[keys[]] | unique | .[]' <<<"$(jq -sc 'add' <<<"$only $ships $froms")"); do
+    printf '%s\n' "${slugs[@]}" | grep -qxF -- "$s" || die "--only, --ship and --from name $s, which isn't in this run"
+  done
 
   local slug j verifies tasks='[]' specs='[]' scoped
   for slug in "${slugs[@]}"; do
     j=$(hw_kit "$slug" --json) || die "$slug has no status file: kit-status init $slug && kit-status sync $slug"
     [[ "$(jq '[.tasks[] | select(.source != "tasks.md")] | length' <<<"$j")" -gt 0 ]] || die "$slug has no plan with a ## Task index: run $(ka_get AGENT_PLANNER) during prep"
     verifies=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
-    scoped=$(jq -c --arg slug "$slug" --argjson v "$verifies" '
+    local o; o=$(jq -c --arg s "$slug" '.[$s] // null' <<<"$only")
+    [[ "$o" == null ]] || for a in $(jq -r '.[]' <<<"$o"); do
+      jq -e --arg i "$a" 'any(.tasks[]; .id == $i)' <<<"$j" >/dev/null || die "--only: $slug has no task $a"
+    done
+    scoped=$(jq -c --arg slug "$slug" --argjson v "$verifies" --argjson only "$o" '
       [.tasks[] | select(.eff == "done") | .id] as $done
-      | [.tasks[] | select(.eff != "done")
+      | [.tasks[] | select(.eff != "done") | select($only == null or (.id as $i | $only | index($i)))
          | {slug: $slug, id, goal, size, deps: ((.deps // []) - $done), verify: ($v[.id] // null),
             status: (if (.waiting // []) | length > 0 then "parked" else "pending" end), attempts: 0, failures: [],
             parked: (if (.waiting // []) | length > 0 then {kind: "decision", d: .waiting[0], waiting: "You: /decide \($slug) \(.waiting | join(", "))", command: null, log: null} else null end),
             branch: null, verify_line: null, started: null, finished: null}]' <<<"$j")
     tasks=$(jq -c --argjson add "$scoped" '. + $add' <<<"$tasks")
-    specs=$(jq -c --arg slug "$slug" --arg t "$(jq -r .title <<<"$j")" --arg p "$PREFIX" '. + [{slug: $slug, title: $t, ship: "\($p)\($slug)", finished: false, verify_line: null, evidence: null, level: null, change_report: null, partial: false}]' <<<"$specs")
+    specs=$(jq -c --arg slug "$slug" --arg t "$(jq -r .title <<<"$j")" --arg p "$PREFIX" --argjson ships "$ships" --argjson froms "$froms" --argjson o "$o" '
+      . + [{slug: $slug, title: $t, ship: ($ships[$slug] // "\($p)\($slug)"), from: ($froms[$slug] // null), scoped: ($o != null),
+            finished: false, verify_line: null, evidence: null, level: null, change_report: null, partial: false}]' <<<"$specs")
   done
 
   local id now; now=$(hw_now); id=$(jq -rn --argjson t "$now" '$t | strftime("%Y%m%dT%H%M%SZ")')
   RUN=$id; RUN_JSON="$HW_DIR/run-$RUN.json"; RUN_MD="$HW_DIR/run-$RUN.md"
   [[ ! -e "$RUN_JSON" ]] || die "a run called $RUN already exists"
   jq -n --arg id "$id" --arg at "$(hw_ts "$now")" --arg base "$BASE" --argjson secs "$secs" --argjson retries "$retries" \
-    --argjson max "${max_usd:-null}" --argjson hb "$hb" --rawfile deleg "$delegation" --argjson specs "$specs" --argjson tasks "$tasks" '
-    {schema: 1, id: $id, created: $at, base: $base, base_sha: null, refs_sha: null, approved: null,
+    --argjson max "${max_usd:-null}" --argjson hb "$hb" --rawfile deleg "$delegation" --argjson specs "$specs" --argjson tasks "$tasks" \
+    --argjson campaign "$campaign" '
+    {schema: 1, id: $id, created: $at, base: $base, base_sha: null, refs_sha: null, approved: null, campaign: $campaign,
      budget_seconds: $secs, used_seconds: 0, retries: $retries, max_usd: $max, spent_usd: 0, heartbeat_seconds: $hb, delegation: $deleg,
      specs: $specs, tasks: $tasks, decisions: [], stop_reason: null, stop_detail: null, finished_at: null, segment_started: null,
      session: null, restarts: 0, safety: null, log: [{at: $at, text: "run created"}]}' > "$RUN_JSON" || die "couldn't write $RUN_JSON"
@@ -327,7 +350,7 @@ cmd_next() {
     else
       ([.specs[] | select(.finished | not) | . as $s
         | ready($s.slug) as $t
-        | if $t then {action: "task", spec: $s.slug, ship: $s.ship, task: $t.id, goal: $t.goal, verify: $t.verify, attempt: ($t.attempts + 1), of: $r.retries, resuming: ($t.status == "running")}
+        | if $t then {action: "task", spec: $s.slug, ship: $s.ship, from: ($s.from // null), task: $t.id, goal: $t.goal, verify: $t.verify, attempt: ($t.attempts + 1), of: $r.retries, resuming: ($t.status == "running")}
           elif ([$r.tasks[] | select(.slug == $s.slug and .status == "done")] | length) > 0 then
             {action: "spec", spec: $s.slug, ship: $s.ship,
              complete: ([$r.tasks[] | select(.slug == $s.slug and .status != "done")] | length == 0)}
@@ -383,8 +406,13 @@ task_done() {
     esac
   done
   grep -Eq -- "$(ka_get VERIFY_PASS_REGEX)" <<<"$line" || die "--verify-line must be $VC's passing summary, pasted$(hw_example_line). If it didn't pass, this is hawthorne task $slug $id fail."
-  local repo; [[ -n "$branch" ]] && repo=$(hw_repo_with_branch "$branch") || die "--branch must name the task's local branch"
-  git -C "$repo" merge-base --is-ancestor "$branch" "$PREFIX$slug" 2>/dev/null || die "$branch isn't merged into $PREFIX$slug yet. Merge it, run $VC $FAST, then mark it done."
+  [[ -n "$branch" ]] && hw_repo_with_branch "$branch" >/dev/null || die "--branch must name the task's local branch"
+  local ship r merged=0; ship=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .ship'); ship=${ship:-$PREFIX$slug}
+  # In a workspace the same branch name can exist in several repos: any one with it merged into the ship branch counts.
+  while IFS= read -r r; do
+    git -C "$r" rev-parse --verify -q "refs/heads/$branch" >/dev/null && git -C "$r" merge-base --is-ancestor "$branch" "$ship" 2>/dev/null && { merged=1; break; }
+  done < <(hw_repos)
+  (( merged )) || die "$branch isn't merged into $ship yet. Merge it, run $VC $FAST, then mark it done."
   st_update '.tasks |= map(if .slug == $s and .id == $i then .status = "done" | .branch = $b | .verify_line = $l | .finished = $at | .parked = null else . end) | note("\($s)/\($i) done: \($l)")' \
     --arg s "$slug" --arg i "$id" --arg b "$branch" --arg l "$line"
   hw_kit_task "$slug" task "$id" "done" --branch "$branch"
@@ -511,8 +539,8 @@ cmd_decide() {
   tmp=$(mktemp); printf 'Option %s. %s\nTo reverse: %s (cost: %s)\n' "$opt" "$why" "$rev" "$cost" > "$tmp"
   if ! hw_kit decision answer "$slug" "$d" --status decided-by-hawthorne --answer-file "$tmp" >/dev/null; then rm -f "$tmp"; die "couldn't record the answer to $d"; fi
   rm -f "$tmp"
-  st_update '.decisions += [{slug: $s, d: $d, task: (if $t == "" then null else $t end), option: $o, why: $w, reverse: $r, cost: $c, at: $at}] | note("\($s) \($d) decided by hawthorne: option \($o)")' \
-    --arg s "$slug" --arg d "$d" --arg t "$task" --arg o "$opt" --arg w "$why" --arg r "$rev" --arg c "$cost"
+  st_update '.decisions += [{slug: $s, d: $d, task: (if $t == "" then null else $t end), option: $o, why: $w, reverse: $r, cost: $c, risk: $k, at: $at}] | note("\($s) \($d) decided by hawthorne: option \($o)")' \
+    --arg s "$slug" --arg d "$d" --arg t "$task" --arg o "$opt" --arg w "$why" --arg r "$rev" --arg c "$cost" --arg k "$risk"
   say "$d decided-by-hawthorne (review in the morning). Continue, and commit decisions.md with the task."
 }
 

@@ -112,6 +112,12 @@ hw_needed() {
     'hawthorne decide *' 'hawthorne decide x --risk low' "the run's loop" \
     'hawthorne spec *' 'hawthorne spec x done' "the run's loop" \
     'hawthorne halt *' 'hawthorne halt other' "the run's loop"
+  if [[ "$(jq -r '.campaign.name // ""' "$RUN_JSON")" != "" ]]; then
+    printf '%s\t%s\t%s\n' \
+      'moab journal *' 'moab journal x add lesson --text t' "the campaign's journal" \
+      'moab exit *' 'moab exit x S1 1 pass' "the stage's exit criteria" \
+      'moab status *' 'moab status x' "where the campaign stands"
+  fi
   # And this repo's, from the kit's adapter.sh (its package manager's installs and test runners, say).
   ( cd "$MAIN" && ka_call kit_overlay_candidates ) || true
   # Each task's own verify command, split at && and ; because the gate only approves one plain command.
@@ -285,7 +291,9 @@ cmd_overlay() {
 }
 
 hw_approval_hash() {  # exactly what the user approved: the overlay, the scope and the limits
-  { cat "$OVERLAY"; jq -S '{tasks: [.tasks[] | {slug, id}], budget_seconds, retries, max_usd, delegation}' "$RUN_JSON"; } | sha256sum | cut -d' ' -f1
+  # A campaign stage's branches are part of its scope; a plain run's hash is what it always was.
+  { cat "$OVERLAY"; jq -S '{tasks: [.tasks[] | {slug, id}], budget_seconds, retries, max_usd, delegation}
+      + (if .campaign then {campaign, branches: [.specs[] | {slug, ship, from}]} else {} end)' "$RUN_JSON"; } | sha256sum | cut -d' ' -f1
 }
 cmd_approve() {
   hw_run "${1:-}"

@@ -26,7 +26,7 @@ hw_glob_ere() {  # hw_glob_ere <glob> <var>
   done
   printf -v "$2" '%s' "$out"
 }
-hw_protected_globs() { printf '%s\n' '.agent/hawthorne/*' '.claude/settings*'; ka_get PROTECTED_PATHS; }
+hw_protected_globs() { printf '%s\n' '.agent/hawthorne/*' '.agent/moab/*' '.claude/settings*'; ka_get PROTECTED_PATHS; }
 HW_PROTECTED_ERE=""
 while IFS= read -r g; do
   [[ -n "$g" ]] && hw_glob_ere "$g" HW_GLOB && HW_PROTECTED_ERE+="${HW_PROTECTED_ERE:+|}$HW_GLOB"
@@ -49,6 +49,7 @@ HW_FORBIDDEN=(
   "starting another Claude session|${HW_C}claude${HW_E}"
   "turning off permissions or the sandbox|--dangerously-skip-permissions|--allow-dangerously-skip-permissions|dangerouslyDisableSandbox"
   "the user's own Hawthorne commands|${HW_C}hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init)${HW_E}"
+  "the user's own Moab commands|${HW_C}moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin)${HW_E}"
   "the user's own status marks|${HW_C}kit-status[[:space:]]+mark${HW_E}"
   "answering a decision as the user (use hawthorne decide)|${HW_C}kit-status[[:space:]]+decision[[:space:]]+answer${HW_E}"
   "changing the run's controls or the kit's protected files|(>|tee[[:space:]]|rm[[:space:]]|mv[[:space:]]|cp[[:space:]]|touch[[:space:]]|ln[[:space:]]|chmod[[:space:]]|truncate[[:space:]]|sed[[:space:]]+-i)[^;&|]*(${HW_PROTECTED_ERE})"

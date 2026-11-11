@@ -76,16 +76,19 @@ hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -
   done < "$tpl"
 }
 hw_section_actions() {
-  local slug title ship partial ev done_n stages b any=0 r
+  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto
+  camp=$(st -r '.campaign.name // ""')
   say "## Morning actions"; say ""
   say "Hawthorne pushed nothing, opened nothing, merged nothing and deployed nothing. These are yours, in order. Read the evidence file first."; say ""
-  while IFS=$'\t' read -r slug title ship partial ev; do
+  while IFS=$'\t' read -r slug title ship partial ev from scoped; do
     [[ -n "$slug" ]] || continue
+    [[ "$from" == - ]] && from=""
     done_n=$(st --arg s "$slug" '[.tasks[] | select(.slug == $s and .status == "done")] | length')
     if ! hw_repo_with_branch "$ship" >/dev/null || (( done_n == 0 )); then continue; fi
     any=1
     say "### $slug"
     [[ "$partial" == false ]] || say "Partial: some tasks are parked. Push this only if you want an early review."
+    [[ -z "$from" ]] || say "Stacked: it starts from \`$from\`, so review it onto that branch, after that one."
     [[ "$ev" == - ]] || say "Evidence: \`$ev\`"
     say ""; say '```bash'
     if kc_multi; then
@@ -93,11 +96,17 @@ hw_section_actions() {
       while IFS= read -r r; do
         git -C "$r" rev-parse --verify -q "refs/heads/$ship" >/dev/null || continue
         say "# $(kc_repo_name "$r" "$MAIN")"; say "cd $(printf '%q' "$r")"
-        hw_actions_for "$slug" "$title" "$ship" "$(hw_base_of "$r")" "$ev" "$(kc_repo_name "$r" "$MAIN")"
+        onto=${from:-$(hw_base_of "$r")}; git -C "$r" rev-parse --verify -q "refs/heads/$onto" >/dev/null || onto=$(hw_base_of "$r")
+        hw_actions_for "$slug" "$title" "$ship" "$onto" "$ev" "$(kc_repo_name "$r" "$MAIN")"
       done < <(hw_repos)
       say "cd $(printf '%q' "$MAIN")"
     else
-      hw_actions_for "$slug" "$title" "$ship" "$(st -r .base)" "$ev" .
+      hw_actions_for "$slug" "$title" "$ship" "${from:-$(st -r .base)}" "$ev" .
+    fi
+    # A campaign stage that covers only part of a spec doesn't finish it: the check-in records the merge instead.
+    if [[ -n "$camp" ]] && [[ "$scoped" == true || "$partial" != false ]]; then
+      say "# once it's merged, the next check-in picks it up: moab checkin $camp"
+      say '```'; say ""; continue
     fi
     say "kit-status mark $slug pr-open"
     say "# once it's merged:"
@@ -106,7 +115,7 @@ hw_section_actions() {
     if [[ -n "$stages" ]]; then for b in $stages; do say "# deploy to $b (the kit doesn't know this repo's deploy command: see the evidence file), then:"; say "kit-status mark $slug deployed $b"; done
     else say "# deploy (the kit doesn't know this repo's deploy command: see the evidence file), then:"; say "kit-status mark $slug deployed <stage>"; fi
     say '```'; say ""
-  done < <(st -r '.specs[] | [.slug, .title, .ship, .partial, (.evidence // "-")] | @tsv')
+  done < <(st -r '.specs[] | [.slug, .title, .ship, .partial, (.evidence // "-"), (.from // "-"), (.scoped // false)] | @tsv')
   (( any )) || { say "Nothing finished, so there's nothing to push."; say ""; }
   local branches; branches=$(st -r '[.tasks[] | select(.branch) | .branch] | unique | join(" ")')
   if [[ -n "$branches" ]]; then
