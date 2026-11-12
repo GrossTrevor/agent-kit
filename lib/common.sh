@@ -121,6 +121,13 @@ kit_fingerprint() {  # kit_fingerprint <main>
         | xargs -0 -r sha256sum 2>/dev/null | sed "s|  |  ${r#"$main"/}/|" )
   done < <(kc_repos "$main") | sha256sum | cut -d' ' -f1
 }
+kc_approved_runs() {  # kc_approved_runs <main> <campaign.json>: the prepared stages' runs the user approved, as a JSON array
+  local r f
+  for r in $(jq -r '.stages[] | select(.status == "prepped") | .run // empty' "$2" 2>/dev/null); do
+    f="$1/.agent/hawthorne/run-$r.json"
+    [[ -f "$f" ]] && jq -e '.approved != null' "$f" >/dev/null 2>&1 && echo "$r"
+  done | jq -Rsc 'split("\n") | map(select(. != ""))'
+}
 kc_now() { echo "${MOAB_NOW:-${HAWTHORNE_NOW:-$(date +%s)}}"; }  # epoch seconds; the tests fake it
 # Claude's own login, which every kit's runs need: "OK|EXPIRED|UNKNOWN <why>", exit 0, 1 or 3. Never a guess.
 kc_claude_login() {  # kc_claude_login <hours>

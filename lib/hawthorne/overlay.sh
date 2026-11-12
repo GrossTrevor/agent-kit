@@ -300,6 +300,11 @@ cmd_approve() {
   ( cmd_lint_overlay "$OVERLAY" ) || die "refused: the overlay holds a forbidden rule. Nothing is approved."
   st_update '.approved = {sha: $h, at: $at} | note("approved by the user")' --arg h "$(hw_approval_hash)"
   say "approved: run $RUN, $(jq '.permissions.allow | length' "$OVERLAY") rules. Changing the overlay or scope cancels this."
+  local c; c=$(st -r '.campaign.name // ""')
+  if [[ -n "$c" ]]; then
+    say "This is stage $(st -r '.campaign.stage') of the Moab campaign $c. From your own shell: moab start $c (or moab resume $c if it was stopped)"
+    return 0
+  fi
   # The same test start uses: a run that has already gone can only be resumed, and its parked tasks stay parked.
   if [[ "$(st -r '.finished_at != null or .segment_started != null or .used_seconds > 0')" == true ]]; then
     say "This run has already been started, so start refuses it. To continue it from your own shell: hawthorne resume $RUN"

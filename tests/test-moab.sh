@@ -173,7 +173,13 @@ EOF
   eq "$L: with its own branch" "$(runj '.specs[0].ship')" "${PREFIX}demo-s1-alpha"
   eq "$L: the overlay lets the lead write the journal" "$(jq -r '[.permissions.allow[] | select(startswith("Bash(moab journal"))] | length' .agent/hawthorne/settings.json)" 1
   eq "$L: and has the delegation rules and limits" "$(grep -c 'Never touch the billing package' .agent/moab/demo/delegation-S1.md)" 1
-  hawthorne approve >/dev/null
+  mb status demo; has "$L: status asks for the stage's approval" 'S1 is prepared: hawthorne approve [0-9TZ]+, then'
+  run hawthorne approve; has "$L: approving a stage names moab start, not hawthorne start" 'From your own shell: moab start demo'
+  hasnt "$L: and not hawthorne's own" 'hawthorne start'
+  mb status demo; has "$L: status sees the approval" 'S1 is prepared and approved: from your own shell: moab start demo'
+  run kit-status campaign demo; has "$L: so does kit-status" 'S1 is prepared and approved'
+  run hawthorne start; code "$L: hawthorne start refuses a campaign's stage, which skips preflight" 2
+  has "$L: and gives the moab command" 'stage S1 of the Moab campaign demo.*moab start demo'
   CLAUDECODE=1 run moab start demo; code "$L: an agent can't start a stage" 2
 
   # ---- night 1: S1, clean
@@ -267,6 +273,7 @@ EOF
   eq "$L: the campaign is paused" "$(jq -r .status <<<"$out")" paused
   mb start demo; code "$L: start refuses while paused" 2
   CLAUDECODE=1 run moab resume demo; code "$L: an agent can't resume" 2
+  run hawthorne resume; code "$L: hawthorne resume refuses a campaign's stage" 2; has "$L: naming moab resume" 'moab resume demo'
   touch "$STUB_DIR/go"
   mb resume demo; code "$L: resume" 0; has "$L: S3 continues" 'S3 continues'
   wait_finished

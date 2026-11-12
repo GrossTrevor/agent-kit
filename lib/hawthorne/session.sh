@@ -38,6 +38,11 @@ hw_fmt() {  # the stream, as one short line per event, for whoever is watching t
 hw_refuse_if_agent() {
   [[ -z "${CLAUDECODE:-}" ]] || die "The user starts runs from their own shell. Give the user the exact command: hawthorne $1"
 }
+hw_refuse_campaign_direct() {  # hw_refuse_campaign_direct start|resume: a campaign's stage goes through moab, whose preflight comes first
+  local c; c=$(st -r '.campaign.name // ""')
+  [[ -z "$c" || "${MOAB_STAGE_RUN:-}" == "$RUN" ]] \
+    || die "run $RUN is stage $(st -r '.campaign.stage') of the Moab campaign $c, so it starts after the stage's preflight. From your own shell: moab $1 $c"
+}
 hw_refuse_weakened() {  # a run never starts with a guard already switched off (the kit's WEAKENED_ENV and WEAKENED_FILES)
   local e v f
   while IFS= read -r e; do
@@ -95,6 +100,7 @@ hw_launch() {  # starts the supervisor detached; prints how to watch it
 cmd_start() {
   hw_run "${1:-}"
   hw_refuse_if_agent "start $RUN"
+  hw_refuse_campaign_direct start
   hw_alive && die "a run is already going here. See hawthorne status."
   [[ "$(st -r '.finished_at // ""')" == "" && "$(st -r '.segment_started // ""')" == "" && "$(st '.used_seconds')" == 0 ]] \
     || die "run $RUN has already been started. To continue it: hawthorne resume $RUN"
@@ -159,6 +165,7 @@ cmd_resume() {
   done
   hw_run "$run"
   hw_refuse_if_agent "resume $RUN"
+  hw_refuse_campaign_direct resume
   hw_alive && die "this run is still going. See hawthorne status."
   hw_check_approved
   hw_check_probe

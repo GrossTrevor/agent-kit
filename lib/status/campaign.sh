@@ -19,8 +19,9 @@ campaign_names() {  # the live campaigns, one name a line (archived ones aren't 
 campaign_view() {  # campaign_view <name> <filter: view|render|line|report_lines>
   local md="$MAIN/$SPECS_DIR/$1/campaign.md" sha=""
   [[ -f "$md" ]] && sha=$(sha256sum "$md" | cut -d' ' -f1)
-  jq -r -L "$CORE_HOME/lib/moab" --argjson now "$(campaign_now)" --arg sha "$sha" "include \"view\"; $2" \
-    "$MAIN/.agent/moab/$1/campaign.json"
+  local st="$MAIN/.agent/moab/$1/campaign.json"
+  jq -r -L "$CORE_HOME/lib/moab" --argjson now "$(campaign_now)" --arg sha "$sha" --argjson approved "$(kc_approved_runs "$MAIN" "$st")" \
+    "include \"view\"; $2" "$st"
 }
 cmd_campaign() {  # kit-status campaign [<name>] [--json|--line]
   local name="" mode=render n names

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1 (2026-11-12)
+
+Found by the first live Moab trial, before any real stage ran.
+
+- **A campaign's stage starts only through `moab`.** `hawthorne start` and `hawthorne resume` refused nothing for a
+  stage, and `hawthorne approve` told the user to run `hawthorne start`, which skipped the stage's preflight (base
+  merged in, login and credentials, days and money left). Both now refuse a stage that Moab didn't start and name
+  the command: `moab start <campaign>` or `moab resume <campaign>`. A run without a campaign works as before.
+- **`moab status` and `kit-status campaign` see a stage's approval.** They said "hawthorne approve <run>" for a stage
+  already approved; now it is "prepared and approved: from your own shell: moab start <campaign>".
+
 ## 0.2.0 (2026-11-11)
 
 Adds Moab, the multi-night tier, marked experimental. Everything from 0.1.0 works as before; the Hawthorne changes are

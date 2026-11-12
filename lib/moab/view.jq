@@ -1,6 +1,6 @@
 # Where a Moab campaign stands, computed from its state file. `moab status`, the check-in and `kit-status campaign` all
-# start here, so they can't disagree. Inputs: the state as `.`, $now (epoch seconds) and $sha (campaign.md's sha256
-# now, "" if it's gone).
+# start here, so they can't disagree. Inputs: the state as `.`, $now (epoch seconds), $sha (campaign.md's sha256
+# now, "" if it's gone) and $approved (the prepared stages' runs the user has approved, by id).
 
 def day_of($t): ($t | strftime("%Y-%m-%d") | strptime("%Y-%m-%d") | mktime);
 def days_between($a; $b): (((day_of($b) - day_of($a)) / 86400) | floor);
@@ -57,7 +57,9 @@ def view:
         (.stages[] | select(.status == "stopped") | "\(.id) was stopped mid-stage: moab resume \($c.name)"),
         (((.preflight // []) | last) as $p | if $p and ($p.ok | not) and ([$c.stages[] | select(.started_at != null and .started_at > $p.at)] | length) == 0
           then "\($p.stage)'s preflight failed: \([$p.lines[] | select(startswith("FAIL"))] | first // "see moab status")" else empty end),
-        (.stages[] | select(.status == "prepped") | "\(.id) is prepared: hawthorne approve \(.run), then from your own shell: moab start \($c.name)")
+        (.stages[] | select(.status == "prepped")
+          | if (.run as $r | $approved | index($r)) then "\(.id) is prepared and approved: from your own shell: moab start \($c.name)"
+            else "\(.id) is prepared: hawthorne approve \(.run), then from your own shell: moab start \($c.name)" end)
       ]
     };
 

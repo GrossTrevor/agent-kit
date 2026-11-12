@@ -260,7 +260,7 @@ cmd_start() {
   if (( PF_BAD )); then say "preflight $s: FAIL. The stage doesn't start; the reasons are in the next check-in."; exit 1; fi
   local run; run=$(st -r --arg s "$s" '.stages[] | select(.id == $s) | .run')
   say "== hawthorne start $run"
-  HW start "$run" || die "hawthorne start refused (above). $s stays prepared."
+  MOAB_STAGE_RUN=$run HW start "$run" || die "hawthorne start refused (above). $s stays prepared."
   mb_update '(.stages[] | select(.id == $s)) |= (.status = "running" | .started_at = $now) | .started = (.started // $now) | .status = "running"
     | note("\($s) started: run \(.stages[] | select(.id == $s) | .run)")' --arg s "$s"
   say "moab: $C stage $s started. Tomorrow: /moab checkin $C"
@@ -287,7 +287,7 @@ cmd_resume() {
   fi
   [[ "$(st -r .approved.sha)" == "$(mb_sha)" ]] || die "campaign.md changed since you approved it: moab approve $C"
   run=$(st -r --arg s "$s" '.stages[] | select(.id == $s) | .run')
-  HW resume "$run" || die "hawthorne couldn't resume run $run (above). The campaign stays paused."
+  MOAB_STAGE_RUN=$run HW resume "$run" || die "hawthorne couldn't resume run $run (above). The campaign stays paused."
   mb_update '(.stages[] | select(.id == $s)) |= (.status = "running") | .status = "running" | note("\($s) resumed by the user")' --arg s "$s"
   say "moab: $C resumed: $s continues (run $run)."
 }

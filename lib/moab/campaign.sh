@@ -51,7 +51,8 @@ mb_update() {  # mb_update <jq filter> [jq args...]: under the lock. The filter 
   mb_unlock; mb_render
 }
 mb_view() {  # mb_view <filter: view|render|line|report_lines>
-  jq -r -L "$CORE_HOME/lib/moab" --argjson now "$(kc_now)" --arg sha "$(mb_sha)" "include \"view\"; $1" "$STATE"
+  jq -r -L "$CORE_HOME/lib/moab" --argjson now "$(kc_now)" --arg sha "$(mb_sha)" --argjson approved "$(kc_approved_runs "$MAIN" "$STATE")" \
+    "include \"view\"; $1" "$STATE"
 }
 mb_render() { mb_view render > "$CD/status.md.tmp" 2>/dev/null && mv "$CD/status.md.tmp" "$CD/status.md"; rm -f "$CD/status.md.tmp"; }
 
