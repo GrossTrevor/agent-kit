@@ -4,6 +4,10 @@
 # In a Moab stage it also reads the journal first, records lessons and exit criteria, and can wait mid-task.
 if [[ "${1:-}" == --help ]]; then echo "--settings --permission-prompts --permission-mode"; exit 0; fi
 if [[ "${1:-}" == auth && "${2:-}" == status ]]; then  # the login: STUB_LOGIN_EXPIRES (epoch), or no expiry known
+  # The real CLI, run under timeout from a terminal, stops on SIGTTIN and gives no answer. Callers must give it no stdin.
+  if [[ -e /proc/self/fd/0 && "$(readlink /proc/self/fd/0)" != /dev/null ]]; then
+    echo "auth status: stdin isn't /dev/null; the real claude would hang on a terminal" >> "${STUB_LOG:-/dev/null}"; exit 1
+  fi
   if [[ -n "${STUB_LOGIN_EXPIRES:-}" ]]; then
     jq -cn --argjson e "$STUB_LOGIN_EXPIRES" '{loggedIn: true, authMethod: "stub", loginExpiresAt: ($e | todate)}'
   else jq -cn '{loggedIn: true, authMethod: "stub"}'; fi

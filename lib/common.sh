@@ -132,7 +132,9 @@ kc_now() { echo "${MOAB_NOW:-${HAWTHORNE_NOW:-$(date +%s)}}"; }  # epoch seconds
 # Claude's own login, which every kit's runs need: "OK|EXPIRED|UNKNOWN <why>", exit 0, 1 or 3. Never a guess.
 kc_claude_login() {  # kc_claude_login <hours>
   local hours=$1 j exp left need
-  if ! j=$(timeout 30 claude auth status 2>/dev/null) || ! jq -e . <<<"$j" >/dev/null 2>&1; then
+  # stdin from /dev/null: timeout puts claude in its own process group, and from a terminal claude then stops on SIGTTIN
+  # until timeout kills it, which reads as no answer.
+  if ! j=$(timeout 30 claude auth status 2>/dev/null </dev/null) || ! jq -e . <<<"$j" >/dev/null 2>&1; then
     echo "UNKNOWN claude auth status gave no answer, so nobody knows whether the login lasts ${hours}h"; return 3
   fi
   jq -e '.loggedIn == true' <<<"$j" >/dev/null || { echo "EXPIRED claude isn't logged in: claude auth login"; return 1; }

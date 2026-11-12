@@ -184,7 +184,8 @@ EOF
 
   # ---- night 1: S1, clean
   at $(( 4 * H ))
-  mb start demo; code "$L: start S1" 0; has "$L: preflight passed first" 'ok  claude: the Claude login lasts'
+  # stdin left open, as from a terminal: the login check must not hand it to claude (the stub then gives no answer)
+  mb start demo < <(:); code "$L: start S1" 0; has "$L: preflight passed first" 'ok  claude: the Claude login lasts'
   has "$L: the base was checked against the remote" 'main is up to date with origin'
   wait_finished
   at $(( 14 * H ))  # day 2, 08:00

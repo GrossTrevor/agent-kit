@@ -359,7 +359,7 @@ cmd_probe() {  # exit 0: passed or not needed; 1: failed; 2: refused
     return 0
   fi
   read -ra pw <<<"$HW_PROBE_CMD"
-  if ! out=$(cd "$MAIN" && timeout 60 "${pw[@]}" 2>&1); then
+  if ! out=$(cd "$MAIN" && timeout 60 "${pw[@]}" 2>&1 </dev/null); then  # no stdin: see kc_claude_login
     say "probe: FAIL. '$HW_PROBE_CMD' fails from your own shell too, so it can't show where a run's commands go: $(tail -n 1 <<<"$out")"
     if [[ "${pw[0]}" == docker ]]; then say "Start Docker (the run's e2e needs it anyway), then: hawthorne probe"
     else say "Make it work from your own shell first, then: hawthorne probe"; fi

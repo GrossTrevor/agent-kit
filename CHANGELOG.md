@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.2 (2026-11-12)
+
+Found by the first live Moab trial: S1's preflight failed in the user's terminal.
+
+- **The Claude login check gives `claude auth status` no stdin.** `timeout` runs it in its own process group, so from
+  a terminal claude stopped on SIGTTIN until it was killed at 30 seconds, and preflight read that as no answer
+  (UNKNOWN, so the stage didn't start). The sandbox probe's command gets no stdin either.
+- The test stub now answers `auth status` only when its stdin is `/dev/null`, and S1's start in `test-moab.sh` runs
+  with stdin left open, so this can't come back unnoticed.
+
 ## 0.2.1 (2026-11-12)
 
 Found by the first live Moab trial, before any real stage ran.
