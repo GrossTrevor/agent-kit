@@ -91,6 +91,8 @@ hw_needed() {
     'git add *' 'git add x' 'commit each task' \
     'git commit -m *' 'git commit -m msg' 'commit each task' \
     'git commit -F *' 'git commit -F .agent/tmp/msg.txt' 'commit each task' \
+    'git commit -q -m *' 'git commit -q -m msg' 'commit each task (agents often add -q)' \
+    'git commit -q -F *' 'git commit -q -F .agent/tmp/msg.txt' 'commit each task (agents often add -q)' \
     'git switch *' 'git switch x' "move between $PREFIX<slug> branches" \
     'git merge --no-ff *' 'git merge --no-ff x' "merge task branches into $PREFIX<slug>" \
     "$VC *" "$VC $FAST" 'definition of done' \

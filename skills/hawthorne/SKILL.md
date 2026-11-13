@@ -73,7 +73,8 @@ and `hawthorne next` hands back any task that was in hand.
   denied with no way to approve them, so it can't commit. This is slower than `/{{SKILL_SHIP}}`'s fan-out, on purpose.
 - **Commit locally, freely.** On task branches and `{{BRANCH_PREFIX}}<slug>`, after a task passes its verify command. That's the
   approval the user used to give by hand. One command at a time, because the gate only approves plain commands: `git add
-  <files>`, then `git commit -m '<message>'` (it can span lines inside the quotes) or `git commit -F <file>`. No `&&`, heredocs or `$(...)`.
+  <files>`, then `git commit -m '<message>'` (it can span lines inside the quotes) or `git commit -F <file>`, with `-q` if you like. No `&&`, heredocs or `$(...)`,
+  with one exception for subagents in a worktree: `cd <their worktree> && <one such command>` is judged as that command, run there.
 - **Never push, open a PR or CR, merge to the base branch, or deploy.** Those are morning actions, and the report writes them.
 - **Guards stay on.** If a guard, the gate or the sandbox blocks something, that's the end of that line of work: **park the
   task with the exact command and move on.** Don't try another form of the command, a script that does the same thing, or a

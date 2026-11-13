@@ -28,9 +28,10 @@ else
 fi
 dir="$main/.agent/hawthorne"; overlay="$dir/settings.json"
 
+full=$cmd  # what the agent ran, as the log and the report show it; $cmd may become the part after a cd
 record() {  # one line per answer; the morning report reads this
   local what=$1 why=$2 line
-  line=$(printf '%s' "${cmd:-$tool}" | tr '\n\t' '  ' | cut -c1-300)
+  line=$(printf '%s' "${full:-$tool}" | tr '\n\t' '  ' | cut -c1-300)
   printf '%s\t%s\t%s\t%s\t%s\n' "$(date -u +%FT%TZ)" "$what" "$agent" "$line" "$why" >> "$dir/gate.log" 2>/dev/null
 }
 answer() {  # answer allow | answer deny <why>
@@ -49,6 +50,15 @@ PARK="Nobody can approve this tonight. Don't look for a way around it: park the 
 [[ "$nosb" != true ]] || answer deny "This run never leaves the sandbox. $PARK"
 [[ -f "$overlay" ]] || answer deny "This run has no overlay at $overlay. $PARK"
 if why=$(hw_forbidden "$cmd"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
+# `cd <dir> && <one command>`, with <dir> inside the run's checkout (a task's worktree, say): judged as that command, there.
+if ! hw_simple_command "$cmd" && hw_split_cd "$cmd"; then
+  d=$HW_CD_DIR; [[ "$d" == /* ]] || d="$cwd/$d"
+  d=$(cd "$d" 2>/dev/null && pwd -P) || answer deny "cd $HW_CD_DIR: no such directory. Run the command from your own working directory instead. $PARK"
+  m=$(cd "$main" 2>/dev/null && pwd -P)
+  [[ -n "$m" && ( "$d" == "$m" || "$d" == "$m/"* ) ]] || answer deny "cd $HW_CD_DIR leaves the run's checkout ($main). $PARK"
+  cwd=$d; cmd=$HW_CD_REST
+  if kc_multi; then base=$(r=$(repo_root "$cwd") && base_branch "$r" "$main"); fi
+fi
 if why=$(hw_touches_base "$cmd" "$cwd" "$base"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
 hw_simple_command "$cmd" || answer deny "Only one plain command at a time can be approved: no &&, ;, pipes, redirects, \$(...), globs or heredocs. Run each step on its own. For a commit message use git commit -m 'single line', or write it to .agent/tmp/ and use git commit -F <file>."
 while IFS= read -r rule; do

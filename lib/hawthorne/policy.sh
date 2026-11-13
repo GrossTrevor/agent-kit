@@ -136,6 +136,17 @@ hw_simple_command() {
   [[ -z "$q" ]]
 }
 
+# Subagents in a worktree often write `cd <worktree> && git commit ...`. That's one command run somewhere else, so it
+# is split off and judged as the command alone, run in that directory. Only a plain `cd` to a plain or quoted path
+# qualifies; the caller checks where the directory is. Sets HW_CD_DIR and HW_CD_REST.
+hw_split_cd() {  # hw_split_cd <command>
+  local re='^[[:space:]]*cd[[:space:]]+("[^"$`\\]+"|'"'"'[^'"'"']+'"'"'|[A-Za-z0-9_./@%+=:,-]+)[[:space:]]*(&&|;)[[:space:]]*(.+)$'
+  [[ "$1" =~ $re ]] || return 1
+  HW_CD_DIR=${BASH_REMATCH[1]}; HW_CD_REST=${BASH_REMATCH[3]}
+  HW_CD_DIR=${HW_CD_DIR#[\"\']}; HW_CD_DIR=${HW_CD_DIR%[\"\']}
+  hw_simple_command "$HW_CD_REST"
+}
+
 # Does a Bash(...) permission rule match this one command? Same reading as Claude Code's docs: a trailing " *" or
 # ":*" means the prefix alone or the prefix plus arguments; any other * is a glob; no * is an exact match.
 hw_rule_matches() {  # hw_rule_matches <rule> <command>
