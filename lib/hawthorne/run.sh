@@ -567,6 +567,17 @@ cmd_spec() {
   fi
   st_update '.specs |= map(if .slug == $s then .finished = true | .verify_line = $l | .evidence = (if $e == "" then null else $e end) | .level = $v | .change_report = (if $k == "" then null else $k end) | .partial = $p else . end) | note("\($s) wrapped up: \($l)")' \
     --arg s "$slug" --arg l "$line" --arg e "$ev" --argjson v "$level" --arg k "$keep" --argjson p "$partial"
+  # The whole spec went through review and the verifier: its status moves on with it, or kit-status still says
+  # "integrate, then review" in the morning. A partial run, or a campaign stage covering some tasks, isn't finished.
+  if [[ "$partial" == false && "$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .scoped // false')" != true ]]; then
+    local phase=verified first=""
+    if [[ -n "$ev" ]]; then
+      [[ "$ev" == /* ]] || ev="$MAIN/$ev"
+      first=$(head -n1 "$ev" 2>/dev/null || true)
+      [[ -f "$ev" && "$first" != "NOT READY"* ]] && phase=handoff
+    fi
+    hw_kit set "$slug" phase "$phase" >/dev/null 2>&1 || say "(kit-status kept $slug's phase; kit-status $slug --line says where it stands)"
+  fi
   say "$slug wrapped up. Next: hawthorne next"
 }
 

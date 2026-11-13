@@ -14,7 +14,7 @@ if [[ "${1:-}" == auth && "${2:-}" == status ]]; then  # the login: STUB_LOGIN_E
   exit 0
 fi
 printf '%s\n' "$*" >> "$STUB_LOG"
-result() { jq -cn '{type: "result", subtype: "success", session_id: "stub", total_cost_usd: 0.01, is_error: false, permission_denials: []}'; }
+result() { jq -cn --arg c "${STUB_COST:-0.01}" '{type: "result", subtype: "success", session_id: "stub", total_cost_usd: ($c | tonumber), is_error: false, permission_denials: []}'; }
 if [[ "$*" == *"one-command check"* ]]; then  # the sandbox probe: it ran outside the sandbox
   jq -cn '{type: "assistant", message: {content: [{type: "tool_use", id: "t1", name: "Bash", input: {command: "docker compose ps"}}]}}'
   jq -cn '{type: "user", message: {content: [{type: "tool_result", tool_use_id: "t1", is_error: false, content: "NAME"}]}}'
@@ -61,7 +61,14 @@ while :; do
   s=$(jq -r .spec <<<"$n"); ship=$(jq -r .ship <<<"$n")
   if [[ "$action" == spec ]]; then
     v=$(vline)
-    if [[ $(jq -r .complete <<<"$n") == true ]]; then hawthorne spec "$s" "done" --verify-line "$v" >/dev/null
+    if [[ -f "$STUB_DIR/followup" ]]; then  # the review leaves a question that blocks nothing
+      brief "$STUB_DIR/f.md" "Should $s reject extra arguments?" "none (follow-up only)" yes
+      kit-status decision add "$s" --file "$STUB_DIR/f.md" --by reviewer >> "$STUB_LOG" 2>&1; rm -f "$STUB_DIR/followup"
+    fi
+    if [[ $(jq -r .complete <<<"$n") == true && -f "$STUB_DIR/evidence" ]]; then
+      mkdir -p .agent/evidence; printf 'READY: every requirement has a passing test.\n' > ".agent/evidence/$s.md"
+      hawthorne spec "$s" "done" --verify-line "$v" --evidence ".agent/evidence/$s.md" >/dev/null
+    elif [[ $(jq -r .complete <<<"$n") == true ]]; then hawthorne spec "$s" "done" --verify-line "$v" >/dev/null
     else hawthorne spec "$s" "done" --verify-line "$v" --partial >/dev/null; fi
     continue
   fi
@@ -71,6 +78,13 @@ while :; do
   git -C "$R" switch -q "$ship"
   hawthorne task "$s" "$t" start >/dev/null
   done_task() {
+    if [[ -f "$STUB_DIR/worktree" ]]; then  # a test-writer in its own worktree, leaving a question file git doesn't track
+      local w=".claude/worktrees/agent-$t"
+      git -C "$R" worktree add -q "$w" -b "worktree-agent-$t" "$ship"
+      echo "$t" > "$R/$w/test-$t.txt"; git -C "$R/$w" add "test-$t.txt"; git -C "$R/$w" commit -qm "test($t): tests first"
+      echo "a draft brief" > "$R/$w/questions-$t.md"
+      git -C "$R" merge -q --no-ff --no-edit "worktree-agent-$t"
+    fi
     git -C "$R" switch -qC "task/$t" "$ship"; echo "$t" > "$R/src-$t.txt"; git -C "$R" add "src-$t.txt"; git -C "$R" commit -qm "feat($t): the work"
     git -C "$R" switch -q "$ship"; git -C "$R" merge -q --no-ff --no-edit "task/$t"
     hawthorne task "$s" "$t" "done" --branch "task/$t" --verify-line "$(vline)" >> "$STUB_LOG" 2>&1 || echo "done failed: $t" >> "$STUB_LOG"
@@ -105,6 +119,7 @@ if [[ -n "$CAMPAIGN" && ! -f .agent/hawthorne/stop ]]; then  # every exit criter
   r=pass; [[ -f "$STUB_DIR/exit-fail" ]] && r=fail
   moab exit "$CAMPAIGN" "$STAGE" all "$r" --note "checked by the stub" >> "$STUB_LOG" 2>&1 || echo "exit-record failed" >> "$STUB_LOG"
 fi
-if (( MULTI )); then for r in src/*/; do [[ -d "$r.git" ]] && git -C "$r" switch -q main 2>/dev/null; done
+if [[ -f "$STUB_DIR/stay" ]]; then :  # a lead that leaves the checkout on its ship branch: the supervisor moves it back
+elif (( MULTI )); then for r in src/*/; do [[ -d "$r.git" ]] && git -C "$r" switch -q main 2>/dev/null; done
 else git switch -q main 2>/dev/null; fi  # the lead leaves the checkout on the base
 result

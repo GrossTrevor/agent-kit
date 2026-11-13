@@ -44,7 +44,20 @@ hw_section_needs() {
   fi
   local stuck; stuck=$(st -r '[.tasks[] | select(.status == "running") | "\(.slug) \(.id)"] | join(", ")')
   [[ -z "$stuck" ]] || { say "### In hand when the run stopped"; say "$stuck: not finished. \`hawthorne resume\` restarts it."; say ""; }
-  (( n > 0 )) || [[ -n "$unaccounted$stuck" ]] || { say "Nothing is parked."; say ""; }
+  # Questions the night filed that no parked task waits on: follow-ups from review, say. They block nothing in this
+  # run, so nothing above shows them, and they're still the user's to answer.
+  local open="" slug parked_ds
+  for slug in $(st -r '.specs[].slug'); do
+    parked_ds=$(st -r --arg s "$slug" '[.tasks[] | select(.slug == $s and .status == "parked") | .parked.d // empty] | join(" ")')
+    open+=$(hw_kit decision list "$slug" --open --json 2>/dev/null | jq -r --arg p " $parked_ds " \
+      '.[]? | .id as $id | select($p | contains(" \($id) ") | not) | "- \(.spec) \(.id): \(.question) [blocks: \(.blocks | join(" "))]\n"' 2>/dev/null)
+  done
+  if [[ -n "$open" ]]; then
+    say "### Questions waiting on you"
+    say "Nothing in this run waits on these, but they're yours: \`/decide <spec>\`."; say ""
+    printf '%s' "$open" | hw_clean; say ""
+  fi
+  (( n > 0 )) || [[ -n "$unaccounted$stuck$open" ]] || { say "Nothing is parked."; say ""; }
 }
 hw_denied_commands() {  # from the gate log and the stream's permission denials, this run only
   {
@@ -75,8 +88,17 @@ hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -
     say "$line"
   done < "$tpl"
 }
+# A repo with no remote has nowhere to push and nobody to open a review for: the review is the user reading the branch,
+# and the merge is local. The kit's template assumes a remote, so this takes its place.
+hw_no_remote() { [[ -z "$(git -C "$1" remote 2>/dev/null)" ]]; }
+hw_local_actions() {  # hw_local_actions <ship> <onto> <evidence or -> [<git, with -C for a workspace repo>]
+  local g=${4:-git}
+  say "# this repo has no remote, so the review is yours, locally: read$(if [[ "$3" != - ]]; then echo " $3, then"; fi) the change"
+  say "$g diff $2...$1"
+  say "$g switch $2 && $g merge --no-ff --no-edit $1"
+}
 hw_section_actions() {
-  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto
+  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto loc
   camp=$(st -r '.campaign.name // ""')
   say "## Morning actions"; say ""
   say "Hawthorne pushed nothing, opened nothing, merged nothing and deployed nothing. These are yours, in order. Read the evidence file first."; say ""
@@ -93,23 +115,27 @@ hw_section_actions() {
     say ""; say '```bash'
     if kc_multi; then
       # Each repo the spec touched has its own ship branch, and each needs its own review.
+      loc=1
       while IFS= read -r r; do
         git -C "$r" rev-parse --verify -q "refs/heads/$ship" >/dev/null || continue
         say "# $(kc_repo_name "$r" "$MAIN")"; say "cd $(printf '%q' "$r")"
         onto=${from:-$(hw_base_of "$r")}; git -C "$r" rev-parse --verify -q "refs/heads/$onto" >/dev/null || onto=$(hw_base_of "$r")
-        hw_actions_for "$slug" "$title" "$ship" "$onto" "$ev" "$(kc_repo_name "$r" "$MAIN")"
+        if hw_no_remote "$r"; then hw_local_actions "$ship" "$onto" "$ev"
+        else loc=0; hw_actions_for "$slug" "$title" "$ship" "$onto" "$ev" "$(kc_repo_name "$r" "$MAIN")"; fi
       done < <(hw_repos)
       say "cd $(printf '%q' "$MAIN")"
+    elif hw_no_remote "$MAIN"; then
+      loc=1; hw_local_actions "$ship" "${from:-$(st -r .base)}" "$ev"
     else
-      hw_actions_for "$slug" "$title" "$ship" "${from:-$(st -r .base)}" "$ev" .
+      loc=0; hw_actions_for "$slug" "$title" "$ship" "${from:-$(st -r .base)}" "$ev" .
     fi
     # A campaign stage that covers only part of a spec doesn't finish it: the check-in records the merge instead.
     if [[ -n "$camp" ]] && [[ "$scoped" == true || "$partial" != false ]]; then
       say "# once it's merged, the next check-in picks it up: moab checkin $camp"
       say '```'; say ""; continue
     fi
-    say "kit-status mark $slug pr-open"
-    say "# once it's merged:"
+    if (( loc )); then say "# once it's merged:"
+    else say "kit-status mark $slug pr-open"; say "# once it's merged:"; fi
     say "kit-status mark $slug merged"
     stages=$(hw_kit "$slug" --json 2>/dev/null | jq -r '(.stages // []) | join(" ")')
     if [[ -n "$stages" ]]; then for b in $stages; do say "# deploy to $b (the kit doesn't know this repo's deploy command: see the evidence file), then:"; say "kit-status mark $slug deployed $b"; done
@@ -117,20 +143,51 @@ hw_section_actions() {
     say '```'; say ""
   done < <(st -r '.specs[] | [.slug, .title, .ship, .partial, (.evidence // "-"), (.from // "-"), (.scoped // false)] | @tsv')
   (( any )) || { say "Nothing finished, so there's nothing to push."; say ""; }
-  local branches; branches=$(st -r '[.tasks[] | select(.branch) | .branch] | unique | join(" ")')
-  if [[ -n "$branches" ]]; then
+  local r out="" lines
+  while IFS= read -r r; do
+    lines=$(hw_cleanup_lines "$r") || continue
+    [[ -z "$lines" ]] || out+="$lines"$'\n'
+  done < <(hw_repos)
+  if [[ -n "$out" ]]; then
     say "### Clean up merged worktree branches"; say ""
-    say '```bash'
-    if kc_multi; then
-      local mine n
-      while IFS= read -r r; do
-        mine=""; for b in $branches; do git -C "$r" rev-parse --verify -q "refs/heads/$b" >/dev/null && mine+=" $b"; done
-        [[ -n "$mine" ]] || continue
-        n=$(printf '%q' "$(kc_repo_name "$r" "$MAIN")"); say "git -C $n worktree prune && git -C $n branch -D${mine}"
-      done < <(hw_repos)
-    else say "git worktree prune && git branch -D $branches"; fi
-    say '```'; say ""
+    say '```bash'; printf '%s' "$out"; say '```'; say ""
   fi
+}
+# The worktrees and branches the night left in one repo, once their work is on a ship branch. Task branches come from
+# the run file; the rest are worktrees inside the repo (where Claude Code puts its agents') whose branch the ship branch
+# holds, such as a test-writer's or a review fix's. A branch checked out in a worktree can't be deleted, so the worktree
+# goes first. One holding files git doesn't track needs --force, and the report names them so they're read first.
+hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing when there's nothing to clean
+  local r=$1 g ships b wt path dirty names rel del="" kept="" k
+  if kc_multi; then g="git -C $(printf '%q' "$(kc_repo_name "$r" "$MAIN")")"; else g=git; fi
+  ships=$(st -r '[.specs[].ship] | unique | .[]' | while IFS= read -r b; do git -C "$r" rev-parse --verify -q "refs/heads/$b" >/dev/null && echo "$b"; done)
+  local -A wt_of=()
+  # The first entry is the main checkout, never a candidate.
+  while IFS=$'\t' read -r path b; do [[ -n "$b" ]] && wt_of[$b]=$path; done < <(git -C "$r" worktree list --porcelain 2>/dev/null \
+    | awk '/^worktree / {n++; p = substr($0, 10)} /^branch refs\/heads\// && n > 1 {print p "\t" substr($0, 19)}')
+  local -a cand=()
+  mapfile -t cand < <( { st -r '.tasks[] | .branch // empty'
+    # Never another ship branch, such as the stage a campaign stage was stacked on: that's a review, not a leftover.
+    for b in "${!wt_of[@]}"; do [[ "${wt_of[$b]}" == "$r/"* && ( -z "${PREFIX:-}" || "$b" != "$PREFIX"* ) ]] && echo "$b"; done; } | sort -u)
+  for b in "${cand[@]+"${cand[@]}"}"; do
+    git -C "$r" rev-parse --verify -q "refs/heads/$b" >/dev/null || continue
+    grep -qxF -- "$b" <<<"$ships" && continue
+    [[ "$b" == "$(if kc_multi; then hw_base_of "$r"; else st -r .base; fi)" ]] && continue
+    k=0; while IFS= read -r wt; do [[ -n "$wt" ]] && git -C "$r" merge-base --is-ancestor "$b" "$wt" 2>/dev/null && { k=1; break; }; done <<<"$ships"  # wt: a ship branch
+    if (( ! k )); then kept+=" $b"; continue; fi
+    if [[ -n "${wt_of[$b]:-}" ]]; then
+      path=${wt_of[$b]}; rel=${path#"$r"/}; [[ "$rel" == "$path" ]] || path=$rel
+      dirty=$(git -C "${wt_of[$b]}" status --porcelain --untracked-files=all 2>/dev/null)
+      if [[ -n "$dirty" ]]; then
+        names=$(cut -c4- <<<"$dirty" | head -n 3 | paste -sd' '); (( $(wc -l <<<"$dirty") > 3 )) && names+=" ..."
+        say "# $path holds files git doesn't have ($names): read them, then"
+        say "$g worktree remove --force $(printf '%q' "$path")"
+      else say "$g worktree remove $(printf '%q' "$path")"; fi
+    fi
+    del+=" $b"
+  done
+  [[ -z "$del" ]] || say "$g worktree prune && $g branch -D${del}"
+  [[ -z "$kept" ]] || say "# kept, because no ship branch holds them yet:${kept}"
 }
 hw_section_evidence() {
   say "## Evidence"; say ""
@@ -160,6 +217,7 @@ hw_section_evidence() {
     say "- **Base branch \`$(st -r .base)\`:** $(if jq -e .base_moved <<<"$s" >/dev/null; then echo "MOVED during the run: check it"; else echo "unchanged"; fi)"
     say "- **Remote-tracking refs:** $(if jq -e .remote_refs_moved <<<"$s" >/dev/null; then echo "MOVED during the run: check what was pushed or fetched"; else echo "unchanged"; fi)"
     say "- **Pushes the gate approved:** $(jq -r .pushes_approved <<<"$s")"
+    jq -r '.checkout[]? | "- **Checkout\(if .repo == "." then "" else " (\(.repo))" end):** " + (if .to then "back on `\(.to)`, from `\(.from)`" else "left on `\(.from)` (\(.kept)): commit or stash there, then `git switch` to the base" end)' <<<"$s" | hw_clean
   else
     say "- **Safety checks:** not run yet, because the run hasn't finished."
   fi

@@ -239,16 +239,35 @@ hw_segment() {  # one lead session; returns when it ends. A fresh session each t
   st_update '.used_seconds += (($n | tonumber) - (.segment_started // ($n | tonumber))) | .segment_started = null | note("lead session ended, exit \($c)")' --arg n "$now" --arg c "$rc"
   hw_classify_end "$off" "$rc"
 }
+# The lead works on the ship branch in the main checkout. Leave the user where they started, on the base, unless
+# something is uncommitted there: the ship branch is the review, and nothing on it is lost by switching away.
+hw_restore_checkout() {  # prints one JSON object a repo: {repo, from, to} or {repo, from, kept}
+  local r cur onto ships lab
+  ships=$(st -r '[.specs[].ship] | join("\n")')
+  while IFS= read -r r; do
+    cur=$(git -C "$r" symbolic-ref --short -q HEAD) || continue
+    grep -qxF -- "$cur" <<<"$ships" || continue
+    if kc_multi; then onto=$(hw_base_of "$r"); lab=$(kc_repo_name "$r" "$MAIN"); else onto=$(st -r .base); lab=.; fi
+    if ! git -C "$r" diff --quiet 2>/dev/null || ! git -C "$r" diff --cached --quiet 2>/dev/null; then
+      jq -cn --arg r "$lab" --arg f "$cur" '{repo: $r, from: $f, kept: "uncommitted changes"}'
+    elif git -C "$r" switch -q "$onto" 2>/dev/null; then
+      jq -cn --arg r "$lab" --arg f "$cur" --arg t "$onto" '{repo: $r, from: $f, to: $t}'
+    else
+      jq -cn --arg r "$lab" --arg f "$cur" '{repo: $r, from: $f, kept: "git switch refused"}'
+    fi
+  done < <(hw_repos)
+}
 hw_finalize() {
-  local base_now moved=false refs=false pushes=0
+  local base_now moved=false refs=false pushes=0 checkout
+  checkout=$(hw_restore_checkout | jq -cs .)
   base_now=$(hw_base_shas || true)
   [[ "$base_now" == "$(st -r '.base_sha // ""')" ]] || moved=true
   [[ "$(hw_refs_hash)" == "$(st -r '.refs_sha // ""')" ]] || refs=true
   pushes=$(awk -F'\t' '$2 == "allow" && $4 ~ /(^|[[:space:]])push([[:space:]]|$)/' "$HW_DIR/gate.log" 2>/dev/null | wc -l)
   [[ -f "$HW_DIR/stop" && "$(st -r '.stop_reason // ""')" == "" ]] && st_update '.stop_reason = $r' --arg r "$(cat "$HW_DIR/stop")"
   st_update '.stop_reason = (.stop_reason // "lead-stalled") | .finished_at = $at | .segment_started = null
-    | .safety = {base_moved: ($m == "true"), remote_refs_moved: ($f == "true"), pushes_approved: ($p | tonumber)}
-    | note("finished, stopped: \(.stop_reason)")' --arg m "$moved" --arg f "$refs" --arg p "$pushes"
+    | .safety = {base_moved: ($m == "true"), remote_refs_moved: ($f == "true"), pushes_approved: ($p | tonumber), checkout: $co}
+    | note("finished, stopped: \(.stop_reason)")' --arg m "$moved" --arg f "$refs" --arg p "$pushes" --argjson co "$checkout"
   rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
   hw_write_report
   hw_heartbeat "stopped: $(st -r .stop_reason)"

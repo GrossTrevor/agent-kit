@@ -144,8 +144,58 @@ has "the morning actions are the kit's template" 'gh pr create --base main --hea
 has "followed by the core's marks" 'kit-status mark nightly pr-open'
 has "the report has what needs the user" '## Needs you'
 has "the blocked command is in the report" 'MOCK_SKIP_GATE=1 npm test'
+hasnt "a parked task's question isn't listed twice" '### Questions waiting on you'
 run git ls-remote "$ROOT.remote.git"; hasnt "nothing was pushed" 'ship/|task/'
 run cat "$WORK/notify.log"; has "the notifier got counts" '"message":"hawthorne: [0-9]+/5 tasks done'
+
+# ---- the gate: -q commits, and `cd <worktree> && <one command>` from a subagent, judged where it runs
+gate() { jq -cn --arg c "$1" --arg d "$2" '{tool_name: "Bash", tool_input: {command: $c}, cwd: $d}' | "$CORE/hooks/hawthorne-gate.sh"; }
+cmdg() { jq -cn --arg c "$1" --arg d "$2" '{tool_name: "Bash", tool_input: {command: $c}, cwd: $d}' | "$CORE/hooks/hawthorne-guard.sh" 2>&1; echo "exit=$?"; }
+git worktree add -q .claude/worktrees/wt -b task/wt ship/nightly; WT="$ROOT/.claude/worktrees/wt"
+run jq -r '.permissions.allow[]' .agent/hawthorne/settings.json; has "the overlay has the -q commit" '^Bash\(git commit -q -m \*\)$'; has "and -q -F" '^Bash\(git commit -q -F \*\)$'
+run gate "git commit -q -m 'feat(T9): x'" "$WT"; has "a -q commit is approved" '"behavior":"allow"'
+run gate "cd .claude/worktrees/wt && git commit -m 'feat(T9): x'" "$ROOT"; has "cd into a worktree, then commit: approved" '"behavior":"allow"'
+run gate "cd '$WT'; git commit -q -F .agent/tmp/msg.txt" "$ROOT"; has "with ; and a quoted path too" '"behavior":"allow"'
+run gate "cd /tmp && git commit -m x" "$ROOT"; has "a cd out of the checkout is denied" "leaves the run's checkout"
+run gate "cd $WT && git add x && git add y" "$WT"; has "two commands after the cd are still two" 'Only one plain command'
+run gate "cd .claude/worktrees/wt && git push origin task/wt" "$ROOT"; has "a push after a cd is still a push" 'never does this: pushing'
+run gate "cd $ROOT && git commit -m x" "$WT"; has "a cd onto the base checkout can't commit there" 'changing the base branch \(main\)'
+run cmdg "cd $ROOT && git commit -m x" "$WT"; has "nor past the guard" 'exit=2'
+run cmdg "cd .claude/worktrees/wt && git commit -m x" "$ROOT"; has "but a worktree commit passes the guard" 'exit=0'
+grep -q "cd .claude/worktrees/wt && git commit" .agent/hawthorne/gate.log && ok || bad "the gate log keeps the command as it was run"
+git worktree remove --force .claude/worktrees/wt; git branch -qD task/wt
+
+# ---- a repo with no remote: a local review, the night's worktrees cleaned up, the checkout back on the base
+ROOT="$WORK/localrepo"; new_git "$ROOT"; cd "$ROOT" || exit 2
+mkdir -p .kit; printf 'BASE_BRANCH=main\n' > .kit/mock.conf
+printf '{"name":"root","private":true,"scripts":{"test":"node --test"}}\n' > package.json; printf '{"lockfileVersion":3}\n' > package-lock.json
+printf '.agent/\n.claude/worktrees/\n' > .git/info/exclude
+git add -A; git commit -qm "local only"
+printf 'T1||succeeds normally\n' | spec docs/specs tidy
+git add -A docs; git commit -qm "spec tidy"
+touch "$STUB_DIR/worktree" "$STUB_DIR/stay" "$STUB_DIR/evidence" "$STUB_DIR/followup"
+hw preflight tidy; code "preflight passes without a remote" 0
+hw init tidy --budget 1h --delegation-file "$WORK/deleg.md"; code "init tidy" 0; hw dry-run; hw overlay; code "overlay tidy" 0; hw approve; code "approve tidy" 0
+hw start; code "start" 0; wait_finished
+rm -f "$STUB_DIR/worktree" "$STUB_DIR/stay" "$STUB_DIR/evidence" "$STUB_DIR/followup"
+eq "the checkout is back on the base" "$(git symbolic-ref --short HEAD)" main
+eq "and the run says so" "$(j '.safety.checkout[0] | "\(.from) \(.to)"')" "ship/tidy main"
+run kit-status tidy --line; has "the spec is ready to hand off, not 'integrate, then review'" 'hand-off ready'
+run hawthorne report
+has "a local review" 'git diff main\.\.\.ship/tidy'; has "and a local merge" 'git switch main && git merge --no-ff --no-edit ship/tidy'
+hasnt "no push" 'git push'; hasnt "no PR" 'gh pr create|pr-open'
+has "the merge mark stays" 'kit-status mark tidy merged'
+has "the worktree goes first, by force, naming the file git doesn't have" "# \.claude/worktrees/agent-T1 holds files git doesn't have \(questions-T1\.md\)"
+has "then removed" 'git worktree remove --force \.claude/worktrees/agent-T1'
+has "then the branches, the worktree's too" 'git worktree prune && git branch -D task/T1 worktree-agent-T1'
+has "the follow-up question is shown" '### Questions waiting on you'; has "with its id" 'tidy D-1: Should tidy reject extra arguments\?'
+hasnt "so it isn't 'Nothing is parked'" 'Nothing is parked'
+has "the checkout line" 'back on .main., from .ship/tidy.'
+# The cleanup the report gives works as written.
+bash -c "$(awk '/^### Clean up/ {on = 1; next} on && /^```bash/ {c = 1; next} c && /^```/ {exit} c' <<<"$out" | grep -v '^#')"; code "the cleanup runs" 0
+eq "no worktree left" "$(git worktree list | wc -l)" 1
+eq "no task branch left" "$(git branch --list 'task/*' 'worktree-agent-*' | wc -l)" 0
+ROOT="$WORK/webrepo"; cd "$ROOT" || exit 2
 
 # ================================================================================================================
 # mocks/workspace: several repos under src/, its own build, a credential that expires
@@ -207,7 +257,6 @@ has "each starts in its repo" "cd $ROOT/src/pkga"
 has "cleanup names each repo" 'git -C src/pkga worktree prune && git -C src/pkga branch -D task/T1'
 for p in pkga pkgb; do run git ls-remote "$ROOT/src/$p.remote.git"; hasnt "nothing pushed from $p" 'feature/|task/'; done
 # The gate in a workspace: a push from inside a repo is denied, a plain allowed command is approved.
-gate() { jq -cn --arg c "$1" --arg d "$2" '{tool_name: "Bash", tool_input: {command: $c}, cwd: $d}' | "$CORE/hooks/hawthorne-gate.sh"; }
 run gate "git push origin feature/ws1" "$ROOT/src/pkga"; has "the gate denies a push in a repo" '"behavior":"deny"'
 run gate "git add src-x.txt" "$ROOT/src/pkga"; has "and approves an overlay rule" '"behavior":"allow"'
 git -C src/pkga switch -q feature/ws1; run gate "git commit -m x" "$ROOT/src/pkga"; has "a commit on a ship branch is fine" '"behavior":"allow"'
@@ -216,7 +265,6 @@ edit() { jq -cn --arg f "$1" --arg d "$2" '{tool_name: "Write", tool_input: {fil
 run edit "$ROOT/.agent/hawthorne/settings.json" "$ROOT/src/pkga"; has "the run's controls can't be edited from a repo" 'exit=2'
 run edit "$ROOT/.wskit/kit.conf" "$ROOT/src/pkga"; has "nor the kit's protected file" 'exit=2'
 run edit "$ROOT/src/pkga/src-new.txt" "$ROOT/src/pkga"; has "a source file can" 'exit=0'
-cmdg() { jq -cn --arg c "$1" --arg d "$2" '{tool_name: "Bash", tool_input: {command: $c}, cwd: $d}' | "$CORE/hooks/hawthorne-guard.sh" 2>&1; echo "exit=$?"; }
 run cmdg "moab approve demo" "$ROOT/src/pkga"; has "the guard blocks the user's own Moab commands" 'exit=2'; has "naming the rule" "the user's own Moab commands"
 run cmdg "moab journal demo add lesson --text x" "$ROOT/src/pkga"; has "but not the lead's" 'exit=0'
 git -C src/pkga switch -q feature/ws1; run cmdg 'git commit -m "docs: how moab start works"' "$ROOT/src/pkga"; has "and a message naming one is fine" 'exit=0'
