@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.2.3 (2026-11-13)
+
+Found by the first live Moab trial's two nights and check-ins. No adapter key changes, so a kit syncs it as it is.
+
+- **The morning cleanup works as written.** It used to give `git worktree prune && git branch -D <task branches>`,
+  which fails for a branch still checked out in a worktree and missed the test-writer's and review-fix worktrees. It
+  now removes each worktree inside the repo whose branch a ship branch holds, task branches' too, then deletes the
+  branches. A worktree holding files git doesn't track gets `--force`, with the files named so they're read first.
+  A branch no ship branch holds is kept and listed.
+- **The checkout goes back to the base when a run ends**, when it's on the run's ship branch with nothing
+  uncommitted. The report's Evidence section says where it was left, and why when it wasn't moved.
+- **The gate approves `git commit -q -m` and `-q -F`** (two new overlay rules), and judges `cd <dir> && <one command>`
+  (or `;`) as that command run in `<dir>`, when `<dir>` is inside the run's checkout: subagents write it to commit in
+  their worktree. The run guard checks the base branch in `<dir>` too. Anything else is still one plain command only.
+- **A repo with no remote gets a local review** in the morning actions (`git diff`, then a local `--no-ff` merge and
+  `kit-status mark <slug> merged`) instead of the kit's push and PR template.
+- **Questions the night filed that block nothing are shown**: the report's Needs you has "Questions waiting on you",
+  and the check-in has "Still open". A parked task's question isn't listed twice.
+- **`hawthorne spec <slug> done` moves the spec's phase on** (`handoff`, or `verified` when the evidence is missing or
+  says NOT READY), so kit-status no longer says "integrate, then review" after a finished night. A partial run, or a
+  campaign stage covering part of a spec, doesn't.
+- **Moab sees a merge in git.** A finished stage whose branches' tips are in the base is marked merged by itself, so
+  `moab prep` no longer needs `--merged` recorded first. The tips are kept when the stage finishes, so deleting the
+  branch or adding commits before merging doesn't hide it. A squash or rebase merge still needs `--merged`.
+- **The forecast gives each stage left at least a day** (one stage a night). It said "averaging 0 days a stage" and a
+  finish date of today with a stage to go.
+- **The check-in no longer prints a jq error** once every stage is done, and spend is shown in whole cents.
+- Tests: the stub lead can work in a worktree, stay on its ship branch, write evidence and file a follow-up; its cost
+  is settable (`STUB_COST`). New cases in `test-contract.sh` and `test-moab.sh`, each checked to fail on 0.2.2.
+
 ## 0.2.2 (2026-11-12)
 
 Found by the first live Moab trial: S1's preflight failed in the user's terminal.

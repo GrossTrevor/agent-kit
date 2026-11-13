@@ -84,7 +84,7 @@ they weren't run.
 | key | default | |
 |---|---|---|
 | `REVIEW_UNIT` | `PR` | `PR` or `CR`: what the user opens in the morning |
-| `MORNING_ACTIONS_TEMPLATE` | `@CORE@/templates/morning-actions.txt` | the commands the morning report suggests, per spec (and per repo in a workspace). **Text for the human; nothing ever runs it** |
+| `MORNING_ACTIONS_TEMPLATE` | `@CORE@/templates/morning-actions.txt` | the commands the morning report suggests, per spec (and per repo in a workspace). **Text for the human; nothing ever runs it.** A repo with no remote gets the core's local review and merge instead, since there is nothing to push to |
 | `REVIEW_PATHS` | `.agent/review/{branch}.md` | list: where the reviewer writes its verdict (first line `approve`, `fix-needed` or `spec-question`) |
 | `EVIDENCE_PATHS` | `.agent/evidence/{branch}.md` | list: where the verifier writes evidence (first line `READY` or `NOT READY`); the first that exists wins |
 | `EVIDENCE_DOCUMENTED` | none | the evidence path your docs name, when the verifier may write another; `--check` notes the difference |
