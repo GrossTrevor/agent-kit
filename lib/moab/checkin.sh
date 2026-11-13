@@ -6,6 +6,18 @@
 mb_section() {  # mb_section <file> <heading>: one "## heading" section of a markdown file, heading excluded
   awk -v h="## $2" '$0 == h {on = 1; next} on && /^## / {exit} on' "$1" 2>/dev/null
 }
+# The questions still open in the specs a stage covered. A follow-up that blocks nothing is still the user's to answer,
+# and the run's own lists (parked, decided for you) never show it.
+mb_open_questions() {  # mb_open_questions <stage>
+  local slug any=0 lines
+  while IFS= read -r slug; do
+    [[ -n "$slug" ]] || continue
+    lines=$( (cd "$MAIN" && "$CORE_HOME/bin/kit-status" decision list "$slug" --open --json) 2>/dev/null \
+      | jq -r '.[]? | "- \(.spec) \(.id): \(.question) [blocks: \(.blocks | join(" "))]"' 2>/dev/null)
+    [[ -z "$lines" ]] || { printf '%s\n' "$lines"; any=1; }
+  done < <(st -r --arg s "$1" '[.stages[] | select(.id == $s) | .covers[].slug] | unique | .[]')
+  (( any )) || say "Nothing open."
+}
 mb_last_finished() { st -r '[.stages[] | select(.finished_at != null)] | sort_by(.finished_at) | last | .id // empty'; }
 
 cmd_checkin() {
@@ -21,7 +33,7 @@ cmd_checkin() {
     rj=$(mb_run_json "$(st -r --arg s "$last" '.stages[] | select(.id == $s) | .run')"); rep=$(st -r --arg s "$last" '.stages[] | select(.id == $s) | .outcome.report')
     say "## Last night: $last, $(st -r --arg s "$last" '.stages[] | select(.id == $s) | .title')"
     say ""
-    st -r --arg s "$last" '.stages[] | select(.id == $s) | .outcome | "- \(.done)/\(.total) tasks done, \(.parked) parked; stopped: \(.stop_reason); spend $\(.spent_usd); \((.used_seconds / 3600 * 10 | round) / 10)h used"'
+    st -r --arg s "$last" '.stages[] | select(.id == $s) | .outcome | "- \(.done)/\(.total) tasks done, \(.parked) parked; stopped: \(.stop_reason); spend $\((.spent_usd * 100 | round) / 100); \((.used_seconds / 3600 * 10 | round) / 10)h used"'
     say "- Hawthorne's report: \`$rep\`"
     say ""
     say "## Parked: walk the user through each (/decide where there's a decision)"; say ""
@@ -30,17 +42,20 @@ cmd_checkin() {
     say "## Decided for the user: confirm or reverse each"; say ""
     jq -r 'if (.decisions | length) == 0 then "Nothing was decided." else .decisions[] | "- \(.slug) \(.d) (\(.risk // "risk not recorded")): option \(.option). \(.why) To reverse: \(.reverse)" end' "$rj"
     say ""
+    say "## Still open: questions in $last's specs (/decide, even when they block nothing)"; say ""
+    mb_open_questions "$last"
+    say ""
     say "## Exit criteria"; say ""
     st -r --arg s "$last" '.stages[] | select(.id == $s) | .exit[] | "- \(.n). \(.text): \(.result // "not checked")\(if .note then " (\(.note))" else "" end)"'
     say ""
-    say "## Morning actions: push and open the review, from Hawthorne's report"; say ""
+    say "## Morning actions, from Hawthorne's report"; say ""
     mb_section "$MAIN/$rep" "Morning actions" | sed '/^$/N;/^\n$/D'
   else
     say "No stage has run yet."
   fi
   say ""
   say "## Reviews to merge"; say ""
-  st -r '[.stages[] | select(.status == "finished" and .merged_at == null)] | if length == 0 then "None waiting." else .[] | "- \(.id): \([.branches[].branch] | join(", ")). Once it is merged, record it with the verdict: --merged \(.id)" end'
+  st -r '[.stages[] | select(.status == "finished" and .merged_at == null)] | if length == 0 then "None waiting." else .[] | "- \(.id): \([.branches[].branch] | join(", ")). Once it is merged into the base, Moab sees it in git; record a squash or rebase merge with the verdict: --merged \(.id)" end'
   say ""
   since=$(st -r '([.checkins[]?.at] + [.approved.at] | map(select(. != null)) | max) // 0 | todate')
   say "## Journal since the last check-in"; say ""
@@ -52,9 +67,9 @@ cmd_checkin() {
   say ""
   say "## Course check"; say ""
   jq -r '"- Progress: \(.stages_done)/\(.stages_total) stages done; day \(.day) of \(.days_budget)",
-    "- Spend: $\(.spent_usd)\(if .usd_total then " of $\(.usd_total)" else "" end)\(if .stages_done > 0 then ", about $\((.spent_usd / .stages_done * 100 | round) / 100) a stage" else "" end)",
+    "- Spend: $\((.spent_usd * 100 | round) / 100)\(if .usd_total then " of $\(.usd_total)" else "" end)\(if .stages_done > 0 then ", about $\((.spent_usd / .stages_done * 100 | round) / 100) a stage" else "" end)",
     "- Forecast finish: \(.forecast.date // "-") (\(.forecast.basis))\(if .over_budget then ". PAST THE DAY BUDGET: propose a re-plan" else "" end)"' <<<"$v"
-  st -r '[.stages[] | select(.status != "finished")] | if length == 0 then "- Remaining stages: none. Close it: /moab close \(.name // "")" else "- Remaining stages:", (.[] | "  - \(.id) \(.title) (covers \([.covers[] | .slug + (if .tasks then ": " + (.tasks | join(" ")) else "" end)] | join("; ")); depends on \(if (.deps | length) == 0 then "nothing" else .deps | join(", ") end))") end'
+  st -r --arg c "$C" '[.stages[] | select(.status != "finished")] | if length == 0 then "- Remaining stages: none. Close it: /moab close \($c)" else "- Remaining stages:", (.[] | "  - \(.id) \(.title) (covers \([.covers[] | .slug + (if .tasks then ": " + (.tasks | join(" ")) else "" end)] | join("; ")); depends on \(if (.deps | length) == 0 then "nothing" else .deps | join(", ") end))") end'
   if [[ -n "$last" ]] && [[ "$(st -r --arg s "$last" '.stages[] | select(.id == $s) | (.outcome.parked > 0) or any(.exit[]; .result != "pass")')" == true ]]; then
     say "- $last didn't finish clean: check the stages after it still make sense, and propose a re-plan of campaign.md if not"
   fi
@@ -128,7 +143,7 @@ cmd_close() {
     say "## Definition of done"; say ""; mb_parse < "$MDFILE" | jq -r .done; say ""
     jq -r '"## Where it ended", "",
       "- \(.stages_done) of \(.stages_total) stages finished, over \(.day) of \(.days_budget) days",
-      "- Spend: $\(.spent_usd)\(if .usd_total then " of $\(.usd_total)" else "" end)"' <<<"$v"
+      "- Spend: $\((.spent_usd * 100 | round) / 100)\(if .usd_total then " of $\(.usd_total)" else "" end)"' <<<"$v"
     say ""
     say "## Stages"; say ""
     say "| stage | status | tasks | parked | exit criteria | branches | merged |"; say "|---|---|---|---|---|---|---|"

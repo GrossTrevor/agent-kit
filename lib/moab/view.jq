@@ -23,7 +23,9 @@ def view:
   | (if $start then days_between($start; $now) + 1 else 0 end) as $day
   | ([.stages[] | .outcome.spent_usd // 0] | add // 0) as $spent
   | ([.stages[] | select(.status != "finished")] | length) as $left
-  | (if ($fin | length) > 0 and $start then (($last - $start) / ($fin | length)) else null end) as $per
+  | (if ($fin | length) > 0 and $start then (($last - $start) / ($fin | length)) else null end) as $avg
+  # One stage a night: however fast the finished ones went, each stage left takes at least a day.
+  | (if $avg == null then null else ([$avg, 86400] | max) end) as $per
   | {
       name, title, status,
       approved: (.approved != null and .approved.sha == $sha),
@@ -33,7 +35,7 @@ def view:
       spent_usd: $spent, usd_total: .budget.usd_total, usd_night: .budget.usd_night,
       forecast: (if $per == null then {date: null, basis: "no estimate yet: no stage has finished"}
         else {date: ((($last // $now) + $per * $left) | strftime("%Y-%m-%d")),
-              basis: "an estimate, from \($fin | length) finished stage\(if ($fin | length) == 1 then "" else "s" end) averaging \((($per / 86400) * 10 | round) / 10) days each, check-ins included"} end),
+              basis: "an estimate, from \($fin | length) finished stage\(if ($fin | length) == 1 then "" else "s" end) averaging \((($avg / 86400) * 10 | round) / 10) days each, check-ins included\(if $avg < 86400 and $left > 0 then "; one stage a night, so a day for each stage left" else "" end)"} end),
       over_budget: (if $per == null or .budget.days == null then false
         else ((days_between($start; (($last // $now) + $per * $left)) + 1) > .budget.days) end),
       running: ([.stages[] | select(.status == "running") | .id] | first),

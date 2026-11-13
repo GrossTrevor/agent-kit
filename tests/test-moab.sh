@@ -13,6 +13,7 @@ set -uo pipefail
 cleanup() { local f; for f in "$WORK"/*/.agent/hawthorne/pid; do [[ -f "$f" ]] && kill "$(cat "$f")" 2>/dev/null; done; return 0; }
 trap cleanup EXIT
 export HAWTHORNE_BACKEND=nohup HAWTHORNE_TICK=0.2 HAWTHORNE_NOTIFY="$WORK/bin/notify" STUB_LOG="$WORK/stub.log" STUB_DIR="$WORK/stub"
+export STUB_COST=0.07  # sums with float noise (0.07 * 9 = 0.6300000000000001), so unrounded spend shows
 mkdir -p "$STUB_DIR" "$HOME/.claude"
 cp "$CORE/tests/stub-claude.sh" "$WORK/bin/claude"; chmod +x "$WORK/bin/claude"
 printf '#!/usr/bin/env bash\ncat > /dev/null\n' > "$WORK/bin/notify"
@@ -193,6 +194,9 @@ EOF
   eq "$L: all done" "$(jq -r '.stages[0].outcome | "\(.done)/\(.total) \(.stop_reason)"' <<<"$out")" "2/2 all-done"
   eq "$L: the stub recorded its exit criterion" "$(jq -r '.stages[0].exit[0].result' <<<"$out")" pass
   eq "$L: a clean night" "$(jq -r '.stages[0].clean' <<<"$out")" true
+  # One stage a night: two stages left can't finish before two more nights, however fast S1 went.
+  eq "$L: the forecast gives each stage left a night" "$(jq -r .forecast.date <<<"$out")" "$(date -u -d "@$(( $(st '.stages[0].finished_at') + 2 * D ))" +%F)"
+  has "$L: and says so" 'one stage a night, so a day for each stage left'
   out=$(cat "$STUB_LOG"); has "$L: the lead read the journal first" 'journal-read=0'
   mb status demo; has "$L: the check-in is waiting on the user" 'check in: /moab checkin demo'
 
@@ -239,6 +243,9 @@ EOF
   for r in "${REPOS[@]}"; do
     git -C "$r" rev-parse -q --verify "${PREFIX}demo-s2-beta" >/dev/null && merge_review "${PREFIX}demo-s2-beta" "$r"
   done
+  mb status demo --json
+  eq "$L: Moab sees both merges in git, unrecorded" "$(jq -r '[.stages[0].merged, .stages[1].merged] | join(" ")' <<<"$out")" "true true"
+  hasnt "$L: so nothing asks for them" "merge S[12]'s review"
   sed -i 's/^- Covers: gamma: T2$/- Covers: gamma/; s/^  - gamma T2 is done$/  - gamma T2 is done\n  - the cache is seeded before the fixtures load (the S2 lesson)/' "$SPECS/demo/campaign.md"
   commit_specs "campaign demo: re-plan S3 from S2's lesson"
   mb prep demo; code "$L: prep refuses an unapproved re-plan" 2; has "$L: naming the command" 'moab approve demo'
@@ -275,10 +282,14 @@ EOF
   mb start demo; code "$L: start refuses while paused" 2
   CLAUDECODE=1 run moab resume demo; code "$L: an agent can't resume" 2
   run hawthorne resume; code "$L: hawthorne resume refuses a campaign's stage" 2; has "$L: naming moab resume" 'moab resume demo'
-  touch "$STUB_DIR/go"
+  touch "$STUB_DIR/go" "$STUB_DIR/followup"
   mb resume demo; code "$L: resume" 0; has "$L: S3 continues" 'S3 continues'
   wait_finished
   at $(( 2 * D + 14 * H ))  # day 4, 08:00
+  mb checkin demo; code "$L: the last check-in" 0
+  hasnt "$L: with every stage done, no jq error" 'jq: error'; has "$L: and it says to close" 'Remaining stages: none. Close it: /moab close demo'
+  has "$L: the night's follow-up question is shown" "^- gamma D-[0-9]+: Should gamma reject extra arguments\\?"
+  hasnt "$L: spend in whole cents" '\$[0-9]+\.[0-9]{3}'
   mb status demo --json
   eq "$L: S3 finished after the resume" "$(jq -r '.stages[2].outcome | "\(.done)/\(.total) \(.stop_reason)"' <<<"$out")" "2/2 all-done"
   eq "$L: every stage done" "$(jq -r '"\(.stages_done)/\(.stages_total)"' <<<"$out")" 3/3

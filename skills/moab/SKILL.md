@@ -52,8 +52,10 @@ Every morning, about ten minutes. `moab checkin <campaign>` prints everything in
 1. **Last night.** Summarise the stage's outcome and its morning report (`/hawthorne report`), in plain words.
 2. **Parked and decided-for-you.** Walk the parked items and the overnight decisions with `/decide`, one at a time. A
    parked task usually needs a decision, or a change to the plan or spec.
-3. **Morning actions.** Show the ones the report lists: reviews to open, branches to delete, `kit-status mark` lines.
-   The user does these. Ask which reviews they have merged.
+3. **Morning actions.** Show the ones the report lists: reviews to open (or, in a repo with no remote, the local merge),
+   worktrees and branches to clean up, `kit-status mark` lines. The user does these. Ask which reviews they have
+   merged. Moab sees a merge into the base in git by itself; a squash or rebase merge needs `--merged` at step 7.
+   Also go through **Still open**: questions filed in the night that block nothing, such as review follow-ups.
 4. **Journal.** Read what the stage recorded since the last check-in (`moab journal <campaign>`). A lesson or dead end
    that changes a later stage is a re-plan: propose the edit to campaign.md, and make it only with the user's yes. The
    user then runs `moab approve <campaign>` from their shell, because the approval is of campaign.md as it is now.
@@ -64,7 +66,8 @@ Every morning, about ten minutes. `moab checkin <campaign>` prints everything in
    way `/hawthorne prep` does, and ask with the question tool. Only on a yes: `hawthorne approve <run>`. Give the user the
    start command for their shell: `moab start <campaign>`.
 7. **Record it**, and end on one line: `moab checkin <campaign> --record --verdict on-track|at-risk|off-track --why
-   "<reason>" [--merged S1,S2]`. Print the line it prints, which is on track, at risk or off track, and why.
+   "<reason>" [--merged S1,S2]`. Print the line it prints, which is on track, at risk or off track, and why. If step 6
+   refused because a stage isn't merged and the user merged it by squash or rebase, record first, then prepare.
 
 ## A night's stage (you as Hawthorne's lead)
 Before the first task, read the campaign's journal: `moab journal <campaign>`. While working, record what the next

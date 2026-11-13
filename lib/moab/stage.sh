@@ -27,9 +27,41 @@ mb_sync() {
                       spent_usd: ($r.spent_usd // 0), used_seconds: ($r.used_seconds // 0), report: ".agent/hawthorne/report-\($r.id).md"})
       | (if all(.stages[]; .status == "finished") and .status == "running" then .status = "approved" else . end)
       | (if .status == "running" and ([.stages[] | select(.status == "running")] | length) == 0 then .status = "approved" else . end)
+      | (if $r.stop_reason == "stopped" then . else (.stages[] | select(.id == $id)) |= (.tips = $tips) end)
       | note("\($id) \(if $r.stop_reason == "stopped" then "stopped mid-stage" else "finished, stopped: \($r.stop_reason)" end)")' \
-      --arg id "$id" --argjson r "$(jq -c . "$rj")"
+      --arg id "$id" --argjson r "$(jq -c . "$rj")" --argjson tips "$(mb_stage_tips_json "$id")"
   done < <(st -r '.stages[] | select(.status == "running") | [.id, .run] | @tsv')
+  mb_detect_merges
+}
+# Where each of a stage's branches ended, per repo: [{repo, branch, sha}]. Kept when the stage finishes, so a merge
+# is still seen after the user deletes the branch, and still seen when they add commits to it before merging.
+mb_stage_tips() {  # mb_stage_tips <stage>
+  local b r sha
+  while IFS= read -r b; do
+    [[ -n "$b" ]] || continue
+    while IFS= read -r r; do
+      sha=$(git -C "$r" rev-parse --verify -q "refs/heads/$b") || continue
+      jq -cn --arg r "$(if kc_multi; then kc_repo_name "$r" "$MAIN"; else echo .; fi)" --arg b "$b" --arg s "$sha" '{repo: $r, branch: $b, sha: $s}'
+    done < <(mb_repos)
+  done < <(st -r --arg s "$1" '.stages[] | select(.id == $s) | .branches[].branch')
+}
+mb_stage_tips_json() { mb_stage_tips "$1" | jq -cs .; }
+# A finished stage is merged once everything its branches held is in the base, in every repo. The user merges in git;
+# recording it with `moab checkin --merged` is then optional. A squash or rebase merge isn't seen: --merged covers it.
+mb_detect_merges() {
+  local id tips r sha all n
+  while IFS=$'\t' read -r id tips; do
+    [[ -n "$id" ]] || continue
+    [[ "$tips" == "[]" || "$tips" == null ]] && tips=$(mb_stage_tips_json "$id")
+    all=1; n=0
+    while IFS=$'\t' read -r r sha; do
+      [[ -n "$sha" ]] || continue
+      n=$((n + 1)); [[ "$r" == . ]] && r=$MAIN || r=$MAIN/$r
+      git -C "$r" merge-base --is-ancestor "$sha" "$(mb_base_of "$r")" 2>/dev/null || { all=0; break; }
+    done < <(jq -r '.[] | [.repo, .sha] | @tsv' <<<"$tips")
+    (( all && n > 0 )) || continue
+    mb_update '(.stages[] | select(.id == $id)) |= (.merged_at = $now) | note("\($id) is merged into the base (seen in git)")' --arg id "$id"
+  done < <(st -r '.stages[] | select(.status == "finished" and .merged_at == null) | [.id, (.tips // [] | tojson)] | @tsv')
 }
 
 mb_next_stage() {  # the earliest stage that isn't finished: prints its id, or nothing
