@@ -54,7 +54,7 @@ D-15). This plan keeps tasks.md's nine ids and order.
     command line.
   - Commit subjects don't name those commands either.
   - Fixtures use made-up hosts and tools (`db.example.invalid`, `mockhost`, `wsctl`). Database URLs carry a user but no
-    password (`postgres://app@db.example.invalid/app`), so `full`'s secret scanner has nothing to flag. Don't work
+    password (`postgres://app@example.invalid/app`: `tests/test-clean.sh` allows `user@` only on `example.invalid`, never a subdomain), so `full`'s secret scanner has nothing to flag. Don't work
     around a scanner hit; report it.
   - Synthetic `.env` files are created under `$WORK` at test time. None is ever committed.
   - Tests need neither the web kit's repo nor this repo's git history (AGENTS.md, Traps). Expected answers ported
