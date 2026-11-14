@@ -69,9 +69,9 @@ and core-hooks T9 drives the run guard from its own new file. `lib/hawthorne/` i
     in the test)
   - implementer: `lib/steps.sh` (new)
 - `deps`: none
-- `verify`: `tests/test-steps.sh` passes (every problem string in design.md's list, `--generated`, ignored fences,
+- `verify`: `bash tests/test-steps.sh && agent-verify fast`. `tests/test-steps.sh` covers every problem string in design.md's list, `--generated`, ignored fences,
   `steps_count` on 0, 1 and 3, the emitters, and the R13 property with `RANDOM=13` over 200 lists and six mutations
-  each), then `agent-verify fast` passes with shellcheck run
+  each; then `agent-verify fast` passes with shellcheck run
 - `risk`: low. A new sourced library nothing calls yet. Watch: the header's em dash (U+2014) must match as bytes
   under any locale (awk with `LC_ALL=C` is safe); `steps_lint` must define nothing beyond its functions, `STEPS_N`
   and `STEPS_HEADER_ERE` (R15); the property test must be deterministic.
@@ -88,8 +88,8 @@ and core-hooks T9 drives the run guard from its own new file. `lib/hawthorne/` i
     `skills/hawthorne/SKILL.md`, `skills/moab/SKILL.md`, `skills/status/SKILL.md`, `skills/decide/SKILL.md`, and one
     added line each in `tests/fixtures/kit-info-defaults.tsv` and `tests/fixtures/kit-info-full.tsv` (both
     `ACTIONS_DIR	.agent/actions`: correction 1 above)
-- `deps`: T1
-- `verify`: `tests/test-steps-docs.sh` passes (tasks.md T2's list, plus: the rule names `<what goes here>`,
+- `deps` (must merge first): T1
+- `verify`: `bash tests/test-steps-docs.sh && agent-verify fast`. `tests/test-steps-docs.sh` covers (tasks.md T2's list, plus: the rule names `<what goes here>`,
   `(in your own terminal)`, "heredoc" and the lead, for R4, R5, R6 and R8; step lists linted as in correction 2),
   `tests/test-kit-info.sh` and `tests/test-contract.sh` pass unchanged, `tests/test-clean.sh` passes, then
   `agent-verify fast` passes with shellcheck run
@@ -109,8 +109,8 @@ and core-hooks T9 drives the run guard from its own new file. `lib/hawthorne/` i
     scenario, minus the comments R17 moves)
   - implementer: `lib/hawthorne/report.sh`, `templates/morning-actions.txt`, `ADAPTER.md` (the template grammar under
     "The morning-actions template takes", :92 today), `README.md` (`steps.sh` on the `lib/` layout line)
-- `deps`: T1, T2. Also, outside this spec: core-hooks T1–T9 (reconcile.md §3), for `ADAPTER.md` and `README.md`
-- `verify`: `tests/test-steps-report.sh` passes (tasks.md T3's list: web mock with remote and evidence, no remote,
+- `deps` (must merge first): T1, T2. Also, outside this spec: core-hooks T1–T9 (reconcile.md §3), for `ADAPTER.md` and `README.md`
+- `verify`: `bash tests/test-steps-report.sh && agent-verify fast`. `tests/test-steps-report.sh` covers (tasks.md T3's list: web mock with remote and evidence, no remote,
   workspace mock, then campaign, partial and no-evidence by jq edits of the run file, each `## Morning actions`
   linted with `steps_lint --generated` and its fence lines compared to the fixture; the `step:`/`note:` template; the
   core template's three steps, the third manual; the missing template), then `agent-verify fast` passes with
