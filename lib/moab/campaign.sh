@@ -34,7 +34,7 @@ mb_require_main() {
   is_linked_worktree "$PWD" && die "this is an agent worktree. Only the lead in the main checkout records campaign state: put this in your final message."
   return 0
 }
-mb_ts() { jq -rn --argjson t "${1:-$(kc_now)}" '$t | todate'; }
+mb_ts() { jq -rn --argjson t "$(kc_now)" '$t | todate'; }
 mb_sha() { if [[ -f "$MDFILE" ]]; then sha256sum "$MDFILE" | cut -d' ' -f1; else echo ""; fi; }
 st() { jq "$@" "$STATE"; }
 mb_lock() {
