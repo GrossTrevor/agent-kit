@@ -8,61 +8,18 @@ set -uo pipefail
 # shellcheck source=lib.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 
+# The two expected key lists are fixtures (core-workflow D-5), so a new key is one added line in each, not an edit to
+# this file. They hold what kit-info prints, a tab between key and value, with $CORE and $K standing for the core's
+# and the demo kit's directories.
+key_list() {  # key_list <fixture>: the list, with $CORE and $K filled in and trailing blanks dropped
+  local t
+  t=$(sed 's/[[:space:]]*$//' "$CORE/tests/fixtures/$1") || return 2
+  t=${t//'$CORE'/$CORE}
+  printf '%s\n' "${t//'$K'/${K:-}}"
+}
+
 # ---- Defaults: no adapter at all ----------------------------------------------------------------------
-defaults=$(sed 's/[[:space:]]*$//' <<EOF
-KIT_NAME	agent-kit
-KIT_VERSION	0.0.0
-MOAB_STATUS	experimental
-MOAB_MAX_UNATTENDED_NIGHTS	2
-KIT_CREDENTIALS
-ENABLE_MARKER	.kit/kit.env
-ENABLE_HINT	create .kit/kit.env
-REPO_CONFIG	.kit/kit.env ;; .agent/kit.local.env
-SPECS_DIR	docs/specs
-BRANCH_PREFIX	ship/
-AGENT_PLANNER	planner
-AGENT_TEST_WRITER	test-writer
-AGENT_IMPLEMENTER	implementer
-AGENT_REVIEWER	reviewer
-AGENT_VERIFIER	verifier
-SKILL_SPEC	spec
-SKILL_SHIP	ship
-SKILL_VERIFY	verify
-SKILL_ONBOARD	onboard
-SKILL_STATUS	status
-WORKSPACE_MODE	repo
-WORKSPACE_REPOS	src/*
-VERIFY_CMD
-VERIFY_BIN
-VERIFY_FAST_MODE	fast
-VERIFY_FULL_MODE	full
-VERIFY_PASS_REGEX	VERIFY [a-z0-9]+: PASS
-VERIFY_LINE_REGEX	VERIFY [a-z0-9]+: (PASS|FAIL)
-VERIFY_STAMP
-RISK_REPORT_CMD
-RISK_REPORT_FILE	.agent/change-report.md
-RISK_LEVEL_REGEX	^# Change report: ([A-Z]+)
-REVIEW_UNIT	PR
-MORNING_ACTIONS_TEMPLATE	$CORE/templates/morning-actions.txt
-REVIEW_PATHS	.agent/review/{branch}.md
-EVIDENCE_PATHS	.agent/evidence/{branch}.md
-EVIDENCE_DOCUMENTED
-OVERLAY_ALLOW_CANDIDATES
-OVERLAY_FORBIDDEN
-OVERLAY_FORBIDDEN_SUMMARY
-PROTECTED_PATHS
-WEAKENED_ENV
-WEAKENED_FILES
-GUARD_HOOK
-SANDBOX_PROBE_CMD
-NOTIFY_CMD
-FINGERPRINT_EXCLUDE	^(\\.agent/|docs/|\\.claude/worktrees/)|\\.md\$
-REQUIRED_TOOLS	git jq claude
-METRICS_FILE	.agent/metrics.csv
-PROPOSALS_DIR	docs/proposals
-MIN_DISK_MB	1024
-EOF
-)
+defaults=$(key_list kit-info-defaults.tsv) || exit 2
 export KIT_ADAPTER="$WORK/none/adapter.conf"
 got=$(kit-info --json | jq -r '.keys | to_entries[] | "\(.key)\t\(.value | if type == "array" then join(" ;; ") else . end)"' | sed 's/[[:space:]]*$//')
 eq "every key has its documented default, and no key is missing or extra" "$got" "$defaults"
@@ -139,60 +96,7 @@ METRICS_FILE=.agent/demo-metrics.csv
 PROPOSALS_DIR=notes/proposals
 MIN_DISK_MB=1
 EOF
-expect=$(sed 's/[[:space:]]*$//' <<EOF
-KIT_NAME	demo-kit
-KIT_VERSION	1.2.3
-MOAB_STATUS	off
-MOAB_MAX_UNATTENDED_NIGHTS	1
-KIT_CREDENTIALS
-ENABLE_MARKER	.demo/on
-ENABLE_HINT	run demo-enable first
-REPO_CONFIG	.demo/on ;; .agent/demo.local
-SPECS_DIR	specs
-BRANCH_PREFIX	stage/
-AGENT_PLANNER	demo-planner
-AGENT_TEST_WRITER	demo-test-writer
-AGENT_IMPLEMENTER	demo-implementer
-AGENT_REVIEWER	demo-reviewer
-AGENT_VERIFIER	demo-verifier
-SKILL_SPEC	demo-spec
-SKILL_SHIP	demo-ship
-SKILL_VERIFY	demo-verify
-SKILL_ONBOARD	demo-onboard
-SKILL_STATUS	demo-status
-WORKSPACE_MODE	repo
-WORKSPACE_REPOS	pkgs/* ;; extra/*
-VERIFY_CMD	demo-verify
-VERIFY_BIN	$K/bin/demo-verify
-VERIFY_FAST_MODE	quick
-VERIFY_FULL_MODE	everything
-VERIFY_PASS_REGEX	^OK
-VERIFY_LINE_REGEX	^(OK|NO)
-VERIFY_STAMP	.agent/demo-stamp
-RISK_REPORT_CMD	demo-verify risk
-RISK_REPORT_FILE	.agent/risk.md
-RISK_LEVEL_REGEX	^Risk: ([A-Z]+)
-REVIEW_UNIT	CR
-MORNING_ACTIONS_TEMPLATE	$K/tpl/actions.txt
-REVIEW_PATHS	.agent/r/{slug}.md
-EVIDENCE_PATHS	.agent/e/{slug}.md ;; .agent/e2/{slug}.md
-EVIDENCE_DOCUMENTED	.agent/e2/{slug}.md
-OVERLAY_ALLOW_CANDIDATES	demo-metrics log *|demo-metrics log x|metrics
-OVERLAY_FORBIDDEN	releasing a widget|cmd:widget release ;; touching the vault|re:(^|[[:space:]])vault[[:space:]]+write
-OVERLAY_FORBIDDEN_SUMMARY	widget releases,
-PROTECTED_PATHS	.demo/*
-WEAKENED_ENV	DEMO_SKIP|skips the demo gate
-WEAKENED_FILES	.agent/demo-unlock|unlocks the demo tests
-GUARD_HOOK	$K/hooks/guard.sh
-SANDBOX_PROBE_CMD	demo probe
-NOTIFY_CMD	demo-notify
-FINGERPRINT_EXCLUDE	^(\\.agent/|notes/)
-REQUIRED_TOOLS	git jq claude ;; git
-METRICS_FILE	.agent/demo-metrics.csv
-PROPOSALS_DIR	notes/proposals
-MIN_DISK_MB	1
-EOF
-)
+expect=$(key_list kit-info-full.tsv) || exit 2
 got=$(kit-info --json | jq -r '.keys | to_entries[] | "\(.key)\t\(.value | if type == "array" then join(" ;; ") else . end)"' | sed 's/[[:space:]]*$//')
 eq "every key the kit sets is read: quoted, commented, @KIT@ filled in, lists repeated, REQUIRED_TOOLS added to" "$got" "$expect"
 run kit-info --version; has "the kit's name and version" '^demo-kit 1\.2\.3$'

@@ -1,0 +1,51 @@
+KIT_NAME	demo-kit
+KIT_VERSION	1.2.3
+MOAB_STATUS	off
+MOAB_MAX_UNATTENDED_NIGHTS	1
+KIT_CREDENTIALS
+ENABLE_MARKER	.demo/on
+ENABLE_HINT	run demo-enable first
+REPO_CONFIG	.demo/on ;; .agent/demo.local
+SPECS_DIR	specs
+BRANCH_PREFIX	stage/
+AGENT_PLANNER	demo-planner
+AGENT_TEST_WRITER	demo-test-writer
+AGENT_IMPLEMENTER	demo-implementer
+AGENT_REVIEWER	demo-reviewer
+AGENT_VERIFIER	demo-verifier
+SKILL_SPEC	demo-spec
+SKILL_SHIP	demo-ship
+SKILL_VERIFY	demo-verify
+SKILL_ONBOARD	demo-onboard
+SKILL_STATUS	demo-status
+WORKSPACE_MODE	repo
+WORKSPACE_REPOS	pkgs/* ;; extra/*
+VERIFY_CMD	demo-verify
+VERIFY_BIN	$K/bin/demo-verify
+VERIFY_FAST_MODE	quick
+VERIFY_FULL_MODE	everything
+VERIFY_PASS_REGEX	^OK
+VERIFY_LINE_REGEX	^(OK|NO)
+VERIFY_STAMP	.agent/demo-stamp
+RISK_REPORT_CMD	demo-verify risk
+RISK_REPORT_FILE	.agent/risk.md
+RISK_LEVEL_REGEX	^Risk: ([A-Z]+)
+REVIEW_UNIT	CR
+MORNING_ACTIONS_TEMPLATE	$K/tpl/actions.txt
+REVIEW_PATHS	.agent/r/{slug}.md
+EVIDENCE_PATHS	.agent/e/{slug}.md ;; .agent/e2/{slug}.md
+EVIDENCE_DOCUMENTED	.agent/e2/{slug}.md
+OVERLAY_ALLOW_CANDIDATES	demo-metrics log *|demo-metrics log x|metrics
+OVERLAY_FORBIDDEN	releasing a widget|cmd:widget release ;; touching the vault|re:(^|[[:space:]])vault[[:space:]]+write
+OVERLAY_FORBIDDEN_SUMMARY	widget releases,
+PROTECTED_PATHS	.demo/*
+WEAKENED_ENV	DEMO_SKIP|skips the demo gate
+WEAKENED_FILES	.agent/demo-unlock|unlocks the demo tests
+GUARD_HOOK	$K/hooks/guard.sh
+SANDBOX_PROBE_CMD	demo probe
+NOTIFY_CMD	demo-notify
+FINGERPRINT_EXCLUDE	^(\.agent/|notes/)
+REQUIRED_TOOLS	git jq claude ;; git
+METRICS_FILE	.agent/demo-metrics.csv
+PROPOSALS_DIR	notes/proposals
+MIN_DISK_MB	1
