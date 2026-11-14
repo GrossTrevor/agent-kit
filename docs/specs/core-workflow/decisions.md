@@ -1,0 +1,271 @@
+# Decisions — core-workflow
+
+Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide core-workflow`.
+
+### D-1: What may an overnight stage change under tests/, when every file there on main is a protected test?   [blocks: S1, S2, S3, S4]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: set PROTECTED_TESTS="tests/test-*.sh tests/lib.sh tests/run.sh tests/stub-claude.sh" in .kit/verify.env. The test-suite files stay locked; the mock kits' files become editable for additions. New cases go in new test files. Changing or removing an existing mock line is parked.
+**Unblocked:** S2, S3, S4
+**Why it matters now:** each stage adds adapter keys, and the core's rules need a value for each one in a mock kit. As things stand, every one of those edits is blocked overnight, and the task parks.
+**Context:**
+- With PROTECTED_TESTS unset, the test guard locks `tests/*` (web kit `lib/hooks/lib-common.sh:209`). This repo's `.kit/verify.env` leaves it unset. That locks `tests/mocks/*/kit/adapter.conf`, `tests/lib.sh` and `tests/run.sh` too.
+- Core AGENTS.md: a new key needs "a case in tests/test-kit-info.sh, and a value in at least one mock kit".
+- `tests/run.sh` runs every `tests/test-*.sh`, so a new test file runs without editing anything.
+- `.kit/verify.env` is git-excluded (D-15): local config that never ships.
+**Options:**
+  A. Set `PROTECTED_TESTS="tests/test-*.sh tests/lib.sh tests/run.sh tests/stub-claude.sh"`. Assertions stay locked and mocks become editable. New cases go in new test files. Must park: changing or removing an existing mock line.
+  B. Leave it as is. Every task that adds a key parks, which is most of them.
+  C. `touch .agent/allow-test-edits` each night: a blanket unlock, so a stage could loosen an assertion to get green.
+**Recommendation:** A, because it unlocks only fixtures, and the morning diff shows any mock change. Confidence: medium-high.
+  What would change it: a stage needing to change an existing assertion. That stage parks and comes up at the check-in.
+  If it turns out wrong: a mock edit that weakens a test shows in the review diff; revert it and protect `tests/mocks/` again.
+**Timeline impact:** A: none. B: about a night more per stage, re-running parked tasks. C: none.
+
+### D-2: Are all six specs written before S1, or each stage's specs at the check-in before it?   [blocks: S1 start, S2-S4 prep]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: all six specs (user-steps, core-hooks, core-verify, core-pipeline, capability-slots, core-install) are written and approved before S1, in this sitting and maybe one more. Check-ins stay at about ten minutes; a later spec changes only through a re-plan and re-approval.
+**Unblocked:** S1, start, S2-S4, prep
+**Why it matters now:** a stage can't be prepared until its specs are approved, and specs hold the adapter contract (keys, slots, names). Designing that piecemeal risks S1's keys being redone in S3.
+**Context:**
+- Six specs: user-steps, core-hooks, core-verify, core-pipeline, capability-slots, core-install (campaign.md, Stages).
+- Hawthorne's preflight checks that every covered spec is approved (core `lib/hawthorne/run.sh:185`).
+- Triage item 12, step 1: contract design comes first and is interactive; new keys go into ADAPTER.md first (core AGENTS.md).
+- Check-ins are meant to take about ten minutes (moab skill).
+- The time estimates below are guesses based on the triage's 4-8 h of your attention.
+**Options:**
+  A. All six now, in this sitting and maybe one more, about 2-3 h of your time. Check-ins then stay at ten minutes. A later spec changes only through a re-plan and re-approval.
+  B. S1's two now, and each later stage's specs at the check-in before it, which makes those check-ins 30-45 min. Specs can draw on code already moved, but the contract gets designed piecemeal.
+**Recommendation:** A, because the contract is one design and the decisions are yours either way. Confidence: medium.
+  What would change it: wanting S1 to run tonight. Then B, with the full ADAPTER.md key list designed now.
+  If it turns out wrong: re-plans pile up at check-ins. Each costs a re-approval.
+**Timeline impact:** A: S1 starts after the specs, probably night 2. B: S1 can start tonight; check-ins get longer.
+
+### D-3: Should the core's shell guard refuse an agent running a script from ACTIONS_DIR?   [blocks: core-hooks, user-steps T3]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: core-hooks' shell guard and Hawthorne's forbidden list refuse running a file under ACTIONS_DIR (bash, sh, source, ., or the path itself); reading it (cat) stays allowed. Blocked and allowed cases on both mock kits. The user took the recommendation, 2026-11-14, as the up-front approval for the forbidden-list addition.
+**Unblocked:** core-hooks, T3
+**Why it matters now:** user-steps D-2 puts the user's multi-command steps (pushes, installs, `moab start`) in `.agent/actions/*.sh`, which are the very commands guards block for agents. core-hooks has to know in S1 whether its shell guard gets the rule.
+**Context:**
+- The guards read command text: "a tripwire and not a boundary: a script that pushes from inside can't be seen" (lib/hawthorne/policy.sh:4-5). `bash .agent/actions/03-push.sh` passes them today.
+- The hawthorne skill already tells the lead not to try "a script that does the same thing" (skills/hawthorne/SKILL.md:79-81). That's text, with nothing enforcing it.
+- The user runs scripts with `! bash <path>` in a session. The hooks docs say PreToolUse fires "on every tool call inside the agentic loop" and don't mention `!` (code.claude.com/docs/en/hooks). Guess: a guard rule wouldn't block the user's own `!` run. A night task can test it with a logging hook.
+**Options:**
+  A. core-hooks' shell guard and Hawthorne's forbidden list refuse running a file under ACTIONS_DIR (`bash`, `sh`, `source`, `.`, or the path itself). Reading it (`cat`) stays allowed. Each rule gets blocked and allowed cases on both mock kits. About 15 lines.
+  B. The rule text only ("you never run an action script"), relying on review.
+  C. Defer. The default is B: core-hooks moves as specified, and user-steps states the rule.
+**Recommendation:** A, because it makes the convention we're adding safe. Confidence: medium.
+  What would change it: if `!` commands do go through the hook. Then A blocks the user too, and B is right. If it turns out wrong: you'd see it the first time you run a script with `!`. To undo it, remove one pattern.
+**Timeline impact:** A: about 30 minutes added to S1's core-hooks work. B: none.
+
+### D-4: What is the status skill called, given that Claude Code already has a built-in /status?   [blocks: core-pipeline T2, core-install MIGRATION.md]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: use kit-status. The status skill is /kit-status in every kit: the core's SKILL_STATUS default becomes kit-status, and the web kit drops its SKILL_STATUS line when it slims.
+**Unblocked:** core-pipeline, T2, core-install, MIGRATION.md
+**Why it matters now:** D-18 names it `/status`, and core-install's migration note lists every renamed command. A skill that shares a built-in's name may never be reached (a guess: which one wins isn't documented here). If so, the user types `/status` and gets Claude Code's own screen instead.
+**Context:**
+- D-18 (web kit `docs/specs/decisions.md:257`) picked `/status`. Its "what would change it" is "name clashes with Claude Code built-ins".
+- The core already defaults `SKILL_STATUS` to `status` (`lib/adapter.sh:33`), while ADAPTER.md's row says "Claude Code has a built-in `/status`, so pick another". The web kit sets `web-status` (its `lib/kit/adapter.conf`).
+- The other D-18 names (`/spec`, `/ship`, `/verify`, `/onboard`) don't match any built-in in this session's command list. That was read today; later Claude Code versions could add one.
+**Options:**
+  A. `/kit-status`: the same word as the command whose output it explains. The core default becomes `kit-status`, and the web kit drops its `SKILL_STATUS` line when it slims. One name in every kit.
+  B. `/progress`: short and unclaimed, but a new word, unrelated to the CLI.
+  C. Keep kit-prefixed names (`/web-status`) as the one exception to D-18. No retraining, but the name differs per kit.
+  D. `/status` anyway, accepting the clash.
+**Recommendation:** A, because it can't clash with a built-in, matches the CLI you already type, and keeps D-18's single name across kits. Confidence: medium.
+  What would change it: if you'd rather the skill and the CLI had different names, so it's clear which one you're running. Then B.
+  If it turns out wrong: it's one adapter default plus a reinstall, and the migration note names the new command.
+**Timeline impact:** none, for every option.
+
+### D-5: How does a new adapter key get into tests/test-kit-info.sh, which checks the exact key list, when D-1 locks that file?   [blocks: S1, S2, S3, S4]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: before S1, change tests/test-kit-info.sh once, with the user's OK, so that both expected key lists come from fixture files (tests/fixtures/kit-info-defaults.tsv and tests/fixtures/kit-info-full.tsv). The fixtures are outside PROTECTED_TESTS, so stages add lines there; the assertions stay locked.
+**Unblocked:** S1, S2, S3, S4
+**Why it matters now:** a new fact, unknown when D-1 was decided. Adding any key to lib/adapter.sh fails a locked test, so every task that adds a key parks, which is the thing D-1 was meant to prevent.
+**Context:**
+- test-kit-info.sh:68 says "no key is missing or extra" against a literal list (:12-66), and :197 compares a full kit's keys exactly, the same way.
+- D-1: `PROTECTED_TESTS` covers `tests/test-*.sh`, and the mock kits take additions. AGENTS.md: a new key gets "a case in tests/test-kit-info.sh".
+- user-steps adds `ACTIONS_DIR`. Guess: core-hooks, core-verify, capability-slots and core-install add keys too.
+- Adding the keys to the test on main ahead of time fails `tests/run.sh` there, and preflight runs verify on the base.
+**Options:**
+  A. Before S1, change test-kit-info.sh once, yourself or interactively with your OK, so that both expected lists come from fixture files (`tests/fixtures/kit-info-defaults.tsv`, `-full.tsv`). The fixtures are outside `PROTECTED_TESTS`, so stages add lines there. That's about 10 lines, keeps the assertions locked, and leaves the data editable, in line with D-1.
+  B. Unlock test-kit-info.sh for the campaign. A stage could then change its assertions too; the morning diff shows any change.
+  C. Defer. Every key-adding task parks, and you add the keys to the test at each check-in.
+**Recommendation:** A, because it keeps D-1's rule (assertions locked, data open) and costs one edit. Confidence: medium-high.
+  What would change it: you'd rather not touch a test file even once. Then B. If it turns out wrong: a fixture line that weakens a check shows in the review diff; revert it.
+**Timeline impact:** A: about 15 minutes before S1. B: none. C: about one night more per stage.
+
+### D-6: What is the status skill called, given that Claude Code has a built-in /status?   [blocks: core-pipeline templates, core-install MIGRATION.md, user-steps skills/status]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A, as already decided in D-4 ("use kit-status"): the status skill is /kit-status in every kit; SKILL_STATUS defaults to kit-status and kits drop their override. D-6 duplicates D-4.
+**Unblocked:** core-pipeline, templates, core-install, MIGRATION.md, user-steps, skills, status
+**Why it matters now:** MIGRATION.md's renamed-commands table, and the templates core-pipeline writes, name this skill. D-18's `/status` can't be reached as a skill, because the built-in takes the name.
+**Context:**
+- D-18 (the web kit's repo decision log) chose `/status`, and named a clash with a built-in as "what would change it".
+- ADAPTER.md has SKILL_STATUS default `status`, with "Claude Code has a built-in /status, so pick another". That default is in lib/adapter.sh KA_KEYS.
+- Every kit overrides it today: the web kit as `web-status`, the mock kits as `mw-status` and `ws-status`.
+- WEB-RULES' "How work flows" names the status skill, and core-pipeline turns that section into a core template.
+**Options:**
+  A. Make `/kit-status` the core default (SKILL_STATUS=kit-status). It's the same in every kit, and named after the CLI whose output it quotes. Kits drop their override.
+  B. Keep `status` as the default, with every kit overriding it, as today. Names differ per kit, against D-18's aim.
+  C. Another generic name, such as `/progress`.
+  (Defer: B, and MIGRATION.md tells kits to keep their override.)
+**Recommendation:** A, because it keeps one name in every kit and avoids the built-in. Confidence: medium.
+  What would change it: preferring a shorter name. If it turns out wrong: change one key default and reinstall. The installer's prune removes the old skill file.
+**Timeline impact:** none for any option.
+
+### D-7: How do new adapter keys pass `tests/test-kit-info.sh`, which checks the exact key list and is locked by D-1?   [blocks: S1, S2, S3, S4]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** Close as duplicate: D-7 duplicates D-5; D-5's answer applies (fixture files tests/fixtures/kit-info-defaults.tsv and tests/fixtures/kit-info-full.tsv, one reviewed edit of tests/test-kit-info.sh before S1).
+**Unblocked:** S3, S4
+**Why it matters now:** every stage adds keys (core-verify adds eight; user-steps proposes `ACTIONS_DIR`). The test fails on any extra key, and no stage may edit it, so each stage would end red.
+**Context:**
+- `tests/test-kit-info.sh:12-68` compares `kit-info --json` with a fixed list of every key and default: "no key is missing or extra".
+- core-workflow D-1: `tests/test-*.sh` stay protected; new cases go in new files; mock kits take additions.
+- Core AGENTS.md:28 asks for "a case in tests/test-kit-info.sh" per new key.
+**Options:**
+  A. Before S1, one reviewed edit: that assertion reads its rows from `tests/fixtures/adapter-keys.tsv` (unprotected), and stages append rows there. The same check, with its data moved. AGENTS.md:28 points at the fixture.
+  B. Unprotect `tests/test-kit-info.sh` for the campaign. Stages may only append rows to its list; review rejects anything else.
+  C. Keep it locked. Stages park their rows and you add them at each check-in. Each stage's exit criterion fails until then.
+**Recommendation:** A, because the assertion stays locked and each added row shows in the morning diff. Confidence: medium.
+  What would change it: not wanting any test edit before S1. Then B.
+  If it turns out wrong: a fixture row that hides a missing key shows in review; revert it.
+**Timeline impact:** A: about 15 minutes before S1. B: none. C: a red exit criterion every stage until its check-in.
+
+
+### D-8: Does the core's agent-verify support multi-repo workspaces from S2, and where does the stamp live there?   [blocks: S1 (core-hooks' gate), S2 T20-T21]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: support workspaces in S2. The root is the workspace root, modules and scanners run per repo, and one stamp there covers every repo; a linked worktree is verified alone, with its own stamp. This matches the gate rule the core-hooks spec designs (its R13 and kit_scope).
+**Unblocked:** S1, (core-hooks', gate), T20-T21
+**Why it matters now:** the Stop gate (S1) and agent-verify (S2) must agree on the stamp's root, or every stop in a workspace is blocked, or none is.
+**Context:**
+- kit-status already reads a workspace's stamp at its root and fingerprints every repo (`lib/status/check.sh:150-153`, `lib/common.sh:110-123`).
+- The web kit's driver knows one repo (its `lib/verify:52`); the workspace mock has its own verify command (`adapter.conf:16`).
+- D-21 gives the work kit "its build-tool module", which suggests it runs the core's driver (a guess).
+- `kc_find_root` would send a worktree inside a workspace to the workspace root, verifying the main repos instead.
+**Options:**
+  A. Yes: the root is the workspace root, modules and scanners run per repo, and one stamp there covers every repo. A linked worktree is verified alone, with its own stamp. The gate uses the same rule. About 240 lines more.
+  B. Not in S2: in a workspace the driver fails with "workspace mode isn't supported yet". A later spec adds it.
+  C. Defer: the agent would use A.
+**Recommendation:** A, because the work kit is the campaign's second consumer and kit-status already defines the workspace stamp. Confidence: medium.
+  What would change it: the work kit keeping its own verify command for now.
+  If it turns out wrong: a gate blocking every workspace stop; the both-mocks tests should catch it.
+**Timeline impact:** A: about an hour more in S2; T20–T23 may need another night. B: none now.
+
+
+### D-9: Are stack modules child processes speaking a line protocol, or bash files the driver sources?   [blocks: S2 T5-T10; the work kit's module]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: child process. A module is called as `<module> <verb>`; its plan prints lines the driver checks, then runs. The driver keeps the runner, SKIP, test evidence and the stamp, and the core's js and py modules follow the same contract as a kit's.
+**Unblocked:** S2, T5-T10;, the, work, kit's, module
+**Why it matters now:** the work kit will write its build-tool module against this contract. Changing it after the release means rewriting every module.
+**Context:**
+- Core AGENTS.md: a kit's code runs only in a child bash (`ka_call`), so nothing it writes can replace a core function or change the core's state.
+- The web kit's `js.sh` and `py.sh` are sourced and call the driver's `step` and `skipped` (`lib/vlib/js.sh:110-146`). A sourced module could redefine `write_stamp`, which clears the Stop gate.
+**Options:**
+  A. Child process: `<module> <verb>`; `plan` prints `step`, `need`, `note`, `warn` and `untested` lines that the driver checks, then runs (design.md). The driver keeps the runner, SKIP, evidence and stamp.
+  B. Sourced, as today: a smaller port, but a kit's module runs inside the driver and can change anything, the stamp included.
+  C. Hybrid: the core's modules sourced, kits' as child processes. Two contracts to keep in step.
+**Recommendation:** A, because it keeps the core's rule for kit code, and moving a module between layers (D-21) becomes a file move. Confidence: medium-high.
+  What would change it: a module that must interleave its own logic between steps. None in the sources does.
+  If it turns out wrong: awkward modules. New line kinds can be added without breaking existing ones.
+**Timeline impact:** A: about an hour more in S2 than B (an estimate from `js.sh`'s 146 lines). B and C: none.
+
+
+### D-10: Which of the shell guard's rules are built into the core, and which move to the web kit's adapter?   [blocks: core-hooks T3, T6; core-install T18 MIGRATION.md]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: the eight hosting-provider rules move to the web kit's GUARD_PROD_RULES; publishing, production migrations, non-local databases and ORMs, .env reads and snapshot rewrites stay built into the core. MIGRATION.md lists the eight lines, and core-hooks T6's parity test pins them. Taken knowing that Hawthorne's core forbidden list already names those providers for runs, so a kit that doesn't add the lines has no interactive guard on them.
+**Unblocked:** T18, MIGRATION.md
+**Why it matters now:** core-hooks T3 writes the built-in lists, and MIGRATION.md must say what the web kit adds. A rule that moves to the adapter and is left out at sync makes that guard looser, unseen.
+**Context:**
+- The web kit's guard (`lib/hooks/guard-bash.sh:31-63`): eight hosting-provider rules; publishing; Prisma production migrations; non-local databases and ORMs; `.env` reads; snapshot rewrites.
+- D-21 (decided): the core holds the "baseline production guards (kits only add to them)"; the web kit the "web deploy CLIs".
+- In runs, Hawthorne already forbids every deploy CLI (`lib/hawthorne/policy.sh:46`). core-hooks is written for A.
+**Options:**
+  A. The eight providers go to the web kit's `GUARD_PROD_RULES`; the rest stays built in. MIGRATION.md lists the eight lines, and T6's parity test pins them.
+  B. Everything stays built in. Simplest, no migration risk; reads D-21 loosely.
+  C. Also move the ORMs, snapshot rule and test globs to the JS/Python modules. S1 then depends on S2, and a kit without those modules has no test protection.
+**Recommendation:** A, because it is D-21 as written and the parity test catches a gap. Confidence: medium.
+  What would change it: the work kit wanting those providers blocked too (then B). If it turns out wrong: moving rules between the core list and the adapter is one task.
+**Timeline impact:** A and B: none. C: core-hooks T3 moves behind S2.
+
+### D-11: When a kit sets no VERIFY_STAMP, is the Stop gate off, or do the gate and agent-verify fall back to .agent/verify-stamp?   [blocks: core-hooks T4, T7; core-verify T3, T4, T11; core-install T5]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: with VERIFY_STAMP empty, the Stop gate is off and kit-info health WARNs; agent-verify writes no stamp and paths says so. MIGRATION.md tells kits on the core's agent-verify to set VERIFY_STAMP=.agent/verify-stamp. No fallback path in kit_stamp_file.
+**Unblocked:** core-hooks, T4, T7;, T3, T4, T11;, T5
+**Why it matters now:** the two specs disagree. core-hooks R14 turns the gate off when the key is empty; core-verify R9 and its `kit_stamp_file` fall back to `.agent/verify-stamp`. They share one function, so S1 has to pick.
+**Context:**
+- `VERIFY_STAMP` defaults to empty. The web mock sets it; the workspace mock doesn't (its `ws-verify` writes none).
+- `kit-status --check` compares a stamp only when the key is set (`lib/status/check.sh:148,186`); the campaign rules out changing kit-status.
+- `hooks/kit-hooks.json` marks the gate `needs: [VERIFY_STAMP]`, so core-install skips it for such kits.
+**Options:**
+  A. Gate off when unset; health WARNs. agent-verify then writes no stamp and `paths` says so. MIGRATION.md tells kits on the core's agent-verify to set `VERIFY_STAMP=.agent/verify-stamp`.
+  B. Both fall back to `.agent/verify-stamp`: a kit whose verify writes no stamp is blocked at every stop, and kit-status disagrees with the gate.
+  C. Give the key that default: changes kit-status for every kit without it.
+**Recommendation:** A, because nothing changes for any kit until it asks for the gate, and the WARN keeps it visible. Confidence: high.
+  What would change it: wanting the gate on with no adapter line at all. If it turns out wrong: health's WARN names each kit without a gate; turning it on is one adapter line.
+**Timeline impact:** none for any option.
+
+### D-12: Does a kit give its tool install hints as data (TOOL_HINTS) or as a function (kit_tool_hint)?   [blocks: core-verify T1, T2; core-install T1, T2, T9, T10]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: function only. A kit gives install hints through kit_tool_hint <tool> (exit 3: not the kit's), which both agent-verify (lib/verify/tools.sh) and kit-info tools ask; the TOOL_HINTS key is dropped from core-verify.
+**Unblocked:** core-verify, T1, T2;, core-install, T1, T2, T9, T10
+**Why it matters now:** the two specs add one thing twice. core-verify adds the key `TOOL_HINTS` (`<tool>|<hint>`, read by agent-verify and `lib/verify/tools.sh`). core-install adds `kit_tool_hint <tool>` (exit 3: not mine), read by `kit-info tools`. Kits would fill both, and they could disagree.
+**Context:**
+- The web kit's hints are `reinstall_hint` (`lib/hooks/lib-common.sh:160-172`). Most are fixed text, but chromium and playwright-mcp are computed from a pinned version and a function (:168-169).
+- core-install also adds `kit_probe_tool` and `kit_install_tool`, which have to be code. Hints are read only when a tool fails, never in a hook.
+- `kit-info tools` sources core-verify's `lib/verify/tools.sh` for the probes (this reconcile), so both commands can share one hint lookup.
+**Options:**
+  A. Function only: `kit_tool_hint`, asked by both commands; `TOOL_HINTS` is dropped. It handles computed hints. A child bash per failed tool.
+  B. Data only: `TOOL_HINTS`; `kit_tool_hint` is dropped. Visible in `kit-info`, but computed hints become literal text, kept in step by hand.
+  C. Both: the function first, then the key. Two places to look.
+**Recommendation:** A, because the web kit's hints already need code, and it sits beside the other two tool functions. Confidence: medium.
+  What would change it: wanting every hint visible in `kit-info` output. If it turns out wrong: adding a data key later is additive.
+**Timeline impact:** none; A removes one key from core-verify T2.
+
+### D-13: May /onboard write E2E_FRAMEWORK into a repo's config without asking, when the kit's default and the detected surface agree?   [blocks: core-pipeline T6; capability-slots T7, T8]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: capability-slots R30 stands. When the e2e slot is filled only by the kit's default and kit-info slots suggest e2e agrees, /onboard writes E2E_FRAMEWORK into the repo's config without asking and names it in the hand-off; otherwise it files the brief. core-pipeline R15 changes to match.
+**Unblocked:** core-pipeline, T6;, capability-slots, T7, T8
+**Why it matters now:** the two S3 specs say opposite things for the same onboarding step, and the onboard template core-pipeline writes in T6 needs one.
+**Context:**
+- core-pipeline R15: the agent writes `E2E_FRAMEWORK` only after the user answers the e2e brief.
+- capability-slots R30: when the slot is filled only by the kit's default and `kit-info slots suggest e2e` agrees, write it without asking and say so in the hand-off; otherwise file the brief.
+- Nothing new runs either way: the kit's default already fills the slot. Writing it pins the choice, so a later kit default doesn't move it.
+- Onboarding stages its files and commits nothing; the user sees the staged line (web kit onboard step 9).
+**Options:**
+  A. capability-slots R30: write when they agree, name it in the hand-off; brief otherwise. One question fewer in the common case.
+  B. core-pipeline R15: always file the brief and wait. Every onboarding asks, even when the answer is obvious.
+  C. Write nothing when they agree (the kit default fills the slot); brief only when unfilled or they disagree. Nothing pinned.
+**Recommendation:** A, because the user still reviews the staged line, and it saves a question. Confidence: medium.
+  What would change it: wanting every committed config line to come from an answer. If it turns out wrong: the user deletes one staged line.
+**Timeline impact:** none for any option.
+
+### D-14: S2 and S4 each hold more than one night of tasks: re-plan the campaign before approval, or let check-ins split them?   [blocks: campaign re-approval, S2 prep, S4 prep]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-11-14 by claude · **Decided:** 2026-11-14
+**Answer (user):** A: re-plan the campaign before approval into six stages: S1, S2a (core-verify T1-T19), S2b (core-verify T20-T23), S3, S4a (core-install T1-T12), S4b (core-install T13-T19). Six nights, with the USD total raised from $300 to $360. Taken over splitting S2 only (5 nights, $300) and over letting check-ins split the stages.
+**Unblocked:** campaign, re-approval, S2, prep, S4, prep
+**Why it matters now:** each stage's exit criteria say "every <spec> task is done". A stage too big for its night can't meet them, and campaign changes need your re-plan and re-approval.
+**Context:**
+- Tasks per stage: S1 12 (user-steps 3, core-hooks 9), S2 23 (core-verify; its tasks.md says T20-T23 may not fit), S3 15, S4 19 (core-install, "likely two nights" after its D-1 = C).
+- Only history: two trial runs of 2 small tasks, 8 and 23 minutes, $2.60 and $3.49. Guess: 10-14 tasks of ~200 lines a night.
+- Budget: $300 total, so 5 nights at $60. Split points the specs name: core-verify T20-T23; core-install T13-T19.
+**Options:**
+  A. Re-plan now: S2a (core-verify T1-T19), S2b (T20-T23), S4a (core-install T1-T12), S4b (T13-T19). 6 nights; USD total to $360.
+  B. Keep 4 stages; a check-in splits what's left, after a night that ends with an unmet exit criterion.
+  C. Cut scope back: core-install D-1 to A, and D-8's workspaces deferred. Supersedes two decisions; S2 still tight.
+**Recommendation:** A, because the split points exist and each night can then end clean. Confidence: medium.
+  What would change it: S1 finishing its 12 tasks in under 4 hours. If it turns out wrong: merge S2b into S2a at a check-in.
+**Timeline impact:** A: 6 of 10 days, +$60. B: the same nights, with longer check-ins. C: 5 nights.
+
+### D-15: How do the campaign's untracked specs get onto main before S1's preflight?            [blocks: S1, prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-14 by lead · **Decided:** 2026-11-14
+**Answer (user):** A: the agent commits all of docs/specs/ on main once both plans are written, working files included; one local commit, no push.
+**Unblocked:** S1, prep
+**Why it matters now:** Hawthorne's preflight FAILs on a dirty tree, and a stage branch cut from main would not contain the specs it implements. S1 can't be prepared until `docs/` is on main.
+**Context:** `git status` shows all of `docs/` untracked; `git log -- docs` is empty. 38 files, ~5,700 lines across the six specs and the campaign. Besides the specs, it holds working files: `core-workflow/briefs/R1-R5`, `core-hooks/questions/Q1-Q2`, `*/questions-*.md` and `*/briefs/` (already filed as D-1 to D-14), and `core-workflow/campaign.md.before-replan` (a backup from the D-14 re-plan). web-planner is writing `plan.md` for user-steps and core-hooks now (preflight requires it).
+**Options:**
+  A. The agent commits all of `docs/specs/` on main once both plans are written: one local commit, no push. Effort: none. Risk: working files are kept in history.
+  B. The same, but leaving out `campaign.md.before-replan`, `briefs/` and `questions*`, which the agent deletes after checking each one was filed as a D-id. The history stays cleaner, but it costs a few minutes and removes files that can't be recovered.
+  C. The user commits it from their own shell.
+**Recommendation:** A, because it's reversible and the working files record why things were decided. Prune later if wanted. Confidence: medium.
+  What would change it: wanting the history free of scratch files. If it turns out wrong: a later commit deletes them; no stage depends on them.
+**Timeline impact:** none for any option, as long as it's done before tonight.

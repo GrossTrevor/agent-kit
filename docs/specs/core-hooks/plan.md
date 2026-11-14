@@ -1,0 +1,316 @@
+# core-hooks: plan
+
+Stage S1 of the `core-workflow` campaign, sharing the night with `user-steps`. Input: requirements.md (R1-R46),
+design.md, tasks.md (T1-T9), and the decided questions in the campaign log (D-1, D-3, D-5/D-7, D-8, D-10, D-11,
+D-15). This plan keeps tasks.md's nine ids and order.
+
+## Open questions
+
+- **D-1 (core-hooks log, open): `tests/run.sh` fails on main today, because shellcheck now runs.** shellcheck was
+  installed at 22:51 on 2026-11-14, after the last `agent-verify fast` (04:40, "NOT RUN"). When the planner ran
+  `tests/run.sh` on main, 5 steps passed and the shellcheck step failed: `lib/hawthorne/session.sh:114` (SC2002),
+  `lib/moab/campaign.sh:37` (SC2120) and `:216` (SC2119). This spec may not change either file. Hawthorne's
+  preflight runs verify on the base (`lib/hawthorne/run.sh:193`), so S1 can't start until this is settled, and no
+  task's verify below can pass. If nobody decides, S1 doesn't start. The recommendation is that the user fixes the
+  three lines on main before prep. It blocks user-steps just as much: one brief covers both specs. Answer with
+  `/decide core-hooks`.
+- **Settled by the spec or the log, noted here so nobody asks again:**
+  - *R33 against R7.* R33 says the gate exits 2 when jq is missing, "apart from R6". design.md (Stop gate, steps 1-3)
+    checks `AGENT_SKIP_VERIFY_GATE` before the preamble. That is the web kit's order (`require-verify.sh:12-13`), so
+    R3 parity requires it. T4 pins it: the escape hatch passes even with jq missing.
+  - *AGENTS.md versus D-1.* AGENTS.md wants "a case on both sides in `tests/test-contract.sh`" for a forbidden-command
+    change, and "a case in `tests/test-kit-info.sh`" for a new key. Both files are locked (core-workflow D-1). Under
+    D-1, T9's cases on both sides go in `tests/test-kit-actions-forbidden.sh`. Under D-5, the key lists go in the
+    fixtures.
+  - *The full-kit fixture.* The adapter behind "a kit that sets every key" is written inside the locked
+    `tests/test-kit-info.sh` (lines 42 onwards), so it can't set a new key. A new key's line in
+    `tests/fixtures/kit-info-full.tsv` therefore carries its default: empty for T1's five keys. This also applies to
+    user-steps T2's `ACTIONS_DIR` line (see the ownership section).
+- **Production actions:** none (design.md, "Production actions for the user").
+
+## How the plan is built
+
+- **One package.** `agent-verify paths` shows one root and no `package.json`. `fast` is `EXTRA_FAST_CMD=tests/run.sh`:
+  every `tests/test-*.sh`, then shellcheck. On main it takes about 3 minutes, `test-moab.sh` being the slow one.
+  Tasks don't run `full` (scanners). The lead runs `agent-verify full` on the stage branch after T9.
+- **No browser surface, so no `agent-verify e2e` task.** A hook's end-to-end test drives the script the way Claude
+  Code does: a JSON payload on stdin, then a check of the exit code, the stderr and the `ask` JSON. T4-T6 test at
+  that level, and T7's health probes do the same from `kit-info`.
+- **Tests first, inside each task.** The test-writer writes the files listed under *tests* and commits them as
+  `test(Tn): …`. The implementer then writes the *code* files and commits them as `feat(Tn): …`; `kit-status --check`
+  reads those subjects. The session's test guard blocks `AGENT_IMPLEMENTER` from editing test files committed at
+  HEAD. A wrong test therefore goes back to the test-writer: nobody edits around it, and no `.skip` or loosened
+  assertion.
+- **Order.** Hawthorne runs one foreground task at a time, so the night follows tasks.md: user-steps T1, T2, then
+  T1 to T9 here, then user-steps T3. The DAG below shows only real dependencies. T4, T5 and T6 own disjoint files and
+  could run in parallel. `kit-status` refuses another spec's ids, so the Task index can't list cross-spec
+  dependencies. Each task states them under `deps` instead.
+- **`lib/kit-common.sh` and `lib/kit-rules.sh` are frozen after T3.** If T4-T7 need a change there, they report it to
+  the lead, who reopens T2 or T3 or assigns the edit explicitly. They don't edit the file.
+- **Rules for every task:**
+  - Any file that names a deploy or publish command, or a `.env` file, is written with Write/Edit, never through a
+    command line (R46). That includes test files, `lib/kit-rules.sh` and `bin/kit-info`'s probes. Payloads are built
+    inside the test (`jq -n --arg` over lines read from the file), so the session's own guard never sees them in a
+    command line.
+  - Commit subjects don't name those commands either.
+  - Fixtures use made-up hosts and tools (`db.example.invalid`, `mockhost`, `wsctl`). Database URLs carry a user but no
+    password (`postgres://app@db.example.invalid/app`), so `full`'s secret scanner has nothing to flag. Don't work
+    around a scanner hit; report it.
+  - Synthetic `.env` files are created under `$WORK` at test time. None is ever committed.
+  - Tests need neither the web kit's repo nor this repo's git history (AGENTS.md, Traps). Expected answers ported
+    from the web kit are pinned in the test file.
+  - Under `pipefail`, capture output first, then grep. Never `cmd | grep -q`.
+  - Each new `tests/test-*.sh` is executable and sources `tests/lib.sh`. `tests/run.sh` runs it as `"$t"`, so a file
+    without the bit fails the suite.
+  - To hide `jq` or `git`, build a PATH directory of symlinks without them. Never remove the tool itself.
+
+## Tasks
+
+### T1: The five guard adapter keys
+- `goal`: add `GUARD_PROD_RULES`, `GUARD_DESTRUCTIVE_DB`, `GUARD_LOCAL_DB_HOSTS`, `GUARD_SNAPSHOT_RULES` and
+  `PROTECTED_TEST_GLOBS` (kind `a`, empty defaults), with their ADAPTER.md table, the mock values and the D-5
+  fixture lines
+- `requirements`: R2, R43; AGENTS.md's new-key rule, by way of D-5
+- `size`: M (about 110 lines: 5 KA_KEYS rows, 7 mock lines, 10 fixture lines, about 15 in ADAPTER.md, and a test of
+  about 80)
+- `milestones`: none
+- `verify`: `bash tests/test-kit-hooks-keys.sh && agent-verify fast`. fast runs `tests/run.sh`, where
+  `test-kit-info.sh` (reading the fixtures) and `test-contract.sh` must pass unchanged
+- `owns`:
+  - tests (test-writer):
+    - `tests/test-kit-hooks-keys.sh` (new);
+    - `tests/mocks/web/kit/adapter.conf` (+5 lines) and `tests/mocks/workspace/kit/adapter.conf` (+2 lines), exactly
+      as in design.md's "Mock kit additions", appended (D-1);
+    - `tests/fixtures/kit-info-defaults.tsv` and `tests/fixtures/kit-info-full.tsv` (+5 lines each, empty values, in
+      `KA_KEYS` order).
+  - code (implementer):
+    - `lib/adapter.sh`: five `KA_KEYS` rows. The suggested place is right after `GUARD_HOOK`; whatever the place, it
+      must match the fixtures' order;
+    - `ADAPTER.md`: the "Kit hooks" key table, and a note that the built-in lists always apply. T8 adds the prose.
+- `deps` (must merge first): none in this spec. In the night, user-steps T2 comes first: it edits the same
+  `lib/adapter.sh`, `ADAPTER.md`, workspace mock and fixtures.
+- `risk`: medium. `lib/adapter.sh` and `ADAPTER.md` are risk paths (`adapter`). A fixture order that differs from
+  `KA_KEYS` fails `test-kit-info.sh:68` and `:197`. The "adds, never replaces" check uses `ka_get` here. Its
+  `kit-info guards` form belongs to T7's test.
+
+### T2: Checkout scope, changed source and the verify stamp
+- `goal`: create `lib/kit-common.sh` with `kh_adapter_ok`, `kit_scope`, `kit_config_dir`, `kit_test_edits_allowed`,
+  `kit_merge_base`, `kit_base_missing_msg`, `kit_changed_source`, `kit_scope_fingerprint`,
+  `kit_stamp_file|ok|write` and `KIT_CACHE_EXCLUDE`; switch `lib/common.sh` to `ka_val` with no behaviour change
+- `requirements`: R13, R15, R16, R17; R39 for the `lib/common.sh` functions
+- `size`: L (about 330 lines: about 130 in `lib/kit-common.sh`, 25 in `lib/common.sh`, a test of about 180). Not split,
+  because scope and stamp are the one interface core-verify (S2) builds on, and `kit_stamp_ok` needs `kit_scope`. A
+  split would add a serial task to a 12-task night and give no smaller interface.
+- `milestones`: none
+- `verify`: `bash tests/test-kit-common.sh && agent-verify fast`. `test-contract.sh` and `test-moab.sh` must pass
+  unchanged (they cover the fingerprint through Hawthorne's preflight and kit-status)
+- `owns`:
+  - tests (test-writer): `tests/test-kit-common.sh` (new). It covers tasks.md T2's list: scope in five places on both
+    mocks; changed source; the stamp formats; R17 over 30 trees with a fixed seed; and `kit-status --check` reading
+    `kit_stamp_write`'s stamp as "on this exact tree".
+  - code (implementer):
+    - `lib/kit-common.sh` (new);
+    - `lib/common.sh`, limited to: split `kc_repo_fingerprint` out of `kit_fingerprint`, and use `ka_val` in
+      `kit_fingerprint`, `kc_repos` and `kc_config_name`.
+- `deps` (must merge first): none.
+- `risk`: high. `kit_fingerprint` feeds `kit-status --check` (`lib/status/check.sh:153,191`) and Hawthorne's
+  preflight-ok (`lib/hawthorne/run.sh:202,286`). Any change in its output invalidates every stamp and every preflight.
+  `kc_config_name` must still print exactly the first `REPO_CONFIG` entry.
+
+### T3: Rule lists, protected tests, vendored paths and policy files
+- `goal`: create `lib/kit-rules.sh` (the built-in arrays from design.md, and `kr_compile` filling `KR_PROD`, `KR_DB`,
+  `KR_SNAP`, `KR_LOCAL_HOSTS`, `KR_ENV_EXEMPT`, `KR_TEST_GLOBS` and `KR_BAD`); add `kit_protected_test`, `kit_vendored`
+  and `kit_policy_files` to `lib/kit-common.sh`
+- `requirements`: R21, R22, R30 and R32 (which files apply), R35, R36, R40
+- `size`: L (about 320 lines: about 120 in `lib/kit-rules.sh`, 60 more in `lib/kit-common.sh`, a test of about 150).
+  Not split, because `kr_compile`'s broken-entry handling (R35, R36) covers the lines of the policy files too, so the
+  compiler and `kit_policy_files` land together.
+- `milestones`: none
+- `verify`: `bash tests/test-kit-rules.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-kit-rules.sh` (new). It pins every built-in entry's text from design.md and
+    every glob from the web kit's `lib-common.sh:205-211`, then covers tasks.md T3's list.
+  - code (implementer):
+    - `lib/kit-rules.sh` (new, written with the file tools: it holds the publish and migration rules);
+    - `lib/kit-common.sh`: the three added functions.
+- `deps` (must merge first): T1 for the keys, and T2 for `lib/kit-common.sh`.
+- `risk`: high. These lists are what the guards block. A built-in entry lost or mistyped is a silent loosening, and
+  D-10 approved only the move of the eight hosting rules. An ERE compiles when `[[ "" =~ $p ]]` doesn't return 2,
+  with no subprocess per entry (R40).
+
+### T4: The Stop gate
+- `goal`: add `hooks/kit-require-verify.sh` (design.md's preamble, then the gate), with the web kit's 16 cases ported
+  and both mocks covered
+- `requirements`: R3 (the gate), R4 to R14, R33, R38; S1 exit criterion 3 for the gate
+- `size`: L (about 340 lines: a hook of about 90, and a test of about 250 with 16 ported cases and the R9/R10
+  properties on two mocks). Not split: it is one hook, and its cases make one test file.
+- `milestones`: none
+- `verify`: `bash tests/test-kit-stop-gate.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-kit-stop-gate.sh` (new). It ports the web kit's
+    `scripts/test-require-verify.sh` (read only), cases 1 to 16, and the properties with `RANDOM=42`. Then it covers
+    tasks.md T4's list on the web mock and on a `$WORK` copy of the workspace mock with `VERIFY_STAMP=.agent/ws-stamp`
+    appended:
+    - Stop with a running background subagent passes on both mocks, and SubagentStop with one still blocks;
+    - with jq hidden, `stop_hook_active` passes and `AGENT_SKIP_VERIFY_GATE=1` passes;
+    - the workspace mock as it stands (no `VERIFY_STAMP`) passes.
+  - code (implementer): `hooks/kit-require-verify.sh` (new, executable).
+- `deps` (must merge first): T2.
+- `risk`: high. It decides whether any agent may stop. Wrong one way, it blocks every session in every kit-enabled
+  repo; wrong the other, unverified work goes through. It isn't registered anywhere until core-install (S4), so
+  tonight's own sessions are unaffected.
+
+### T5: The test guard
+- `goal`: add `hooks/kit-guard-tests.sh`, keying the implementer rule on `AGENT_IMPLEMENTER`, with both mocks covered
+- `requirements`: R3 (the test guard), R18 to R25, R33, R34, R38; S1 exit criterion 3 for this guard
+- `size`: M (about 200 lines: a hook of about 55, a test of about 150)
+- `milestones`: none
+- `verify`: `bash tests/test-kit-guard-tests.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-kit-guard-tests.sh` (new), covering tasks.md T5's list on both mocks.
+  - code (implementer): `hooks/kit-guard-tests.sh` (new, executable).
+- `deps` (must merge first): T3, for `kit_protected_test` and `kit_vendored` (T1's `PROTECTED_TEST_GLOBS` comes
+  through T3).
+- `risk`: high. It is what stops agents from loosening tests. The vendored `ask` JSON must stay byte for byte the web
+  kit's (`guard-tests.sh:18-21`).
+
+### T6: The shell guard
+- `goal`: add `hooks/kit-guard-bash.sh`: the production, database, `.env`, deny-list, snapshot and action-script rules,
+  fail-closed, with the parity table and both mocks covered
+- `requirements`: R3 (the shell guard), R26 to R31a, R32 to R36, R38; S1 exit criteria 3 and 4 (refusing)
+- `size`: L (about 420 lines: a hook of about 140, and a test of about 280 with a pinned table of at least 40
+  commands). Not split, because the parity table has to run against the whole guard: half a guard can't have its
+  answers pinned.
+- `milestones`: none
+- `verify`: `bash tests/test-kit-guard-bash.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-kit-guard-bash.sh` (new). Its commands sit in a here-document inside the file,
+    written with the file tools. The parity answers are pinned from reading the web kit's `guard-bash.sh:18-109`, on a
+    `$WORK` copy of the web mock with the eight `GUARD_PROD_RULES` lines from design.md appended. It covers tasks.md
+    T6's list, including `cat`, `less` and `ls` of an action script being allowed (D-3).
+  - code (implementer): `hooks/kit-guard-bash.sh` (new, executable). Its preamble also sources `lib/kit-rules.sh`
+    through `kh_refuse`.
+- `deps` (must merge first): T3. In the night, user-steps T2 first as well, for `ACTIONS_DIR`.
+- `risk`: high. Once registered, it sees every Bash call on the machine. The new tightenings (a payload that isn't JSON,
+  jq or git missing, a broken line, a bash error) mean a bug here refuses every command. The action-script rule runs
+  before allow-commands, so nothing exempts it.
+
+### T7: The registry, health probes and `kit-info guards`
+- `goal`: add `hooks/kit-hooks.json`, give `kit-info health` the guard and hook lines and probes, and add a
+  `kit-info guards` subcommand and its header line
+- `requirements`: R37, R39 (the static check), R41, R42; S1 exit criterion 4 (health FAIL)
+- `size`: L (about 280 lines: about 10 of JSON, 100 in `bin/kit-info`, a test of about 170). Not split: the probes,
+  `guards` and the FAIL lines share `kit-info`'s new code, and the R39/R42 checks are about 40 lines.
+- `milestones`: none
+- `verify`: `bash tests/test-kit-hooks-health.sh && agent-verify fast`. `test-kit-info.sh`, `test-contract.sh` and
+  `test-moab.sh` must pass unchanged
+- `owns`:
+  - tests (test-writer): `tests/test-kit-hooks-health.sh` (new), covering tasks.md T7's list. The R39 check names the
+    `lib/common.sh` functions the hooks call and greps only their bodies.
+  - code (implementer):
+    - `hooks/kit-hooks.json` (new);
+    - `bin/kit-info`: `cmd_health`'s new lines, the probes as data, `cmd_guards`, the header, and the `--help` range
+      (`sed -n '3,18p'` at line 194).
+- `deps` (must merge first): T4, T5, T6.
+- `risk`: medium-high. `kit-info health` gates Moab's preflight (`lib/moab/stage.sh:243-244`), and existing tests
+  expect exit 0 on clean mocks (`test-contract.sh:80,217`, `test-kit-info.sh:171`). A probe that fails on a clean
+  adapter therefore breaks every later night. Three more cautions:
+  - `kit-info` must load `lib/kit-rules.sh` and `lib/kit-common.sh` tolerantly. In "a copy of the core with
+    `lib/kit-rules.sh` removed", it must print `FAIL hooks`, not die.
+  - The probes' scratch directories come from `mktemp -d` under `$TMPDIR` and are deleted.
+  - The probes add time to every `health` call, and `test-moab.sh` calls it often.
+
+### T8: The docs
+- `goal`: write the docs: AGENTS.md's "Kit hooks" section (and the moved `kit-info` help range), README.md's layout
+  lines, and ADAPTER.md's prose on policy files, the stamp format and `GUARD_HOOK`
+- `requirements`: R1 (layout, documented), R45 (the D-1 rule, written down)
+- `size`: M (about 90 lines, docs only, so no test-writer step)
+- `milestones`: none
+- `verify`: `bash tests/test-clean.sh && agent-verify fast`. Its output must show `ok - shellcheck` and no "NOT RUN"
+  line (S1 exit criterion 1)
+- `owns`:
+  - code (implementer):
+    - `AGENTS.md`;
+    - `README.md`: the layout lines for `hooks/kit-*.sh`, `lib/kit-*.sh` and `hooks/kit-hooks.json`;
+    - `ADAPTER.md`: the prose only, after T1's table.
+- `deps` (must merge first): T7.
+- `risk`: low. Docs only, though `ADAPTER.md` is a risk path and shows under the diff's "Needs attention".
+  `README.md` and `ADAPTER.md` are edited again by user-steps T3 after this task.
+
+### T9: The action-script entry in Hawthorne's forbidden list
+- `goal`: add one core `HW_FORBIDDEN` entry, "running a user action script", built from `ka_val ACTIONS_DIR` with
+  `hw_glob_ere` and `HW_C`, so that a run refuses the forms T6 refuses
+- `requirements`: R31b (core-workflow D-3: A, approved up front)
+- `size`: M (about 130 lines: about 8 in `policy.sh`, a test of about 120)
+- `milestones`: none
+- `verify`: `bash tests/test-kit-actions-forbidden.sh && agent-verify fast`. `test-contract.sh` and `test-moab.sh`
+  must pass unchanged
+- `owns`:
+  - tests (test-writer): `tests/test-kit-actions-forbidden.sh` (new), with cases on both sides, on both mocks (web:
+    `.agent/actions`; workspace: `.agent/for-you`):
+    - `kit-info forbidden` lists the entry as `core`;
+    - `hooks/hawthorne-guard.sh`, driven as `test-contract.sh` drives it, blocks `bash`, `sh`, `source`, `.` and the
+      path itself, relative and absolute;
+    - `cat` and `ls` of the file are allowed, and so is a commit message that only mentions the path.
+  - code (implementer): `lib/hawthorne/policy.sh`, one entry before `HW_CORE_N` (line 57) so that it lists as `core`,
+    and left out when `ACTIONS_DIR` is empty. Nothing else in `lib/hawthorne/`.
+- `deps` (must merge first): T6, for the same forms. In the night, user-steps T2 first as well, and per tasks.md this
+  runs after T8.
+- `risk`: high. It changes what a run may never do (the `policy` risk path), approved only for this one entry. The
+  entry must keep commit messages that mention the path passing (`HW_C`). `hawthorne-guard.sh` sources this file on
+  every call, so it uses `ka_val` and no subshell.
+
+## Ownership shared with user-steps (for the lead to reconcile)
+
+Within this spec, no two tasks own the same file, except `lib/kit-common.sh` (T2, then T3, serial: T3 depends on T2)
+and `ADAPTER.md` (T1's table, then T8's prose, serial). Across the two specs, these files are shared. The order the
+night runs in (user-steps T1, T2, then core-hooks T1-T9, then user-steps T3) settles them only while tasks run one
+at a time:
+
+| file | user-steps | core-hooks | note |
+|---|---|---|---|
+| `lib/adapter.sh` | T2 (`ACTIONS_DIR` row) | T1 (five rows) | adjacent `KA_KEYS` rows; the fixtures must follow the final order |
+| `ADAPTER.md` | T2 (key row), T3 (template paragraph) | T1 (Kit hooks table), T8 (prose) | four edits by two specs, in the order us-T2, ch-T1, ch-T8, us-T3 |
+| `README.md` | T3 (`lib/steps.sh` in the layout list) | T8 (`hooks/kit-*.sh`, `lib/kit-*.sh`, `hooks/kit-hooks.json`) | the same list: adjacent lines |
+| `tests/mocks/workspace/kit/adapter.conf` | T2 (+`ACTIONS_DIR`) | T1 (+2 lines) | both append at the end |
+| `tests/fixtures/kit-info-defaults.tsv`, `kit-info-full.tsv` | T2 | T1 | in `KA_KEYS` order. user-steps T2 plans "a set value" for `ACTIONS_DIR` in the full fixture, but the full kit's adapter is written inside the locked `test-kit-info.sh` and can't set it. The line must be its default, `.agent/actions`, or `test-kit-info.sh:197` fails. Worth telling that planner |
+| `lib/hawthorne/` | T3 (`report.sh`) | T9 (`policy.sh`) | different files. Both specs call their change the only one in `lib/hawthorne/`, while campaign.md says "no behaviour change to Hawthorne" apart from D-3's entry. Whether user-steps T3's report change is covered there is for that plan |
+| `tests/test-contract.sh` | T3 copies its setup | T9 drives `hawthorne-guard.sh` the same way | neither edits it (D-1) |
+
+Not shared: `rules/CORE-RULES.md`, `templates/morning-actions.txt` and `skills/*/SKILL.md` (user-steps only);
+`AGENTS.md`, `bin/kit-info`, `hooks/kit-*` and `lib/kit-*.sh` (core-hooks only). Test files don't collide either:
+user-steps uses `tests/test-steps*.sh`, and this spec uses `tests/test-kit-*.sh`. user-steps T3's Hawthorne harness
+runs after T9, so it already has the action-script entry: its stub lead must not run a file under `ACTIONS_DIR`.
+
+## Task index
+
+| id | size | deps | milestones | goal |
+|---|---|---|---|---|
+| T1 | M | - | - | The five guard adapter keys, ADAPTER.md table, mock values, D-5 fixtures |
+| T2 | L | - | - | lib/kit-common.sh: scope, changed source, verify stamp; lib/common.sh on ka_val |
+| T3 | L | T1,T2 | - | lib/kit-rules.sh and protected tests, vendored paths, policy files |
+| T4 | L | T2 | - | The Stop gate, hooks/kit-require-verify.sh |
+| T5 | M | T3 | - | The test guard, hooks/kit-guard-tests.sh |
+| T6 | L | T3 | - | The shell guard, hooks/kit-guard-bash.sh |
+| T7 | L | T4,T5,T6 | - | hooks/kit-hooks.json, kit-info health probes and kit-info guards |
+| T8 | M | T7 | - | Docs: AGENTS.md, README.md, ADAPTER.md prose |
+| T9 | M | T6 | - | Hawthorne forbidden-list entry for action scripts (D-3) |
+
+```mermaid
+graph LR
+  US2["user-steps T2 (ACTIONS_DIR)"] -.-> T1
+  US2 -.-> T6
+  US2 -.-> T9
+  T1 --> T3
+  T2 --> T3
+  T2 --> T4
+  T3 --> T5
+  T3 --> T6
+  T4 --> T7
+  T5 --> T7
+  T6 --> T7
+  T7 --> T8
+  T6 --> T9
+  T8 -.-> US3["user-steps T3"]
+  T9 -.-> US3
+```

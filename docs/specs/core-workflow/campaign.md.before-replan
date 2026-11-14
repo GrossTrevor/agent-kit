@@ -1,0 +1,116 @@
+# Campaign: The workflow moves into the core
+
+<!-- Written with the user by /moab plan, then approved by them: moab approve core-workflow. Moab reads the headings and
+     the bullet labels below, so keep them; everything else is prose for people. -->
+
+## Goal
+The generic part of the spec-to-ship workflow lives in agent-kit-core instead of in one kit: the kit hooks, the
+`agent-verify` driver and its modes, the pipeline's agents and skills (as templates, with the generic names of D-18),
+and the install mechanics. Whatever differs by stack is a capability slot (a contract, a default where a generic one
+exists, and a required choice where none does), with e2e as the first slot. After this campaign a kit is its adapter
+plus stack modules. Copy-ready steps for the user (`user-steps`) ride in the first night.
+
+Out of this campaign, because a campaign writes only in its own repo: slimming the web kit to its adapter (a separate
+Hawthorne night in `web-agent-kit` after the release), and adopting the release in the work kit (D-22, done by the user).
+D-18 to D-22 are in the web kit's repo decision log and stay decided here.
+
+## Definition of done
+- `tests/run.sh` passes on main with every stage merged, and shellcheck ran (no "NOT RUN" line).
+- `tests/test-clean.sh` passes: nothing kit-specific or personal in the tracked files.
+- `grep -rnE '/web-(spec|ship|onboard|verify|status)\b|web-(planner|test-writer|implementer|reviewer|verifier)\b' bin lib hooks skills templates rules` prints nothing.
+- Every hook that moved has a blocked case and an allowed case against both mock kits (`tests/mocks/web`, `tests/mocks/workspace`).
+- In a scratch repo built from `tests/mocks/web` with `E2E_FRAMEWORK` unset, `agent-verify diff` lists "e2e: no framework chosen" under Needs attention (D-20).
+- `tools/make-release.sh` builds 0.3.0 from main, and `tools/sync-core.sh` of that tarball into a scratch copy of `tests/mocks/web` passes.
+- The release has `MIGRATION.md`: every new adapter key with its default, the renamed commands (D-18), and the kit files a kit deletes after syncing.
+- `kit-status <slug> --line` shows every task done for user-steps, core-hooks, core-verify, core-pipeline, capability-slots and core-install.
+
+## Scope limits
+- Read `~/kits/web-agent-kit` as the source of what moves; never write there or anywhere outside this repo.
+- Never run `install.sh`, or `sync-core.sh` into a real kit. The kits stay on 0.2.3 until the user syncs them.
+- No behaviour change to Hawthorne, Moab or kit-status: their existing tests pass unchanged.
+- Guards stay fail-closed, and a kit can only add to what is forbidden (core AGENTS.md).
+- New adapter keys stay parse-once and subshell-free in anything a hook runs.
+- No new runtime dependencies beyond what the moved code already uses (bash, git, jq; gitleaks and semgrep where present).
+- No inbox item other than 12 and 13. Item 1's Stop-gate fix moves as it is; item 14's notifications aren't touched.
+
+## Budget
+- Days: 10
+- Hours a night: 6
+- USD a night: 60
+- USD total: 300
+
+## Options
+<!-- UNATTENDED_NIGHTS=2 lets one night in two run without a check-in, after a clean night. Delete this line to keep 1. -->
+- UNATTENDED_NIGHTS: 1
+
+## Stages
+<!-- One night each. Every stage ends in a branch the user reviews and merges; the next starts from the base after that. -->
+
+### S1: Copy-ready steps, and the kit hooks
+- Covers: user-steps; core-hooks
+- Depends on: none
+- Exit criteria:
+  - every user-steps and core-hooks task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - CORE-RULES.md defines the step format, and `templates/morning-actions.txt` and the core skills use it
+  - the Stop gate, test guard and shell guard each have blocked and allowed cases on both mock kits, including Stop with a background subagent (passes) and SubagentStop with one (still blocks)
+  - a broken guard pattern, or a guard that can't run, refuses everything and makes `kit-info health` FAIL
+
+### S2: agent-verify and the stack modules
+- Covers: core-verify
+- Depends on: S1
+- Exit criteria:
+  - every core-verify task is done, and `tests/run.sh` passes on the stage branch
+  - in a scratch repo built from `tests/mocks/web`, the core's `agent-verify fast`, `full`, `diff` and `paths` run, and the verify stamp they write is the one S1's Stop gate reads
+  - JS and Python are opt-in stack modules, and a package with no tests is reported untested
+  - the formatter and the affected-package graph are slots with the web kit's behaviour as a module, not core code
+
+### S3: The pipeline's agents and skills, with the e2e slot
+- Covers: core-pipeline; capability-slots
+- Depends on: S2
+- Exit criteria:
+  - every core-pipeline and capability-slots task is done, and `tests/run.sh` passes on the stage branch
+  - the agent and skill templates render for both mock kits with no unknown `{{KEY}}`
+  - the D-18 grep in the definition of done prints nothing
+  - `E2E_FRAMEWORK` unset shows "e2e: no framework chosen" under Needs attention; `none` without `E2E_NONE_REASON`, or `custom` without `E2E_CMD`, is an error
+
+### S4: Install mechanics, migration note and the release
+- Covers: core-install
+- Depends on: S3
+- Exit criteria:
+  - every core-install task is done, and `tests/run.sh` passes on the stage branch
+  - `MIGRATION.md`, `VERSION` 0.3.0 and its `CHANGELOG.md` entry are committed
+  - `tools/make-release.sh` builds from the stage branch, and `tools/sync-core.sh` of it into a scratch copy of `tests/mocks/web` passes
+
+## Risks
+| risk | likelihood | impact | mitigation |
+|---|---|---|---|
+| A hook gets slower: hooks run on every tool call | medium | high | Specs require `ka_val` (parse-once) for every key a hook reads; review checks for a subshell per key |
+| A guard stops being fail-closed in the move | low | high | Blocked and allowed cases on both mock kits; broken-pattern and can't-run cases; `kit-info health` FAIL |
+| The night's own guards block its work (guard fixtures naming deploy commands, existing tests locked) | high | medium | Fixtures written with the file tools; the test-edit decision (D-1) settles what may change |
+| A stage is too big for one night | medium | medium | It checkpoints; the check-in splits what's left into a new stage, never a longer night |
+| The web kit changes while its parts are moving (items 13 and 14 are live there) | medium | medium | Freeze its hooks, verify and agents for the campaign; any fix made there goes in the journal and is ported |
+| The web kit's behaviour differs from the core's copy and nobody sees it until the sync | medium | medium | Port the web kit's own tests with each part; the slimming night runs `test-hawthorne.sh` and `agent-verify fast --all` |
+| The work kit has drifted in ways nobody can see from this box | medium | medium | `MIGRATION.md` lists every key and file; adoption is the user's, after the campaign |
+
+## Rollback
+Every stage is additive: the kits keep their own copies until they sync a release, and the campaign never syncs one.
+To undo it, revert the stage merges on main newest first (S4, S3, S2, S1) with `git revert -m 1 <merge>`, and delete
+any `dist/agent-kit-core-0.3.0.*` built from them. There is no data or installed config to restore. A kit that has
+already synced 0.3.0 goes back by syncing the 0.2.3 tarball, which `core.lock` names.
+
+## Delegation
+### May decide
+- Where a moved file sits inside the core, and splitting a moved script into smaller files, as long as the spec's commands and keys stay as written.
+- Names of private functions and helpers, test file layout and fixtures, and message wording that keeps the web kit's meaning.
+- A key's default, when the spec gives it.
+### Must park
+- Any adapter key, command or skill name that isn't in a spec.
+- Anything that loosens a guard, or changes a hook's decision on a case the web kit's tests cover.
+- Any change to Hawthorne, Moab or kit-status behaviour, or to what a run may never do.
+- New dependencies, and anything outside this repo.
+- An edit to an existing test beyond what D-1 allows.
+
+## Decisions up front
+- D-1 (decided): the test-suite files under `tests/` stay locked (`PROTECTED_TESTS` in `.kit/verify.env`); the mock
+  kits' files may take additions, and changing or removing an existing mock line is parked. New cases go in new test files.
+- D-2 (decided): all six specs are written and approved before S1.
