@@ -146,9 +146,10 @@ against each edited file's path, relative to its repo (and, in a workspace, to t
 after the built-in ones, and no key removes, narrows or switches off a built-in rule or a hook.
 
 **Policy files.** Besides the keys, a kit or a user can add lines to `deny-commands` and `allow-commands`, one
-rule per line in the same `label|cmd:` or `label|re:` form. They're read from the config directory of
-`ENABLE_MARKER` and from `.agent/` in the repo, its main checkout and the workspace root, and from
-`~/.config/<KIT_NAME>/`. A line that doesn't parse refuses every command; it is never skipped.
+rule per line. Each non-blank line that doesn't start with `#` is one extended regular expression (ERE), with no
+label or prefix; trailing whitespace is dropped, and blank lines and `#` comment lines are skipped. They're read from
+the config directory of `ENABLE_MARKER` and from `.agent/` in the repo, its main checkout and the workspace root, and
+from `~/.config/<KIT_NAME>/`. A line that isn't a valid ERE refuses every command; it is never skipped.
 
 **The stamp.** The Stop gate compares the checkout's fingerprint with the file named by `VERIFY_STAMP`. The file is
 one line of 64 lowercase hex characters, written by `kit_stamp_write` only after verify passes. Anything else
