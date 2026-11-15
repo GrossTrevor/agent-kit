@@ -28,7 +28,20 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
 - **New adapter keys** get a default, a row in ADAPTER.md, a case in `tests/test-kit-info.sh`, and a value in at least
   one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently.
 - Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,29`, `kit-status` `2,33`,
-  `kit-info` `3,18`, `moab` `2,24`). Adjust the range when the header changes length.
+  `kit-info` `3,19`, `moab` `2,24`). Adjust the range when the header changes length.
+
+## Kit hooks (`hooks/kit-*.sh`, `hooks/kit-hooks.json`, `lib/kit-*.sh`)
+
+Three hooks a kit installs into its own settings: `kit-guard-bash.sh` (PreToolUse Bash: production, destructive-DB,
+snapshot and `.env` rules), `kit-guard-tests.sh` (PreToolUse edits: protected test files) and `kit-require-verify.sh`
+(Stop: the verify-stamp gate). `hooks/kit-hooks.json` is the registry the kit's installer and `kit-info health` read.
+`lib/kit-common.sh` holds checkout scope, changed source, the stamp and policy files; `lib/kit-rules.sh` holds the
+built-in rule lists and the matching.
+- **Fail-closed.** A broken rule or policy line, or a hook that can't run, refuses; it never allows.
+- **Kits only add.** The built-in lists always apply; adapter keys and policy files append to them and nothing
+  removes, narrows or switches one off.
+- **Tests (D-1, R45).** Existing test-suite files are locked: new cases go in new test files. Mocks take
+  additions only.
 
 ## kit-status (`bin/kit-status` → `lib/status/`)
 

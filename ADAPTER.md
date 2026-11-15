@@ -145,6 +145,18 @@ against each edited file's path, relative to its repo (and, in a workspace, to t
 **The built-in lists always apply, and a kit can only add to them.** Each key defaults to empty, a kit's lines come
 after the built-in ones, and no key removes, narrows or switches off a built-in rule or a hook.
 
+**Policy files.** Besides the keys, a kit or a user can add lines to `deny-commands` and `allow-commands`, one
+rule per line in the same `label|cmd:` or `label|re:` form. They're read from the config directory of
+`ENABLE_MARKER` and from `.agent/` in the repo, its main checkout and the workspace root, and from
+`~/.config/<KIT_NAME>/`. A line that doesn't parse refuses every command; it is never skipped.
+
+**The stamp.** The Stop gate compares the checkout's fingerprint with the file named by `VERIFY_STAMP`. The file is
+one line of 64 lowercase hex characters, written by `kit_stamp_write` only after verify passes. Anything else
+counts as no stamp. With `VERIFY_STAMP` empty, the gate is off.
+
+**`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
+the kit hooks here, which the core ships.
+
 ### Notifier
 
 | key | default | |
