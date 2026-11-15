@@ -95,6 +95,11 @@ they weren't run.
 - `{{SHIP}}`, `{{BASE}}`, `{{SLUG}}`, `{{TITLE}}` (quotes, `$`, backticks and backslashes removed), `{{EVIDENCE}}`,
   `{{EVIDENCE_Q}}` (shell-quoted), `{{REPO}}` (the repo's path in a workspace, `.` otherwise), `{{REVIEW_UNIT}}`.
 - A line starting `{{?EVIDENCE}}` stays only when there is an evidence file, `{{!EVIDENCE}}` only when there isn't.
+- After those, a line starting `step: <title>` closes the current step and opens one (an empty title takes the
+  default, `Send <ship> for review`), and a line starting `note: <text>` is prose for the current step (for the
+  spec's section when no step has opened). Any other line is a command line of the current step, and a step with no
+  command lines is one the user does by hand. A template with no `step:` line is one step with the default title.
+  The prefixes aren't `{{...}}` so that `kit-info render` doesn't see an unknown key.
 
 The `kit-status mark` lines that follow are the core's.
 

@@ -3,6 +3,10 @@
 # The morning report. It is computed from the run file, git, kit-status and the gate log, so it exists and is
 # right even when the lead died mid-run. The lead's own account of the night isn't an input.
 
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=../steps.sh
+. "$CORE_HOME/lib/steps.sh"
+
 hw_clean() { LC_ALL=C sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | LC_ALL=C tr -d '\000-\010\013-\037\177'; }
 hw_blocks_of() {  # hw_blocks_of <slug> <id>: everything in this run that can't start until this task finishes
   st -r --arg s "$1" --arg i "$2" '
@@ -71,12 +75,19 @@ hw_section_decided() {
   st -r '.decisions[] | "### \(.slug) \(.d)\(if .task then " (\(.task))" else "" end): option \(.option)\n- **Why:** \(.why)\n- **To reverse it:** \(.reverse)\n- **What that costs:** \(.cost)\n"' | hw_clean
   say "These are \`decided-by-hawthorne\`: go through them with \`/decide <spec>\`, or change one with \`kit-status decision add <spec> --file <brief> --supersedes D-<n>\`."; say ""
 }
-# The kit's morning-actions template, filled in. Text for the user to read; nothing ever runs it.
+# The kit's morning-actions template, filled in, as steps. Text for the user to read; nothing ever runs it.
+# A `step: <title>` line starts a step (an empty title takes the default one), a `note: <text>` line is prose (the step's,
+# or the spec's section when no step has opened), and any other line is a command line of the current step. A template
+# with no `step:` line is one step with the default title. Called in the current shell, so STEPS_N survives.
+HW_BUF=""
+hw_flush_buf() { [[ -z "$HW_BUF" ]] || steps_body bash <<<"${HW_BUF%$'\n'}"; HW_BUF=""; }
 hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -> <repo>
-  local slug=$1 ship=$3 base=$4 ev=$5 repo=$6 tpl line t evq="" unit
+  local slug=$1 ship=$3 base=$4 ev=$5 repo=$6 tpl line t evq="" unit dflt open=0 title
   tpl=$(ka_get MORNING_ACTIONS_TEMPLATE); unit=$(ka_get REVIEW_UNIT)
-  [[ -f "$tpl" ]] || { say "# the kit's morning-actions template is missing: $tpl"; return 0; }
+  [[ -f "$tpl" ]] || { HW_TPL_MISSING=$tpl; return 0; }
   t=$(hw_clean <<<"$2" | tr -d '"$`\\'); [[ "$ev" == - ]] || printf -v evq '%q' "$ev"
+  if [[ "$repo" == . ]]; then dflt="Send $ship for review"; else dflt="Send $ship in $repo for review"; fi
+  HW_BUF=""
   while IFS= read -r line || [[ -n "$line" ]]; do
     case "$line" in
       "{{?EVIDENCE}}"*) [[ "$ev" != - ]] || continue; line=${line#"{{?EVIDENCE}}"} ;;
@@ -85,45 +96,61 @@ hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -
     line=${line//"{{SHIP}}"/"$ship"}; line=${line//"{{BASE}}"/"$base"}; line=${line//"{{SLUG}}"/"$slug"}
     line=${line//"{{TITLE}}"/"$t"}; line=${line//"{{EVIDENCE_Q}}"/"$evq"}; line=${line//"{{EVIDENCE}}"/"${ev#-}"}
     line=${line//"{{REPO}}"/"$repo"}; line=${line//"{{REVIEW_UNIT}}"/"$unit"}
-    say "$line"
+    case "$line" in
+      "step:"*) hw_flush_buf; title=${line#step:}; title=${title# }; [[ -n "$title" ]] || title=$dflt
+        steps_step "$title"; open=1 ;;
+      "note:"*) title=${line#note:}; say "${title# }" ;;
+      *) [[ -n "${line//[[:space:]]/}" ]] || continue
+        (( open )) || { steps_step "$dflt"; open=1; }
+        HW_BUF+="$line"$'\n' ;;
+    esac
   done < "$tpl"
+  hw_flush_buf
+}
+hw_cmd_step() {  # hw_cmd_step <title> <command> [<prose>...]: one step with one command line
+  local title=$1 cmd=$2; shift 2
+  steps_step "$title" "$@"; steps_body bash <<<"$cmd"
 }
 # A repo with no remote has nowhere to push and nobody to open a review for: the review is the user reading the branch,
 # and the merge is local. The kit's template assumes a remote, so this takes its place.
 hw_no_remote() { [[ -z "$(git -C "$1" remote 2>/dev/null)" ]]; }
 hw_local_actions() {  # hw_local_actions <ship> <onto> <evidence or -> [<git, with -C for a workspace repo>]
   local g=${4:-git}
-  say "# this repo has no remote, so the review is yours, locally: read$(if [[ "$3" != - ]]; then echo " $3, then"; fi) the change"
-  say "$g diff $2...$1"
-  say "$g switch $2 && $g merge --no-ff --no-edit $1"
+  hw_cmd_step "Read the change" "$g diff $2...$1" \
+    "This repo has no remote, so the review is yours, locally: read$(if [[ "$3" != - ]]; then echo " $3, then"; fi) the change."
+  hw_cmd_step "Merge it into $2" "$g switch $2 && $g merge --no-ff --no-edit $1"
+}
+hw_tpl_missing() {  # prose in the spec's section, after its steps, when a repo's template wasn't there
+  [[ -z "$HW_TPL_MISSING" ]] || { say "The kit's morning-actions template is missing: $HW_TPL_MISSING"; say ""; }
 }
 hw_section_actions() {
   local slug title ship partial ev done_n stages b any=0 r from scoped camp onto loc
   camp=$(st -r '.campaign.name // ""')
+  steps_reset
   say "## Morning actions"; say ""
-  say "Hawthorne pushed nothing, opened nothing, merged nothing and deployed nothing. These are yours, in order. Read the evidence file first."; say ""
+  say "Hawthorne pushed nothing, opened nothing, merged nothing and deployed nothing. These are yours, in order. Read the evidence file first."
+  say "Blocks with \`#\` lines are for bash; in zsh, run \`setopt interactivecomments\` first."; say ""
   while IFS=$'\t' read -r slug title ship partial ev from scoped; do
     [[ -n "$slug" ]] || continue
     [[ "$from" == - ]] && from=""
     done_n=$(st --arg s "$slug" '[.tasks[] | select(.slug == $s and .status == "done")] | length')
     if ! hw_repo_with_branch "$ship" >/dev/null || (( done_n == 0 )); then continue; fi
-    any=1
+    any=1; HW_TPL_MISSING=""
     say "### $slug"
     [[ "$partial" == false ]] || say "Partial: some tasks are parked. Push this only if you want an early review."
     [[ -z "$from" ]] || say "Stacked: it starts from \`$from\`, so review it onto that branch, after that one."
     [[ "$ev" == - ]] || say "Evidence: \`$ev\`"
-    say ""; say '```bash'
     if kc_multi; then
       # Each repo the spec touched has its own ship branch, and each needs its own review.
       loc=1
       while IFS= read -r r; do
         git -C "$r" rev-parse --verify -q "refs/heads/$ship" >/dev/null || continue
-        say "# $(kc_repo_name "$r" "$MAIN")"; say "cd $(printf '%q' "$r")"
+        hw_cmd_step "Go to $(kc_repo_name "$r" "$MAIN")" "cd $(printf '%q' "$r")"
         onto=${from:-$(hw_base_of "$r")}; git -C "$r" rev-parse --verify -q "refs/heads/$onto" >/dev/null || onto=$(hw_base_of "$r")
         if hw_no_remote "$r"; then hw_local_actions "$ship" "$onto" "$ev"
         else loc=0; hw_actions_for "$slug" "$title" "$ship" "$onto" "$ev" "$(kc_repo_name "$r" "$MAIN")"; fi
       done < <(hw_repos)
-      say "cd $(printf '%q' "$MAIN")"
+      hw_cmd_step "Go back to the workspace root" "cd $(printf '%q' "$MAIN")"
     elif hw_no_remote "$MAIN"; then
       loc=1; hw_local_actions "$ship" "${from:-$(st -r .base)}" "$ev"
     else
@@ -131,16 +158,24 @@ hw_section_actions() {
     fi
     # A campaign stage that covers only part of a spec doesn't finish it: the check-in records the merge instead.
     if [[ -n "$camp" ]] && [[ "$scoped" == true || "$partial" != false ]]; then
-      say "# once it's merged, the next check-in picks it up: moab checkin $camp"
-      say '```'; say ""; continue
+      steps_step "Once it's merged, the next check-in picks it up" "The check-in (\`moab checkin $camp\`) sees the merge."
+      steps_end; hw_tpl_missing
+      continue
     fi
-    if (( loc )); then say "# once it's merged:"
-    else say "kit-status mark $slug pr-open"; say "# once it's merged:"; fi
-    say "kit-status mark $slug merged"
+    (( loc )) || hw_cmd_step "Record that the $(ka_get REVIEW_UNIT) is open" "kit-status mark $slug pr-open"
+    hw_cmd_step "Once it's merged, record it" "kit-status mark $slug merged"
     stages=$(hw_kit "$slug" --json 2>/dev/null | jq -r '(.stages // []) | join(" ")')
-    if [[ -n "$stages" ]]; then for b in $stages; do say "# deploy to $b (the kit doesn't know this repo's deploy command: see the evidence file), then:"; say "kit-status mark $slug deployed $b"; done
-    else say "# deploy (the kit doesn't know this repo's deploy command: see the evidence file), then:"; say "kit-status mark $slug deployed <stage>"; fi
-    say '```'; say ""
+    if [[ -n "$stages" ]]; then
+      for b in $stages; do
+        hw_cmd_step "Once it's deployed to $b, record it" "kit-status mark $slug deployed $b" \
+          "(optional: skip if you don't deploy this)" "The kit doesn't know this repo's deploy command: see the evidence file."
+      done
+    else
+      hw_cmd_step "Once it's deployed, record it" "kit-status mark $slug deployed <stage>" \
+        "(optional: skip if you don't deploy this)" \
+        "The kit doesn't know this repo's deploy command or stages: see the evidence file, and put the stage's name in place of \`<stage>\`."
+    fi
+    steps_end; hw_tpl_missing
   done < <(st -r '.specs[] | [.slug, .title, .ship, .partial, (.evidence // "-"), (.from // "-"), (.scoped // false)] | @tsv')
   (( any )) || { say "Nothing finished, so there's nothing to push."; say ""; }
   local r out="" lines
@@ -149,8 +184,10 @@ hw_section_actions() {
     [[ -z "$lines" ]] || out+="$lines"$'\n'
   done < <(hw_repos)
   if [[ -n "$out" ]]; then
-    say "### Clean up merged worktree branches"; say ""
-    say '```bash'; printf '%s' "$out"; say '```'; say ""
+    say "### Clean up merged worktree branches"
+    steps_step "Remove the night's merged worktrees and branches"
+    steps_body bash <<<"${out%$'\n'}"
+    steps_end
   fi
 }
 # The worktrees and branches the night left in one repo, once their work is on a ship branch. Task branches come from
