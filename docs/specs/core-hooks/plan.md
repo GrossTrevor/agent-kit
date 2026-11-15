@@ -291,6 +291,90 @@ report, review, verifier). It runs as stage S1b, stacked on S1's branch.
   only tighten (they refuse more), D-3's approval covers the entry, and R33 covers the gate. Keep `ka_val` and no new
   subshell per key.
 
+### T11: The three confirmed findings left open by S1b's review (core-workflow D-19)
+Added at the 2026-11-15 afternoon check-in, by the user's choice (core-workflow D-19: A, D-20: C). The user runs it
+in the daytime with `/web-ship core-hooks` on `ship/core-hooks`, which starts at S1b's tip (c7e05cf). Review:
+`.agent/review/ship/core-workflow-s1b-core-hooks.md`; repros beside it (`repro-d2-changed-source.sh`,
+`repro-guards.sh` sections F2 and F3).
+- `goal`:
+  (a) core-hooks D-2: `kit_changed_source` returns non-zero when any git call it makes fails. In `kc_repo_changed`
+  (`lib/kit-common.sh`), a failing `git status` is lost today: the `{ …; if …; }` group takes the `if`'s status, and
+  the pipeline's status is the last loop's. At a workspace root, the loop over `kc_repos` reads process substitutions
+  and ends in `return 0`. Both paths must propagate the failure. Then T10's check at `hooks/kit-require-verify.sh:52`
+  blocks on them with no change there.
+  (b) F2: in `kr__policy` (`lib/kit-rules.sh`), a policy file that exists but can't be read goes to `KR_BAD`
+  ("<file> can't be read"), so the shell guard refuses every command and `kit-info health` FAILs (R36, R37). Today
+  `done < "$f"` fails, bash prints "Permission denied", and the file's rules are skipped.
+  (c) F3: T9's entry in `lib/hawthorne/policy.sh` stops treating any `-…c` option as a shell's `-c`. `HW_C`'s
+  alternative `(^|[[:space:]])-[a-z]*c[[:space:]]+` is right for the other entries, so it stays. This one entry
+  uses its own command position, `HW_C` with that alternative written as `(bash|sh)[[:space:]]+-[a-z]*c[[:space:]]+`.
+  `ls -lc <dir>/` and `wc -c <file>` then pass, and `bash -c '<file>'` still refuses.
+- `requirements`: R4, R33 (a); R36, R37 (b); R31b (c). No new key or command.
+- `size`: S (about 25 lines of code, a test of about 150)
+- `milestones`: none
+- `verify`: `bash tests/test-kit-fail-closed.sh && agent-verify fast`. Every existing `tests/test-*.sh` passes
+  unchanged, `test-contract.sh`, `test-moab.sh` and S1's and S1b's `tests/test-kit-*.sh` included.
+- `owns`:
+  - tests (test-writer): `tests/test-kit-fail-closed.sh` (new, D-1). Model the repro scripts, on both mocks:
+    - (a) a stub `git` on PATH that fails only `status`. On the base branch (no `git diff` call), Stop and
+      SubagentStop exit 2 naming the cause and `kit-info health`. At the workspace mock's root, the stub fails only for
+      one repo (match on `-C <that repo>`), and the gate exits 2 too. `kit_changed_source` itself returns non-zero in
+      both cases. A clean tree with a working git still exits 0, and so does `stop_hook_active: true` (R6);
+    - (b) a deny-commands file at mode 000, in the repo's config dir and in `.agent/`, and an allow-commands file at mode
+      000: `true` refuses with the file named, and `kit-info health` exits 1 with a FAIL line naming it. Skip with a
+      `# SKIP` line, not a pass, when the test runs as root (mode 000 is readable then);
+    - (c) `hooks/hawthorne-guard.sh`, driven as `test-contract.sh` drives it, and `kit-info forbidden` allow
+      `ls -lc <ACTIONS_DIR>/`, `wc -c <file>` and `ls -ltc <file>`, while `bash -c '<file>'`, `sh -c "<file>"`,
+      `bash -xc '<file>'` and every T9 and T10 blocked form still refuse.
+  - code (implementer): `lib/kit-common.sh` (`kc_repo_changed`, `kit_changed_source` only), `lib/kit-rules.sh`
+    (`kr__policy` only), and the one T9 entry in `lib/hawthorne/policy.sh`. Nothing else in `lib/hawthorne/`.
+- `deps` (must merge first): T10.
+- `risk`: high (`hooks`, `policy` risk paths). (a) and (b) only tighten. (c) loosens one entry of a run's forbidden
+  list for reads only, which D-19 approves. Its test keeps every blocked form from T9 and T10. `kit_changed_source` is
+  on the Stop gate's path (its only caller, `hooks/kit-require-verify.sh:52-53`), so no new subshell per repo beyond
+  what it runs today.
+
+### T12: Tightenings past web-kit parity (core-workflow D-19)
+Added with T11, same check-in. These are the two review briefs that went past the spec, approved as R31a/R31b's new
+forms and R3a. They come from `docs/proposals/core-hooks-review.md`, the "dropped-candidate probes" and "Codex P1s"
+sections of `repro-guards.sh`.
+- `goal`:
+  (a) Action scripts, in the shell guard (`hooks/kit-guard-bash.sh`, section 0): refuse a script run after `cd` into
+  `ACTIONS_DIR` in the same command, a script named relative to the payload's cwd when that cwd is inside
+  `ACTIONS_DIR` (resolved against the repo root, the workspace root and as an absolute path, as R31a matches), and a
+  script's bare path behind `env`, `exec`, `nohup` or `timeout <n>`. In the run guard (T9's entry in
+  `lib/hawthorne/policy.sh`): the `cd <dir> && …` / `cd <dir>; …` form. The run guard has no cwd, so the cwd form
+  stays out of it (R31b).
+  (b) R3a, in the shell guard (section 2): `url_host` checks every database URL on every line, not the last one
+  `^.*` lands on. Any non-local one refuses unless an allow-commands line exempts the command, as today.
+  (c) R3a, in the shell guard (section 3): the `creating` exemption no longer passes the whole command. The
+  template-copy clause (`cp <template> <env file>`) is replaced like the other exemptions (`kg_sub … 'X'`) before the
+  `envref` check, so only its own two operands are exempt.
+- `requirements`: R31a, R31b (a); R3, R3a (b, c). No new key or command.
+- `size`: S (about 35 lines of code, a test of about 180)
+- `milestones`: none
+- `verify`: `bash tests/test-kit-guard-tighten.sh && agent-verify fast`, with every existing `tests/test-*.sh`
+  unchanged. T6's parity table (`tests/test-kit-guard-bash.sh`) still passes: `cp .env.example .env` and
+  `[ -f .env ] || cp .env.example .env` are 0, and `cp .env .env.backup` is 2.
+- `owns`:
+  - tests (test-writer): `tests/test-kit-guard-tighten.sh` (new, D-1), on both mocks, written with the file tools
+    (R46):
+    - (a) blocked: `cd <dir> && bash 01-x.sh`, `cd <dir>; ./01-x.sh`, `cd <abs dir> && sh -x 01-x.sh`; with the
+      payload's cwd inside `ACTIONS_DIR`: `bash 01-x.sh`, `./01-x.sh`, `source 01-x.sh`; `env FOO=1 <file>`,
+      `exec <file>`, `nohup <file>`, `timeout 5 <file>`. The run guard and `kit-info forbidden` refuse the `cd` forms.
+      Allowed: with the cwd inside, `cat 01-x.sh`, `ls`, `less 01-x.sh`; `cd <dir> && ls`; `cd <dir> && cat 01-x.sh`;
+      a commit message that names the `cd` form;
+    - (b) blocked: a non-local URL followed by a local one on the same line, and on separate lines of one command.
+      Allowed: two local URLs; the non-local form with an allow-commands line;
+    - (c) blocked: `cp .env.example .env && cat .env`, `cp .env.sample .env.local; source .env`. Allowed: the three
+      parity answers above, and `cp .env.example .env && cat .env.example`.
+  - code (implementer): `hooks/kit-guard-bash.sh` (sections 0, 2 and 3 only) and the one T9 entry in
+    `lib/hawthorne/policy.sh`.
+- `deps` (must merge first): T11 (the same policy.sh entry).
+- `risk`: high (`hooks`, `policy` risk paths). Only tightens. Risk of false positives on reads from inside
+  `ACTIONS_DIR`, which the allowed cases pin. core-install's MIGRATION.md must list R3a's two answers as changes from
+  the web kit.
+
 ## Ownership shared with user-steps (for the lead to reconcile)
 
 Within this spec, no two tasks own the same file, except `lib/kit-common.sh` (T2, then T3, serial: T3 depends on T2)
@@ -327,6 +411,8 @@ runs after T9, so it already has the action-script entry: its stub lead must not
 | T8 | M | T7 | - | Docs: AGENTS.md, README.md, ADAPTER.md prose |
 | T9 | M | T6 | - | Hawthorne forbidden-list entry for action scripts (D-3) |
 | T10 | S | T4,T9 | - | Review fixes: Stop gate fails closed on a changed-source error; T9's entry refuses shell flags (D-18) |
+| T11 | S | T10 | - | S1b review: changed-source git failures propagate (D-2), unreadable policy file refuses (F2), reads with `-…c` pass (F3) (D-19) |
+| T12 | S | T11 | - | Past parity: action scripts via `cd`, cwd and wrappers; every DB URL; the template copy exempts only itself (D-19) |
 
 ```mermaid
 graph LR
@@ -345,6 +431,8 @@ graph LR
   T6 --> T9
   T4 --> T10
   T9 --> T10
+  T10 --> T11
+  T11 --> T12
   T8 -.-> US3["user-steps T3"]
   T9 -.-> US3
 ```
