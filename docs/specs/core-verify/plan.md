@@ -1,14 +1,17 @@
 # core-verify: plan
 
-Stage S2 of the `core-workflow` campaign, run as three nights (core-workflow D-17: A): S2a is T1-T11, S2b is T12-T19
-and S2c is T20-T23, as campaign.md has them today. Input: requirements.md (R1-R40), design.md, tasks.md (T1-T23), and
-the decided questions: core-workflow D-1, D-5/D-7, D-8, D-9, D-11, D-12, D-17, D-19, D-20, and core-verify D-1. This
-plan keeps tasks.md's 23 ids and their order. It changes what each id holds (D-2 below), and recommends moving three
-of them between stages (D-3 below).
+Stage S2 of the `core-workflow` campaign, run as three nights (core-workflow D-17: A, re-cut by core-verify D-3: A):
+S2a is T1-T7 and T11, S2b is T8 and T12-T19, and S2c is T9, T10 and T20-T23. Input: requirements.md (R1-R40),
+design.md, tasks.md (T1-T23), and the decided questions: core-workflow D-1, D-5/D-7, D-8, D-9, D-11, D-12, D-17,
+D-19, D-20, and core-verify D-1 to D-3. This plan keeps tasks.md's 23 ids and their order, and changes what each id
+holds (D-2).
 
 ## Open questions
 
-- **D-2 (provisional id; brief in `questions-plan.md`): tasks.md's ten test-only tasks can't pass Hawthorne's
+None. The user decided both of the plan's questions on 2026-11-15: core-verify D-2: A and D-3: A. tasks.md and
+campaign.md match them. The planner's notes on each are kept below for the record.
+
+- **D-2 (decided, A; brief in `questions-plan.md`): tasks.md's ten test-only tasks can't pass Hawthorne's
   per-task check.** T1, T3, T5, T7, T9, T12, T14, T16, T18 and T20 each commit a test that is red until the next id
   ("red until T2"). Hawthorne merges every task into the stage branch and then needs its verify and `agent-verify
   fast` to pass there (`skills/hawthorne/SKILL.md:109-113`; `lib/hawthorne/run.sh:408` refuses a non-passing line).
@@ -17,7 +20,7 @@ of them between stages (D-3 below).
   tests first and then code, in one Hawthorne task (the test-writer step, then the implementer step). Each pair's
   work is split between its two ids by scope. The lead updates tasks.md's lines to match when filing the answer.
   Without an answer, S2a runs this plan as written (A), and tasks.md's lines describe the old split until updated.
-- **D-3 (provisional id; brief in `questions-plan-2.md`): S2a as staged doesn't fit one night with its wrap-up.**
+- **D-3 (decided, A; brief in `questions-plan-2.md`): S2a as staged doesn't fit one night with its wrap-up.**
   The estimate below gives T1-T11 about 6.8h, with 20 min of startup and 45 min of wrap-up, against a 6h night. The
   recommendation (A) is S2a = T1-T7 and T11 (about 5.5h), S2b = T8 and T12-T19 (about 5.5h), and S2c = T9, T10 and
   T20-T23 (about 3.6h). With it, "Python opt-in" and py's formatter move to S2c's exit criteria. Only the user can
