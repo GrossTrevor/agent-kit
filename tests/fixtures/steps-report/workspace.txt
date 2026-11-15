@@ -1,0 +1,13 @@
+cd @WORK@/ws/src/pkga
+git switch feature/ws1
+wsctl review create --repo src/pkga --branch feature/ws1 --onto main --title "ws1"
+# attach .agent/evidence/ws1.md to the CR
+cd @WORK@/ws/src/pkgb
+git diff main...feature/ws1
+git switch main && git merge --no-ff --no-edit feature/ws1
+cd @WORK@/ws
+kit-status mark ws1 pr-open
+kit-status mark ws1 merged
+kit-status mark ws1 deployed <stage>
+git -C src/pkga worktree prune && git -C src/pkga branch -D task/T1
+git -C src/pkgb worktree prune && git -C src/pkgb branch -D task/T2

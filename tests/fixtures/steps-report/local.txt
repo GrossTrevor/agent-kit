@@ -1,0 +1,13 @@
+git diff main...ship/tidy
+git switch main && git merge --no-ff --no-edit ship/tidy
+kit-status mark tidy merged
+kit-status mark tidy deployed <stage>
+git diff main...ship/spare
+git switch main && git merge --no-ff --no-edit ship/spare
+kit-status mark spare merged
+kit-status mark spare deployed <stage>
+# .claude/worktrees/agent-T1 holds files git doesn't have (questions-T1.md): read them, then
+git worktree remove --force .claude/worktrees/agent-T1
+# .claude/worktrees/agent-T2 holds files git doesn't have (questions-T2.md): read them, then
+git worktree remove --force .claude/worktrees/agent-T2
+git worktree prune && git branch -D task/T1 task/T2 worktree-agent-T1 worktree-agent-T2
