@@ -269,3 +269,52 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it's reversible and the working files record why things were decided. Prune later if wanted. Confidence: medium.
   What would change it: wanting the history free of scratch files. If it turns out wrong: a later commit deletes them; no stage depends on them.
 **Timeline impact:** none for any option, as long as it's done before tonight.
+
+### D-16: core-hooks never got its review or full verify last night: finish it in the daytime today, or give it tonight?            [blocks: S1 merge, S2a prep]  [reversible: yes]
+**Status:** superseded · **Raised:** 2026-11-15 by moab-checkin · **Decided:** 2026-11-15 · **Superseded:** 2026-11-15 by D-18
+**Answer (user):** B: tonight is S1b, the core-hooks wrap-up (full verify, change report, review with Codex, fixes for the Stop-gate fail-open and the forbidden-list flag gap, verifier), stacked on S1's branches. S2a moves to the next night. Chosen by the user at the 2026-11-15 check-in.
+**Unblocked:** S1, merge
+**Why it matters now:** S2a depends on S1 merged. core-hooks (4,899 lines on its ship branch, with user-steps stacked under it) has had no `agent-verify full`, no change report, no review and no verifier, and it holds a known fail-open.
+**Context:**
+- The 6h budget ran out after T9 (report-20261114T234958Z.md, "no change report, because the run stopped first"); `kit-status core-hooks --line`: "next: agent — /web-ship core-hooks (integrate, then review)".
+- `hooks/kit-require-verify.sh:52` on the branch: `changed=$(kit_changed_source …)` ignores the exit status, so an error means an empty list and `exit 0`. That breaks the campaign scope limit "Guards stay fail-closed".
+- Journal 06:02: the run forbidden-list action-script entry misses a flag between the shell and the path (`bash -x .agent/actions/x.sh`), and the shell guard catches it.
+**Options:**
+  A. Today, with you here: `/web-ship core-hooks` (review with Codex, fix both items with tests, full verify, verifier), then you merge both S1 branches. S2a runs tonight from main.
+  B. Give tonight to the wrap-up as an "S1b" stage. S2a slips a day.
+  C. Stack S2a on the unreviewed branch (`--stack`). S2a would build on a fail-open gate it reads (T11).
+**Recommendation:** A. A review is better with you awake, and tonight stays free for new work. Confidence: high.
+  What would change it: no time today (then B). If it turns out wrong: the review runs long and S2a starts tomorrow, the same as B.
+**Timeline impact:** A none; B +1 day (finish 2026-11-21); C none, but rework risk.
+
+### D-17: S2a (core-verify T1–T19, still unplanned) won't fit one night: split S2 into three stages?            [blocks: S2a prep, campaign re-approval]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-11-15 by moab-checkin · **Decided:** 2026-11-15
+**Answer (user):** A: S2 runs as three stages: S2a core-verify T1-T11, S2b T12-T19, S2c T20-T23, exit criteria moving with their tasks. core-verify gets its plan.md before S2a. Chosen by the user at the 2026-11-15 check-in.
+**Unblocked:** S2a, prep, campaign, re-approval
+**Why it matters now:** Tonight's stage must fit 6h. If it doesn't, the night ends mid-spec again, with no review.
+**Context:**
+- Journal lesson (S1): 12 tasks "only just" fit 6h, at 25–45 min each, with fast verify growing from 3 to 9 min; the wrap-up didn't fit.
+- core-verify tasks.md: about 2,300 lines; S2a is 19 tasks; there is no plan.md yet (`kit-status core-verify --line`: "plan it").
+- Budget: day 2 of 10, $42.76 of $360 spent ($42.76 a stage so far, with a $60 nightly cap).
+**Options:**
+  A. Three stages: S2a T1–T11 (keys, driver, stacks, js, py, the stamp against S1's gate); S2b T12–T19 (formatter hook, scanners, diff/paths, audit, formal, e2e); S2c T20–T23 (workspaces, exit check). Exit criteria move with their tasks (diff/paths and the formatter slot go to S2b). Plan core-verify today. That makes 7 stages: finish about 2026-11-21, about $300 at the current rate.
+  B. Keep S2a at 19 tasks and let the next check-in split what's left.  C. Two stages, re-cut: S2a T1–T11, S2b T12–T23 (12 tasks, S1's size, no room for the wrap-up).
+**Recommendation:** A. It's the only cut where each night ends in a reviewed branch. Confidence: medium.
+  What would change it: a plan.md showing tasks smaller than S1's. If it turns out wrong: S2a ends early; fold S2c into S2b at the next check-in.
+**Timeline impact:** A +1 day; B 0 on paper, likely +1 anyway; C 0, with a review squeezed.
+
+### D-18: S1b can't be a wrap-up alone; give core-hooks a T10 (the two review fixes) so tonight runs its review?            [blocks: S1b prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by moab-checkin · **Supersedes:** D-16 · **Decided:** 2026-11-15
+**Answer (user):** A: core-hooks gets T10 (the Stop gate blocks when kit_changed_source fails; T9's forbidden-list entry refuses the flag forms the shell guard refuses), tests in a new file per D-1. S1b covers core-hooks: T10, stacked on S1, and its wrap-up (full verify, change report, review with Codex, verifier) follows. Chosen by the user at the 2026-11-15 check-in.
+**Unblocked:** S1b, prep
+**Why it matters now:** D-16 chose B (tonight's S1b finishes core-hooks). As planned, that night would stop at once, with no review.
+**Context:**
+- `hawthorne init` queues only tasks that aren't done (lib/hawthorne/run.sh:300); the wrap-up (`spec`, `complete: true`: full verify, reviewer, verifier) only fires after one of the spec's tasks ran in the night (run.sh:353). core-hooks is 9/9 done. Changing Hawthorne is out of scope.
+- Two known defects on the branch break core-hooks' own requirements: the Stop gate passes when `kit_changed_source` errors (hooks/kit-require-verify.sh:52, against requirements.md:20, fail-closed); T9's entry misses a flag before the path (`bash -x …`, against R31b, "the same forms R31a refuses").
+**Options:**
+  A. Add T10 to core-hooks' plan.md: fail-closed on that error and the flag forms, tests in a new file (D-1). S1b covers `core-hooks: T10`, stacked on S1, and the wrap-up follows.
+  B. Do the wrap-up today by hand instead (D-16 A).
+  C. Defer: S1b doesn't run tonight, and the campaign loses a night.
+**Recommendation:** A: it's what D-16 B meant, done through the tools as they are. Confidence: high.
+  What would change it: you'd rather review today. If it turns out wrong: T10 parks, and the morning has the review to do by hand.
+**Timeline impact:** A as D-16 B (+1 day); B none; C +1 day more.

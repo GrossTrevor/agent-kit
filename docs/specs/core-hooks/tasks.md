@@ -162,9 +162,24 @@ kits only gain lines (D-1). Existing tests must pass unchanged.
     `tests/test-moab.sh` unchanged.
   - Covers R31b.
 
+- [ ] T10: Review fixes found after S1 (core-workflow D-18: A, added at the 2026-11-15 check-in). Needs T4 and T9.
+  Runs alone as stage S1b, stacked on S1's branch, so Hawthorne's wrap-up (full verify, review, verifier) follows it.
+  - Files:
+    - `hooks/kit-require-verify.sh`: when `kit_changed_source` fails, the gate exits 2 with the cause and
+      `kit-info health`, instead of reading an empty list as "nothing changed" (R4, R33);
+    - `lib/hawthorne/policy.sh`: T9's entry also matches options between the shell and the path (`bash -x <file>`),
+      as the shell guard does (R31a, R31b). Nothing else in `lib/hawthorne/` changes;
+    - test: `tests/test-kit-review-fixes.sh` (new, D-1).
+  - On both mocks, the test checks: Stop and SubagentStop block when `kit_changed_source` fails, while a clean checkout
+    and `stop_hook_active: true` still pass; the run guard and `kit-info forbidden` block `bash -x`, `sh -e`,
+    `bash --norc` and `bash -x -e` on an action script, while `cat`, `ls` and a commit message naming it stay allowed.
+  - Verify: `tests/test-kit-review-fixes.sh`, then `tests/run.sh`, with `tests/test-contract.sh`, `tests/test-moab.sh`
+    and S1's `tests/test-kit-*.sh` unchanged.
+  - Covers R4, R31a, R31b, R33.
+
 ## Order
 T1 → T2 → T3 → {T4 (needs T2), T5 (needs T3), T6 (needs T3)} → T7 → T8 → T9 (needs T6 and user-steps T2). Hawthorne
-runs one foreground task at a time, so the night runs them in this order.
+runs one foreground task at a time, so the night runs them in this order. T10 (needs T4 and T9) runs in S1b.
 
 ## S1 exit criteria, and the tasks that make each one checkable
 | exit criterion (campaign.md, S1) | checked by |
