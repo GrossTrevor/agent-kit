@@ -18,8 +18,9 @@
 #                                    `#` lines in a block; a `$ ` prompt is still refused.
 # steps_count <file|->               how many lines match STEPS_HEADER_ERE (0 when none)
 # steps_reset                        STEPS_N=0: call at the start of each numbered list
-# steps_step <title> [<prose>...]    prints "", "---", "", the header for step STEPS_N+1 (`*` stripped from the title),
-#                                    then each prose line
+# steps_step [--suffix <text>] <title> [<prose>...]
+#                                    prints "", "---", "", the header for step STEPS_N+1 (`*` stripped from the title,
+#                                    <text> after the closing `**`), then each prose line
 # steps_body <lang>                  prints a <lang> fence (bash or text) around stdin
 # steps_end                          prints "", "---", "": closes the list
 # The emitters keep STEPS_N in the caller's shell, so call them directly, never inside $(...).
@@ -113,10 +114,12 @@ steps_reset() {
 }
 
 steps_step() {
-  local title=${1-} line
-  shift
+  local title line suffix=""
+  if [[ ${1-} == --suffix ]]; then suffix=" ${2-}"; shift $(( $# > 1 ? 2 : 1 )); fi
+  title=${1-}
+  (( $# == 0 )) || shift
   STEPS_N=$((STEPS_N + 1))
-  printf '\n---\n\n**Step %d — %s**\n' "$STEPS_N" "${title//\*/}"
+  printf '\n---\n\n**Step %d — %s**%s\n' "$STEPS_N" "${title//\*/}" "$suffix"
   for line in "$@"; do printf '%s\n' "$line"; done
 }
 

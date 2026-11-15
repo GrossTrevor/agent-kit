@@ -97,8 +97,9 @@ they weren't run.
 - A line starting `{{?EVIDENCE}}` stays only when there is an evidence file, `{{!EVIDENCE}}` only when there isn't.
 - After those, a line starting `step: <title>` closes the current step and opens one (an empty title takes the
   default, `Send <ship> for review`), and a line starting `note: <text>` is prose for the current step (for the
-  spec's section when no step has opened). Any other line is a command line of the current step, and a step with no
-  command lines is one the user does by hand. A template with no `step:` line is one step with the default title.
+  spec's section when no step has opened; in a workspace it is held and printed under the next step's header, so it
+  never follows a closed block). Any other line is a command line of the current step, and a step with no command
+  lines and no note is one the user does by hand: it gets the line "Do this by hand." A template with no `step:` line is one step with the default title.
   The prefixes aren't `{{...}}` so that `kit-info render` doesn't see an unknown key.
 
 The `kit-status mark` lines that follow are the core's.

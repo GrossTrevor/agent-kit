@@ -77,17 +77,22 @@ hw_section_decided() {
 }
 # The kit's morning-actions template, filled in, as steps. Text for the user to read; nothing ever runs it.
 # A `step: <title>` line starts a step (an empty title takes the default one), a `note: <text>` line is prose (the step's,
-# or the spec's section when no step has opened), and any other line is a command line of the current step. A template
+# or, in a workspace, before the first step, held and printed under that step's header; in a single repo it is the spec's section's), and any other line is a command line of the current step. A template
 # with no `step:` line is one step with the default title. Called in the current shell, so STEPS_N survives.
 HW_BUF=""
-hw_flush_buf() { [[ -z "$HW_BUF" ]] || steps_body bash <<<"${HW_BUF%$'\n'}"; HW_BUF=""; }
+# Closes the open step: its commands as a block, or, for a step with no commands and no note, a line saying to do it by hand.
+hw_flush_buf() {
+  if [[ -n "$HW_BUF" ]]; then steps_body bash <<<"${HW_BUF%$'\n'}"
+  elif (( HW_OPEN && !HW_PROSE )); then say "Do this by hand."; fi
+  HW_BUF=""
+}
 hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -> <repo>
-  local slug=$1 ship=$3 base=$4 ev=$5 repo=$6 tpl line t evq="" unit dflt open=0 title
+  local slug=$1 ship=$3 base=$4 ev=$5 repo=$6 tpl line t evq="" unit dflt title held=()
   tpl=$(ka_get MORNING_ACTIONS_TEMPLATE); unit=$(ka_get REVIEW_UNIT)
   [[ -f "$tpl" ]] || { HW_TPL_MISSING=$tpl; return 0; }
   t=$(hw_clean <<<"$2" | tr -d '"$`\\'); [[ "$ev" == - ]] || printf -v evq '%q' "$ev"
   if [[ "$repo" == . ]]; then dflt="Send $ship for review"; else dflt="Send $ship in $repo for review"; fi
-  HW_BUF=""
+  HW_BUF=""; HW_OPEN=0; HW_PROSE=0
   while IFS= read -r line || [[ -n "$line" ]]; do
     case "$line" in
       "{{?EVIDENCE}}"*) [[ "$ev" != - ]] || continue; line=${line#"{{?EVIDENCE}}"} ;;
@@ -98,18 +103,30 @@ hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -
     line=${line//"{{REPO}}"/"$repo"}; line=${line//"{{REVIEW_UNIT}}"/"$unit"}
     case "$line" in
       "step:"*) hw_flush_buf; title=${line#step:}; title=${title# }; [[ -n "$title" ]] || title=$dflt
-        steps_step "$title"; open=1 ;;
-      "note:"*) title=${line#note:}; say "${title# }" ;;
+        steps_step "$title"; HW_OPEN=1; HW_PROSE=0
+        for title in ${held[@]+"${held[@]}"}; do say "$title"; HW_PROSE=1; done; held=() ;;
+      "note:"*) title=${line#note:}; title=${title# }
+        if (( HW_OPEN )); then say "$title"; HW_PROSE=1
+        elif [[ "$repo" == . ]]; then say "$title"; else held+=("$title"); fi ;;
       *) [[ -n "${line//[[:space:]]/}" ]] || continue
-        (( open )) || { steps_step "$dflt"; open=1; }
+        if (( ! HW_OPEN )); then
+          steps_step "$dflt"; HW_OPEN=1
+          for title in ${held[@]+"${held[@]}"}; do say "$title"; HW_PROSE=1; done; held=()
+        fi
         HW_BUF+="$line"$'\n' ;;
     esac
   done < "$tpl"
-  hw_flush_buf
+  if (( ! HW_OPEN && ${#held[@]} )); then
+    steps_step "$dflt"; HW_OPEN=1
+    for title in "${held[@]}"; do say "$title"; HW_PROSE=1; done
+  fi
+  hw_flush_buf; HW_OPEN=0
 }
-hw_cmd_step() {  # hw_cmd_step <title> <command> [<prose>...]: one step with one command line
-  local title=$1 cmd=$2; shift 2
-  steps_step "$title" "$@"; steps_body bash <<<"$cmd"
+hw_cmd_step() {  # hw_cmd_step [--suffix <text>] <title> <command> [<prose>...]: one step with one command line
+  local -a opt=(); local title cmd
+  if [[ ${1-} == --suffix ]]; then opt=("$1" "$2"); shift 2; fi
+  title=$1 cmd=$2; shift 2
+  steps_step ${opt[@]+"${opt[@]}"} "$title" "$@"; steps_body bash <<<"$cmd"
 }
 # A repo with no remote has nowhere to push and nobody to open a review for: the review is the user reading the branch,
 # and the merge is local. The kit's template assumes a remote, so this takes its place.
@@ -167,12 +184,11 @@ hw_section_actions() {
     stages=$(hw_kit "$slug" --json 2>/dev/null | jq -r '(.stages // []) | join(" ")')
     if [[ -n "$stages" ]]; then
       for b in $stages; do
-        hw_cmd_step "Once it's deployed to $b, record it" "kit-status mark $slug deployed $b" \
-          "(optional: skip if you don't deploy this)" "The kit doesn't know this repo's deploy command: see the evidence file."
+        hw_cmd_step --suffix "(optional: skip if you don't deploy this)" "Once it's deployed to $b, record it" "kit-status mark $slug deployed $b" \
+          "The kit doesn't know this repo's deploy command: see the evidence file."
       done
     else
-      hw_cmd_step "Once it's deployed, record it" "kit-status mark $slug deployed <stage>" \
-        "(optional: skip if you don't deploy this)" \
+      hw_cmd_step --suffix "(optional: skip if you don't deploy this)" "Once it's deployed, record it" "kit-status mark $slug deployed <stage>" \
         "The kit doesn't know this repo's deploy command or stages: see the evidence file, and put the stage's name in place of \`<stage>\`."
     fi
     steps_end; hw_tpl_missing
