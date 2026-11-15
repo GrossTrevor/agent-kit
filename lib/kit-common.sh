@@ -54,25 +54,27 @@ kit_base_missing_msg() {  # kit_base_missing_msg <repo> [<cfgroot>]: empty when 
 # One repo's changed source: uncommitted, plus commits not on the base. Deleted files count; paths that exist but
 # aren't regular files (sandbox masks, nested repos) don't.
 kc_repo_changed() {  # kc_repo_changed <repo> <cfgroot>
-  local root=$1 cfg=$2 base branch ex f
+  local root=$1 cfg=$2 base branch ex f st df=
   ka_val ex FINGERPRINT_EXCLUDE
   branch=$(git -C "$root" symbolic-ref --short -q HEAD || echo DETACHED)
   base=$(base_ref "$root" "$cfg")
-  {
-    git -C "$root" status --porcelain --untracked-files=all | awk '{print $NF}'
-    if [[ -n "$base" && "$branch" != "$(base_branch "$root" "$cfg")" ]]; then git -C "$root" diff --name-only "$base"...HEAD; fi
-  } | { grep -Ev "$ex" || true; } | sort -u \
+  st=$(git -C "$root" status --porcelain --untracked-files=all) || return 1
+  if [[ -n "$base" && "$branch" != "$(base_branch "$root" "$cfg")" ]]; then
+    df=$(git -C "$root" diff --name-only "$base"...HEAD) || return 1
+  fi
+  { awk '{print $NF}' <<<"$st"; [[ -z "$df" ]] || printf '%s\n' "$df"; } | { grep -Ev "$ex" || true; } | sort -u \
     | while IFS= read -r f; do [[ -e "$root/$f" && ! -f "$root/$f" ]] || echo "$f"; done
 }
 # kit_changed_source <root> [<cfgroot>]: given a workspace root alone, each repo's files prefixed with its path; given
 # one repo (and its <cfgroot>, in a workspace), that repo's files unprefixed.
 kit_changed_source() {
-  local root=$1 marker r n f
+  local root=$1 marker r n f out
   ka_val marker ENABLE_MARKER
   if kc_multi && [[ -z "${2:-}" && -f "$root/$marker" ]]; then
     while IFS= read -r r; do
       n=$(kc_repo_name "$r" "$root")
-      while IFS= read -r f; do printf '%s/%s\n' "$n" "$f"; done < <(kc_repo_changed "$r" "$root")
+      out=$(kc_repo_changed "$r" "$root") || return 1
+      while IFS= read -r f; do [[ -z "$f" ]] || printf '%s/%s\n' "$n" "$f"; done <<<"$out"
     done < <(kc_repos "$root")
     return 0
   fi

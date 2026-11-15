@@ -93,6 +93,7 @@ kr__policy() {
   local name=$2 f l n rc
   kit__policy_files "$3" "$name"
   for f in "${KIT_POLICY_FILES[@]}"; do
+    [[ -r "$f" ]] || { KR_BAD+=("$f can't be read"); continue; }
     n=0
     while IFS= read -r l || [[ -n "$l" ]]; do
       n=$((n + 1))
