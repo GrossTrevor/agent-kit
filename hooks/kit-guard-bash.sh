@@ -62,8 +62,17 @@ ka_val ad ACTIONS_DIR
 ad=${ad%/}
 if [[ -n "$ad" ]]; then
   kg_esc "$ad" ade
+  # kp: a command's position (after a separator); kw: wrappers that run what follows (env, exec, nohup, timeout <n> ...);
+  # kx: a script run by name (bash/sh/source/. <file>, or ./<file>), the file not absolute, quoted or an option.
+  kp="(^|[;&|(\`][[:space:]]*)"
+  kw='((env|exec|nohup|sudo|command|time|timeout[[:space:]]+[0-9a-z.]+)[[:space:]]+([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*)*'
+  kx='((bash|sh|source|\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|"'"'"'/$-][^[:space:];&|]*|\./[^[:space:];&|]+)'
   re="${KR_START}(bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|]*${ade}/[^[:space:];&|]+"
-  re+="|(^|[;&|(\`][[:space:]]*)[^[:space:];&|]*${ade}/[^[:space:];&|]+"
+  re+="|${kp}${kw}[^[:space:];&|]*${ade}/[^[:space:];&|]+"
+  # cd into the directory, then a script run by name later in the same line (the directory only as a whole path part).
+  re+="|${kp}cd[[:space:]]+[\"']?([^[:space:];&|\"']*/)?${ade}/?[\"']?[[:space:]]*[;&|](.*[;&|])?[[:space:]]*${kw}${kx}"
+  # The payload's cwd is inside the directory: a script named relative to it.
+  [[ "$cwd/" =~ (^|/)${ade}/ ]] && re+="|${kp}${kw}${kx}"
   if kg_m "$re"; then
     block "running a user action script — action scripts in $ad are written for the user to run themselves, never by an agent. Reading one (cat, less, ls) is fine. Stop and give the user the exact command."
   fi
@@ -87,15 +96,20 @@ is_local() {
   fi
   [[ "$KG_LH" == *" $1 "* ]]
 }
-re_url='^.*(postgres(ql)?|mysql|mariadb|mongodb(\+srv)?|rediss?)://([^@/[:space:]]*@)?\[?([^]/:?[:space:]"'"'"']+)'
+re_url='(postgres(ql)?|mysql|mariadb|mongodb(\+srv)?|rediss?)://([^@/[:space:]]*@)?\[?([^]/:?[:space:]"'"'"']+)'
 KG_H=""
-# url_host <text>: the host of the first line that names a database URL, into KG_H.
+# url_host <text>: every database URL on every line is checked. KG_H is the first non-local host, else the last host.
 url_host() {
-  local l; KG_H=""
+  local l rest m found=1; KG_H=""
   while IFS= read -r l || [[ -n "$l" ]]; do
-    if [[ "$l" =~ $re_url ]]; then KG_H=${BASH_REMATCH[5]}; return 0; fi
+    rest=$l
+    while [[ "$rest" =~ $re_url ]]; do
+      m=${BASH_REMATCH[0]}; KG_H=${BASH_REMATCH[5]}; found=0
+      is_local "$KG_H" || return 0
+      rest=${rest#*"$m"}
+    done
   done <<<"$1"
-  return 1
+  return $found
 }
 if [[ "$cmd" == *://* ]]; then
   url_host "$cmd"
@@ -147,7 +161,7 @@ if [[ "$cmd" == *.env* ]] && kg_m "$envref"; then
     local ere=$2 tpl=$3 tg=$4 rest=$_v out="" m pre p t
     while [[ -n "$rest" && "$rest" =~ $ere ]]; do
       m=${BASH_REMATCH[0]}; t=$tpl
-      t=${t//'\1'/${BASH_REMATCH[1]:-}}; t=${t//'\2'/${BASH_REMATCH[2]:-}}; t=${t//'\3'/${BASH_REMATCH[3]:-}}
+      t=${t//'\1'/${BASH_REMATCH[1]:-}}; t=${t//'\2'/${BASH_REMATCH[2]:-}}; t=${t//'\3'/${BASH_REMATCH[3]:-}}; t=${t//'\4'/${BASH_REMATCH[4]:-}}
       if (( tg > 0 )) && [[ -z "${BASH_REMATCH[tg]:-}" ]]; then
         p=$(( ${#rest} - ${#m} ))   # the match ends the string, so it starts at a known place
       else
@@ -158,6 +172,8 @@ if [[ "$cmd" == *.env* ]] && kg_m "$envref"; then
     _v="$out$rest"
   }
   stripped=$cmd
+  # A template copy (cp <template> <env file>) exempts only its own two operands, not the rest of the command.
+  kg_sub stripped '(^|[;&|[:space:]])cp[[:space:]]+[^[:space:]]*\.env\.(example|sample|template)[[:space:]]+[^[:space:]]*\.env(\.local)?([[:space:]]|$)' '\1X\4' 4
   kg_sub stripped '\.env\.(example|sample|template|defaults)([^A-Za-z0-9_-]|$)' 'X\2' 2
   # The kit's own config files (REPO_CONFIG entries ending in .env) hold no secrets.
   for n in "${KR_ENV_EXEMPT[@]}"; do
@@ -168,10 +184,7 @@ if [[ "$cmd" == *.env* ]] && kg_m "$envref"; then
   # Existence checks don't read the file: [ -f .env ], [[ ! -e x/.env ]], test -s .env
   kg_sub stripped '(\[\[?|test)[[:space:]]+(![[:space:]]+)?-[efrsd][[:space:]]+["'"'"']?[^[:space:]"'"'"';|&]*\.env["'"'"']?' '\1 X' 0
   if [[ "$stripped" =~ $envref ]]; then
-    creating='(^|[;&|[:space:]])cp[[:space:]]+[^[:space:]]*\.env\.(example|sample|template)[[:space:]]+[^[:space:]]*\.env(\.local)?([[:space:]]|$)'
-    if ! kg_m "$creating" && ! kg_allowed; then
-      block "this command touches a real .env file, which holds secrets. Use .env.example for variable names; ask the user for anything else."
-    fi
+    kg_allowed || block "this command touches a real .env file, which holds secrets. Use .env.example for variable names; ask the user for anything else."
   fi
 fi
 
