@@ -1,0 +1,9 @@
+{
+  "schema": 1,
+  "hooks": [
+    {"id": "shell-guard",        "event": "PreToolUse",   "matcher": "Bash",                 "script": "hooks/kit-guard-bash.sh",     "timeout": null, "needs": []},
+    {"id": "test-guard",         "event": "PreToolUse",   "matcher": "Edit|Write|MultiEdit", "script": "hooks/kit-guard-tests.sh",    "timeout": null, "needs": []},
+    {"id": "stop-gate",          "event": "Stop",         "matcher": null,                   "script": "hooks/kit-require-verify.sh", "timeout": null, "needs": ["VERIFY_STAMP"]},
+    {"id": "subagent-stop-gate", "event": "SubagentStop", "matcher": null,                   "script": "hooks/kit-require-verify.sh", "timeout": null, "needs": ["VERIFY_STAMP"]}
+  ]
+}
