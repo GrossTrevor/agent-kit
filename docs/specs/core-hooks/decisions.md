@@ -37,3 +37,37 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because T10 stays inside what was approved and the gap gets its own tests. Confidence: medium.
   What would change it: the user wanting S1b to close R33 completely before core-hooks ships. If it turns out wrong: a later night does it, small cost.
 **Timeline impact:** A: one S task in a later stage. B: S1b runs longer tonight.
+
+### D-3: Should the run guard keep refusing tools whose `-c` runs a script (`script -c`, `su -c`, `flock -c`, `strace -c`) on an action script?            [blocks: none; can take the default]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by web-reviewer · **Decided:** 2026-11-15
+**Answer (user):** A: accept, as R31b says. Only a shell's own -c counts in the run guard's action-script entry. Chosen by the user on 2026-11-15.
+**Unblocked:** none;, can, take, the, default
+**Why it matters now:** T11 (c) made the run guard's action-script entry count only a shell's `-c`, as D-19 chose. Besides the reads (`ls -lc`, `wc -c`), that lets through four commands that do run the script (exit 2 at c7e05cf, 0 now).
+**Context:**
+- R31b and core-workflow D-19 say "only a shell's own -c counts". Repro: `.agent/review/ship/core-hooks/repro-f3-beyond-reads.sh`; decision diff: `decision-diff.out` (108 rows, 9 commands, all from T11 (c)).
+- The kit's shell guard never refused these (0 at c7e05cf and HEAD), and it runs inside a run too. `su` needs a password, so it fails unattended anyway.
+**Options:**
+  A. Accept, as R31b says. No work.
+  B. Add `(script|su|flock[[:space:]]+[^[:space:]]+|strace)[[:space:]]+-[a-z]*c[[:space:]]+` to the entry's command positions and to the shell guard: about 2 lines and 8 test cases.
+  C. Defer: A in effect.
+**Recommendation:** A, because these are unlikely by accident, and the guards are a tripwire for accidents, not a boundary. Confidence: medium.
+  What would change it: a run's log showing an agent reaching for `script -c`. If it turns out wrong: the morning report shows the script ran; B is cheap.
+**Timeline impact:** A, C none; B a small part of the current fix round.
+
+### D-4: Hawthorne's forbidden list misses an indented command (` git push`). Fix `HW_C` in this fix round, though it changes what every run may never do?            [blocks: core-hooks hand-off]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by web-reviewer · **Decided:** 2026-11-15
+**Answer (user):** A: fix it now, in the T12 review-fix round. `HW_C` in lib/hawthorne/policy.sh allows whitespace after `^` (one line, only tightening), with cases on both sides in tests/test-kit-guard-forms.sh, and tests/test-contract.sh and tests/test-moab.sh passing unchanged. This widens campaign.md's one approved change to what a run may never do. Chosen by the user on 2026-11-15.
+**Unblocked:** core-hooks, hand-off
+**Why it matters now:** the S1b re-review found that `HW_C` (`lib/hawthorne/policy.sh:9`) allows no whitespace after `^`. So in a run, ` git push` or an indented `git push` line inside an `if` body exits 0, while `git push` exits 2. Every core forbidden entry has the same gap. It predates this campaign.
+**Context:**
+- Repro: `.agent/review/ship/core-hooks/repro-hwc-indent.sh <core>`, 3 FAILs at c7e05cf and at HEAD.
+- campaign.md's scope limits: "No behaviour change to Hawthorne"; must-park: "any change to … what a run may never do, apart from D-3's one entry". So only you can widen it.
+- The fix only tightens: `(^|…)` becomes `(^[[:space:]]*|…)`. AGENTS.md wants a case on both sides in `tests/test-contract.sh`, which D-1 locks. T9 put its cases in a new file under D-1, and this would too.
+- The end-of-run ref checks and the sandbox's network rules still catch a push the guard misses (policy.sh:4-5).
+**Options:**
+  A. Fix it now, in the same fix round as the T12 findings: one line in `HW_C`, cases on both sides in `tests/test-kit-guard-forms.sh`, and `test-contract.sh` and `test-moab.sh` passing unchanged.
+  B. A separate small spec after the campaign, with the `test-contract.sh` cases added by you.
+  C. Defer: the gap stays, with the ref checks behind it.
+**Recommendation:** A, because it only tightens, the fix is one line, and each night this campaign runs is a run it protects. Confidence: medium.
+  What would change it: wanting Hawthorne untouched until the campaign closes. If it turns out wrong: a false block in a run parks a task and shows in the morning report; reverting is one line.
+**Timeline impact:** A about 10 minutes in the current round; B and C none now.
