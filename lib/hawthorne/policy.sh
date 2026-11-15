@@ -67,6 +67,7 @@ if [[ -n "$HW_ACTIONS_DIR" ]]; then
   hw_seg='[[:space:]]*([^cp;&|)[:space:]][^;&|)]*|c|c[^d;&|)][^;&|)]*|cd[^[:space:];&|)][^;&|)]*|p|pu|pus|push|p[^u;&|)][^;&|)]*|pu[^s;&|)][^;&|)]*|pus[^h;&|)][^;&|)]*|push[^d;&|)][^;&|)]*|pushd[^[:space:];&|)][^;&|)]*)?'
   # hw_kx: a script run by name (bash/sh/source/. <file>, quoted or not, or ./<file>), the file not absolute, ~, $ or an option.
   hw_kx='((bash|sh|source|\.)[[:space:]]+((-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+)'
+  HW_ACT_I=${#HW_FORBIDDEN[@]}  # hw_forbidden also tries this entry on the whole command (newlines folded to ;)
   HW_FORBIDDEN+=("running a user action script|${hw_c_act}${hw_kw}((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/|${hw_c_act}cd[[:space:]]+${HW_Q}([^[:space:];&|\"']*/)?${HW_ACTIONS_ERE}(/[^[:space:];&|\"']*)?${HW_Q}[[:space:]]*[;&|](${hw_seg}[;&|])*[[:space:]]*${hw_kw}${hw_kx}")
   unset HW_ACTIONS_ERE hw_c_act hw_ko hw_kw hw_seg hw_kx
 fi
@@ -115,6 +116,11 @@ hw_forbidden() {  # hw_forbidden <command>: prints why and returns 0 when a run 
       if [[ "$line" =~ $ere ]]; then printf '%s\n' "${r%%|*}"; return 0; fi
     done
   done <<<"$1"
+  # Only the action-script entry also reads the whole command: `cd <dir>` on one line and the script on a later one.
+  if [[ -n "${HW_ACT_I:-}" && "$1" == *$'\n'* ]]; then
+    r=${HW_FORBIDDEN[HW_ACT_I]}; ere=${r#*|}; line=${1//$'\n'/;}
+    if [[ "$line" =~ $ere ]]; then printf '%s\n' "${r%%|*}"; return 0; fi
+  fi
   return 1
 }
 
