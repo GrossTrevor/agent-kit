@@ -52,3 +52,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because the opening fence is where the fix goes, and the end of input is the only line a missing final `---` can point at. Confidence: high.
   What would change it: a consumer (T3's report test, Moab's check-in) that expects the line count. If it turns out wrong: a test fails; changing it is one line in lib/steps.sh and two in tests/test-steps.sh.
 **Timeline impact:** none for either option.
+
+### D-4: Where does tonight's core-hooks ship branch start, now that `hawthorne next` runs user-steps T3 before core-hooks?            [blocks: user-steps T3, core-hooks T1-T9]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-15 by hawthorne · **Decided:** 2026-11-15
+**Answer (Hawthorne, review in the morning):** Option A. Both plans assume one history (core-hooks T6/T9 need ACTIONS_DIR from user-steps T2); stacking keeps shared edits serial.
+  To reverse: git rebase --onto main ship/core-workflow-s1-user-steps ship/core-workflow-s1-core-hooks, then copy T2's ACTIONS_DIR key lines into core-hooks. (cost: About half an hour of rebasing and re-verifying; local branches only, nothing pushed.)
+**Unblocked:** user-steps, T3, core-hooks, T1-T9
+**Why it matters now:** `hawthorne next` hands out user-steps T3 straight after T2, and the run file gives both specs `from: null` (both ship branches start from `main`). Started from `main`, core-hooks T6 and T9 would miss `ACTIONS_DIR`, and the two specs' edits to the same README.md and ADAPTER.md lines would only meet at the morning merge, as conflicts.
+**Context:** reconcile.md §3 (S1 row) orders user-steps T1, T2 → core-hooks T1-T9 → user-steps T3 so shared files change one at a time. user-steps plan.md ("Shared with core-hooks tonight"): T6 and T9 read `ACTIONS_DIR`, which T2 adds. core-hooks plan.md:263-283 shows the same table. Run file `.agent/hawthorne/run-20261114T234958Z.json`: `specs[].from` is null for both. The lead can't change which task `next` gives.
+**Options:**
+  A. Run user-steps T3 now on its ship branch, then create `ship/core-workflow-s1-core-hooks` from `ship/core-workflow-s1-user-steps`. One history: every shared edit stays serial (us-T2, us-T3, ch-T1, ch-T8), core-hooks gets `ACTIONS_DIR`, and its verify runs T3's report test against T9. Morning: merge user-steps first; core-hooks then adds only its own commits.
+  B. Start core-hooks from `main`, as the run file says — T6/T9 lack `ACTIONS_DIR` and are likely to fail or park, and README.md/ADAPTER.md conflict at the morning merge.
+  C. defer — the agent would use A.
+**Recommendation:** A because it is the single history both plans assume, just with T3 earlier. Confidence: high.
+  What would change it: the user wanting the two specs as independent PRs off `main`. If it turns out wrong: `git rebase --onto main ship/core-workflow-s1-user-steps ship/core-workflow-s1-core-hooks` splits them, but then core-hooks needs T2's key line copied in.
+**Timeline impact:** none for A; B likely parks core-hooks T6 and T9 tonight.
