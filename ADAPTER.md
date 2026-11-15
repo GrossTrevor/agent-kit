@@ -79,6 +79,55 @@ they weren't run.
 | `RISK_REPORT_CMD` | none | the command that writes the change (risk) report |
 | `RISK_REPORT_FILE` | `.agent/change-report.md` | where it writes it; a run keeps a copy per spec |
 | `RISK_LEVEL_REGEX` | `^# Change report: ([A-Z]+)` | reads the level from the report's first line |
+| `VERIFY_STACKS` | none | list: stack modules `agent-verify` runs. A bare name is a core module (`$CORE_HOME/lib/stacks/<name>.sh`); a path (with `@KIT@`, `@CORE@`) is the kit's own. Empty: no module runs, and `fast` says so. A kit's list replaces the default |
+| `VERIFY_GRAPHS` | none | list: `<module>=<command>` replaces that module's affected-package graph |
+| `FORMATTERS` | none | list: modules whose `format` verb the format hook asks, in order. Empty: the hook does nothing |
+| `SCAN_RULE_PACKS` | none | list: semgrep rule pack paths, added after the enabled modules' rules. A missing path fails the run |
+| `CLIENT_EXPOSED_PREFIXES` | none | list: env var prefixes a browser bundle exposes, each `^[A-Z][A-Z0-9_]*$`. Flagged when followed by a secret-looking word. Empty: the check doesn't run |
+| `VALUE_RULES` | none | list: `<label>\|<ERE>`: risky values in added lines. A match prints the label, never the value |
+| `VALUE_ALLOW` | none | list: strings removed from a line before `VALUE_RULES` match (documented fake values) |
+
+### Stack modules and slots
+
+A stack module is an executable called as `<module> <verb> [args]`, with the repo root as cwd and stdin from
+`/dev/null`. Exit 3 means "this module doesn't provide that verb"; any status the table doesn't allow fails the run at
+a step naming the module and verb. Environment: the exported repo config, `CORE_HOME`, `KIT_DIR`, and:
+
+| variable | |
+|---|---|
+| `AV_ROOT` | the repo the module works on |
+| `AV_MAIN` | its main checkout |
+| `AV_MODE` | `fast`, `full`, `e2e`, `diff`, `audit` or `paths` |
+| `AV_ALL` | `1` with `--all` |
+| `AV_CHANGED` | a file: changed source under `AV_ROOT`, one path a line |
+| `AV_TARGETS` | a file: `<dir>\t<reason>`, this module's affected packages, for `plan` |
+| `AV_STATE` | `<root>/.agent/verify/<module name>/`, for the module's own state |
+
+| verb | prints | exit |
+|---|---|---|
+| `detect` | one line: what it found | 0 applies here, 1 doesn't |
+| `packages` | `<dir>\t<name>` per package | 0, 3 |
+| `affected` | `<dir>\t<reason>` per affected package | 0, 3 |
+| `plan <fast\|full\|e2e>` | plan lines | 0, 3 |
+| `deps-diff <merge-base>` | `<dir>\t<added\|removed\|changed\|new-package>\t<dep>\t<from>\t<to>` | 0, 3 |
+| `rules` | semgrep config paths, one a line | 0, 3 |
+| `scan new` | findings in added lines, `path:line: <rule> <message>` | 0 none, 1 some, 3 |
+| `scan all <tsv>` | appends `<tool>\t<rule>\t<file>\t<line>` rows to `<tsv>` | 0, 3 |
+| `paths`, `tools` | lines for `agent-verify paths`; tool names to probe | 0, 3 |
+| `format <file>` | problems left after fixing | 0 clean, 1 problems, 3 not my file |
+
+Plan lines are tab-separated, and the driver checks them all before running any:
+
+| line | the driver |
+|---|---|
+| `need\t<tool>` | runs a step `<tool> works` |
+| `step\t<kind>\t<label>\t<dir>\t<command>` | runs `bash -c <command>` in `<root>/<dir>`; `kind` is one of `install typecheck lint test property build mutation e2e extra` |
+| `untested\t<package>\t<why>` | a warning, and one untested package |
+| `note\t<text>` / `warn\t<text>` | a note / a warning |
+
+Slots are plain keys with core defaults: the affected-package graph (`VERIFY_GRAPHS`), the formatter (`FORMATTERS`),
+code-scanner rule packs (`SCAN_RULE_PACKS`), stack steps (`VERIFY_STACKS`), client-exposed prefixes
+(`CLIENT_EXPOSED_PREFIXES`) and value rules (`VALUE_RULES`, `VALUE_ALLOW`). Each is empty by default.
 
 ### Reviews
 
@@ -183,6 +232,7 @@ the core never guesses its answer.
 | `kit_health` | prints `PASS\|WARN\|FAIL <check> <message>` lines; `kit-info health` adds them after its own. Lines in another shape become a `WARN`, and a nonzero exit a `FAIL` |
 | `kit_credentials_ok_for <hours>` | exit 0 if the credentials the work needs will last that many hours, nonzero if not; print one line saying why. Undefined: `UNKNOWN`, which a caller that needs an answer treats as a stop |
 | `kit_list_repos` | prints the workspace's repos, one a line, absolute or relative to the root. Replaces `WORKSPACE_REPOS` |
+| `kit_tool_hint <tool>` | prints one line saying how to install a missing tool the kit's modules need, and exits 3 for a tool that isn't the kit's. Undefined: the core prints a generic line |
 | `kit_overlay_candidates` | prints `rule body<TAB>example command<TAB>why` lines for this repo, such as its package manager's test commands. They go through the same checks as every other rule |
 
 Moab's preflight always checks Claude's own login too (`claude auth status`), whatever the kit says.
