@@ -62,19 +62,37 @@ ka_val ad ACTIONS_DIR
 ad=${ad%/}
 if [[ -n "$ad" ]]; then
   kg_esc "$ad" ade
-  # kp: a command's position (after a separator); kw: wrappers that run what follows (env, exec, nohup, timeout <n> ...);
-  # kx: a script run by name (bash/sh/source/. <file>, or ./<file>), the file not absolute, quoted or an option.
-  kp="(^|[;&|(\`][[:space:]]*)"
-  kw='((env|exec|nohup|sudo|command|time|timeout[[:space:]]+[0-9a-z.]+)[[:space:]]+([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*)*'
-  kx='((bash|sh|source|\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|"'"'"'/$-][^[:space:];&|]*|\./[^[:space:];&|]+)'
+  # kp: a command's position (line start or after a separator, leading whitespace allowed); kw: wrappers that run what
+  # follows, with their options (env -i, timeout -s KILL 5, exec -a x, nohup --) and VAR=value; kx: a script run by name
+  # (bash/sh/source/. <file>, quoted or not, or ./<file>), the file not absolute, ~, $ or an option. After a shell's
+  # -...c the next word is code, so a quoted name takes only options without a c.
+  NL=$'\n'
+  kp="(^|[;&|(\`])[[:space:]]*"
+  kpm="(^|[;&|(\`${NL}])[[:space:]]*"
+  ko='(-[aksuU][[:space:]]+[^[:space:];&|-][^[:space:];&|]*[[:space:]]+|-[^[:space:];&|]*[[:space:]]+)'
+  kw="((env|exec|nohup|sudo|command|time|timeout)[[:space:]]+(${ko}|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|[0-9][0-9a-z.]*[[:space:]]+)*)*"
+  kx='((bash|sh|source|\.)[[:space:]]+((-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+)'
   re="${KR_START}(bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|]*${ade}/[^[:space:];&|]+"
   re+="|${kp}${kw}[^[:space:];&|]*${ade}/[^[:space:];&|]+"
-  # cd into the directory, then a script run by name later in the same line (the directory only as a whole path part).
-  re+="|${kp}cd[[:space:]]+[\"']?([^[:space:];&|\"']*/)?${ade}/?[\"']?[[:space:]]*[;&|](.*[;&|])?[[:space:]]*${kw}${kx}"
-  # The payload's cwd is inside the directory: a script named relative to it.
-  [[ "$cwd/" =~ (^|/)${ade}/ ]] && re+="|${kp}${kw}${kx}"
-  if kg_m "$re"; then
-    block "running a user action script — action scripts in $ad are written for the user to run themselves, never by an agent. Reading one (cat, less, ls) is fine. Stop and give the user the exact command."
+  why="running a user action script — action scripts in $ad are written for the user to run themselves, never by an agent. Reading one (cat, less, ls) is fine. Stop and give the user the exact command."
+  kg_m "$re" && block "$why"
+  # cd into the directory (or a subdirectory), then a script run by name later, on the same line or a later one. What
+  # follows is cut at a closing ) (that subshell, and its cd, has ended) and at a later cd or pushd.
+  cdre="${kpm}cd[[:space:]]+[\"']?([^[:space:];&|\"']*/)?${ade}(/[^[:space:];&|\"']*)?[\"']?[[:space:]]*([;&|${NL}]|\$)"
+  cutre="\\)|(^|[;&|(\`${NL}])[[:space:]]*(cd|pushd)([[:space:]]|\$)"
+  rest=$cmd
+  while [[ "$rest" =~ $cdre ]]; do
+    m=${BASH_REMATCH[0]}; rest=${rest#*"$m"}; ar=$rest
+    [[ "$rest" =~ $cutre ]] && ar=${rest%%"${BASH_REMATCH[0]}"*}
+    [[ "$ar" =~ ${kpm}${kw}${kx} ]] && block "$why"
+  done
+  # The payload's cwd is inside the directory: a script named relative to it, up to a cd to a path elsewhere.
+  if [[ "$cwd/" =~ (^|/)${ade}/ ]]; then
+    ar=$cmd
+    [[ "$ar" =~ (^|[\;\&\|\(\`${NL}])[[:space:]]*(cd|pushd)[[:space:]]+[\"\']?[/~] ]] && ar=${ar%%"${BASH_REMATCH[0]}"*}
+    # A relative cd into the directory's own path is elsewhere from in here (even as text in a commit message).
+    [[ "$ar" =~ (^|[[:space:]\;\&\|\(\`])(cd|pushd)[[:space:]]+[\"\']?[^[:space:]\;\&\|\"\']*${ade} ]] && ar=${ar%%"${BASH_REMATCH[0]}"*}
+    [[ "$ar" =~ ${kpm}${kw}${kx} ]] && block "$why"
   fi
 fi
 

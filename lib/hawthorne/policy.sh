@@ -7,7 +7,7 @@
 # Command position: the start of a command, after a separator or a wrapper, or inside `bash -c '...'`.
 # A message that merely mentions a command (git commit -m "before git push") is not in command position.
 HW_Q="[\"']?"
-HW_C="(^|[;&|(\`{][[:space:]]*|(^|[[:space:]])(sudo|env|command|exec|eval|xargs|time|nohup|timeout[[:space:]]+[0-9a-z.]+|npx|bunx|pnpm[[:space:]]+(dlx|exec)|yarn[[:space:]]+dlx)[[:space:]]+${HW_Q}|(^|[[:space:]])-[a-z]*c[[:space:]]+${HW_Q}|(^|[[:space:]])[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)"
+HW_C="(^[[:space:]]*|[;&|(\`{][[:space:]]*|(^|[[:space:]])(sudo|env|command|exec|eval|xargs|time|nohup|timeout[[:space:]]+[0-9a-z.]+|npx|bunx|pnpm[[:space:]]+(dlx|exec)|yarn[[:space:]]+dlx)[[:space:]]+${HW_Q}|(^|[[:space:]])-[a-z]*c[[:space:]]+${HW_Q}|(^|[[:space:]])[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)"
 HW_E="([[:space:];&|)\"'\`]|\$)"  # the command ends: a space, a separator, a closing quote from bash -c '...'
 # git with its global options: git -C dir, git -c a=b, git --git-dir=x
 HW_GIT='git([[:space:]]+(-[cC][[:space:]]+[^[:space:]]+|--[a-z-]+(=[^[:space:]]+)?))*[[:space:]]+'
@@ -60,8 +60,15 @@ if [[ -n "$HW_ACTIONS_DIR" ]]; then
   hw_glob_ere "${HW_ACTIONS_DIR%/}" HW_ACTIONS_ERE
   # Its own command position: only a shell's -c counts, so `ls -lc <dir>/` and `wc -c <file>` are reads.
   hw_c_act=${HW_C//'(^|[[:space:]])-[a-z]*c[[:space:]]+'/'(bash|sh)[[:space:]]+-[a-z]*c[[:space:]]+'}
-  HW_FORBIDDEN+=("running a user action script|${hw_c_act}((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/|${hw_c_act}cd[[:space:]]+${HW_Q}([^[:space:];&|\"']*/)?${HW_ACTIONS_ERE}/?${HW_Q}[[:space:]]*[;&|](.*[;&|])?[[:space:]]*((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|\"'/\$-][^[:space:];&|]*|\\./[^[:space:];&|]+)")
-  unset HW_ACTIONS_ERE hw_c_act
+  # hw_kw: wrappers with their options (env -i, timeout -s KILL 5, exec -a x, nohup --), as the shell guard reads them.
+  hw_ko='(-[aksuU][[:space:]]+[^[:space:];&|-][^[:space:];&|]*[[:space:]]+|-[^[:space:];&|]*[[:space:]]+)'
+  hw_kw="((env|exec|nohup|sudo|command|time|timeout)[[:space:]]+(${hw_ko}|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|[0-9][0-9a-z.]*[[:space:]]+)*)*"
+  # hw_seg: the text between two separators that doesn't start a cd or pushd (the cd form stops at a later one).
+  hw_seg='[[:space:]]*([^cp;&|)[:space:]][^;&|)]*|c|c[^d;&|)][^;&|)]*|cd[^[:space:];&|)][^;&|)]*|p|pu|pus|push|p[^u;&|)][^;&|)]*|pu[^s;&|)][^;&|)]*|pus[^h;&|)][^;&|)]*|push[^d;&|)][^;&|)]*|pushd[^[:space:];&|)][^;&|)]*)?'
+  # hw_kx: a script run by name (bash/sh/source/. <file>, quoted or not, or ./<file>), the file not absolute, ~, $ or an option.
+  hw_kx='((bash|sh|source|\.)[[:space:]]+((-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+)'
+  HW_FORBIDDEN+=("running a user action script|${hw_c_act}${hw_kw}((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/|${hw_c_act}cd[[:space:]]+${HW_Q}([^[:space:];&|\"']*/)?${HW_ACTIONS_ERE}(/[^[:space:];&|\"']*)?${HW_Q}[[:space:]]*[;&|](${hw_seg}[;&|])*[[:space:]]*${hw_kw}${hw_kx}")
+  unset HW_ACTIONS_ERE hw_c_act hw_ko hw_kw hw_seg hw_kx
 fi
 unset HW_ACTIONS_DIR
 HW_CORE_N=${#HW_FORBIDDEN[@]}
