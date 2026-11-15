@@ -1,0 +1,115 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034  # KS_*, KH_WHY and KIT_CACHE_EXCLUDE are read by the scripts that source this
+# Checkout scope, changed source and the verify stamp, shared by the kit's hooks and core-verify. Needs lib/adapter.sh
+# and lib/common.sh loaded. Every adapter key is read with ka_val: no subshell per key (R39).
+
+# Paths that are caches, never source: the web kit's CACHE_EXCLUDE, exactly.
+KIT_CACHE_EXCLUDE='(^|/)(__pycache__|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.tox|[^/]*\.egg-info|node_modules|\.next|\.turbo|\.svelte-kit|\.nuxt|\.vercel|coverage|playwright-report|test-results|\.stryker-tmp)(/|$)|\.py[co]$|\.tsbuildinfo$'
+
+# 0 when an adapter was found and every line parsed; otherwise 1, with KH_WHY saying why.
+kh_adapter_ok() {
+  KH_WHY=""
+  if [[ -z "${KA_FILE:-}" ]]; then KH_WHY="no adapter found (KIT_ADAPTER, or kit/adapter.conf next to the core)"; return 1; fi
+  if (( ${#KA_BAD[@]} > 0 )); then KH_WHY="the adapter has a line that isn't KEY=value: ${KA_BAD[0]}"; return 1; fi
+  return 0
+}
+
+# kit_scope <dir>: sets KS_ROOT (the checkout), KS_CFG (where config is read) and KS_KIND (repo, workspace or
+# ws-worktree). Returns 1, with all three empty, when the kit isn't on for <dir>.
+kit_scope() {
+  local d=$1 r m w
+  KS_ROOT=""; KS_CFG=""; KS_KIND=""
+  if ! kc_multi; then
+    r=$(kc_find_root "$d") || return 1
+    KS_ROOT=$r; KS_CFG=$r; KS_KIND=repo; return 0
+  fi
+  if is_linked_worktree "$d"; then
+    r=$(repo_root "$d") || return 1
+    w=$(kc_find_root "$r") || { m=$(main_root "$r"); w=$(kc_find_root "$m") || return 1; }
+    KS_ROOT=$r; KS_CFG=$w; KS_KIND=ws-worktree; return 0
+  fi
+  w=$(kc_find_root "$d") || return 1
+  KS_ROOT=$w; KS_CFG=$w; KS_KIND=workspace
+}
+
+kit_config_dir() {  # kit_config_dir <root>: <root>/<directory of ENABLE_MARKER>, or the root itself
+  local m; ka_val m ENABLE_MARKER
+  if [[ "$m" == */* ]]; then echo "$1/${m%/*}"; else echo "$1"; fi
+}
+
+kit_test_edits_allowed() {  # kit_test_edits_allowed <root>: the human override, in the root or its main checkout
+  [[ -f "$1/.agent/allow-test-edits" || -f "$(kc_main "$1")/.agent/allow-test-edits" ]]
+}
+
+kit_merge_base() {  # kit_merge_base <repo> [<cfgroot>]
+  local b; b=$(base_ref "$1" "${2:-$1}")
+  [[ -n "$b" ]] && git -C "$1" merge-base "$b" HEAD 2>/dev/null
+}
+kit_base_missing_msg() {  # kit_base_missing_msg <repo> [<cfgroot>]: empty when the base resolves
+  local cfg=${2:-$1}
+  [[ -n "$(base_ref "$1" "$cfg")" ]] && return 0
+  echo "base branch '$(base_branch "$1" "$cfg")' doesn't exist here: set BASE_BRANCH in $(kc_config_name). Until then, commits on this branch aren't seen as changes (only uncommitted files are checked) and only tests in HEAD are protected."
+}
+
+# One repo's changed source: uncommitted, plus commits not on the base. Deleted files count; paths that exist but
+# aren't regular files (sandbox masks, nested repos) don't.
+kc_repo_changed() {  # kc_repo_changed <repo> <cfgroot>
+  local root=$1 cfg=$2 base branch ex f
+  ka_val ex FINGERPRINT_EXCLUDE
+  branch=$(git -C "$root" symbolic-ref --short -q HEAD || echo DETACHED)
+  base=$(base_ref "$root" "$cfg")
+  {
+    git -C "$root" status --porcelain --untracked-files=all | awk '{print $NF}'
+    if [[ -n "$base" && "$branch" != "$(base_branch "$root" "$cfg")" ]]; then git -C "$root" diff --name-only "$base"...HEAD; fi
+  } | { grep -Ev "$ex" || true; } | sort -u \
+    | while IFS= read -r f; do [[ -e "$root/$f" && ! -f "$root/$f" ]] || echo "$f"; done
+}
+# kit_changed_source <root> [<cfgroot>]: given a workspace root alone, each repo's files prefixed with its path; given
+# one repo (and its <cfgroot>, in a workspace), that repo's files unprefixed.
+kit_changed_source() {
+  local root=$1 marker r n f
+  ka_val marker ENABLE_MARKER
+  if kc_multi && [[ -z "${2:-}" && -f "$root/$marker" ]]; then
+    while IFS= read -r r; do
+      n=$(kc_repo_name "$r" "$root")
+      while IFS= read -r f; do printf '%s/%s\n' "$n" "$f"; done < <(kc_repo_changed "$r" "$root")
+    done < <(kc_repos "$root")
+    return 0
+  fi
+  kc_repo_changed "$root" "${2:-$root}"
+}
+
+# kit_scope_fingerprint <dir>: the fingerprint of the checkout <dir> is in. A workspace worktree is one repo, so its
+# own files only; a repo or a workspace is kit_fingerprint's.
+kit_scope_fingerprint() {
+  kit_scope "$1" || return 1
+  if [[ "$KS_KIND" == ws-worktree ]]; then kc_repo_fingerprint "$KS_ROOT"; else kit_fingerprint "$KS_ROOT"; fi
+}
+
+# The verify stamp: <KS_ROOT>/<VERIFY_STAMP>, holding the fingerprint and a newline. With VERIFY_STAMP empty there is no
+# stamp: kit_stamp_file prints nothing, and write and ok return 1 without touching anything.
+KIT_HEX64='^[0123456789abcdef]{64}$'
+kit_stamp_file() {  # kit_stamp_file <dir>
+  local s; ka_val s VERIFY_STAMP
+  [[ -n "$s" ]] || return 1
+  kit_scope "$1" || return 1
+  echo "$KS_ROOT/$s"
+}
+kit_stamp_write() {  # kit_stamp_write <dir>
+  local stamp fp tmp
+  stamp=$(kit_stamp_file "$1") || return 1
+  # kit_fingerprint can exit 1 with the right hash on stdout (its last path isn't a regular file), so check the output.
+  fp=$(kit_scope_fingerprint "$1")
+  [[ "$fp" =~ $KIT_HEX64 ]] || return 1
+  mkdir -p "${stamp%/*}" 2>/dev/null || return 1
+  tmp="$stamp.tmp.$$"
+  { printf '%s\n' "$fp" > "$tmp" && mv -f "$tmp" "$stamp"; } 2>/dev/null || { rm -f "$tmp"; return 1; }
+}
+kit_stamp_ok() {  # kit_stamp_ok <dir>: the stamp holds exactly this checkout's fingerprint
+  local stamp fp lines=()
+  stamp=$(kit_stamp_file "$1") || return 1
+  { mapfile -t lines < "$stamp"; } 2>/dev/null || return 1
+  (( ${#lines[@]} == 1 )) && [[ "${lines[0]}" =~ $KIT_HEX64 ]] || return 1
+  fp=$(kit_scope_fingerprint "$1")
+  [[ "$fp" =~ $KIT_HEX64 && "$fp" == "${lines[0]}" ]]
+}
