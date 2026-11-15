@@ -1,0 +1,6 @@
+rules:
+  - id: mock-demo-rule
+    message: synthetic rule for tests
+    severity: WARNING
+    languages: [generic]
+    pattern: MOCK_FORBIDDEN_TOKEN
