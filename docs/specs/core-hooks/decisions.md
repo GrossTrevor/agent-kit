@@ -18,3 +18,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it's tiny, it touches files outside the night's scope, and preflight needs main green. Confidence: high.
   What would change it: if you'd rather not touch main before the run, then B. If it turns out wrong: the existing tests catch a behaviour change; revert the commit.
 **Timeline impact:** A: about 10 minutes before prep. B: one more task in S1. C: S1 slips a night.
+
+### D-2: kit_changed_source swallows two git failures that a line-52 fix can't see. Does T10 stay as planned tonight, with the gap left for a follow-up task?            [blocks: none for T10; a later stage]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-15 by hawthorne · **Decided:** 2026-11-15
+**Answer (Hawthorne, review in the morning):** Option A. T10 stays inside its approved ownership; the gap needs its own task and tests, which the user schedules.
+  To reverse: At the check-in, choose B instead: add the kit-common.sh lines to a task's owns (T10 retry or a new task) and its tests. (cost: None to undo; the follow-up task is the same work either way.)
+**Unblocked:** for, T10;, a, later, stage
+**Why it matters now:** T10's test-writer found that two paths inside `kit_changed_source` drop git errors themselves, so even with the line-52 fix in `hooks/kit-require-verify.sh` the Stop gate returns an empty list and exits 0 on them. R33 doesn't fully hold until those are fixed, and T10 doesn't own that file (plan.md T10 `owns`).
+**Context:** (read from code by the test-writer, not run: the worktree isolation check refused the probe)
+- `lib/kit-common.sh:76`: the workspace-root branch ends with `return 0`, and its loops read process substitutions, so a failing repo is never reported. That's a Stop at a workspace root.
+- `lib/kit-common.sh:59-63`: a failing `git status` is dropped; it only surfaces when the later `git diff` fails too, and that call is skipped on the base branch.
+- The new test covers only a `git diff` failure on a branch.
+**Options:**
+  A. Keep T10 as planned (line 52 only). A follow-up task, scheduled by the user at the check-in, owns `kc_repo_changed`/`kit_changed_source` status propagation plus tests for the workspace root and a status-only failure. Cost: one small task (S) on a later night; the gap stays until then.
+  B. Widen T10 tonight to own those lines. T10 grows to M and crosses its approved ownership.
+**Recommendation:** A, because T10 stays inside what was approved and the gap gets its own tests. Confidence: medium.
+  What would change it: the user wanting S1b to close R33 completely before core-hooks ships. If it turns out wrong: a later night does it, small cost.
+**Timeline impact:** A: one S task in a later stage. B: S1b runs longer tonight.
