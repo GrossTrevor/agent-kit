@@ -37,3 +37,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it works unattended and keeps repos apart. Confidence: medium-high.
   What would change it: if you want one list of everything pending across repos; a later `kit-info` listing could give that on top of A. If it turns out wrong: you'd notice by hunting for scripts. Undoing it costs one key default and one rule line.
 **Timeline impact:** none for either option.
+
+### D-3: Which line do `steps_lint`'s two end-of-input problems name?            [blocks: user-steps T1]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-15 by hawthorne · **Decided:** 2026-11-15
+**Answer (Hawthorne, review in the morning):** Option A. The opening fence is where the fix goes; a missing final --- can only point at the end of input.
+  To reverse: Change the line steps_lint reports for those two problems in lib/steps.sh and the two expectations in tests/test-steps.sh. (cost: Minutes; nothing else reads these line numbers yet.)
+**Unblocked:** user-steps, T1
+**Why it matters now:** T1's tests pin exact `<line>: <problem>` output, and the spec gives no line for `unclosed fence` or `no --- after the last step`. A wrong guess only changes one number in two messages.
+**Context:** design.md:92 says each problem prints as `<line>: <problem>`; design.md:124-125 list both as "end of input" rows with no line. requirements.md:80-89 is silent too. Nothing calls `lib/steps.sh` yet (plan.md T1, risk).
+**Options:**
+  A. `unclosed fence` names the fence's opening line; `no --- after the last step` names the input's last line — points the reader at what to fix.
+  B. Both name the input's last line (the line count) — simplest, but an unclosed fence's message points at the end of the file, away from the fence.
+  C. defer — the agent would use A.
+**Recommendation:** A because the opening fence is where the fix goes, and the end of input is the only line a missing final `---` can point at. Confidence: high.
+  What would change it: a consumer (T3's report test, Moab's check-in) that expects the line count. If it turns out wrong: a test fails; changing it is one line in lib/steps.sh and two in tests/test-steps.sh.
+**Timeline impact:** none for either option.
