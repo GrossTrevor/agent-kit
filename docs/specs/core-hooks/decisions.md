@@ -20,7 +20,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: about 10 minutes before prep. B: one more task in S1. C: S1 slips a night.
 
 ### D-2: kit_changed_source swallows two git failures that a line-52 fix can't see. Does T10 stay as planned tonight, with the gap left for a follow-up task?            [blocks: none for T10; a later stage]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-15 by hawthorne · **Decided:** 2026-11-15
+**Status:** decided · **Raised:** 2026-11-15 by hawthorne · **Decided:** 2026-11-15 · **Decided:** 2026-11-15
+**Answer (user):** A, confirmed by the user at the 2026-11-15 afternoon check-in: T10 stayed as planned, and the gap is core-hooks T11 (core-workflow D-19: A), run in the daytime with /web-ship (D-20: C).
+**Unblocked:** for, T10;, a, later, stage
 **Answer (Hawthorne, review in the morning):** Option A. T10 stays inside its approved ownership; the gap needs its own task and tests, which the user schedules.
   To reverse: At the check-in, choose B instead: add the kit-common.sh lines to a task's owns (T10 retry or a new task) and its tests. (cost: None to undo; the follow-up task is the same work either way.)
 **Unblocked:** for, T10;, a, later, stage
