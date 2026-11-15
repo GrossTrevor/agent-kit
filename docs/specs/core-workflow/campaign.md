@@ -85,10 +85,12 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - `agent-verify audit`, `formal` and `e2e` run against stubs, and e2e with nothing to run says "no e2e tests ran"
 
 ### S2c: agent-verify in multi-repo workspaces
-- Covers: core-verify: T9 T10 T20 T21 T22 T23
+<!-- core-hooks T13 added on 2026-11-15 (core-hooks D-6: A): the round-2 review's N1-N4 on the action-script rule. -->
+- Covers: core-verify: T9 T10 T20 T21 T22 T23; core-hooks: T13
 - Depends on: S2b
 - Exit criteria:
   - core-verify T9, T10 and T20 to T23 are done, and `tests/run.sh` passes on the stage branch
+  - core-hooks T13 is done: `.agent/review/ship/core-hooks/repro-round2.sh` prints `# fails 0`, and every core-hooks test passes unchanged
   - Python is an opt-in stack module (`VERIFY_STACKS=py`), with its own format verb, and unmanaged Python code is reported untested
   - on `tests/mocks/workspace`, agent-verify runs per repo and writes one stamp at the workspace root, and a linked worktree is verified alone with its own stamp (D-8)
   - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer
@@ -162,6 +164,8 @@ already synced 0.3.0 goes back by syncing the 0.2.3 tarball, which `core.lock` n
 - Re-planned at the 2026-11-15 afternoon check-in: D-19/D-20 (decided, A and C) finish core-hooks in the daytime
   (T11, T12, then its review) before S2a. core-verify D-2 (A) makes each of its 23 ids tests-then-code, and core-verify
   D-3 (A) re-cuts S2: S2a T1–T7 and T11, S2b T8 and T12–T19, S2c T9, T10 and T20–T23. Still eight nights.
+  core-hooks D-6 (A) ships core-hooks with its round-2 review's N1-N4 known, and adds core-hooks T13 to S2c to fix
+  them. T13's plan entry is written on main once core-hooks is merged, before S2c's prep.
 - The specs follow the other decided questions in this log: D-4 and D-6 (`/kit-status`), D-7 (as D-5), D-8
   (workspaces), D-9 (module protocol), D-10 (guard rules), D-11 (no stamp, no gate), D-12 (`kit_tool_hint`) and D-13
   (onboard writes the agreed e2e framework).
