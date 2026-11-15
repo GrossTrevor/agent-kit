@@ -7,7 +7,7 @@ additions only. Each test file sources `tests/lib.sh`, builds its scratch repo f
 module cases NOT RUN` and runs the rest. Property cases use a fixed `RANDOM` seed and 50 cases each.
 
 Size: about 2,300 lines with tests (an estimate from the sources' 1,000 lines, plus new tests). That doesn't fit one
-night, so the campaign splits it (core-workflow D-14: A): S2a is T1–T19 and S2b is T20–T23, which are last because
+night, so the campaign splits it (core-workflow D-14: A, then D-17: A into S2a T1–T11, S2b T12–T19, S2c T20–T23): T20–T23 are last because
 S2a's exit criteria don't need them (see the end of this file).
 
 Every task's last check is `tests/run.sh` (all tests plus shellcheck) with no new failures. New keys' rows go in the
@@ -124,7 +124,10 @@ Dependencies: T2 needs T1 and the D-5 fixtures. T4 needs T3 and S1 (`lib/kit-com
 T10 need T6. T11 needs T6 and S1's gate. T13 needs T12 and S1's `hooks/kit-hooks.json`. T15 needs T14 and T6. T17
 needs T16 and T15. T19 needs T18 and T6. T21 needs T20 and T4. T22 needs T1–T21; T23 comes last.
 
-**Two stages (core-workflow D-14: A).** S2a is T1–T19 and S2b is T20–T23. S2a's exit criteria are checkable from its
+**Three stages (core-workflow D-17: A, 2026-11-15; this replaces D-14's two).** S2a is T1–T11, S2b is T12–T19
+and S2c is T20–T23. campaign.md gives each stage its exit criteria: S2a has fast, full, the stamp, the modules and the
+graph slot; S2b has diff, paths, the formatter slot, audit, formal and e2e. The rest of this paragraph is the D-14
+reasoning, kept for the record. S2a's exit criteria are checkable from its
 own tasks: the stamp against S1's gate (T11), fast, full, diff and paths on the web mock (T11, T16), the opt-in modules
 and untested reporting (T7–T10, T5), and the formatter and graph slots (T12–T13, T5). S2b adds workspaces (T20–T21),
 the end-to-end exit check (T22) and the read-through (T23). The campaign re-plan names the criteria per stage.

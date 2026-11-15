@@ -55,18 +55,37 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - the Stop gate, test guard and shell guard each have blocked and allowed cases on both mock kits, including Stop with a background subagent (passes) and SubagentStop with one (still blocks)
   - a broken guard pattern, or a guard that can't run, refuses everything and makes `kit-info health` FAIL
 
-### S2a: agent-verify and the stack modules
-- Covers: core-verify: T1 T2 T3 T4 T5 T6 T7 T8 T9 T10 T11 T12 T13 T14 T15 T16 T17 T18 T19
+### S1b: core-hooks review fixes, and its wrap-up
+<!-- Added at the 2026-11-15 check-in (D-16, D-18): S1 ran out of time before core-hooks' review. Stacked on S1. -->
+- Covers: core-hooks: T10
 - Depends on: S1
 - Exit criteria:
-  - core-verify T1 to T19 are done, and `tests/run.sh` passes on the stage branch
-  - in a scratch repo built from `tests/mocks/web`, the core's `agent-verify fast`, `full`, `diff` and `paths` run, and the verify stamp they write is the one S1's Stop gate reads
-  - JS and Python are opt-in stack modules, and a package with no tests is reported untested
-  - the formatter and the affected-package graph are slots with the web kit's behaviour as a module, not core code
+  - core-hooks T10 is done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - core-hooks has `agent-verify full` passing, a change report, a review with the Codex second opinion and a verifier's evidence file, with no confirmed finding left open
+  - on both mock kits, the Stop gate blocks when `kit_changed_source` fails, and a run's guard refuses `bash -x` on a file under `ACTIONS_DIR`
 
-### S2b: agent-verify in multi-repo workspaces
-- Covers: core-verify: T20 T21 T22 T23
+### S2a: agent-verify's driver and the stack modules
+<!-- S2 runs as three stages since the 2026-11-15 check-in (D-17: A): S1's 12 tasks only just fit one night. -->
+- Covers: core-verify: T1 T2 T3 T4 T5 T6 T7 T8 T9 T10 T11
+- Depends on: S1b
+- Exit criteria:
+  - core-verify T1 to T11 are done, and `tests/run.sh` passes on the stage branch
+  - in a scratch repo built from `tests/mocks/web`, the core's `agent-verify fast` and `full` run, and the verify stamp they write is the one S1's Stop gate reads
+  - JS and Python are opt-in stack modules, and a package with no tests is reported untested
+  - the affected-package graph is a slot with the web kit's behaviour as a module, not core code
+
+### S2b: agent-verify's formatter, scanners, diff, paths and the other modes
+- Covers: core-verify: T12 T13 T14 T15 T16 T17 T18 T19
 - Depends on: S2a
+- Exit criteria:
+  - core-verify T12 to T19 are done, and `tests/run.sh` passes on the stage branch
+  - in a scratch repo built from `tests/mocks/web`, the core's `agent-verify diff` and `paths` run
+  - the formatter is a slot with the web kit's behaviour as a module, not core code, and its hook has a blocked and an allowed case on both mock kits
+  - `agent-verify audit`, `formal` and `e2e` run against stubs, and e2e with nothing to run says "no e2e tests ran"
+
+### S2c: agent-verify in multi-repo workspaces
+- Covers: core-verify: T20 T21 T22 T23
+- Depends on: S2b
 - Exit criteria:
   - core-verify T20 to T23 are done, and `tests/run.sh` passes on the stage branch
   - on `tests/mocks/workspace`, agent-verify runs per repo and writes one stamp at the workspace root, and a linked worktree is verified alone with its own stamp (D-8)
@@ -74,7 +93,7 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
 
 ### S3: The pipeline's agents and skills, with the e2e slot
 - Covers: core-pipeline; capability-slots
-- Depends on: S2b
+- Depends on: S2c
 - Exit criteria:
   - every core-pipeline and capability-slots task is done, and `tests/run.sh` passes on the stage branch
   - the agent and skill templates render for both mock kits with no unknown `{{KEY}}`
@@ -102,14 +121,14 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
 | A hook gets slower: hooks run on every tool call | medium | high | Specs require `ka_val` (parse-once) for every key a hook reads; review checks for a subshell per key |
 | A guard stops being fail-closed in the move | low | high | Blocked and allowed cases on both mock kits; broken-pattern and can't-run cases; `kit-info health` FAIL |
 | The night's own guards block its work (guard fixtures naming deploy commands, existing tests locked) | high | medium | Fixtures written with the file tools; the test-edit decision (D-1) settles what may change |
-| A stage is too big for one night | medium | medium | S2 and S4 are split in two (D-14); a stage still checkpoints, and the check-in splits what's left into a new stage, never a longer night |
+| A stage is too big for one night | high | medium | S2 is split in three (D-17) and S4 in two (D-14); a stage still checkpoints, and the check-in splits what's left into a new stage, never a longer night. S1's lesson: about 12 tasks a night, with no room left for the review |
 | The web kit changes while its parts are moving (items 13 and 14 are live there) | medium | medium | Freeze its hooks, verify and agents for the campaign; any fix made there goes in the journal and is ported |
 | The web kit's behaviour differs from the core's copy and nobody sees it until the sync | medium | medium | Port the web kit's own tests with each part; the slimming night runs `test-hawthorne.sh` and `agent-verify fast --all` |
 | The work kit has drifted in ways nobody can see from this box | medium | medium | `MIGRATION.md` lists every key and file; adoption is the user's, after the campaign |
 
 ## Rollback
 Every stage is additive: the kits keep their own copies until they sync a release, and the campaign never syncs one.
-To undo it, revert the stage merges on main newest first (S4b, S4a, S3, S2b, S2a, S1) with `git revert -m 1 <merge>`, and delete
+To undo it, revert the stage merges on main newest first (S4b, S4a, S3, S2c, S2b, S2a, S1b, S1) with `git revert -m 1 <merge>`, and delete
 any `dist/agent-kit-core-0.3.0.*` built from them. There is no data or installed config to restore. A kit that has
 already synced 0.3.0 goes back by syncing the 0.2.3 tarball, which `core.lock` names.
 
@@ -135,6 +154,9 @@ already synced 0.3.0 goes back by syncing the 0.2.3 tarball, which `core.lock` n
 - D-5 (decided, A): before S1 the user changes `tests/test-kit-info.sh` once, so its key lists come from
   `tests/fixtures/kit-info-*.tsv`; stages add their keys' lines there.
 - D-14 (decided, A): S2 and S4 run as two stages each (S2a, S2b, S4a, S4b); six nights, USD total $360.
+- Re-planned at the 2026-11-15 check-in: D-16/D-18 (decided, A) add S1b, which is core-hooks T10 and then its
+  wrap-up, stacked on S1; D-17 (decided, A) splits S2 into S2a (T1–T11), S2b (T12–T19) and S2c (T20–T23). Eight
+  nights in all.
 - The specs follow the other decided questions in this log: D-4 and D-6 (`/kit-status`), D-7 (as D-5), D-8
   (workspaces), D-9 (module protocol), D-10 (guard rules), D-11 (no stamp, no gate), D-12 (`kit_tool_hint`) and D-13
   (onboard writes the agreed e2e framework).

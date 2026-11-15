@@ -260,6 +260,37 @@ D-15). This plan keeps tasks.md's nine ids and order.
   entry must keep commit messages that mention the path passing (`HW_C`). `hawthorne-guard.sh` sources this file on
   every call, so it uses `ka_val` and no subshell.
 
+### T10: Review fixes found after S1 (core-workflow D-18)
+Added at the 2026-11-15 check-in, by the user's choice (core-workflow D-18: A). S1's 9 tasks merged on
+`ship/core-workflow-s1-core-hooks`, but two defects there break this spec's own requirements, and the night ran out
+before the review. This task fixes them. Because it runs, Hawthorne's wrap-up runs after it (full verify, change
+report, review, verifier). It runs as stage S1b, stacked on S1's branch.
+- `goal`: (a) the Stop gate fails closed when `kit_changed_source` fails: `hooks/kit-require-verify.sh:52` takes
+  `changed=$(kit_changed_source …)` and ignores its status, so an error gives an empty list and `exit 0`. It must
+  block (exit 2, naming the cause and ending with `kit-info health`), as R33 says for the gate's own code failing.
+  (b) T9's `HW_FORBIDDEN` entry refuses the forms the shell guard (T6) refuses, including options between the shell
+  and the path (`bash -x <file>`, `sh -e <file>`, `bash --norc <file>`). T6 matches them with
+  `(-[^[:space:];&|]*[[:space:]]+)*` in `hooks/kit-guard-bash.sh`; T9's entry doesn't.
+- `requirements`: R4, R33 (a); R31a, R31b (b). No new requirement, key or command.
+- `size`: S (about 10 lines of code, a test of about 120)
+- `milestones`: none
+- `verify`: `bash tests/test-kit-review-fixes.sh && agent-verify fast`. `test-contract.sh`, `test-moab.sh` and S1's
+  `tests/test-kit-*.sh` files must pass unchanged
+- `owns`:
+  - tests (test-writer): `tests/test-kit-review-fixes.sh` (new, D-1), on both mocks:
+    - (a) with `kit_changed_source` made to fail (a stub `git` on PATH that fails only for the calls it makes, or an
+      unreadable repo), Stop and SubagentStop exit 2 with the cause on stderr. A clean checkout still exits 0, and so
+      does `stop_hook_active: true` (R6);
+    - (b) `hooks/hawthorne-guard.sh`, driven as `test-contract.sh` drives it, and `kit-info forbidden` block
+      `bash -x`, `sh -e`, `bash --norc` and `bash -x -e` on a file under `ACTIONS_DIR` (relative and absolute),
+      while `cat`, `ls` and a commit message mentioning the path stay allowed.
+  - code (implementer): `hooks/kit-require-verify.sh` (the line 52 call only) and the one T9 entry in
+    `lib/hawthorne/policy.sh`. Nothing else in `lib/hawthorne/`.
+- `deps` (must merge first): T4, T9.
+- `risk`: high. It changes a guard and what a run may never do (the `hooks` and `policy` risk paths). Both changes
+  only tighten (they refuse more), D-3's approval covers the entry, and R33 covers the gate. Keep `ka_val` and no new
+  subshell per key.
+
 ## Ownership shared with user-steps (for the lead to reconcile)
 
 Within this spec, no two tasks own the same file, except `lib/kit-common.sh` (T2, then T3, serial: T3 depends on T2)
@@ -295,6 +326,7 @@ runs after T9, so it already has the action-script entry: its stub lead must not
 | T7 | L | T4,T5,T6 | - | hooks/kit-hooks.json, kit-info health probes and kit-info guards |
 | T8 | M | T7 | - | Docs: AGENTS.md, README.md, ADAPTER.md prose |
 | T9 | M | T6 | - | Hawthorne forbidden-list entry for action scripts (D-3) |
+| T10 | S | T4,T9 | - | Review fixes: Stop gate fails closed on a changed-source error; T9's entry refuses shell flags (D-18) |
 
 ```mermaid
 graph LR
@@ -311,6 +343,8 @@ graph LR
   T6 --> T7
   T7 --> T8
   T6 --> T9
+  T4 --> T10
+  T9 --> T10
   T8 -.-> US3["user-steps T3"]
   T9 -.-> US3
 ```
