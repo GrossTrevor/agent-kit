@@ -60,7 +60,7 @@ if [[ -n "$HW_ACTIONS_DIR" ]]; then
   hw_glob_ere "${HW_ACTIONS_DIR%/}" HW_ACTIONS_ERE
   # Its own command position: only a shell's -c counts, so `ls -lc <dir>/` and `wc -c <file>` are reads.
   hw_c_act=${HW_C//'(^|[[:space:]])-[a-z]*c[[:space:]]+'/'(bash|sh)[[:space:]]+-[a-z]*c[[:space:]]+'}
-  HW_FORBIDDEN+=("running a user action script|${hw_c_act}((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/")
+  HW_FORBIDDEN+=("running a user action script|${hw_c_act}((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/|${hw_c_act}cd[[:space:]]+${HW_Q}([^[:space:];&|\"']*/)?${HW_ACTIONS_ERE}/?${HW_Q}[[:space:]]*[;&|](.*[;&|])?[[:space:]]*((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|\"'/\$-][^[:space:];&|]*|\\./[^[:space:];&|]+)")
   unset HW_ACTIONS_ERE hw_c_act
 fi
 unset HW_ACTIONS_DIR
