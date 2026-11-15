@@ -58,7 +58,7 @@ HW_FORBIDDEN=(
 ka_val HW_ACTIONS_DIR ACTIONS_DIR
 if [[ -n "$HW_ACTIONS_DIR" ]]; then
   hw_glob_ere "${HW_ACTIONS_DIR%/}" HW_ACTIONS_ERE
-  HW_FORBIDDEN+=("running a user action script|${HW_C}((bash|sh|source|\\.)[[:space:]]+)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/")
+  HW_FORBIDDEN+=("running a user action script|${HW_C}((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/")
   unset HW_ACTIONS_ERE
 fi
 unset HW_ACTIONS_DIR
