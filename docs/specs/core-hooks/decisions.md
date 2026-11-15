@@ -87,3 +87,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because the two guards then agree and the change can't touch the other entries. Confidence: medium.
   What would change it: wanting `hw_forbidden` itself unchanged this campaign. If it turns out wrong: a false block parks a task and shows in the morning report; one revert.
 **Timeline impact:** A about 30 minutes (fix, fast, re-review); B about 15.
+
+### D-6: The fix round's cd-form cut lets a few spellings through (N1-N3) and over-blocks one (N4). Another round now, or ship and fix them in a later night?            [blocks: core-hooks hand-off, S2a tonight]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by lead · **Decided:** 2026-11-15
+**Answer (user):** A: ship core-hooks now with N1-N4 recorded as known in the evidence (none loosens against main); a core-hooks T13 fixes them in S2c, the lightest night. Chosen by the user on 2026-11-15.
+**Unblocked:** core-hooks, hand-off, S2a, tonight
+**Why it matters now:** S2a starts from main after you merge core-hooks (D-20: C). Another fix round is about an hour more, plus its re-review. Web-ship's one re-review is spent.
+**Context:**
+- `.agent/review/ship/core-hooks.md` (round 2): every round-1 finding is closed, there's no shell-guard loosening against c7e05cf, and hook cost is unchanged. `repro-round2.sh`: 26 FAILs at 1fbf054.
+- N1/N2: `cd <dir> && echo $(date) && bash 01-x.sh` and `cd <dir> && cd sub && bash 01-x.sh` pass. They were refused at 2040097 but allowed on main (c7e05cf), so against main nothing loosens.
+- N3: `cd <dir> && (bash 01-x.sh)` passes the run guard, and `{ …; }` passes both. N4: `bash -c ls` from inside ACTIONS_DIR refuses (was 0).
+- Two rounds have each surfaced new spellings; the guards are a tripwire (R31a), and no kit runs the shell guard before S4.
+- S2c is the lightest night (about 3.6h, core-verify D-3).
+**Options:**
+  A. Ship now with N1-N4 recorded in the evidence; core-hooks T13 fixes them in S2c.
+  B. One more round now (about 15 lines plus tests), re-checked with `repro-round2.sh` and the decision diff only.
+  C. Revert only the cut and ship: N1/N2 close, and G3's over-blocks return.
+**Recommendation:** A, because main gains strictly, tonight stays on plan, and T13 has room. Confidence: medium.
+  What would change it: wanting core-hooks fully closed before S2a builds on it. If it turns out wrong: S2a doesn't read these rules, so nothing reworks.
+**Timeline impact:** A none (S2c +about 40 min); B about 1h today, S2a possibly later tonight; C about 20 min.
