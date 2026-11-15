@@ -318,3 +318,35 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A: it's what D-16 B meant, done through the tools as they are. Confidence: high.
   What would change it: you'd rather review today. If it turns out wrong: T10 parks, and the morning has the review to do by hand.
 **Timeline impact:** A as D-16 B (+1 day); B none; C +1 day more.
+
+### D-19: Which of S1b's open core-hooks review findings go into the follow-up work?            [blocks: S1b exit 2, core-hooks ship]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by moab-checkin · **Decided:** 2026-11-15
+**Answer (user):** A: core-hooks gets T11 (D-2: `kc_repo_changed` and `kit_changed_source` propagate git failures; F2: an unreadable deny- or allow-commands file refuses everything; F3: the T9 entry matches only a shell's `-c`, so reads like `ls -lc` and `wc -c` pass) and T12 (the shell guard and the run guard refuse action scripts run after `cd` into ACTIONS_DIR, with the cwd inside it, or behind `env`/`exec`/`nohup`/`timeout`; the shell guard checks every DB URL on a line and strips only the copy's own operands before the env-file check, with R3 and R31a amended). This also confirms core-hooks D-2 (A, decided by Hawthorne). Chosen by the user at the 2026-11-15 afternoon check-in.
+**Unblocked:** exit, 2, core-hooks, ship
+**Why it matters now:** core-hooks can't be READY with confirmed findings open, and S2a's exit 2 builds on its Stop gate.
+**Context:**
+- Verifier, `.agent/evidence/ship/core-workflow-s1b-core-hooks.md`: NOT READY, 3 confirmed findings open. They are core-hooks D-2 (`lib/kit-common.sh:59-64,72-77` swallow git failures, so the Stop gate fails open, against R33), F2 (`lib/kit-rules.sh:104` skips an unreadable deny file, so it fails open) and F3 (`HW_C`'s `-[a-z]*c` in `lib/hawthorne/policy.sh:61` refuses `ls -lc`/`wc -c` on ACTIONS_DIR, against R31b).
+- `docs/proposals/core-hooks-review.md` on the S1b branch has two more briefs that go past the spec: action scripts run after `cd` or behind `env`/`exec`/`nohup`/`timeout`, and two R3 parity bypasses (two DB URLs on one line; `cp .env.example .env && <read the real env file>`).
+**Options:**
+  A. T11: D-2, F2, F3. T12: the cwd and wrapper forms and both bypasses, amending R3 (an exception list) and R31a. Both only tighten.
+  B. T11 only; the other two are a known tripwire limit, noted in MIGRATION.md.
+**Recommendation:** A, because each item fails open and the core may be stricter than a kit. Confidence: medium.
+  What would change it: a core-install parity test pinning the web kit's answers. If it turns out wrong: that test fails; cheap to undo.
+**Timeline impact:** A: two S tasks. B: one.
+
+### D-20: When does the core-hooks follow-up (T11, T12) run?            [blocks: S2a prep, S1 and S1b merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by moab-checkin · **Decided:** 2026-11-15
+**Answer (user):** C: today, with the user there, `/web-ship core-hooks` runs T11 and T12 (tests first, implement, review with Codex, full verify, verifier) on top of `ship/core-workflow-s1b-core-hooks`. Then the user merges S1 and S1b, core-verify gets its plan.md, and S2a runs tonight from main. Chosen by the user at the 2026-11-15 afternoon check-in.
+**Unblocked:** S2a, prep, S1, and, S1b, merge
+**Why it matters now:** S2a depends on S1b, which isn't merged, and core-verify has no plan.md yet (D-17 said it gets one before S2a).
+**Context:**
+- `moab checkin core-workflow`, 2026-11-15: 2/8 stages, day 2 of 10, $49.43 of $360, forecast 2026-11-21. S1 and S1b are unmerged, stacked.
+- `kit-status core-verify --line`: "0/23 tasks, next: plan it".
+- S1b fit T10 and the full wrap-up in about 1h20m (journal, 08:37).
+**Options:**
+  A. Tonight as S1c, stacked on S1b; core-verify planned today. Forecast 2026-11-22.
+  B. Fold into S2c; the user merges S1 and S1b today and S2a runs tonight. Forecast 2026-11-21.
+  C. Daytime now, by hand: `/web-ship core-hooks` with the user, then the merges, core-verify's plan, and S2a tonight from main.
+**Recommendation:** A, because S2a can't run tonight without a plan and its exit 2 checks this gate. Confidence: medium.
+  What would change it: the user having time today. If it turns out wrong: S2a slips a day.
+**Timeline impact:** A +1 day; B none; C none, at about 1.5h of the user's time today.
