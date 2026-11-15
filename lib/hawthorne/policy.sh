@@ -54,6 +54,14 @@ HW_FORBIDDEN=(
   "answering a decision as the user (use hawthorne decide)|${HW_C}kit-status[[:space:]]+decision[[:space:]]+answer${HW_E}"
   "changing the run's controls or the kit's protected files|(>|tee[[:space:]]|rm[[:space:]]|mv[[:space:]]|cp[[:space:]]|touch[[:space:]]|ln[[:space:]]|chmod[[:space:]]|truncate[[:space:]]|sed[[:space:]]+-i)[^;&|]*(${HW_PROTECTED_ERE})"
 )
+# Running one of the user's action scripts (ACTIONS_DIR): bash/sh/source/. on it, or its bare path. Reading one is fine.
+ka_val HW_ACTIONS_DIR ACTIONS_DIR
+if [[ -n "$HW_ACTIONS_DIR" ]]; then
+  hw_glob_ere "${HW_ACTIONS_DIR%/}" HW_ACTIONS_ERE
+  HW_FORBIDDEN+=("running a user action script|${HW_C}((bash|sh|source|\\.)[[:space:]]+)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/")
+  unset HW_ACTIONS_ERE
+fi
+unset HW_ACTIONS_DIR
 HW_CORE_N=${#HW_FORBIDDEN[@]}
 # The kit's own: "label|cmd:<words>" (in command position; a space matches any run of spaces) or "label|re:<ERE>".
 # An entry whose ERE doesn't compile would match nothing, so it fails closed instead: every command is refused.
