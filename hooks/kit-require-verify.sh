@@ -49,7 +49,8 @@ if jq -e --arg v "$vcmd" --arg b "$vbin" '
 fi
 
 # A workspace worktree is one repo whose config comes from the workspace root; otherwise the scope root alone.
-if [[ "$KS_KIND" == ws-worktree ]]; then changed=$(kit_changed_source "$KS_ROOT" "$KS_CFG"); else changed=$(kit_changed_source "$KS_ROOT"); fi
+if [[ "$KS_KIND" == ws-worktree ]]; then changed=$(kit_changed_source "$KS_ROOT" "$KS_CFG") || kh_refuse "it couldn't list the changed source in $KS_ROOT"
+else changed=$(kit_changed_source "$KS_ROOT") || kh_refuse "it couldn't list the changed source in $KS_ROOT"; fi
 [[ -z "$changed" ]] && exit 0
 kit_stamp_ok "$KS_ROOT" && exit 0
 
