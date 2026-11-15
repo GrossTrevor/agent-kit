@@ -115,7 +115,7 @@ av_run_module() {  # av_run_module <entry>
     av_exit_ok "$AV_RC" 0 3 || av_stack_fail "$name packages" "$AV_ERR" "$name packages exited $AV_RC"
     [[ "$AV_RC" == 0 ]] && { cp "$AV_OUT" "$targets" && got=1; }
   else
-    kit_changed_source "$ROOT" > "$changed" 2>/dev/null || : > "$changed"
+    kit_changed_source "$ROOT" > "$changed" || fail_now 'at "changed files"'
     AV_CHANGED_FILE=$changed
     av_call "$mod" "$name" affected
     AV_CHANGED_FILE=""
