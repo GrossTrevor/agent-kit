@@ -1,0 +1,71 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154,SC2034  # ROOT, MODE, LOGDIR, VERBOSE are set by the driver; LAST_LOG is read by the modes
+# The agent-verify runner: output, steps, the skip list and the summary (R2, R3, R8a, R12). Sourced; reads no config
+# at source time, so it can be sourced after MODE and LOGDIR are set and before the config is loaded.
+#   step <kind> <label> <cmd> [args...]   runs one step, output to .agent/logs/<mode>-<NN>-<label>.log; a kind that
+#                                         the skip list names returns 0 without running. Kinds: install typecheck
+#                                         lint test property build mutation e2e extra.
+#   finish                                the summary line; exits 0 (a failing step already exited 1)
+c_ok=$'\033[1;32m'; c_bad=$'\033[1;31m'; c_dim=$'\033[2m'; c_warn=$'\033[1;33m'; c_off=$'\033[0m'
+STEPS=0; IN_STEP=0; LAST_LOG=""; UNTESTED_PACKAGES=0; UNTESTED_FILES=0
+WARN_FILE="$LOGDIR/$MODE-warnings.txt"; : > "$WARN_FILE"
+
+note() { printf '%s· %s%s\n' "$c_dim" "$*" "$c_off"; }
+warn() {  # inside a step, warnings are collected and repeated in the summary
+  if (( IN_STEP )); then echo "$*" >> "$WARN_FILE"; echo "WARN: $*"
+  else echo "$*" >> "$WARN_FILE"; printf '%s! %s%s\n' "$c_warn" "$*" "$c_off"; fi
+}
+flush_warnings() {
+  [[ -s "$WARN_FILE" ]] || { rm -f "$WARN_FILE"; return 0; }
+  printf '%swarnings:%s\n' "$c_warn" "$c_off"
+  awk '!seen[$0]++' "$WARN_FILE" | while IFS= read -r w; do printf '%s  ! %s%s\n' "$c_warn" "$w" "$c_off"; done
+}
+fail_now() { flush_warnings; printf '%sVERIFY %s: FAIL — %s%s\n' "$c_bad" "$MODE" "$*" "$c_off"; exit 1; }
+finish() {
+  local pk=${UNTESTED_PACKAGES:-0} fl=${UNTESTED_FILES:-0} u="" clause=""
+  flush_warnings
+  if [[ "$MODE" == diff ]]; then printf '%sVERIFY diff: report written%s (.agent/change-report.md)\n' "$c_ok" "$c_off"; exit 0; fi
+  (( pk > 0 )) && u="$pk packages"
+  (( fl > 0 )) && u="${u:+$u, }$fl files"
+  if (( STEPS == 0 )) && [[ -z "$u" ]]; then
+    printf '%sVERIFY %s: PASS (nothing to check)%s\n' "$c_ok" "$MODE" "$c_off"; exit 0
+  fi
+  [[ -z "$u" ]] || clause="; untested: $u"
+  printf '%sVERIFY %s: PASS (%d steps%s)%s  logs: %s\n' "$c_ok" "$MODE" "$STEPS" "$clause" "$c_off" "$LOGDIR"
+  exit 0
+}
+
+SKIP_WARNED=" "
+skipped() {  # skipped <name>: the config's skip list, or AGENT_VERIFY_SKIP, names it; warns once per name
+  local s=" ${SKIP:-} ${AGENT_VERIFY_SKIP:-} "
+  [[ "$s" == *" $1 "* ]] || return 1
+  [[ "$SKIP_WARNED" == *" $1 "* ]] || { SKIP_WARNED+="$1 "; warn "SKIPPED BY CONFIG: $1"; }
+  return 0
+}
+step_skip_name() {  # step_skip_name <kind>: the name a kind answers to, or nothing
+  case "$1" in lint) echo lint ;; test|property) echo test ;; build) echo build ;; mutation) echo mutation ;; esac
+}
+step() {  # step <kind> "<label>" cmd args... — output to a log; on failure show the tail and stop
+  local kind=$1 label=$2 sk; shift 2
+  sk=$(step_skip_name "$kind")
+  if [[ -n "$sk" ]] && skipped "$sk"; then return 0; fi
+  STEPS=$((STEPS + 1))
+  local slug log rc t0=$SECONDS w0
+  slug=$(printf '%s' "$label" | tr -c 'A-Za-z0-9' '-' | tr -s '-' | cut -c1-48 | sed 's/^-//; s/-$//')
+  log=$(printf '%s/%s-%02d-%s.log' "$LOGDIR" "$MODE" "$STEPS" "$slug"); LAST_LOG=$log
+  printf '%s▶ %s%s' "$c_dim" "$label" "$c_off"
+  w0=$(wc -l < "$WARN_FILE"); IN_STEP=1
+  if (( VERBOSE )); then printf '\n'; "$@" 2>&1 | tee "$log"; rc=${PIPESTATUS[0]}
+  else "$@" > "$log" 2>&1; rc=$?; fi
+  IN_STEP=0
+  if (( rc == 0 )); then
+    if (( VERBOSE )); then :
+    elif (( $(wc -l < "$WARN_FILE") > w0 )); then printf ' %sWARN%s %s\n' "$c_warn" "$c_off" "$((SECONDS - t0))s"
+    else printf ' %sok%s %s\n' "$c_ok" "$c_off" "$((SECONDS - t0))s"; fi
+    return 0
+  fi
+  (( VERBOSE )) || { printf ' %sFAIL%s\n' "$c_bad" "$c_off"; tail -n 40 "$log" | sed 's/^/    /'; }
+  printf 'full log: %s\n' "$log"
+  fail_now "at \"$label\""
+}
+run_in() { (cd "$1" && bash -c "$2"); }
