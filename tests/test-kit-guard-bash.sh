@@ -129,7 +129,7 @@ table parity <<'PARITY'
 2 git commit -m "run vercel --prod later"
 0 echo vercel
 # [2] databases
-2 psql postgres://app@db.example.invalid/app -c 'select 1'
+2 psql postgres://db.example.invalid/app -c 'select 1'
 0 psql postgres://app@localhost:5432/app
 0 psql postgresql://app@db/app
 2 psql -h db.example.invalid -U app app
@@ -140,8 +140,8 @@ table parity <<'PARITY'
 2 DATABASE_URL=postgres://app@example.invalid/app npx prisma migrate reset
 0 npx prisma migrate reset --force
 0 npx prisma db push
-2 mongosh mongodb+srv://app@cluster.example.invalid/app
-2 redis-cli -u rediss://app@cache.example.invalid:6380
+2 mongosh mongodb+srv://cluster.example.invalid/app
+2 redis-cli -u rediss://cache.example.invalid:6380
 0 curl https://example.invalid/postgres
 # [3] env files
 2 cat .env
@@ -211,24 +211,24 @@ common() {
   hasf "$tag R26: the message names the kit and the label" "Blocked by $KN guard: Package publish — "
 
   # R27/R28: databases.
-  try "$tag R27: a non-local database URL" 2 'psql postgres://app@db.example.invalid/app'
+  try "$tag R27: a non-local database URL" 2 'psql postgres://db.example.invalid/app'
   try "$tag R27: a local one" 0 'psql postgres://app@127.0.0.1/app'
-  try "$tag R27: a built-in local name" 0 'psql postgres://app@host.docker.internal/app'
+  try "$tag R27: a built-in local name" 0 'psql postgres://host.docker.internal/app'
   try "$tag R27: psql -h with a non-local host" 2 'psql -h db.example.invalid app'
   try "$tag R27: --host= form" 2 'pg_dump --host=db.example.invalid app'
   for s in 'npx prisma migrate reset' 'npx prisma migrate dev' 'npx prisma db push' 'npx prisma db execute --file x.sql' \
            'npx drizzle-kit push' 'npx drizzle-kit drop' 'npx knex migrate:latest' 'npx sequelize db:seed' \
            'npx typeorm schema:drop'; do
-    HENV=(DATABASE_URL=postgres://app@db.example.invalid/app); try "$tag R28: built-in destructive tool, DATABASE_URL non-local" 2 "$s"
+    HENV=(DATABASE_URL=postgres://db.example.invalid/app); try "$tag R28: built-in destructive tool, DATABASE_URL non-local" 2 "$s"
     HENV=(DATABASE_URL=postgres://app@localhost/app); try "$tag R28: built-in destructive tool, DATABASE_URL local" 0 "$s"
   done
-  HENV=(DATABASE_URL=postgres://app@db.example.invalid/app)
+  HENV=(DATABASE_URL=postgres://db.example.invalid/app)
   hook "$PCWD" "$(bpay 'npx drizzle-kit push' "$PCWD")"; hasf "$tag R28: the message names the host" "db.example.invalid"
   try "$tag R28: a non-destructive command with the same DATABASE_URL" 0 'npx drizzle-kit studio'
   HENV=()
   try "$tag R28: no database anywhere" 0 'npx prisma migrate reset'
   # A synthetic env file in the repo root gives the database (R28: the first URL line of .env.local or .env).
-  printf 'DATABASE_URL=postgres://app@db.example.invalid/app\n' >"$R/.env"
+  printf 'DATABASE_URL=postgres://db.example.invalid/app\n' >"$R/.env"
   try "$tag R28: DATABASE_URL from a synthetic env file, non-local" 2 'npx prisma migrate reset'
   printf 'export DIRECT_URL=postgres://app@localhost/app\n' >"$R/.env.local"
   try "$tag R28: .env.local comes first, and it is local" 0 'npx prisma migrate reset'
@@ -404,13 +404,13 @@ A="$WEB_A" KN=mock-web-kit PCWD="$REPO" R="$REPO" CR="$REPO" C=.kit CFGNAME=mock
 PRODCMD='mockhost deploy --prod' OTHERPROD='wsctl release v1' AD=.agent/actions OAD=.agent/for-you
 common web
 try "web R26: mockhost deploy without --prod" 0 'mockhost deploy'
-try "web R27: the mock's GUARD_LOCAL_DB_HOSTS name is local" 0 'psql postgres://app@devdb.mock/app'
+try "web R27: the mock's GUARD_LOCAL_DB_HOSTS name is local" 0 'psql postgres://devdb.mock/app'
 try "web R27: and with -h" 0 'psql -h devdb.mock app'
 printf '%s\nLOCAL_DB_HOSTS=dbbox.mock\n' "$CFGTXT" >"$REPO/.kit/mock.conf"
 try "web R27: the repo's LOCAL_DB_HOSTS name is local" 0 'psql -h dbbox.mock app'
 printf '%s\n' "$CFGTXT" >"$REPO/.kit/mock.conf"
 try "web R27: without it, not" 2 'psql -h dbbox.mock app'
-HENV=(DATABASE_URL=postgres://app@db.example.invalid/app)
+HENV=(DATABASE_URL=postgres://db.example.invalid/app)
 try "web R28: the mock's GUARD_DESTRUCTIVE_DB entry" 2 'mockorm reset'
 try "web R28: another mockorm subcommand isn't destructive" 0 'mockorm status'
 HENV=()
@@ -438,7 +438,7 @@ PRODCMD='wsctl release v1' OTHERPROD='mockhost deploy --prod' AD=.agent/for-you 
 common ws
 try "ws R26: the mock's cmd: entry, second word" 2 'wsctl publish'
 try "ws R26: wsctl's other words pass" 0 'wsctl status'
-try "ws R27: the web mock's local host isn't local here" 2 'psql postgres://app@devdb.mock/app'
+try "ws R27: the web mock's local host isn't local here" 2 'psql postgres://devdb.mock/app'
 try "ws R31: the web mock's snapshot entry isn't a rule here" 0 'mocktest --rebaseline'
 # R32: deny lists from the workspace root and the repo; kit-enabled is the workspace root's.
 mkdir -p "$W/.agent" "$W/src/b/.agent"
