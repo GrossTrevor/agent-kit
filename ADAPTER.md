@@ -132,6 +132,19 @@ the command. An entry whose ERE doesn't compile fails closed: until it's fixed, 
 `kit-info health` and `kit-info forbidden` say which entry it is. The edit guard checks `PROTECTED_PATHS` as globs
 against each edited file's path, relative to its repo (and, in a workspace, to the workspace root).
 
+### Kit hooks
+
+| key | default | |
+|---|---|---|
+| `GUARD_PROD_RULES` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Production commands the guard refuses, added to the built-in list |
+| `GUARD_DESTRUCTIVE_DB` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Destructive database commands, added to the built-in list |
+| `GUARD_LOCAL_DB_HOSTS` | none | list: database hosts that count as local, added to the built-in list |
+| `GUARD_SNAPSHOT_RULES` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Commands that rewrite snapshots, added to the built-in list |
+| `PROTECTED_TEST_GLOBS` | none | list: globs of test files the guard protects, added to the built-in list |
+
+**The built-in lists always apply, and a kit can only add to them.** Each key defaults to empty, a kit's lines come
+after the built-in ones, and no key removes, narrows or switches off a built-in rule or a hook.
+
 ### Notifier
 
 | key | default | |
