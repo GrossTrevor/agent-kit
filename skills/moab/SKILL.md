@@ -20,7 +20,7 @@ campaign can only make them stricter:
 
 You never approve a campaign, a spec or a stage for the user, and you never run their commands for them. From their own
 shell, the user runs `moab approve`, `moab preflight`, `moab start` and `moab resume`. The script refuses them inside
-Claude Code. Give the user the exact command.
+Claude Code. Give each as a step marked `(in your own terminal)` (CORE-RULES, Copy-ready steps).
 
 ---
 ## /moab plan <campaign>
@@ -42,8 +42,17 @@ With the user, on the base branch, in one sitting. The goal is a campaign that r
    never approves its own specs.
 4. Every open question goes through `kit-status decision add <campaign>` as a decision brief, then `/decide <campaign>`.
    `moab approve` refuses while one is open.
-5. `moab lint <campaign>` until it passes, then `moab init <campaign>`. Then tell the user to read campaign.md and run,
-   from their own shell, `moab approve <campaign>`. Their approval of S1's overlay at the next step is the first check-in.
+5. `moab lint <campaign>` until it passes, then `moab init <campaign>`. Then tell the user to read campaign.md and run
+   this step. Their approval of S1's overlay at the next step is the first check-in.
+
+   ---
+
+   **Step 1 — Approve the campaign** (in your own terminal)
+   ```bash
+   moab approve <campaign>
+   ```
+
+   ---
 6. Prepare the first night as in check-in step 6.
 
 ## /moab checkin <campaign>
@@ -52,19 +61,37 @@ Every morning, about ten minutes. `moab checkin <campaign>` prints everything in
 1. **Last night.** Summarise the stage's outcome and its morning report (`/hawthorne report`), in plain words.
 2. **Parked and decided-for-you.** Walk the parked items and the overnight decisions with `/decide`, one at a time. A
    parked task usually needs a decision, or a change to the plan or spec.
-3. **Morning actions.** Show the ones the report lists: reviews to open (or, in a repo with no remote, the local merge),
+3. **Morning actions.** Relay the report's step blocks as printed. It lists: reviews to open (or, in a repo with no remote, the local merge),
    worktrees and branches to clean up, `kit-status mark` lines. The user does these. Ask which reviews they have
    merged. Moab sees a merge into the base in git by itself; a squash or rebase merge needs `--merged` at step 7.
    Also go through **Still open**: questions filed in the night that block nothing, such as review follow-ups.
 4. **Journal.** Read what the stage recorded since the last check-in (`moab journal <campaign>`). A lesson or dead end
    that changes a later stage is a re-plan: propose the edit to campaign.md, and make it only with the user's yes. The
-   user then runs `moab approve <campaign>` from their shell, because the approval is of campaign.md as it is now.
+   user then runs this step, because the approval is of campaign.md as it is now.
+
+   ---
+
+   **Step 1 — Approve the changed campaign** (in your own terminal)
+   ```bash
+   moab approve <campaign>
+   ```
+
+   ---
 5. **Course check.** Stages done, day of the budget, spend, the forecast and its basis, and preflight failures. If the
    campaign is slipping, propose the cut, split or extra days now, as a decision brief.
 6. **Tonight.** `moab prep <campaign>` (add `--stack` only if the user chose to stack on an unmerged stage). It runs
    Hawthorne's preflight, init, dry run and overlay for the next stage. Read the dry run and overlay with the user the
-   way `/hawthorne prep` does, and ask with the question tool. Only on a yes: `hawthorne approve <run>`. Give the user the
-   start command for their shell: `moab start <campaign>`.
+   way `/hawthorne prep` does, and ask with the question tool. Only on a yes: `hawthorne approve <run>`. Then give the
+   user the start command:
+
+   ---
+
+   **Step 1 — Start tonight's stage** (in your own terminal)
+   ```bash
+   moab start <campaign>
+   ```
+
+   ---
 7. **Record it**, and end on one line: `moab checkin <campaign> --record --verdict on-track|at-risk|off-track --why
    "<reason>" [--merged S1,S2]`. Print the line it prints, which is on track, at risk or off track, and why. If step 6
    refused because a stage isn't merged and the user merged it by squash or rebase, record first, then prepare.

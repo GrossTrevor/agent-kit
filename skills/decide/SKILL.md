@@ -50,15 +50,15 @@ Report what the command prints: what it unblocked, what's still waiting, how man
 what it unblocked yourself.
 
 If the command refuses:
-- It names the branch to switch to: give the user that command, or run it if the user agrees.
+- It names the branch to switch to: give it as a step (CORE-RULES, Copy-ready steps), or run it if the user agrees.
 - The question is already decided: tell the user what the user decided and when. Reopen only if new facts contradict
   it, by saying what changed and adding a new brief with `kit-status decision add <log> --file <f> --supersedes D-<n>`.
 
 The user can stop at any point; what's answered is already recorded.
 
 ## 5. Next step
-Run `kit-status <spec> --line` for each spec you touched. Say which pipeline step can resume and the exact
-command (usually `/{{SKILL_SHIP}} <spec>`), and any decisions still open. Don't resume it yourself.
+Run `kit-status <spec> --line` for each spec you touched. Say which pipeline step can resume, and give the command
+as a step in a `text` fence (usually `/{{SKILL_SHIP}} <spec>`), and any decisions still open. Don't resume it yourself.
 
 ## 6. What an overnight run decided
 `kit-status decision list <spec> --review` (or `--all --review`) lists `decided-by-hawthorne` entries: `/hawthorne` chose them
