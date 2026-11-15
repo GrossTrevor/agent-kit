@@ -58,12 +58,18 @@ KA_KEYS=(
   "WEAKENED_ENV|l||a variable, a bar, what it switches off: a run refuses to start with it set"
   "WEAKENED_FILES|l||a path, a bar, what it unlocks: a run refuses to start while it exists"
   "GUARD_HOOK|s||the kit's PreToolUse Bash guard, asked about every overlay rule"
+  "GUARD_PROD_RULES|a||the kit's production commands, added to the built-in list: a label, a bar, then cmd:<words> or re:<ERE>"
+  "GUARD_DESTRUCTIVE_DB|a||the kit's destructive database commands, added to the built-in list: a label, a bar, then cmd:<words> or re:<ERE>"
+  "GUARD_LOCAL_DB_HOSTS|a||database hosts counted as local, added to the built-in list"
+  "GUARD_SNAPSHOT_RULES|a||the kit's snapshot-rewriting commands, added to the built-in list: a label, a bar, then cmd:<words> or re:<ERE>"
+  "PROTECTED_TEST_GLOBS|a||globs of test files the guard protects, added to the built-in list"
   "SANDBOX_PROBE_CMD|s||a sandbox-excluded command whose result shows where it ran (empty: no probe)"
   "NOTIFY_CMD|s||reads one JSON line {message} on stdin and pushes it; content-free"
   "FINGERPRINT_EXCLUDE|s|^(\\.agent/|docs/|\\.claude/worktrees/)|\\.md\$|an ERE: paths that aren't source"
   "REQUIRED_TOOLS|a|git jq claude|tools health checks for"
   "METRICS_FILE|s|.agent/metrics.csv|one row per finished task, if the kit keeps metrics"
   "PROPOSALS_DIR|s|docs/proposals|where worktree agents leave unfiled proposals"
+  "ACTIONS_DIR|s|.agent/actions|where agents write action scripts for the user to run"
   "MIN_DISK_MB|s|1024|health fails below this much free disk"
 )
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates)

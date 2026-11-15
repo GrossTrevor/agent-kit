@@ -1,0 +1,130 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2034  # KR_* are read by the hooks and kit-info that source this
+# The rule lists the shell guard and the test guard decide with (core-hooks design.md, "The shell guard"). The core's
+# built-in entries are code, here, like HW_FORBIDDEN; a kit's GUARD_* and PROTECTED_TEST_GLOBS keys only add to them
+# and nothing a kit sets removes one (R43). Needs lib/adapter.sh and lib/common.sh (and lib/kit-common.sh, for
+# kit_policy_files) loaded.
+#
+# kr_compile [<dir>] builds every list once, in bash: no subprocess per entry (R40) and every adapter key through ka_val
+# (R39). Entry shape: "label|cmd:<words>" or "label|re:<ERE>". @START@ stands for the shell guard's command start and
+# @END@ for ([[:space:]]|$); cmd: words become @START@(<words, each space as [[:space:]]+>)@END@. An entry that is
+# broken (no |, no cmd: or re:, an ERE that doesn't compile) isn't added: it goes in KR_BAD, and the shell guard refuses
+# every command while KR_BAD has an entry (R35, R36).
+#   KR_PROD KR_DB KR_SNAP    "label|ERE", built-ins first, then the kit's, in order
+#   KR_LOCAL_HOSTS           one host an element
+#   KR_TEST_GLOBS            globs; an element is one line and may hold several, space-separated
+#   KR_ENV_EXEMPT            the file name of each REPO_CONFIG entry ending in .env
+#   KR_DENY KR_ALLOW         "<file><TAB><ERE>", the deny-commands and allow-commands lines that compile, for <dir>
+#   KR_BAD                   one element a broken entry: "<KEY> entry '<label>' ..." or "<file>:<line> isn't a valid ERE"
+
+# The shell guard's command start and end (the web kit's guard-bash.sh:29-30).
+KR_START='(^|[;&|(`[:space:]]|npx[[:space:]]+|pnpm[[:space:]]+(dlx[[:space:]]+|exec[[:space:]]+)?|yarn[[:space:]]+(dlx[[:space:]]+)?|bunx[[:space:]]+)'
+KR_END='([[:space:]]|$)'
+
+KR_BUILTIN_PROD=(
+  'Package publish|re:@START@(npm|pnpm|yarn|bun)[[:space:]]+(npm[[:space:]]+)?publish@END@|@START@gh[[:space:]]+release[[:space:]]+create@END@'
+  'Production migration|re:@START@prisma[[:space:]]+migrate[[:space:]]+(deploy|resolve)@END@'
+)
+KR_BUILTIN_DB=(
+  'Prisma reset or push|cmd:prisma migrate (reset|dev)'
+  'Prisma db push or execute|cmd:prisma db (push|execute)'
+  'Drizzle push or drop|cmd:drizzle-kit (push|migrate|drop)'
+  'Knex migration|cmd:knex migrate:(latest|rollback|up|down)'
+  'Sequelize migration|cmd:sequelize db:(migrate|drop|seed)'
+  'TypeORM migration|cmd:typeorm (migration:run|schema:drop)'
+)
+KR_BUILTIN_SNAP=(
+  'Test snapshot rewrite|re:(vitest|jest|playwright[[:space:]]+test|(npm|pnpm|yarn|bun)([[:space:]]+run)?[[:space:]]+test[^|;&]*)[^|;&]*[[:space:]](-u|--update|--updateSnapshot|--update-snapshots)([[:space:]=]|$)'
+)
+KR_BUILTIN_HOSTS=(localhost 127.0.0.1 0.0.0.0 ::1 db postgres mysql mongo redis host.docker.internal)
+# The web kit's lib-common.sh:205-211. [[ $rel == $g ]] matches across /, as case does.
+KR_BUILTIN_GLOBS=(
+  '*.test.ts *.test.tsx *.test.js *.test.jsx *.test.mts *.test.mjs'
+  '*.spec.ts *.spec.tsx *.spec.js *.spec.jsx *.e2e.ts *.e2e.js'
+  '*/__tests__/* __tests__/* */__snapshots__/* *.snap'
+  'e2e/* */e2e/* tests/* */tests/* test/* */test/*'
+  'test_*.py */test_*.py *_test.py'
+  'formal/*.cfg'
+)
+
+KR_PROD=(); KR_DB=(); KR_SNAP=(); KR_LOCAL_HOSTS=(); KR_ENV_EXEMPT=(); KR_TEST_GLOBS=(); KR_DENY=(); KR_ALLOW=(); KR_BAD=()
+
+# kr__rule <ARRAY> <where> <entry>: compiles one entry into <ARRAY>, or says why not in KR_BAD. <where> names the key.
+kr__rule() {
+  local -n _dst=$1
+  local where=$2 e=$3 label body p rc
+  if [[ "$e" != *'|'* ]]; then KR_BAD+=("$where entry '$e' isn't a valid pattern (no | between label and pattern)"); return 0; fi
+  label=${e%%|*}; body=${e#*|}
+  case "$body" in
+    cmd:*) body=${body#cmd:}; p="@START@(${body// /[[:space:]]+})@END@" ;;
+    re:*) p=${body#re:} ;;
+    *) KR_BAD+=("$where entry '$label' isn't a valid pattern (neither cmd: nor re:)"); return 0 ;;
+  esac
+  if [[ -z "$label" || -z "$p" || "$p" == '@START@()@END@' ]]; then
+    KR_BAD+=("$where entry '$label' isn't a valid pattern (empty label or pattern)"); return 0
+  fi
+  p=${p//@START@/"$KR_START"}; p=${p//@END@/"$KR_END"}
+  [[ "" =~ $p ]]; rc=$?
+  if (( rc == 2 )); then KR_BAD+=("$where entry '$label' isn't a valid pattern (the ERE doesn't compile)"); return 0; fi
+  _dst+=("$label|$p")
+}
+
+# kr__section <ARRAY> <KEY> <built-in ARRAY>: the built-in entries, then the kit's, every one through kr__rule.
+kr__section() {
+  local -n _builtin=$3
+  local e v
+  for e in "${_builtin[@]}"; do kr__rule "$1" "built-in $2" "$e"; done
+  ka_val v "$2"
+  while IFS= read -r e; do [[ -n "$e" ]] && kr__rule "$1" "$2" "$e"; done <<<"$v"
+}
+
+# kr_test_globs: KR_TEST_GLOBS alone (the built-in lines, then PROTECTED_TEST_GLOBS), for kit_protected_test.
+kr_test_globs() {
+  local v e
+  KR_TEST_GLOBS=("${KR_BUILTIN_GLOBS[@]}")
+  ka_val v PROTECTED_TEST_GLOBS
+  while IFS= read -r e; do [[ -n "$e" ]] && KR_TEST_GLOBS+=("$e"); done <<<"$v"
+}
+
+# kr__policy <KR_DENY|KR_ALLOW> <name> <dir>: each line of the policy files for <dir>, as the web kit reads them
+# (trailing space dropped; comments and blank lines skipped), tested as an ERE.
+kr__policy() {
+  local -n _pol=$1
+  local name=$2 f l n rc
+  kit__policy_files "$3" "$name"
+  for f in "${KIT_POLICY_FILES[@]}"; do
+    [[ -r "$f" ]] || { KR_BAD+=("$f can't be read"); continue; }
+    n=0
+    while IFS= read -r l || [[ -n "$l" ]]; do
+      n=$((n + 1))
+      l=${l%"${l##*[![:space:]]}"}
+      [[ "$l" =~ ^[[:space:]]*(#|$) ]] && continue
+      [[ "" =~ $l ]]; rc=$?
+      if (( rc == 2 )); then KR_BAD+=("$f:$n isn't a valid ERE: $l"); continue; fi
+      _pol+=("$f"$'\t'"$l")
+    done < "$f"
+  done
+}
+
+# kr_compile [<dir>]: <dir> (default: the current directory) is where the policy files are looked up.
+kr_compile() {
+  local dir=${1:-$PWD} v e list; local -a c
+  KR_PROD=(); KR_DB=(); KR_SNAP=(); KR_LOCAL_HOSTS=(); KR_ENV_EXEMPT=(); KR_TEST_GLOBS=(); KR_DENY=(); KR_ALLOW=(); KR_BAD=()
+  kr__section KR_PROD GUARD_PROD_RULES KR_BUILTIN_PROD
+  kr__section KR_DB GUARD_DESTRUCTIVE_DB KR_BUILTIN_DB
+  kr__section KR_SNAP GUARD_SNAPSHOT_RULES KR_BUILTIN_SNAP
+  KR_LOCAL_HOSTS=("${KR_BUILTIN_HOSTS[@]}")
+  ka_val v GUARD_LOCAL_DB_HOSTS
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    read -ra c <<<"$e"
+    KR_LOCAL_HOSTS+=("${c[@]}")
+  done <<<"$v"
+  kr_test_globs
+  ka_val list REPO_CONFIG
+  while IFS= read -r e; do
+    [[ "$e" == *.env ]] && KR_ENV_EXEMPT+=("${e##*/}")
+  done <<<"$list"
+  kr__policy KR_DENY deny-commands "$dir"
+  kr__policy KR_ALLOW allow-commands "$dir"
+}

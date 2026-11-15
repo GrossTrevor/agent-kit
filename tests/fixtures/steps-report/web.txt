@@ -1,0 +1,7 @@
+git switch ship/nightly
+git push -u origin ship/nightly
+gh pr create --base main --head ship/nightly --title "nightly" --body-file .agent/evidence/nightly.md
+kit-status mark nightly pr-open
+kit-status mark nightly merged
+kit-status mark nightly deployed <stage>
+git worktree prune && git branch -D task/T1

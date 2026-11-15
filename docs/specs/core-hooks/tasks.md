@@ -177,9 +177,25 @@ kits only gain lines (D-1). Existing tests must pass unchanged.
     and S1's `tests/test-kit-*.sh` unchanged.
   - Covers R4, R31a, R31b, R33.
 
+- [ ] T11: The three confirmed findings S1b's review left open (core-workflow D-19: A, added at the 2026-11-15
+  afternoon check-in). Needs T10. Runs in the daytime with `/web-ship core-hooks` (D-20: C).
+  - Files: `lib/kit-common.sh` (`kc_repo_changed`, `kit_changed_source` pass git failures on, core-hooks D-2);
+    `lib/kit-rules.sh` (`kr__policy`: an unreadable policy file goes to `KR_BAD`, F2); the T9 entry in
+    `lib/hawthorne/policy.sh` (only a shell's own `-c` counts, F3); test: `tests/test-kit-fail-closed.sh` (new, D-1).
+  - Verify: `tests/test-kit-fail-closed.sh`, then `tests/run.sh`, with every existing test unchanged.
+  - Covers R4, R31b, R33, R36, R37.
+
+- [ ] T12: Tightenings past web-kit parity (core-workflow D-19: A). Needs T11.
+  - Files: `hooks/kit-guard-bash.sh` (action scripts after `cd`, from a cwd inside `ACTIONS_DIR` and behind wrappers;
+    every database URL on a line; the template-copy exemption covers only its own operands); the T9 entry in
+    `lib/hawthorne/policy.sh` (the `cd` form); test: `tests/test-kit-guard-tighten.sh` (new, D-1).
+  - Verify: `tests/test-kit-guard-tighten.sh`, then `tests/run.sh`, with every existing test unchanged.
+  - Covers R3, R3a, R31a, R31b.
+
 ## Order
 T1 → T2 → T3 → {T4 (needs T2), T5 (needs T3), T6 (needs T3)} → T7 → T8 → T9 (needs T6 and user-steps T2). Hawthorne
-runs one foreground task at a time, so the night runs them in this order. T10 (needs T4 and T9) runs in S1b.
+runs one foreground task at a time, so the night runs them in this order. T10 (needs T4 and T9) runs in S1b. T11
+(needs T10), then T12 (needs T11), run in the daytime on 2026-11-15.
 
 ## S1 exit criteria, and the tasks that make each one checkable
 | exit criterion (campaign.md, S1) | checked by |

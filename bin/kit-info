@@ -8,13 +8,14 @@
 #   kit-info --json                  every key as JSON (lists as arrays)
 #   kit-info health [--hours <n>] [--no-verify]
 #                                    PASS/WARN/FAIL <check> <message> lines: the adapter, tools, disk, each repo's tree
-#                                    and base, verify on the base, the kit's own kit_health, and with --hours whether
-#                                    credentials last that long. Exit 1 if anything FAILs.
+#                                    and base, verify on the base, the guards and hooks (probed), the kit's own
+#                                    kit_health, and with --hours whether credentials last that long. Exit 1 on a FAIL.
 #   kit-info credentials <hours>     OK, EXPIRED or UNKNOWN (the kit has no check): exit 0, 1 or 3. Never a guess.
 #   kit-info root                    the kit root for this directory (a repo, or a workspace)
 #   kit-info repos                   the git repos the kit works on here
 #   kit-info render <template> [<out>]   fill {{KEY}}; a line starting {{?KEY}} stays only if KEY is set, {{!KEY}} only if not
 #   kit-info forbidden               what a Hawthorne run may never do: the core's list, then the kit's additions
+#   kit-info guards                  the shell and test guards' compiled rules, as core|kit<TAB>list<TAB>label<TAB>value
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -22,6 +23,13 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 . "$CORE_HOME/lib/adapter.sh"
 # shellcheck source=../lib/common.sh
 . "$CORE_HOME/lib/common.sh"
+
+# The hook libraries load tolerantly: a missing one is a FAIL hooks line in health, not a crash.
+KI_LIBS=1
+# shellcheck source=../lib/kit-common.sh
+. "$CORE_HOME/lib/kit-common.sh" 2>/dev/null || KI_LIBS=0
+# shellcheck source=../lib/kit-rules.sh
+. "$CORE_HOME/lib/kit-rules.sh" 2>/dev/null || KI_LIBS=0
 
 die() { printf 'kit-info: %s\n' "$*" >&2; exit 2; }
 ka_load
@@ -49,6 +57,84 @@ cmd_json() {
 # ---- health ------------------------------------------------------------------------------------------
 H_FAIL=0
 hline() { printf '%s %s %s\n' "$1" "$2" "$3"; [[ "$1" == FAIL ]] && H_FAIL=1; return 0; }
+# The hook probes, as data: script|probe|wants|where|payload. @BARE@ is a scratch directory outside any repo, @REPO@ a
+# scratch kit-enabled repo with tests/a.test.js committed on its base and src/changed.js uncommitted. A probe whose
+# where ends in + only runs when the hook's `needs` keys are set (the Stop gate is off without VERIFY_STAMP).
+KI_PROBES=(
+  'hooks/kit-guard-bash.sh|true|0|bare|{"hook_event_name":"PreToolUse","tool_name":"Bash","cwd":"@BARE@","tool_input":{"command":"true"}}'
+  'hooks/kit-guard-bash.sh|a publish|2|bare|{"hook_event_name":"PreToolUse","tool_name":"Bash","cwd":"@BARE@","tool_input":{"command":"npm publish"}}'
+  'hooks/kit-guard-tests.sh|a new test|0|repo|{"hook_event_name":"PreToolUse","tool_name":"Write","cwd":"@REPO@","tool_input":{"file_path":"@REPO@/tests/new.test.js"}}'
+  'hooks/kit-guard-tests.sh|an existing test|2|repo|{"hook_event_name":"PreToolUse","tool_name":"Write","cwd":"@REPO@","tool_input":{"file_path":"@REPO@/tests/a.test.js"}}'
+  'hooks/kit-require-verify.sh|stop_hook_active|0|bare|{"hook_event_name":"Stop","stop_hook_active":true,"cwd":"@BARE@"}'
+  'hooks/kit-require-verify.sh|changed source, no stamp|2|repo+|{"hook_event_name":"Stop","stop_hook_active":false,"background_tasks":[],"cwd":"@REPO@"}'
+)
+
+# hooks_scratch <dir>: the two scratch directories the probes use.
+hooks_scratch() {
+  local d=$1 m c
+  mkdir -p "$d/bare" "$d/repo/tests" "$d/repo/src" || return 1
+  m=$(ka_get ENABLE_MARKER); [[ -n "$m" ]] || m=.kit-info-enabled
+  mkdir -p "$d/repo/$(dirname "$m")" && : > "$d/repo/$m" || return 1
+  printf 'x\n' > "$d/repo/tests/a.test.js"
+  c=(git -C "$d/repo" -c user.name=kit-info -c user.email=kit-info@example.invalid)
+  "${c[@]}" init -q -b main >/dev/null 2>&1 && "${c[@]}" add tests/a.test.js >/dev/null 2>&1 \
+    && "${c[@]}" commit -q -m probe >/dev/null 2>&1 || return 1
+  printf 'x\n' > "$d/repo/src/changed.js"
+}
+
+# health_guards: one FAIL guard line per broken GUARD_* entry or policy line.
+health_guards() {
+  local b
+  (( KI_LIBS )) || return 0
+  kr_compile "$PWD"
+  for b in "${KR_BAD[@]+"${KR_BAD[@]}"}"; do
+    if [[ "$b" == *" isn't a valid pattern"* ]]; then hline FAIL guard "${b%% isn\'t a valid pattern*} isn't a valid pattern: until it's fixed, the shell guard refuses every command"
+    else hline FAIL guard "$b"; fi
+  done
+}
+
+# health_hooks: registry, executability, probes, and the weakened-list warnings.
+health_hooks() {
+  local reg="$CORE_HOME/hooks/kit-hooks.json" rows script needs k off s p wants where payload name dir rc err v
+  local -A seen=() gate_off=()
+  if ! rows=$(jq -r '.hooks[] | "\(.script)|\(.needs | join(","))"' "$reg" 2>/dev/null) || [[ -z "$rows" ]]; then
+    hline FAIL hooks "hooks/kit-hooks.json is missing or isn't a valid registry"; return 0
+  fi
+  dir=$(mktemp -d "${TMPDIR:-/tmp}/kit-info.XXXXXX" 2>/dev/null) || { hline FAIL hooks "can't make a scratch directory under ${TMPDIR:-/tmp}"; return 0; }
+  hooks_scratch "$dir" || hline WARN hooks "couldn't build the scratch repo for the probes"
+  local -a order=()
+  while IFS='|' read -r script needs; do
+    [[ -z "${seen[$script]:-}" ]] || continue
+    seen[$script]=1; order+=("$script"); off=""
+    for k in ${needs//,/ }; do ka_val v "$k"; [[ -n "$v" ]] || off=$k; done
+    if [[ -n "$off" ]]; then
+      gate_off[$script]=1
+      hline WARN hooks "the Stop gate is off: $off isn't set, so the gate isn't registered ($script)"
+    fi
+  done <<<"$rows"
+  for script in "${order[@]}"; do
+    if [[ ! -f "$CORE_HOME/$script" || ! -x "$CORE_HOME/$script" ]]; then
+      hline FAIL hooks "$script: not an executable file under $CORE_HOME"; continue
+    fi
+    err=""
+    for p in "${KI_PROBES[@]}"; do
+      IFS='|' read -r s name wants where payload <<<"$p"
+      [[ "$s" == "$script" ]] || continue
+      if [[ "$where" == *+ ]]; then where=${where%+}; [[ -z "${gate_off[$script]:-}" ]] || continue; fi
+      payload=${payload//@BARE@/$dir/bare}; payload=${payload//@REPO@/$dir/repo}
+      if [[ "$where" == repo ]]; then where=$dir/repo; else where=$dir/bare; fi
+      v=$(cd "$where" && printf '%s' "$payload" | env -u AGENT_SKIP_VERIFY_GATE -u AGENT_IMPLEMENTER "$CORE_HOME/$script" 2>&1 >/dev/null); rc=$?
+      if (( rc != wants )); then err="$name gave exit $rc, wanted $wants: $(head -n1 <<<"$v")"; break; fi
+    done
+    if [[ -n "$err" ]]; then hline FAIL hooks "$script: $err"; else hline PASS hooks "$script: answers its probes"; fi
+  done
+  rm -rf "$dir"
+  ka_val v WEAKENED_ENV
+  grep -qxE 'AGENT_SKIP_VERIFY_GATE(\|.*)?' <<<"$v" || hline WARN hooks "WEAKENED_ENV doesn't list AGENT_SKIP_VERIFY_GATE: a run could start with the Stop gate off"
+  ka_val v WEAKENED_FILES
+  grep -qxE '\.agent/allow-test-edits(\|.*)?' <<<"$v" || hline WARN hooks "WEAKENED_FILES doesn't list .agent/allow-test-edits: a run could start with existing tests unlocked"
+}
+
 cmd_health() {
   local hours="" verify=1 a root main r name tool out rc line b dirty mb min
   while (( $# )); do
@@ -80,6 +166,10 @@ cmd_health() {
   done < <(
     # shellcheck source=../lib/hawthorne/policy.sh
     . "$CORE_HOME/lib/hawthorne/policy.sh"; for a in "${HW_FORBIDDEN_BAD[@]+"${HW_FORBIDDEN_BAD[@]}"}"; do echo "$a"; done )
+  # The guards and hooks.
+  health_guards
+  if command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then health_hooks
+  else hline WARN hooks "not probed: jq and git are both needed"; fi
   # Tools.
   for tool in $(ka_get REQUIRED_TOOLS); do
     if command -v "$tool" >/dev/null 2>&1; then hline PASS tool "$tool"; else hline FAIL tool "$tool isn't on PATH"; fi
@@ -136,6 +226,30 @@ cmd_health() {
   fi
   (( H_FAIL == 0 )) || exit 1
 }
+# ---- guards ------------------------------------------------------------------------------------------
+# guards_list <list> <built-in count> <entry>...: core|kit<TAB>list<TAB>label<TAB>value; the built-ins come first.
+guards_list() {
+  local list=$1 n=$2 i=0 e who label value; shift 2
+  for e in "$@"; do
+    who=kit; (( i < n )) && who=core; i=$((i + 1))
+    if [[ "$e" == *'|'* ]]; then label=${e%%|*}; value=${e#*|}; else label=$list; value=$e; fi
+    printf '%s\t%s\t%s\t%s\n' "$who" "$list" "$label" "$value"
+  done
+}
+cmd_guards() {
+  local b e
+  (( KI_LIBS )) || die "lib/kit-common.sh or lib/kit-rules.sh didn't load: the guards can't be compiled"
+  kr_compile "$PWD"
+  guards_list prod "${#KR_BUILTIN_PROD[@]}" "${KR_PROD[@]+"${KR_PROD[@]}"}"
+  guards_list destructive-db "${#KR_BUILTIN_DB[@]}" "${KR_DB[@]+"${KR_DB[@]}"}"
+  guards_list snapshot "${#KR_BUILTIN_SNAP[@]}" "${KR_SNAP[@]+"${KR_SNAP[@]}"}"
+  guards_list local-db-hosts "${#KR_BUILTIN_HOSTS[@]}" "${KR_LOCAL_HOSTS[@]+"${KR_LOCAL_HOSTS[@]}"}"
+  guards_list test-globs "${#KR_BUILTIN_GLOBS[@]}" "${KR_TEST_GLOBS[@]+"${KR_TEST_GLOBS[@]}"}"
+  for e in "${KR_DENY[@]+"${KR_DENY[@]}"}"; do printf 'kit\tdeny-commands\t%s\t%s\n' "${e%%$'\t'*}" "${e#*$'\t'}"; done
+  for e in "${KR_ALLOW[@]+"${KR_ALLOW[@]}"}"; do printf 'kit\tallow-commands\t%s\t%s\n' "${e%%$'\t'*}" "${e#*$'\t'}"; done
+  for b in "${KR_BAD[@]+"${KR_BAD[@]}"}"; do printf 'BROKEN\t%s\n' "$b"; done
+  (( ${#KR_BAD[@]} == 0 )) || exit 1
+}
 cmd_credentials() {
   local hours=${1:-} out rc
   [[ "$hours" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "usage: kit-info credentials <hours>"
@@ -191,7 +305,7 @@ cmd_render() {
 
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,18p' "$0" ;;
+  -h|--help|help) sed -n '3,19p' "$0" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;
   get) [[ -n "${2:-}" ]] || die "usage: kit-info get <KEY>"; ka_get "$2" ;;
@@ -205,5 +319,6 @@ case "${1:-}" in
     . "$CORE_HOME/lib/hawthorne/policy.sh"
     hw_forbidden_list
     (( ${#HW_FORBIDDEN_BAD[@]} == 0 )) || exit 1 ;;
+  guards) cmd_guards ;;
   *) die "unknown command: $1 (see kit-info --help)" ;;
 esac

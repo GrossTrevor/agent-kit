@@ -48,7 +48,15 @@ core-install (S4) registers these hooks. Both need the interfaces defined here.
 - [PROPERTY] R3. WHEN an adapter sets the web kit's values (the web mock kit plus the additions MIGRATION.md lists),
   THE core's hooks SHALL decide every case the web kit's hooks decide, identically. That covers the exit code, the
   `ask` decision, and whether the message names the changed file. Every case in the web kit's
-  `scripts/test-require-verify.sh` is included.
+  `scripts/test-require-verify.sh` is included. R3a lists the only cases where the answer differs.
+- R3a. The core's shell guard SHALL refuse where the web kit allows in exactly these cases, and nowhere else
+  (core-workflow D-19: A, 2026-11-15). Each one only tightens:
+  - a command that names more than one database URL is checked for each of them, so a non-local URL refuses even
+    when a local one comes after it on the same line (the web kit checks the last one only);
+  - copying a template to an env file (`cp .env.example .env`, `cp .env.sample .env.local`) exempts only that copy's
+    two operands, so a real env file read elsewhere in the same command still refuses (the web kit lets the whole
+    command through).
+  Every answer the web kit's own tests and T6's parity table pin stays the same.
 
 ### The Stop gate (`Stop` and `SubagentStop`)
 - R4. WHEN Stop or SubagentStop fires in a kit-enabled checkout, and source changed (uncommitted files, or commits on
@@ -133,11 +141,19 @@ core-install (S4) registers these hooks. Both need the interfaces defined here.
   `source <file>`, `. <file>` or `<file>` itself, THE shell guard SHALL exit 2 everywhere. The message says that
   action scripts are the user's to run. Reading one (`cat`, `less`, `ls`) SHALL stay allowed, and no allow-commands
   line exempts it (core-workflow D-3: A). The directory comes from `ka_val ACTIONS_DIR`, matched relative to the cwd,
-  the repo root and the workspace root, and as an absolute path.
+  the repo root and the workspace root, and as an absolute path. These forms SHALL refuse too (core-workflow D-19: A):
+  a script run after `cd` into `ACTIONS_DIR` in the same command (`cd <dir> && bash 01-x.sh`, `cd <dir>; ./01-x.sh`);
+  a script named relative to the hook's cwd when the cwd is inside `ACTIONS_DIR` (`bash 01-x.sh`, `./01-x.sh`); and a
+  script behind `env`, `exec`, `nohup` or `timeout <n>`. Reading stays allowed in every case, including from inside
+  the directory (`cat 01-x.sh`, `ls`). Deeper indirection (a script that runs one, an alias, `eval` of a variable) is
+  past what a command-text tripwire can see.
 - R31b. Hawthorne's forbidden list (`HW_FORBIDDEN` in `lib/hawthorne/policy.sh`) SHALL gain one core entry,
   "running a user action script", built from `ka_val ACTIONS_DIR` with `hw_glob_ere` and `HW_C`'s command positions,
-  so a run's guard and `kit-info forbidden` refuse the same forms R31a refuses. Reading one stays allowed. The user
-  approved this addition up front (core-workflow D-3: A, 2026-11-14); it is the only change to `lib/hawthorne/`.
+  so a run's guard and `kit-info forbidden` refuse the same forms R31a refuses. Reading one stays allowed, including
+  with an option that ends in `c` (`ls -lc <dir>/`, `wc -c <file>`): only a shell's own `-c` counts as one. The run
+  guard reads the command text alone, so R31a's cwd form isn't in this entry; in a run, the kit's shell guard covers
+  it. The `cd <dir> && …` form is. The user approved this addition up front (core-workflow D-3: A, 2026-11-14) and
+  its follow-ups (D-18, D-19); it is the only change to `lib/hawthorne/`.
 - R32. WHILE in a multi-repo workspace, "kit-enabled" and the config dir SHALL be the workspace root's (`kc_find_root`),
   and repo deny lists SHALL be read from the workspace root as well as from the repo the command runs in.
 
@@ -145,14 +161,17 @@ core-install (S4) registers these hooks. Both need the interfaces defined here.
 - R33. IF `jq` or `git` isn't on PATH, a library the hook sources can't be loaded, no adapter is found, or the adapter has a
   line that isn't `KEY=value`, or the hook's own code exits with anything but 0 or 2, THEN THE shell guard SHALL exit 2
   for every command and THE test guard for every edit. Their message SHALL name the cause and end with
-  `kit-info health`. THE Stop gate SHALL exit 2 too, apart from R6.
+  `kit-info health`. THE Stop gate SHALL exit 2 too, apart from R6. For the Stop gate this includes any git call
+  that `kit_changed_source` makes failing: `git status` on the base branch as well as on a branch, `git diff`, and
+  either one in any repo of a workspace (core-hooks D-2, core-workflow D-19).
 - R34. IF the shell guard's or the test guard's payload isn't JSON, THEN it SHALL exit 2. A JSON payload with no
   command or file path (another tool) exits 0.
 - R35. IF an entry in `GUARD_PROD_RULES`, `GUARD_SNAPSHOT_RULES` or `GUARD_DESTRUCTIVE_DB` isn't `label|cmd:<words>`
   or `label|re:<ERE>`, or its ERE doesn't compile, THEN THE shell guard SHALL refuse every command. The message names
   the key and the entry's label.
-- R36. IF a line in any deny-commands or allow-commands file the guard reads isn't a valid ERE, THEN THE shell guard
-  SHALL refuse every command. The message names the file and line number.
+- R36. IF a line in any deny-commands or allow-commands file the guard reads isn't a valid ERE, or such a file exists
+  but can't be read, THEN THE shell guard SHALL refuse every command. The message names the file, and the line
+  number for a bad line (core-workflow D-19: A for the unreadable file).
 - R37. THE `kit-info health` command SHALL report FAIL for:
   - each entry in R35 and each line in R36 (adapter keys, the current repo's policy files and the global ones), one
     FAIL each;

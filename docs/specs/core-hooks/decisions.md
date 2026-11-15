@@ -18,3 +18,91 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it's tiny, it touches files outside the night's scope, and preflight needs main green. Confidence: high.
   What would change it: if you'd rather not touch main before the run, then B. If it turns out wrong: the existing tests catch a behaviour change; revert the commit.
 **Timeline impact:** A: about 10 minutes before prep. B: one more task in S1. C: S1 slips a night.
+
+### D-2: kit_changed_source swallows two git failures that a line-52 fix can't see. Does T10 stay as planned tonight, with the gap left for a follow-up task?            [blocks: none for T10; a later stage]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by hawthorne · **Decided:** 2026-11-15 · **Decided:** 2026-11-15
+**Answer (user):** A, confirmed by the user at the 2026-11-15 afternoon check-in: T10 stayed as planned, and the gap is core-hooks T11 (core-workflow D-19: A), run in the daytime with /web-ship (D-20: C).
+**Unblocked:** for, T10;, a, later, stage
+**Answer (Hawthorne, review in the morning):** Option A. T10 stays inside its approved ownership; the gap needs its own task and tests, which the user schedules.
+  To reverse: At the check-in, choose B instead: add the kit-common.sh lines to a task's owns (T10 retry or a new task) and its tests. (cost: None to undo; the follow-up task is the same work either way.)
+**Unblocked:** for, T10;, a, later, stage
+**Why it matters now:** T10's test-writer found that two paths inside `kit_changed_source` drop git errors themselves, so even with the line-52 fix in `hooks/kit-require-verify.sh` the Stop gate returns an empty list and exits 0 on them. R33 doesn't fully hold until those are fixed, and T10 doesn't own that file (plan.md T10 `owns`).
+**Context:** (read from code by the test-writer, not run: the worktree isolation check refused the probe)
+- `lib/kit-common.sh:76`: the workspace-root branch ends with `return 0`, and its loops read process substitutions, so a failing repo is never reported. That's a Stop at a workspace root.
+- `lib/kit-common.sh:59-63`: a failing `git status` is dropped; it only surfaces when the later `git diff` fails too, and that call is skipped on the base branch.
+- The new test covers only a `git diff` failure on a branch.
+**Options:**
+  A. Keep T10 as planned (line 52 only). A follow-up task, scheduled by the user at the check-in, owns `kc_repo_changed`/`kit_changed_source` status propagation plus tests for the workspace root and a status-only failure. Cost: one small task (S) on a later night; the gap stays until then.
+  B. Widen T10 tonight to own those lines. T10 grows to M and crosses its approved ownership.
+**Recommendation:** A, because T10 stays inside what was approved and the gap gets its own tests. Confidence: medium.
+  What would change it: the user wanting S1b to close R33 completely before core-hooks ships. If it turns out wrong: a later night does it, small cost.
+**Timeline impact:** A: one S task in a later stage. B: S1b runs longer tonight.
+
+### D-3: Should the run guard keep refusing tools whose `-c` runs a script (`script -c`, `su -c`, `flock -c`, `strace -c`) on an action script?            [blocks: none; can take the default]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by web-reviewer · **Decided:** 2026-11-15
+**Answer (user):** A: accept, as R31b says. Only a shell's own -c counts in the run guard's action-script entry. Chosen by the user on 2026-11-15.
+**Unblocked:** none;, can, take, the, default
+**Why it matters now:** T11 (c) made the run guard's action-script entry count only a shell's `-c`, as D-19 chose. Besides the reads (`ls -lc`, `wc -c`), that lets through four commands that do run the script (exit 2 at c7e05cf, 0 now).
+**Context:**
+- R31b and core-workflow D-19 say "only a shell's own -c counts". Repro: `.agent/review/ship/core-hooks/repro-f3-beyond-reads.sh`; decision diff: `decision-diff.out` (108 rows, 9 commands, all from T11 (c)).
+- The kit's shell guard never refused these (0 at c7e05cf and HEAD), and it runs inside a run too. `su` needs a password, so it fails unattended anyway.
+**Options:**
+  A. Accept, as R31b says. No work.
+  B. Add `(script|su|flock[[:space:]]+[^[:space:]]+|strace)[[:space:]]+-[a-z]*c[[:space:]]+` to the entry's command positions and to the shell guard: about 2 lines and 8 test cases.
+  C. Defer: A in effect.
+**Recommendation:** A, because these are unlikely by accident, and the guards are a tripwire for accidents, not a boundary. Confidence: medium.
+  What would change it: a run's log showing an agent reaching for `script -c`. If it turns out wrong: the morning report shows the script ran; B is cheap.
+**Timeline impact:** A, C none; B a small part of the current fix round.
+
+### D-4: Hawthorne's forbidden list misses an indented command (` git push`). Fix `HW_C` in this fix round, though it changes what every run may never do?            [blocks: core-hooks hand-off]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by web-reviewer · **Decided:** 2026-11-15
+**Answer (user):** A: fix it now, in the T12 review-fix round. `HW_C` in lib/hawthorne/policy.sh allows whitespace after `^` (one line, only tightening), with cases on both sides in tests/test-kit-guard-forms.sh, and tests/test-contract.sh and tests/test-moab.sh passing unchanged. This widens campaign.md's one approved change to what a run may never do. Chosen by the user on 2026-11-15.
+**Unblocked:** core-hooks, hand-off
+**Why it matters now:** the S1b re-review found that `HW_C` (`lib/hawthorne/policy.sh:9`) allows no whitespace after `^`. So in a run, ` git push` or an indented `git push` line inside an `if` body exits 0, while `git push` exits 2. Every core forbidden entry has the same gap. It predates this campaign.
+**Context:**
+- Repro: `.agent/review/ship/core-hooks/repro-hwc-indent.sh <core>`, 3 FAILs at c7e05cf and at HEAD.
+- campaign.md's scope limits: "No behaviour change to Hawthorne"; must-park: "any change to … what a run may never do, apart from D-3's one entry". So only you can widen it.
+- The fix only tightens: `(^|…)` becomes `(^[[:space:]]*|…)`. AGENTS.md wants a case on both sides in `tests/test-contract.sh`, which D-1 locks. T9 put its cases in a new file under D-1, and this would too.
+- The end-of-run ref checks and the sandbox's network rules still catch a push the guard misses (policy.sh:4-5).
+**Options:**
+  A. Fix it now, in the same fix round as the T12 findings: one line in `HW_C`, cases on both sides in `tests/test-kit-guard-forms.sh`, and `test-contract.sh` and `test-moab.sh` passing unchanged.
+  B. A separate small spec after the campaign, with the `test-contract.sh` cases added by you.
+  C. Defer: the gap stays, with the ref checks behind it.
+**Recommendation:** A, because it only tightens, the fix is one line, and each night this campaign runs is a run it protects. Confidence: medium.
+  What would change it: wanting Hawthorne untouched until the campaign closes. If it turns out wrong: a false block in a run parks a task and shows in the morning report; reverting is one line.
+**Timeline impact:** A about 10 minutes in the current round; B and C none now.
+
+### D-5: The run guard can't see `cd <dir>` and the action script on separate lines. Change `hw_forbidden` for that one entry, or accept the gap?            [blocks: core-hooks T12 fix round, hand-off]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by lead · **Decided:** 2026-11-15
+**Answer (user):** A: narrow. `hw_forbidden` also tests the action-script entry, and only that entry, against the command with newlines folded to `;`. Every other entry keeps line-by-line matching; test-contract.sh and test-moab.sh pass unchanged. Chosen by the user on 2026-11-15.
+**Unblocked:** core-hooks, T12, fix, round, hand-off
+**Why it matters now:** the fix round's `tests/test-kit-guard-forms.sh` is 416/426. The 10 failures are the run guard and `kit-info forbidden` on `cd .agent/actions`⏎`bash 01-x.sh`; the shell guard blocks it. `agent-verify fast` is red until this is settled.
+**Context:**
+- `hw_forbidden` (`lib/hawthorne/policy.sh:101-112`) tests each entry against each line alone, so no entry sees both lines. It is outside T12's owned lines and is Hawthorne's matching for every entry (D-4 approved only `HW_C`'s `^`).
+- Matching every entry against the whole command, the implementer's first idea, adds false positives: bash's `=~` lets `[^;&|]*` cross newlines, so `echo hi > out.txt`⏎`cat .kit/verify.env` would hit the protected-files entry (inferred from the ERE, not run).
+- The kit's shell guard also runs inside a run once kits register the core hooks (core-install), and blocks the two-line form.
+**Options:**
+  A. Narrow: `hw_forbidden` also tests the action-script entry alone against the command with newlines folded to `;`. About 4 lines; one extra match per call; test-contract and test-moab must pass unchanged.
+  B. Accept the gap in the run guard, say so in R31b, and change the 10 checks to pin it as a known limit (a test change, yours to allow).
+**Recommendation:** A, because the two guards then agree and the change can't touch the other entries. Confidence: medium.
+  What would change it: wanting `hw_forbidden` itself unchanged this campaign. If it turns out wrong: a false block parks a task and shows in the morning report; one revert.
+**Timeline impact:** A about 30 minutes (fix, fast, re-review); B about 15.
+
+### D-6: The fix round's cd-form cut lets a few spellings through (N1-N3) and over-blocks one (N4). Another round now, or ship and fix them in a later night?            [blocks: core-hooks hand-off, S2a tonight]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by lead · **Decided:** 2026-11-15
+**Answer (user):** A: ship core-hooks now with N1-N4 recorded as known in the evidence (none loosens against main); a core-hooks T13 fixes them in S2c, the lightest night. Chosen by the user on 2026-11-15.
+**Unblocked:** core-hooks, hand-off, S2a, tonight
+**Why it matters now:** S2a starts from main after you merge core-hooks (D-20: C). Another fix round is about an hour more, plus its re-review. Web-ship's one re-review is spent.
+**Context:**
+- `.agent/review/ship/core-hooks.md` (round 2): every round-1 finding is closed, there's no shell-guard loosening against c7e05cf, and hook cost is unchanged. `repro-round2.sh`: 26 FAILs at 1fbf054.
+- N1/N2: `cd <dir> && echo $(date) && bash 01-x.sh` and `cd <dir> && cd sub && bash 01-x.sh` pass. They were refused at 2040097 but allowed on main (c7e05cf), so against main nothing loosens.
+- N3: `cd <dir> && (bash 01-x.sh)` passes the run guard, and `{ …; }` passes both. N4: `bash -c ls` from inside ACTIONS_DIR refuses (was 0).
+- Two rounds have each surfaced new spellings; the guards are a tripwire (R31a), and no kit runs the shell guard before S4.
+- S2c is the lightest night (about 3.6h, core-verify D-3).
+**Options:**
+  A. Ship now with N1-N4 recorded in the evidence; core-hooks T13 fixes them in S2c.
+  B. One more round now (about 15 lines plus tests), re-checked with `repro-round2.sh` and the decision diff only.
+  C. Revert only the cut and ship: N1/N2 close, and G3's over-blocks return.
+**Recommendation:** A, because main gains strictly, tonight stays on plan, and T13 has room. Confidence: medium.
+  What would change it: wanting core-hooks fully closed before S2a builds on it. If it turns out wrong: S2a doesn't read these rules, so nothing reworks.
+**Timeline impact:** A none (S2c +about 40 min); B about 1h today, S2a possibly later tonight; C about 20 min.

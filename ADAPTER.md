@@ -51,6 +51,7 @@ copy), and `@CORE@` is the core's own directory.
 | `SKILL_SPEC`, `SKILL_SHIP`, `SKILL_VERIFY`, `SKILL_ONBOARD` | `spec`, `ship`, `verify`, `onboard` | the kit's skills, as `/name` |
 | `SKILL_STATUS` | `status` | the name the core's status skill is installed under. Claude Code has a built-in `/status`, so pick another |
 | `PROPOSALS_DIR` | `docs/proposals` | where agents in a worktree leave proposals for the lead to file |
+| `ACTIONS_DIR` | `.agent/actions` | where agents write action scripts (`<NN>-<slug>.sh`) for the user to run, in their own checkout |
 | `METRICS_FILE` | `.agent/metrics.csv` | one row a finished task, if the kit keeps metrics |
 
 ### Repo shape
@@ -94,6 +95,12 @@ they weren't run.
 - `{{SHIP}}`, `{{BASE}}`, `{{SLUG}}`, `{{TITLE}}` (quotes, `$`, backticks and backslashes removed), `{{EVIDENCE}}`,
   `{{EVIDENCE_Q}}` (shell-quoted), `{{REPO}}` (the repo's path in a workspace, `.` otherwise), `{{REVIEW_UNIT}}`.
 - A line starting `{{?EVIDENCE}}` stays only when there is an evidence file, `{{!EVIDENCE}}` only when there isn't.
+- After those, a line starting `step: <title>` closes the current step and opens one (an empty title takes the
+  default, `Send <ship> for review`), and a line starting `note: <text>` is prose for the current step (for the
+  spec's section when no step has opened; in a workspace it is held and printed under the next step's header, so it
+  never follows a closed block). Any other line is a command line of the current step, and a step with no command
+  lines and no note is one the user does by hand: it gets the line "Do this by hand." A template with no `step:` line is one step with the default title.
+  The prefixes aren't `{{...}}` so that `kit-info render` doesn't see an unknown key.
 
 The `kit-status mark` lines that follow are the core's.
 
@@ -124,6 +131,32 @@ ERE in which a space matches any run of spaces, so `cmd:tool (sync|push)` covers
 the command. An entry whose ERE doesn't compile fails closed: until it's fixed, a run refuses every command, and
 `kit-info health` and `kit-info forbidden` say which entry it is. The edit guard checks `PROTECTED_PATHS` as globs
 against each edited file's path, relative to its repo (and, in a workspace, to the workspace root).
+
+### Kit hooks
+
+| key | default | |
+|---|---|---|
+| `GUARD_PROD_RULES` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Production commands the guard refuses, added to the built-in list |
+| `GUARD_DESTRUCTIVE_DB` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Destructive database commands, added to the built-in list |
+| `GUARD_LOCAL_DB_HOSTS` | none | list: database hosts that count as local, added to the built-in list |
+| `GUARD_SNAPSHOT_RULES` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Commands that rewrite snapshots, added to the built-in list |
+| `PROTECTED_TEST_GLOBS` | none | list: globs of test files the guard protects, added to the built-in list |
+
+**The built-in lists always apply, and a kit can only add to them.** Each key defaults to empty, a kit's lines come
+after the built-in ones, and no key removes, narrows or switches off a built-in rule or a hook.
+
+**Policy files.** Besides the keys, a kit or a user can add lines to `deny-commands` and `allow-commands`, one
+rule per line. Each non-blank line that doesn't start with `#` is one extended regular expression (ERE), with no
+label or prefix; trailing whitespace is dropped, and blank lines and `#` comment lines are skipped. They're read from
+the config directory of `ENABLE_MARKER` and from `.agent/` in the repo, its main checkout and the workspace root, and
+from `~/.config/<KIT_NAME>/`. A line that isn't a valid ERE refuses every command; it is never skipped.
+
+**The stamp.** The Stop gate compares the checkout's fingerprint with the file named by `VERIFY_STAMP`. The file is
+one line of 64 lowercase hex characters, written by `kit_stamp_write` only after verify passes. Anything else
+counts as no stamp. With `VERIFY_STAMP` empty, the gate is off.
+
+**`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
+the kit hooks here, which the core ships.
 
 ### Notifier
 

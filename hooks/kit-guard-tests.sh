@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# PreToolUse hook (Edit|Write|MultiEdit), kit-enabled checkouts only:
+#  - vendored paths (VENDORED_PATHS): ask the user before editing
+#  - existing tests on the base branch (and snapshots, TLA+ configs): blocked; new tests are fine. PROTECTED_TESTS
+#    replaces the built-in and the kit's globs.
+#  - an agent whose agent_type is the adapter's AGENT_IMPLEMENTER also can't touch tests committed at HEAD.
+# Human override for one task: touch .agent/allow-test-edits  (delete it afterwards)
+# Fails closed: exit 2, ending in kit-info health, when jq or git is missing, the adapter or a library won't load, the
+# payload isn't JSON, or anything inside the hook errors. Exit 2 also blocks an edit of a protected test.
+set -uo pipefail
+kh_refuse() { printf 'Kit guard %s can'"'"'t run: %s. Nothing passes until it is fixed: kit-info health\n' "${0##*/}" "$1" >&2; exit 2; }
+rc=0
+trap 'rc=$?; (( rc == 0 || rc == 2 )) || { printf "Kit guard %s failed (exit %s). Nothing passes until it is fixed: kit-info health\n" "${0##*/}" "$rc" >&2; exit 2; }' EXIT
+input=$(cat)
+
+command -v jq >/dev/null 2>&1 || kh_refuse "jq isn't on PATH"
+command -v git >/dev/null 2>&1 || kh_refuse "git isn't on PATH"
+CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd) || kh_refuse "can't find the core"
+. "$CORE_HOME/lib/adapter.sh"    || kh_refuse "lib/adapter.sh didn't load"
+. "$CORE_HOME/lib/common.sh"     || kh_refuse "lib/common.sh didn't load"
+. "$CORE_HOME/lib/kit-common.sh" || kh_refuse "lib/kit-common.sh didn't load"
+. "$CORE_HOME/lib/kit-rules.sh"  || kh_refuse "lib/kit-rules.sh didn't load"
+kh_adapter_ok || kh_refuse "$KH_WHY"
+
+file=$(jq -r '.tool_input.file_path // empty' <<<"$input" 2>/dev/null) || kh_refuse "the hook payload isn't JSON"
+[[ -n "$file" ]] || exit 0
+cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null); cwd=${cwd:-$PWD}
+[[ "$file" = /* ]] || file="$cwd/$file"
+
+root=$(hook_root "$file" "$cwd"); [[ -n "$root" ]] || exit 0
+# The nearest directory that exists: a new file may sit in a directory that isn't there yet.
+sdir=$(dirname "$file"); while [[ ! -d "$sdir" && "$sdir" != / ]]; do sdir=$(dirname "$sdir"); done
+kit_scope "$sdir" || exit 0
+rel=$(realpath -m --relative-to="$root" "$file")
+
+if kit_vendored "$root" "$rel" "$KS_CFG"; then
+  jq -n --arg r "$rel is vendored third-party code (VENDORED_PATHS). Changes belong upstream. Approve only if the user wants a local patch." \
+    '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
+  exit 0
+fi
+kit_test_edits_allowed "$root" && exit 0
+[[ "$KS_ROOT" != "$root" ]] && kit_test_edits_allowed "$KS_ROOT" && exit 0
+[[ "$KS_CFG" != "$root" ]] && kit_test_edits_allowed "$KS_CFG" && exit 0
+kit_protected_test "$root" "$rel" "$KS_CFG" || exit 0
+
+# No base branch: protect what HEAD has instead of nothing.
+base=$(base_ref "$root" "$KS_CFG"); where=$base
+if [[ -z "$base" ]]; then
+  base=HEAD; where="HEAD (base branch '$(base_branch "$root" "$KS_CFG")' not found — set BASE_BRANCH in $(kc_config_name))"
+fi
+# An implementer must not touch the tests its test-writer committed either: those are new on the branch (so not on the
+# base) but already committed at HEAD of its worktree.
+impl=""; ka_val impl AGENT_IMPLEMENTER
+agent_type=$(jq -r '.agent_type // empty' <<<"$input" 2>/dev/null)
+if [[ -n "$impl" && "$agent_type" == "$impl" ]] && git -C "$root" cat-file -e "HEAD:$rel" 2>/dev/null; then
+  base=HEAD; where="HEAD (committed by the test-writer)"
+fi
+if git -C "$root" cat-file -e "$base:$rel" 2>/dev/null; then
+  {
+    echo "Blocked: $rel is an existing test on $where. Tests encode the spec; change the code, not the test."
+    echo "If the test is wrong, stop and explain why (cite the requirement). The user can allow it with: touch .agent/allow-test-edits"
+  } >&2
+  exit 2
+fi
+exit 0

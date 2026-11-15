@@ -1,0 +1,14 @@
+note: These steps are for {{SLUG}}.
+step: Switch to {{SHIP}}
+git switch {{SHIP}}
+step: Push it
+note: This publishes {{SHIP}} to the remote.
+git push -u origin {{SHIP}}
+{{?EVIDENCE}}step: Check the evidence
+{{?EVIDENCE}}note: It is {{EVIDENCE}}.
+{{!EVIDENCE}}step: Write the description by hand
+{{!EVIDENCE}}note: There is no evidence file for {{SLUG}}.
+step: Open a {{REVIEW_UNIT}} into {{BASE}}
+note: Title it "{{TITLE}}".
+step:
+git log --oneline -1 {{SHIP}}

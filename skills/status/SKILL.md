@@ -13,7 +13,7 @@ wrong, say so and show why; don't substitute your own.
    - **Where we are:** each active spec's phase and progress.
    - **What's next:** the single next action, and who owns it.
    - **Waiting on you:** decisions (point to `/decide <spec>`), approvals, and manual steps such as PRs and
-     deploys, with the exact command for each.
+     deploys, each as a step (CORE-RULES, Copy-ready steps).
    - **Dates:** what threatens them and what would protect them, per milestone. Read the code or plan only to
      explain a risk. A forecast is an estimate: say what it's based on, and that it covers tasks, not review or
      deploy. With too little history, say that rather than guessing a date.

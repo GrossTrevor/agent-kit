@@ -1,4 +1,7 @@
+step: Switch to {{SHIP}}
 git switch {{SHIP}}
+step: Push it
 git push -u origin {{SHIP}}
-# then open a {{REVIEW_UNIT}} from {{SHIP}} into {{BASE}}, titled "{{TITLE}}"
-{{?EVIDENCE}}# describe it with {{EVIDENCE}}
+step: Open a {{REVIEW_UNIT}} from {{SHIP}} into {{BASE}}, titled "{{TITLE}}"
+{{?EVIDENCE}}note: Describe it with {{EVIDENCE}}.
+{{!EVIDENCE}}note: Describe the change in your own words.

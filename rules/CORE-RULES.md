@@ -44,6 +44,35 @@ spec directory, or `<specs dir>/decisions.md` (log name `repo`) for what isn't t
 - Agents in a worktree can't write the log: put the brief in `{{PROPOSALS_DIR}}/<task-id>.md` or
   `questions-<task-id>.md` and name it in your final message. The lead files it.
 
+## Copy-ready steps
+Every command you give the user is a numbered step, wherever it appears (hand-offs, `needs input:`, `/decide`, status,
+`kit-status mark`), and never only inline in a sentence.
+
+````
+---
+
+**Step 1 — Push the ship branch** (expect: `branch 'ship/x' set up to track 'origin/ship/x'`)
+```bash
+git push -u origin ship/x
+```
+
+---
+````
+- **One command per block,** pasteable into bash or zsh as is: absolute or `~` paths, globs quoted, no `$ ` prompt,
+  output or `#` comment. A truly unknown value: say so above the block, and write `<what goes here>`.
+- A blank line before every `---`, or Markdown turns the line above into a heading.
+- Number steps in the order to run them, from 1 in each message. Mark `(optional: <when>)`, and mark
+  `(in your own terminal)` on a command that refuses inside Claude Code. Claude Code input (`/decide x`) goes in a
+  `text` fence. A step done by hand (a PR in the browser) has no fence: say what to do, and where.
+- **More than one command** (`&&`, `;`, `|`, a second line) goes in an action script. Write it with the file tool,
+  never a heredoc, to `{{ACTIONS_DIR}}/<NN>-<slug>.sh` in your checkout (NN: the next free number). It holds
+  `#!/usr/bin/env bash`, `set -euo pipefail`, a header comment on what it does and what success looks like, an `echo`
+  before each command, and no secrets. The step says what it runs, and its block is `bash <absolute path>`. Only the
+  user runs action scripts (the shell guard refuses yours).
+- Reporting to a lead (a subagent, a worktree): list the commands. The lead writes the steps and scripts.
+- The first time you give shell steps in a session, say one can be run here by typing `! ` first.
+- A script's own steps (the morning report's) may hold several lines: relay them exactly as printed, numbers included.
+
 ## Unattended runs (/hawthorne)
 Started by `hawthorne start` after the user approves an overlay at `/hawthorne prep`. These rules change only this: nobody is
 there to answer, so a question never waits. Inside the run's delegation rules, take the recommended option with `hawthorne decide`;
@@ -63,6 +92,6 @@ never report status from memory. `kit-status --check` lists where the status fil
 - Lifecycle skills, the planner, the verifier and the lead update it with `kit-status init|sync|set`, never
   by editing the JSON. Agents in a worktree don't; they report to the lead.
 - PRs, merges and deploys are the user's: `kit-status mark <slug> pr-open|merged|closed`, `deployed <stage>`.
-  Give the user the exact command. Never run `mark` unless the user explicitly asks.
+  Give the user the command as a step (Copy-ready steps). Never run `mark` unless the user explicitly asks.
 - Every hand-off opens with `kit-status <slug> --line`.
 - Forecasts are estimates, labelled with what they're based on. With too little history, say that.

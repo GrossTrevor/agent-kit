@@ -62,7 +62,10 @@ cfg_get() {  # cfg_get <root> <KEY> → value without sourcing; an environment v
   done < <(config_files "$1")
   sed -E "s/[[:space:]]+#.*$//; s/^[\"']//; s/[\"']$//" <<<"$v"
 }
-kc_config_name() { ka_get REPO_CONFIG | head -n1; }  # where a user sets BASE_BRANCH and friends
+kc_config_name() {  # where a user sets BASE_BRANCH and friends: the first REPO_CONFIG entry
+  local list; ka_val list REPO_CONFIG
+  [[ -z "$list" ]] || printf '%s\n' "${list%%$'\n'*}"
+}
 kc_specs_dir() {  # kc_specs_dir <main>: the repo's own SPECS_DIR wins over the kit's
   local s; s=$(cfg_get "$1" SPECS_DIR); s=${s:-$(ka_get SPECS_DIR)}; echo "${s%/}"
 }
@@ -84,7 +87,7 @@ base_ref() {  # base_ref <repo> [<cfgroot>]: the local base branch if present, e
 
 # kc_repos <main>: the git repos the kit works on, absolute paths. Repo mode: the one repo.
 kc_repos() {
-  local main=$1 g d out
+  local main=$1 g d out globs
   if ! kc_multi; then echo "$main"; return 0; fi
   if out=$(cd "$main" && ka_call kit_list_repos); then
     while IFS= read -r d; do
@@ -94,10 +97,11 @@ kc_repos() {
     done <<<"$out"
     return 0
   fi
+  ka_val globs WORKSPACE_REPOS
   while IFS= read -r g; do
     [[ -n "$g" ]] || continue
     for d in "$main"/$g; do [[ -d "$d/.git" || -f "$d/.git" ]] && (cd "$d" && pwd); done
-  done < <(ka_get WORKSPACE_REPOS)
+  done <<<"$globs"
 }
 kc_repo_name() { local r=${1#"$2"/}; [[ "$r" == "$1" ]] && r=$(basename "$1"); echo "$r"; }  # kc_repo_name <repo> <main>
 
@@ -107,18 +111,20 @@ kc_repo_name() { local r=${1#"$2"/}; [[ "$r" == "$1" ]] && r=$(basename "$1"); e
 regular_files_z() { local f; while IFS= read -r -d '' f; do [[ -f "$f" ]] && printf '%s\0' "$f"; done; }
 # Content hash of every tracked + untracked (non-ignored) source file: "verified" = this exact tree passed.
 # In a workspace, each repo's files, prefixed with the repo's path, in one hash.
+kc_repo_lines() {  # kc_repo_lines: "<sha256>  <path>" for each source file of the repo in the current directory
+  local ex; ka_val ex FINGERPRINT_EXCLUDE
+  git ls-files -co --exclude-standard -z | { grep -zEv "$ex" || true; } | regular_files_z | xargs -0 -r sha256sum 2>/dev/null
+}
+kc_repo_fingerprint() {  # kc_repo_fingerprint <repo>: the hash of one repo's source files, unprefixed
+  ( cd "$1" || exit 1
+    kc_repo_lines | sha256sum | cut -d' ' -f1 )
+}
 kit_fingerprint() {  # kit_fingerprint <main>
-  local main=$1 ex r; ex=$(ka_get FINGERPRINT_EXCLUDE)
-  if ! kc_multi; then
-    ( cd "$main" || exit 1
-      git ls-files -co --exclude-standard -z | { grep -zEv "$ex" || true; } | regular_files_z \
-        | xargs -0 -r sha256sum 2>/dev/null | sha256sum | cut -d' ' -f1 )
-    return
-  fi
+  local main=$1 r
+  if ! kc_multi; then kc_repo_fingerprint "$main"; return; fi
   while IFS= read -r r; do
     ( cd "$r" || exit 1
-      git ls-files -co --exclude-standard -z | { grep -zEv "$ex" || true; } | regular_files_z \
-        | xargs -0 -r sha256sum 2>/dev/null | sed "s|  |  ${r#"$main"/}/|" )
+      kc_repo_lines | sed "s|  |  ${r#"$main"/}/|" )
   done < <(kc_repos "$main") | sha256sum | cut -d' ' -f1
 }
 kc_approved_runs() {  # kc_approved_runs <main> <campaign.json>: the prepared stages' runs the user approved, as a JSON array

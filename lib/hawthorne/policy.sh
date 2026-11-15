@@ -7,7 +7,7 @@
 # Command position: the start of a command, after a separator or a wrapper, or inside `bash -c '...'`.
 # A message that merely mentions a command (git commit -m "before git push") is not in command position.
 HW_Q="[\"']?"
-HW_C="(^|[;&|(\`{][[:space:]]*|(^|[[:space:]])(sudo|env|command|exec|eval|xargs|time|nohup|timeout[[:space:]]+[0-9a-z.]+|npx|bunx|pnpm[[:space:]]+(dlx|exec)|yarn[[:space:]]+dlx)[[:space:]]+${HW_Q}|(^|[[:space:]])-[a-z]*c[[:space:]]+${HW_Q}|(^|[[:space:]])[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)"
+HW_C="(^[[:space:]]*|[;&|(\`{][[:space:]]*|(^|[[:space:]])(sudo|env|command|exec|eval|xargs|time|nohup|timeout[[:space:]]+[0-9a-z.]+|npx|bunx|pnpm[[:space:]]+(dlx|exec)|yarn[[:space:]]+dlx)[[:space:]]+${HW_Q}|(^|[[:space:]])-[a-z]*c[[:space:]]+${HW_Q}|(^|[[:space:]])[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)"
 HW_E="([[:space:];&|)\"'\`]|\$)"  # the command ends: a space, a separator, a closing quote from bash -c '...'
 # git with its global options: git -C dir, git -c a=b, git --git-dir=x
 HW_GIT='git([[:space:]]+(-[cC][[:space:]]+[^[:space:]]+|--[a-z-]+(=[^[:space:]]+)?))*[[:space:]]+'
@@ -54,6 +54,24 @@ HW_FORBIDDEN=(
   "answering a decision as the user (use hawthorne decide)|${HW_C}kit-status[[:space:]]+decision[[:space:]]+answer${HW_E}"
   "changing the run's controls or the kit's protected files|(>|tee[[:space:]]|rm[[:space:]]|mv[[:space:]]|cp[[:space:]]|touch[[:space:]]|ln[[:space:]]|chmod[[:space:]]|truncate[[:space:]]|sed[[:space:]]+-i)[^;&|]*(${HW_PROTECTED_ERE})"
 )
+# Running one of the user's action scripts (ACTIONS_DIR): bash/sh/source/. on it, or its bare path. Reading one is fine.
+ka_val HW_ACTIONS_DIR ACTIONS_DIR
+if [[ -n "$HW_ACTIONS_DIR" ]]; then
+  hw_glob_ere "${HW_ACTIONS_DIR%/}" HW_ACTIONS_ERE
+  # Its own command position: only a shell's -c counts, so `ls -lc <dir>/` and `wc -c <file>` are reads.
+  hw_c_act=${HW_C//'(^|[[:space:]])-[a-z]*c[[:space:]]+'/'(bash|sh)[[:space:]]+-[a-z]*c[[:space:]]+'}
+  # hw_kw: wrappers with their options (env -i, timeout -s KILL 5, exec -a x, nohup --), as the shell guard reads them.
+  hw_ko='(-[aksuU][[:space:]]+[^[:space:];&|-][^[:space:];&|]*[[:space:]]+|-[^[:space:];&|]*[[:space:]]+)'
+  hw_kw="((env|exec|nohup|sudo|command|time|timeout)[[:space:]]+(${hw_ko}|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|[0-9][0-9a-z.]*[[:space:]]+)*)*"
+  # hw_seg: the text between two separators that doesn't start a cd or pushd (the cd form stops at a later one).
+  hw_seg='[[:space:]]*([^cp;&|)[:space:]][^;&|)]*|c|c[^d;&|)][^;&|)]*|cd[^[:space:];&|)][^;&|)]*|p|pu|pus|push|p[^u;&|)][^;&|)]*|pu[^s;&|)][^;&|)]*|pus[^h;&|)][^;&|)]*|push[^d;&|)][^;&|)]*|pushd[^[:space:];&|)][^;&|)]*)?'
+  # hw_kx: a script run by name (bash/sh/source/. <file>, quoted or not, or ./<file>), the file not absolute, ~, $ or an option.
+  hw_kx='((bash|sh|source|\.)[[:space:]]+((-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+)'
+  HW_ACT_I=${#HW_FORBIDDEN[@]}  # hw_forbidden also tries this entry on the whole command (newlines folded to ;)
+  HW_FORBIDDEN+=("running a user action script|${hw_c_act}${hw_kw}((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/|${hw_c_act}cd[[:space:]]+${HW_Q}([^[:space:];&|\"']*/)?${HW_ACTIONS_ERE}(/[^[:space:];&|\"']*)?${HW_Q}[[:space:]]*[;&|](${hw_seg}[;&|])*[[:space:]]*${hw_kw}${hw_kx}")
+  unset HW_ACTIONS_ERE hw_c_act hw_ko hw_kw hw_seg hw_kx
+fi
+unset HW_ACTIONS_DIR
 HW_CORE_N=${#HW_FORBIDDEN[@]}
 # The kit's own: "label|cmd:<words>" (in command position; a space matches any run of spaces) or "label|re:<ERE>".
 # An entry whose ERE doesn't compile would match nothing, so it fails closed instead: every command is refused.
@@ -98,6 +116,11 @@ hw_forbidden() {  # hw_forbidden <command>: prints why and returns 0 when a run 
       if [[ "$line" =~ $ere ]]; then printf '%s\n' "${r%%|*}"; return 0; fi
     done
   done <<<"$1"
+  # Only the action-script entry also reads the whole command: `cd <dir>` on one line and the script on a later one.
+  if [[ -n "${HW_ACT_I:-}" && "$1" == *$'\n'* ]]; then
+    r=${HW_FORBIDDEN[HW_ACT_I]}; ere=${r#*|}; line=${1//$'\n'/;}
+    if [[ "$line" =~ $ere ]]; then printf '%s\n' "${r%%|*}"; return 0; fi
+  fi
   return 1
 }
 
