@@ -113,3 +113,59 @@ kit_stamp_ok() {  # kit_stamp_ok <dir>: the stamp holds exactly this checkout's 
   fp=$(kit_scope_fingerprint "$1")
   [[ "$fp" =~ $KIT_HEX64 && "$fp" == "${lines[0]}" ]]
 }
+
+# The files that apply to <dir>, in design.md's order, once each, only the ones that exist, into KIT_POLICY_FILES:
+# <r>/<C>/<name> <m>/<C>/<name> <W>/<C>/<name> <r>/.agent/<name> <m>/.agent/<name> <W>/.agent/<name> ~/.config/<KIT_NAME>/<name>
+# (r the repo of <dir>, m its main checkout, W the workspace root in workspace mode, C the directory of ENABLE_MARKER).
+kit__policy_files() {  # kit__policy_files <dir> <name>
+  local dir=$1 name=$2 r="" m="" w="" c marker kn f p
+  KIT_POLICY_FILES=()
+  ka_val marker ENABLE_MARKER; ka_val kn KIT_NAME
+  c=""; [[ "$marker" == */* ]] && c=${marker%/*}
+  if r=$(repo_root "$dir"); then m=$(main_root "$r"); else r=""; fi
+  if kc_multi; then
+    w=$(kc_find_root "$dir") || { [[ -n "$m" ]] && w=$(kc_find_root "$m"); } || w=""
+  fi
+  for p in "${c:+$c/}" ".agent/"; do
+    for f in "$r" "$m" "$w"; do
+      [[ -n "$f" ]] || continue
+      f="$f/$p$name"
+      [[ -f "$f" && " ${KIT_POLICY_FILES[*]-} " != *" $f "* ]] && KIT_POLICY_FILES+=("$f")
+    done
+  done
+  f="$HOME/.config/$kn/$name"
+  [[ -f "$f" && " ${KIT_POLICY_FILES[*]-} " != *" $f "* ]] && KIT_POLICY_FILES+=("$f")
+  return 0
+}
+kit_policy_files() {  # kit_policy_files <dir> <deny-commands|allow-commands>: one absolute path a line
+  local f
+  kit__policy_files "$1" "$2"
+  for f in "${KIT_POLICY_FILES[@]}"; do printf '%s\n' "$f"; done
+}
+
+# kit_vendored <root> <rel> [<cfgroot>]: 0 when <rel> is a VENDORED_PATHS path or inside one (R22).
+kit_vendored() {
+  local v p; local -a vs
+  v=$(cfg_get "${3:-$1}" VENDORED_PATHS)
+  read -ra vs <<<"$v"
+  for p in "${vs[@]}"; do p=${p%/}; [[ "$2" == "$p" || "$2" == "$p"/* ]] && return 0; done
+  return 1
+}
+
+# kit_protected_test <root> <rel> [<cfgroot>]: 0 when <rel> is a protected test (R21). A PROTECTED_TESTS config value
+# (globs, space-separated) replaces the built-in and the kit's globs. Needs lib/kit-rules.sh; without it nothing can
+# be told apart, so every file counts as protected.
+kit_protected_test() {
+  local rel=$2 pt g e; local -a gs gw
+  pt=$(cfg_get "${3:-$1}" PROTECTED_TESTS)
+  if [[ -n "$pt" ]]; then
+    read -ra gs <<<"$pt"
+  else
+    declare -F kr_test_globs >/dev/null || return 0
+    kr_test_globs
+    gs=(); for e in "${KR_TEST_GLOBS[@]}"; do read -ra gw <<<"$e"; gs+=("${gw[@]}"); done
+  fi
+  # shellcheck disable=SC2053  # unquoted on purpose: a glob match, across / as case does
+  for g in "${gs[@]}"; do [[ "$rel" == $g ]] && return 0; done
+  return 1
+}
