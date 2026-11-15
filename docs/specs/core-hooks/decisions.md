@@ -71,3 +71,19 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it only tightens, the fix is one line, and each night this campaign runs is a run it protects. Confidence: medium.
   What would change it: wanting Hawthorne untouched until the campaign closes. If it turns out wrong: a false block in a run parks a task and shows in the morning report; reverting is one line.
 **Timeline impact:** A about 10 minutes in the current round; B and C none now.
+
+### D-5: The run guard can't see `cd <dir>` and the action script on separate lines. Change `hw_forbidden` for that one entry, or accept the gap?            [blocks: core-hooks T12 fix round, hand-off]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-15 by lead · **Decided:** 2026-11-15
+**Answer (user):** A: narrow. `hw_forbidden` also tests the action-script entry, and only that entry, against the command with newlines folded to `;`. Every other entry keeps line-by-line matching; test-contract.sh and test-moab.sh pass unchanged. Chosen by the user on 2026-11-15.
+**Unblocked:** core-hooks, T12, fix, round, hand-off
+**Why it matters now:** the fix round's `tests/test-kit-guard-forms.sh` is 416/426. The 10 failures are the run guard and `kit-info forbidden` on `cd .agent/actions`⏎`bash 01-x.sh`; the shell guard blocks it. `agent-verify fast` is red until this is settled.
+**Context:**
+- `hw_forbidden` (`lib/hawthorne/policy.sh:101-112`) tests each entry against each line alone, so no entry sees both lines. It is outside T12's owned lines and is Hawthorne's matching for every entry (D-4 approved only `HW_C`'s `^`).
+- Matching every entry against the whole command, the implementer's first idea, adds false positives: bash's `=~` lets `[^;&|]*` cross newlines, so `echo hi > out.txt`⏎`cat .kit/verify.env` would hit the protected-files entry (inferred from the ERE, not run).
+- The kit's shell guard also runs inside a run once kits register the core hooks (core-install), and blocks the two-line form.
+**Options:**
+  A. Narrow: `hw_forbidden` also tests the action-script entry alone against the command with newlines folded to `;`. About 4 lines; one extra match per call; test-contract and test-moab must pass unchanged.
+  B. Accept the gap in the run guard, say so in R31b, and change the 10 checks to pin it as a known limit (a test change, yours to allow).
+**Recommendation:** A, because the two guards then agree and the change can't touch the other entries. Confidence: medium.
+  What would change it: wanting `hw_forbidden` itself unchanged this campaign. If it turns out wrong: a false block parks a task and shows in the morning report; one revert.
+**Timeline impact:** A about 30 minutes (fix, fast, re-review); B about 15.
