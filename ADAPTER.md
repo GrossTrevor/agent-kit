@@ -51,6 +51,7 @@ copy), and `@CORE@` is the core's own directory.
 | `SKILL_SPEC`, `SKILL_SHIP`, `SKILL_VERIFY`, `SKILL_ONBOARD` | `spec`, `ship`, `verify`, `onboard` | the kit's skills, as `/name` |
 | `SKILL_STATUS` | `status` | the name the core's status skill is installed under. Claude Code has a built-in `/status`, so pick another |
 | `PROPOSALS_DIR` | `docs/proposals` | where agents in a worktree leave proposals for the lead to file |
+| `ACTIONS_DIR` | `.agent/actions` | where agents write action scripts (`<NN>-<slug>.sh`) for the user to run, in their own checkout |
 | `METRICS_FILE` | `.agent/metrics.csv` | one row a finished task, if the kit keeps metrics |
 
 ### Repo shape

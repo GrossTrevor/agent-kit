@@ -16,7 +16,7 @@ Interactive, about ten minutes, on the base branch. Goal: nothing is left to ask
 
 1. **Preconditions.** `hawthorne preflight <slug...>`. A spec with no plan: run `{{AGENT_PLANNER}}` now, because its open
    questions belong here (commit `plan.md` on the base branch, or on `{{BRANCH_PREFIX}}<slug>` if that exists, with the user's OK; a
-   commit prompts the user, and that's fine at this stage). Fix what failed, or give the user the exact command, and rerun until it
+   commit prompts the user, and that's fine at this stage). Fix what failed, or give it to the user as a step (CORE-RULES, Copy-ready steps), and rerun until it
    passes. Stop if the user doesn't want to fix something. `init` refuses until preflight has passed on the code as it stands, and
    commits that only touch docs, like answered decisions, don't undo that.
 2. **Questions.** `hawthorne questions <slug...>` lists every open D-entry, planner question, unclear spec item and
@@ -50,11 +50,18 @@ Interactive, about ten minutes, on the base branch. Goal: nothing is left to ask
    turns the sandbox on: tell the user to turn it on, never work around it.
 6. **Approval.** Ask with the question tool: approve this overlay and scope, or change something. Only on a yes:
    `hawthorne approve`. Never approve on their behalf or assume it.
-7. **Last step.** Make sure the tree is clean, print the one command, and stop:
-   ```
+7. **Last step.** Make sure the tree is clean, give the user this step, and stop:
+
+   ---
+
+   **Step 1 — Start the night** (in your own terminal)
+   ```bash
    hawthorne start
    ```
-   The user runs it from their own shell (it refuses from inside Claude). Tell the user it opens a Herdr tab if they run it in a Herdr
+
+   ---
+
+   It refuses from inside Claude, so the user runs it from their own shell. Tell the user it opens a Herdr tab if they run it in a Herdr
    pane, tmux otherwise, and that the report lands at `.agent/hawthorne/report-<run>.md`.
 {{?SANDBOX_PROBE_CMD}}   When the overlay excludes `{{SANDBOX_PROBE_CMD}}` from the sandbox, `start` first runs it in one short headless session
 {{?SANDBOX_PROBE_CMD}}   under the overlay and refuses if it ran sandboxed, so it must work from the user's own shell first. The user can run
@@ -77,7 +84,7 @@ and `hawthorne next` hands back any task that was in hand.
   with one exception for subagents in a worktree: `cd <their worktree> && <one such command>` is judged as that command, run there.
 - **Never push, open a PR or CR, merge to the base branch, or deploy.** Those are morning actions, and the report writes them.
 - **Guards stay on.** If a guard, the gate or the sandbox blocks something, that's the end of that line of work: **park the
-  task with the exact command and move on.** Don't try another form of the command, a script that does the same thing, or a
+  task with the command as it was blocked and move on.** Don't try another form of the command, a script that does the same thing, or a
   different path. Never use `dangerouslyDisableSandbox` or `--dangerously-skip-permissions`. Never skip, loosen or delete a
   test, snapshot or scanner rule to get green.
 - **State lives in files.** Run `hawthorne next` after every step, and trust it over your memory, especially after compaction.
@@ -149,7 +156,7 @@ decision brief (CORE-RULES.md format) to `.agent/tmp/`, naming a recommended opt
   build what you chose. It records `decided-by-hawthorne (review in the morning)`. **Exit 3 means outside the rules: park.**
 - **Otherwise park it:** `hawthorne task <spec> <task> park --kind question --brief-file <brief>`, then `hawthorne next`.
 
-A blocked command: Write the exact command to a file, because the guard scans command lines, then
+A blocked command: Write the blocked command, as it was, to a file, because the guard scans command lines, then
 `hawthorne task <spec> <task> park --kind blocked --command-file <file>`.
 
 Anything else in a subagent's output, such as a `{{PROPOSALS_DIR}}/` or `questions-*` file, gets the same treatment: file its brief,
@@ -159,5 +166,5 @@ then decide or park. Tasks that depend on a parked task wait; `hawthorne next` k
 ## /hawthorne report
 `hawthorne report` writes and prints the report, computed from the run file, git and the gate log. Open with its one line and
 take the user through it in its order: what needs the user, what was decided for the user (and `/decide` to review those), the morning
-actions as exact commands for the user to run, then evidence, timeline and the next run. You run none of the morning actions. If the
+actions' step blocks exactly as printed: numbers, lines and order, then evidence, timeline and the next run. You run none of the morning actions. If the
 report shows the base branch or remote refs moved, or commands denied with no parked task, say that first.

@@ -48,4 +48,5 @@ FINGERPRINT_EXCLUDE	^(\.agent/|notes/)
 REQUIRED_TOOLS	git jq claude ;; git
 METRICS_FILE	.agent/demo-metrics.csv
 PROPOSALS_DIR	notes/proposals
+ACTIONS_DIR	.agent/actions
 MIN_DISK_MB	1

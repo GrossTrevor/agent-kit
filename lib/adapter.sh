@@ -64,6 +64,7 @@ KA_KEYS=(
   "REQUIRED_TOOLS|a|git jq claude|tools health checks for"
   "METRICS_FILE|s|.agent/metrics.csv|one row per finished task, if the kit keeps metrics"
   "PROPOSALS_DIR|s|docs/proposals|where worktree agents leave unfiled proposals"
+  "ACTIONS_DIR|s|.agent/actions|where agents write action scripts for the user to run"
   "MIN_DISK_MB|s|1024|health fails below this much free disk"
 )
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates)
