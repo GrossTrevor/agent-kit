@@ -80,7 +80,7 @@ they weren't run.
 | `RISK_REPORT_FILE` | `.agent/change-report.md` | where it writes it; a run keeps a copy per spec |
 | `RISK_LEVEL_REGEX` | `^# Change report: ([A-Z]+)` | reads the level from the report's first line |
 | `VERIFY_STACKS` | none | list: stack modules `agent-verify` runs. A bare name is a core module (`$CORE_HOME/lib/stacks/<name>.sh`); a path (with `@KIT@`, `@CORE@`) is the kit's own. Empty: no module runs, and `fast` says so. A kit's list replaces the default |
-| `VERIFY_GRAPHS` | none | list: `<module>=<command>` replaces that module's affected-package graph |
+| `VERIFY_GRAPHS` | none | list: `<stack>|<command>` replaces that module's affected-package graph |
 | `FORMATTERS` | none | list: modules whose `format` verb the format hook asks, in order. Empty: the hook does nothing |
 | `SCAN_RULE_PACKS` | none | list: semgrep rule pack paths, added after the enabled modules' rules. A missing path fails the run |
 | `CLIENT_EXPOSED_PREFIXES` | none | list: env var prefixes a browser bundle exposes, each `^[A-Z][A-Z0-9_]*$`. Flagged when followed by a secret-looking word. Empty: the check doesn't run |
