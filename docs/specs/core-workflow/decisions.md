@@ -350,3 +350,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because S2a can't run tonight without a plan and its exit 2 checks this gate. Confidence: medium.
   What would change it: the user having time today. If it turns out wrong: S2a slips a day.
 **Timeline impact:** A +1 day; B none; C none, at about 1.5h of the user's time today.
+
+### D-21: Where do the D-4 and D-6 fixes (S2a review finding 3, coverage after a run) go tonight?            [blocks: S2b prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-16 by lead · **Decided:** 2026-11-16
+**Answer (user):** A. A new core-verify T24, "S2a review follow-ups (D-4, D-6)", in S2b before T8 and T16, with its own test file; S2b's Covers gains T24. The user re-runs moab approve.
+**Unblocked:** S2b, prep
+**Why it matters now:** core-verify D-4 and D-6 are decided (A, A), but no S2b task owns the files they change. Without a home, tonight's lead builds S2b on top of finding 3 and the evidence stays NOT READY.
+**Context:**
+- D-6 touches `AV_KINDS` (`lib/verify/stacks.sh:11`), `step_skip_name` (`lib/verify/run.sh:46`), `av_run_plan`, ADAPTER.md and `lib/stacks/js.sh:146`. D-4 touches `av_note_applied` (`stacks.sh:114`). Their plan owners T1, T3, T5 and T7 are done; T8 owns js.sh, and T16 edits run.sh (plan.md, "Files more than one task edits").
+- Each is about 10 lines and a test (briefs D-4, D-6). The plan's estimate puts S2b at about 5.5h of the 6h night, and S2a ran at about 0.82 of its estimate (5.5h estimated, 4.5h used).
+- campaign.md's S2b Covers names T8 and T12-T19; `moab approve` approves campaign.md as it is now.
+**Options:**
+  A. A new core-verify T24, "S2a review follow-ups (D-4, D-6)", in S2b before T8 and T16, with its own test file; S2b's Covers gains T24. About 25-30 min. You re-run `moab approve core-workflow`.
+  B. Fold both into T8 and widen T8's owns to stacks.sh, run.sh and ADAPTER.md. No re-approval, but T8 becomes L and the ownership table gets an exception.
+  C. Defer to S2c: S2b ships with finding 3 open, and its evidence reads NOT READY again.
+**Recommendation:** A, because the fix gets its own verify and test and the plan's ownership stays clean. Confidence: high.
+  What would change it: not wanting to re-approve this morning (then B).
+  If it turns out wrong: S2b runs about 30 min longer; the night cap is 6h.
+**Timeline impact:** A: S2b about +0.5h (est. 4.5-6h). B: same. C: S2c +0.5h.
