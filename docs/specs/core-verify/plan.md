@@ -1,10 +1,12 @@
 # core-verify: plan
 
 Stage S2 of the `core-workflow` campaign, run as three nights (core-workflow D-17: A, re-cut by core-verify D-3: A):
-S2a is T1-T7 and T11, S2b is T8 and T12-T19, and S2c is T9, T10 and T20-T23. Input: requirements.md (R1-R40),
-design.md, tasks.md (T1-T23), and the decided questions: core-workflow D-1, D-5/D-7, D-8, D-9, D-11, D-12, D-17,
-D-19, D-20, and core-verify D-1 to D-3. This plan keeps tasks.md's 23 ids and their order, and changes what each id
-holds (D-2).
+S2a is T1-T7 and T11, S2b is T24, T8 and T12-T19, and S2c is T9, T10 and T20-T23. Input: requirements.md (R1-R40),
+design.md, tasks.md (T1-T24), and the decided questions: core-workflow D-1, D-5/D-7, D-8, D-9, D-11, D-12, D-17,
+D-19, D-20, D-21, and core-verify D-1 to D-6. This plan keeps tasks.md's 23 ids and their order, and changes what each id
+holds (D-2). T24, the S2a review's follow-ups (core-verify D-4: A, D-6: A), was added on 2026-11-16 (core-workflow
+D-21: A) and runs first in S2b. core-verify D-5: A (the hooks' `cfg_get` reads `export ` lines) is core-hooks' work,
+in its T13 in S2c, not this plan's.
 
 ## Open questions
 
@@ -355,7 +357,7 @@ campaign.md match them. The planner's notes on each are kept below for the recor
     `lib/semgrep/lang/typescript.yml`). Health PASS on the web mock with `FORMATTERS=js`.
   - code (implementer): `lib/stacks/js.sh` (the added verbs), `lib/stacks/js/rules.yml` (copied byte for byte), and
     `tests/mocks/web/kit/adapter.conf`, appended: `FORMATTERS=js`.
-- `deps` (must merge first): T7.
+- `deps` (must merge first): T7, T24 (both edit `js.sh`).
 - `risk`: low-medium. `format` runs from the PostToolUse hook (T12) on every edit once a kit sets it: keep it to the
   forks `format-and-lint.sh` makes today.
 
@@ -636,6 +638,36 @@ campaign.md match them. The planner's notes on each are kept below for the recor
 - `deps` (must merge first): T22.
 - `risk`: low. `test-clean.sh` knows only the words it lists (AGENTS.md), so this is a human-style read, not a grep.
 
+### T24: The S2a review's follow-ups: coverage after a run (D-4) and the `suite` kind (D-6)
+- `goal`: two fixes the S2a review left open (`.agent/review/ship/core-workflow-s2a-core-verify.md`, findings and
+  repros; the briefs in `decisions.md`).
+  - D-4: A. A module's targets count as covered only when its `plan <mode>` exits 0 and the plan runs at least one
+    step. Exit 3, or a plan with no `step` line, leaves its changed files untested (`untested:` count, no quiet
+    `PASS (nothing to check)`). Today `av_note_applied` runs before the plan (`lib/verify/stacks.sh:114`); call it
+    after `av_run_plan` instead, only when a step ran.
+  - D-6: A. A new plan-line kind, `suite`: it has no SKIP name (so `SKIP=test` doesn't skip it; `step_skip_name`
+    already returns nothing for a kind it doesn't list, so `run.sh` doesn't change), and its log is required test
+    evidence like `test`. Add it to `AV_KINDS` (`stacks.sh:11`) and the evidence case (`stacks.sh:88`). js plans
+    `JS_FAST_CMD` as `suite` (`lib/stacks/js.sh:146`, review finding 3), matching the web kit (R21).
+  - Docs: ADAPTER.md's plan-line row (`kind` list, and that SKIP doesn't apply to `suite`), and design.md's plan-line
+    row and its coverage sentence ("applied" becomes "applied and ran a step", R13's "checked").
+- `requirements`: R13, R15 (D-4); R21, R14 evidence (D-6)
+- `size`: S (about 100 lines: `stacks.sh` about 8, `js.sh` 1, docs about 6, a test of about 85)
+- `milestones`: none
+- `verify`: `bash tests/test-verify-followups.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-verify-followups.sh` (new; existing test files are locked, D-1). D-4: a kit
+    module whose `plan` exits 3 with a changed file under its target gives `untested: 1` and no "nothing to check"
+    (the review's `r3-plan-exit3-covers.sh`); a plan with only `need` lines, the same; a plan with one step covers its
+    files (control). D-6: `av_plan_check` accepts `suite`; `SKIP=test` still runs a `suite` step; a `suite` log with
+    no test results fails "test evidence in test output"; js with `JS_FAST_CMD` and `SKIP=test` runs it (the review's
+    `r6-js-fast-cmd-skipped-by-test.sh`). Every existing test passes unchanged.
+  - code (implementer): `lib/verify/stacks.sh` (the three lines above), `lib/stacks/js.sh` (line 146 only),
+    `ADAPTER.md` (the plan-line row), `docs/specs/core-verify/design.md` (the plan-line row and the coverage sentence).
+- `deps` (must merge first): T7 (done in S2a). T8 waits for it, because both edit `js.sh`.
+- `risk`: low-medium. D-4 can raise `untested:` counts for a kit module that legitimately has nothing to run; that is
+  D-4's accepted trade-off. `suite` is a plan-line kind, so it's adapter contract: its name is API from here on.
+
 ## Files more than one task edits
 
 Within this spec, each of these is edited by one task at a time. The dependencies make the order below, and each later
@@ -651,15 +683,17 @@ task adds to what the earlier one left. Every other file has one owner.
 | `lib/verify/workspace.sh` | T20, T21 | fast and full; the other modes |
 | `bin/agent-verify` | T3, T20 | the driver; the workspace call |
 | `bin/kit-info` | T2, T12 | the new health checks; `health_hooks`' per-hook WARN (S1's file: only those lines) |
-| `lib/stacks/js.sh` | T7, T8 | fast and full; the other verbs |
+| `lib/stacks/js.sh` | T7, T24, T8 | fast and full; `JS_FAST_CMD` as `suite` (line 146); the other verbs |
+| `lib/verify/stacks.sh` | T5, T24 | the module loop; `suite` and coverage after a run (D-4, D-6) |
+| `ADAPTER.md` | T1, T24 | the new keys; the plan-line row gains `suite` |
 | `lib/stacks/py.sh` | T9, T10 | fast and full; the other verbs |
 | `AGENTS.md` | T3, T19 | the `--help` range; the section |
 | `tests/mocks/web/kit/adapter.conf` | T1, T7, T8, T9, T10 | four scanner values; `VERIFY_STACKS=js`; `FORMATTERS=js`; `VERIFY_STACKS=py`; `FORMATTERS=py` (appended, D-1) |
 | `tests/mocks/workspace/kit/adapter.conf` | T5, T6 | `VERIFY_STACKS`; `VERIFY_GRAPHS` (appended, D-1) |
 | `hooks/kit-format-and-lint.sh` | T12, then T13 only for a defect | the hook |
 
-`ADAPTER.md`, `lib/adapter.sh`, the D-5 fixtures, `tests/mocks/web/kit/adapter.sh` and `rules.yml`, `kit-hooks.json`
-and `README.md` have one owner each (T1, T1, T1, T1, T12, T19). No task edits `lib/hawthorne/`, `lib/moab/`,
+`lib/adapter.sh`, the D-5 fixtures, `tests/mocks/web/kit/adapter.sh` and `rules.yml`, `kit-hooks.json`
+and `README.md` have one owner each (T1, T1, T1, T12, T19). No task edits `lib/hawthorne/`, `lib/moab/`,
 `lib/status/`, `hooks/hawthorne-*.sh`, S1's `lib/kit-*.sh` and `lib/common.sh`, or any existing `tests/test-*.sh`,
 `tests/lib.sh`, `tests/run.sh` or `tests/stub-claude.sh` (R39, D-1). Each task's test file is its own new file.
 
@@ -674,11 +708,11 @@ history, so treat it as ±20%.
 | stage | as campaign.md has it (D-3 C) | as D-3 A would have it |
 |---|---|---|
 | S2a | T1-T11 → about 6.8h | T1-T7, T11 → about 5.5h |
-| S2b | T12-T19 → about 5.0h | T8, T12-T19 → about 5.5h |
+| S2b | T12-T19 → about 5.0h | T8, T12-T19 → about 5.5h; with T24 (D-21: A) about 5.9h |
 | S2c | T20-T23 → about 2.7h | T9, T10, T20-T23 → about 3.6h |
 
 Per task (minutes, estimated): T1 28, T2 25, T3 44, T4 34, T5 38, T6 31, T7 36, T8 31, T9 28, T10 24, T11 26; T12 30,
-T13 24, T14 34, T15 34, T16 34, T17 27, T18 30, T19 22; T20 30, T21 27, T22 26, T23 15.
+T13 24, T14 34, T15 34, T16 34, T17 27, T18 30, T19 22; T20 30, T21 27, T22 26, T23 15; T24 25 (added with D-21: A, 18 + 0.07 × about 100 lines).
 
 ## Task index
 
@@ -691,7 +725,7 @@ T13 24, T14 34, T15 34, T16 34, T17 27, T18 30, T19 22; T20 30, T21 27, T22 26, 
 | T5 | L | T2,T4 | - | The module protocol: resolve, call, plan check and run; the demo module |
 | T6 | M | T5 | - | The graph slot and coverage: VERIFY_GRAPHS, prefix graph, --all, untested counts |
 | T7 | L | T6 | - | The js module for fast and full, ws-graph.mjs moved, VERIFY_STACKS=js |
-| T8 | M | T7 | - | The js module's e2e, deps-diff, rules, paths, tools and format verbs, FORMATTERS=js |
+| T8 | M | T7,T24 | - | The js module's e2e, deps-diff, rules, paths, tools and format verbs, FORMATTERS=js |
 | T9 | M | T6,T8 | - | The py module for fast and full, VERIFY_STACKS=py |
 | T10 | M | T9 | - | The py module's rules, scan, paths, tools and format verbs, FORMATTERS=py |
 | T11 | M | T4,T6 | - | The stamp against S1's Stop gate on both mocks and in a worktree (S2a exit) |
@@ -707,6 +741,7 @@ T13 24, T14 34, T15 34, T16 34, T17 27, T18 30, T19 22; T20 30, T21 27, T22 26, 
 | T21 | M | T15,T16,T17,T18,T20 | - | Workspaces for diff, audit, paths, formal and e2e |
 | T22 | M | T8,T10,T11,T19,T21 | - | The S2 exit check, end to end on the web mock |
 | T23 | S | T22 | - | A read-through for kit-specific words |
+| T24 | S | T7 | - | S2a review follow-ups: coverage only after a plan runs a step (D-4), the `suite` kind for JS_FAST_CMD (D-6) |
 
 ```mermaid
 graph LR

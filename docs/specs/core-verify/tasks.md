@@ -8,7 +8,8 @@ module cases NOT RUN` and runs the rest. Property cases use a fixed `RANDOM` see
 
 Size: about 2,300 lines with tests (an estimate from the sources' 1,000 lines, plus new tests). That doesn't fit one
 night, so the campaign splits it in three (core-workflow D-14: A, D-17: A, then core-verify D-3: A): S2a is T1–T7 and
-T11, S2b is T8 and T12–T19, S2c is T9, T10 and T20–T23.
+T11, S2b is T24, T8 and T12–T19, S2c is T9, T10 and T20–T23. T24 (the S2a review's follow-ups) was added on
+2026-11-16 (core-workflow D-21: A).
 
 **Each id is its own tests, then its code** (core-verify D-2: A, 2026-11-15). The first version of this file paired a
 test-only id with the next id's code ("red until T2"). Hawthorne needs every task's verify and `agent-verify fast` to
@@ -65,8 +66,12 @@ values and rule pack, T5 the workspace demo module, T7 and T8 the js lines, T9 a
   `tests/test-verify-exit.sh`.
 - [ ] T23: A read-through for kit-specific words; fixes go to the file's owner task. Needs T22. Verify:
   `tests/test-clean.sh`.
+- [ ] T24: The S2a review's follow-ups: a module covers its targets only after its plan runs a step (core-verify
+  D-4: A), and a `suite` plan-line kind that SKIP doesn't skip and that counts as test evidence, used for js's
+  `JS_FAST_CMD` (D-6: A, review finding 3). Needs T7; T8 needs it. Runs first in S2b. Verify:
+  `tests/test-verify-followups.sh`.
 
 **Three stages (core-workflow D-17: A, re-cut by core-verify D-3: A, 2026-11-15).** S2a is T1–T7 and T11: the keys,
-the driver, the stamp against S1's gate, the module protocol, the graph slot and js. S2b is T8 and T12–T19: js's other
-verbs, the formatter hook, scanners, audit, diff, paths, formal, e2e and the docs. S2c is T9, T10 and T20–T23: py,
+the driver, the stamp against S1's gate, the module protocol, the graph slot and js. S2b is T24, T8 and T12–T19: the S2a
+review's follow-ups, js's other verbs, the formatter hook, scanners, audit, diff, paths, formal, e2e and the docs. S2c is T9, T10 and T20–T23: py,
 workspaces, the end-to-end exit check and the read-through. campaign.md gives each stage its exit criteria.
