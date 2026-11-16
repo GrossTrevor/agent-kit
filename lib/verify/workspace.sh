@@ -9,8 +9,13 @@
 #   av_ws_base_warnings   the base-missing warning per repo, against the workspace root's config
 #   av_ws_each <cmd...>   runs <cmd> once per repo with changed source (every repo with --all): ROOT and the cwd are
 #                         the repo, step labels start with its name. In a repo, or a linked worktree, just <cmd>.
+#                         AV_WS_ROOT is the workspace root while <cmd> runs; ALL=1 av_ws_each visits every repo.
+#   mode_e2e              (core-verify T21) in a workspace: runs e2e.sh's mode in the repo that holds the cwd, and fails
+#                         at the workspace root. diff, audit and paths write their per-repo sections (diff.sh,
+#                         audit.sh, paths.sh) through av_ws_each.
 
 AV_REPO_LABEL=""
+AV_WS_ROOT=""
 
 # step, with the repo's name in front of the label while a repo is being checked
 if ! declare -F av_step_plain >/dev/null; then
@@ -48,7 +53,7 @@ av_ws_each() {
       [[ -n "$changed" ]] || continue
     fi
     n=${#UNTESTED_ITEMS[@]}
-    ROOT=$r; AV_REPO_LABEL=$(kc_repo_name "$r" "$ws")
+    ROOT=$r; AV_WS_ROOT=$ws; AV_REPO_LABEL=$(kc_repo_name "$r" "$ws")
     AV_APPLIED=0; AV_COVER=()
     av_ws_exclude "$r"
     cd "$r" || fail_now "at \"$AV_REPO_LABEL\""
@@ -60,3 +65,31 @@ av_ws_each() {
     ROOT=$ws; AV_REPO_LABEL=""
   done < <(kc_repos "$ws")
 }
+
+# e2e: the repo that holds the cwd (the driver's cd to the root leaves it in OLDPWD); at the workspace root, none
+if declare -F mode_e2e >/dev/null && ! declare -F av_e2e_plain >/dev/null; then
+  eval "av_e2e_plain() $(declare -f mode_e2e | tail -n +2)"
+  av_ws_cwd_repo() {  # av_ws_cwd_repo <dir>: the deepest repo containing <dir>, or nothing
+    local d r best=""
+    d=$(cd "$1" 2>/dev/null && pwd -P) || return 1
+    while IFS= read -r r; do
+      r=$(cd "$r" && pwd -P) || continue
+      [[ "$d" == "$r" || "$d" == "$r"/* ]] || continue
+      (( ${#r} > ${#best} )) && best=$r
+    done < <(kc_repos "$ROOT")
+    [[ -n "$best" ]] && echo "$best"
+  }
+  av_ws_e2e() {
+    local ws=$ROOT r
+    if ! av_ws_active; then av_e2e_plain; return; fi
+    r=$(av_ws_cwd_repo "${OLDPWD:-$ws}") || r=""
+    [[ -n "$r" ]] || fail_now "run e2e from inside one repo ($ws is the workspace root; e2e runs in the repo that holds the cwd)"
+    ROOT=$r; AV_WS_ROOT=$ws; AV_REPO_LABEL=$(kc_repo_name "$r" "$ws")
+    av_ws_exclude "$r"
+    cd "$r" || fail_now "at \"$AV_REPO_LABEL\""
+    av_e2e_plain
+    cd "$ws" || exit 2
+    ROOT=$ws; AV_REPO_LABEL=""
+  }
+  eval 'mode_e2e() { av_ws_e2e; }'   # e2e.sh stays the one file that spells out mode_e2e (R36's seam)
+fi

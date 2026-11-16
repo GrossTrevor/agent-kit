@@ -3,9 +3,10 @@
 # agent-verify paths: what agent-verify thinks this repo is (core-verify R34, R10; design.md "diff, audit, paths, formal,
 # e2e"). Sourced; defines functions only. Read-only: no stamp, no state; the one write is .agent/logs, made by the driver.
 #   mode_paths   prints "<label>: <value>" lines, then each applied module's own `paths` (indented), the slots and the
-#                tool table. A module answering 3 adds nothing.
+#                tool table. A module answering 3 adds nothing. In a workspace (R37) each repo gets a section ("repo
+#                <name> (<branch>)": its base, deploy config and its modules' lines) and nothing runs at the root.
 # Needs run.sh (skipped), tools.sh (probe_tool), scan.sh (av_applied_modules, av_semgrep_probe), stacks.sh (av_call),
-# resolve.sh, the adapter and kit-common.sh.
+# resolve.sh, workspace.sh (av_ws_each), the adapter and kit-common.sh.
 
 av_paths_slot() {  # av_paths_slot <label> <KEY>: one indented slots line; list values are joined with spaces
   local v; ka_val v "$2"
@@ -24,8 +25,44 @@ av_paths_deny_count() {  # the pattern lines (not blank, not comments) across th
   echo "$n"
 }
 
+av_paths_base() {  # av_paths_base <cfgroot>: the base branch lines for ROOT
+  local ref msg
+  ref=$(base_ref "$ROOT" "$1"); msg=$(kit_base_missing_msg "$ROOT" "$1")
+  printf 'base branch: %s (compare ref: %s)\n' "$(base_branch "$ROOT" "$1")" "${ref:-none}"
+  [[ -z "$msg" ]] || printf 'warning: %s\n' "$msg"
+}
+
+av_paths_deploy() {  # the deploy config files under ROOT, relative to it
+  local deploy
+  deploy=$(find "$ROOT" \( -name .git -o -name node_modules -o -name .claude -o -name .agent \) -prune -o -type f \
+    \( -name 'Dockerfile*' -o -name fly.toml -o -name vercel.json -o -name netlify.toml -o -name railway.json \
+    -o -name railway.toml -o -name firebase.json -o -name wrangler.toml -o -name render.yaml -o -name Procfile \
+    -o -name 'docker-compose*.y*ml' -o -name 'compose*.y*ml' \) -print 2>/dev/null | sed "s|^$ROOT/||" | sort | tr '\n' ' ')
+  deploy=${deploy% }
+  printf 'deploy config: %s\n' "${deploy:-none}"
+}
+
+av_paths_modules() {  # each applied module's own lines, indented; its tools join mode_paths' tools_list
+  local mod name
+  av_applied_modules
+  for mod in "${AV_MODS[@]}"; do
+    name=${mod##*/}; name=${name%.sh}
+    av_call "$mod" "$name" paths
+    if [[ "$AV_RC" == 0 && -s "$AV_OUT" ]]; then printf '%s:\n' "$name"; sed 's/^/  /' "$AV_OUT"; fi
+    av_call "$mod" "$name" tools
+    if [[ "$AV_RC" == 0 ]]; then tools_list+="$(tr '\n' ' ' < "$AV_OUT") "; fi
+  done
+}
+
+av_paths_repo() {  # a workspace repo's section (through av_ws_each: ROOT and the cwd are the repo)
+  printf 'repo %s (%s)\n' "$AV_REPO_LABEL" "$(git symbolic-ref --short -q HEAD || echo detached)"
+  av_paths_base "$AV_WS_ROOT"
+  av_paths_deploy
+  av_paths_modules
+}
+
 mode_paths() {
-  local main cfg cfgroot kind ref msg seen t stamp s deploy sg ev tools_list mod name
+  local main cfg cfgroot kind seen t stamp s sg ev tools_list
   main=$(main_root "$ROOT")
   if is_linked_worktree "$ROOT"; then printf 'root: %s (a linked worktree; main checkout %s)\n' "$ROOT" "$main"
   else printf 'root: %s\n' "$ROOT"; fi
@@ -35,22 +72,13 @@ mode_paths() {
   cfgroot=$ROOT kind=""
   if kit_scope "$ROOT"; then cfgroot=$KS_CFG kind=$KS_KIND; fi
   if [[ "$kind" == workspace ]]; then echo "base branch: set per repo in the workspace"
-  else
-    ref=$(base_ref "$ROOT" "$cfgroot"); msg=$(kit_base_missing_msg "$ROOT" "$cfgroot")
-    printf 'base branch: %s (compare ref: %s)\n' "$(base_branch "$ROOT" "$cfgroot")" "${ref:-none}"
-    [[ -z "$msg" ]] || printf 'warning: %s\n' "$msg"
-  fi
+  else av_paths_base "$cfgroot"; fi
   printf 'logs: %s\n' "$LOGDIR"
   printf 'specs: %s/%s\n' "$ROOT" "$(kc_specs_dir "$main")"
   ev=unknown
   if [[ -f "$ROOT/.agent/last-tests" ]]; then read -r ev _ < "$ROOT/.agent/last-tests" || true; ev=${ev:-unknown}; fi
   printf 'last run had test results: %s\n' "$ev"
-  deploy=$(find "$ROOT" \( -name .git -o -name node_modules -o -name .claude -o -name .agent \) -prune -o -type f \
-    \( -name 'Dockerfile*' -o -name fly.toml -o -name vercel.json -o -name netlify.toml -o -name railway.json \
-    -o -name railway.toml -o -name firebase.json -o -name wrangler.toml -o -name render.yaml -o -name Procfile \
-    -o -name 'docker-compose*.y*ml' -o -name 'compose*.y*ml' \) -print 2>/dev/null | sed "s|^$ROOT/||" | sort | tr '\n' ' ')
-  deploy=${deploy% }
-  printf 'deploy config: %s\n' "${deploy:-none}"
+  [[ "$kind" == workspace ]] || av_paths_deploy
   printf 'vendored paths: %s\n' "$(cfg_get "$ROOT" VENDORED_PATHS)"
   printf 'deny list: %s patterns\n' "$(av_paths_deny_count)"
   if ! skipped semgrep && av_semgrep_probe >/dev/null; then sg=semgrep; else sg="none (semgrep isn't usable or is skipped)"; fi
@@ -60,18 +88,12 @@ mode_paths() {
   elif stamp=$(kit_stamp_file "$ROOT"); then printf 'verify stamp: %s\n' "$stamp"
   else printf 'verify stamp: %s/%s (kit not enabled here)\n' "$ROOT" "$s"; fi
 
-  # Each applied module's own lines, indented; a module answering 3 has nothing to say.
-  av_applied_modules
+  # Each applied module's own lines; a module answering 3 has nothing to say. In a workspace they are the repos'
+  # sections, and nothing runs at the root.
   tools_list=" git jq semgrep gitleaks docker tlc "
   ka_val t REQUIRED_TOOLS
   tools_list+="${t//$'\n'/ } "
-  for mod in "${AV_MODS[@]}"; do
-    name=${mod##*/}; name=${name%.sh}
-    av_call "$mod" "$name" paths
-    if [[ "$AV_RC" == 0 && -s "$AV_OUT" ]]; then printf '%s:\n' "$name"; sed 's/^/  /' "$AV_OUT"; fi
-    av_call "$mod" "$name" tools
-    if [[ "$AV_RC" == 0 ]]; then tools_list+="$(tr '\n' ' ' < "$AV_OUT") "; fi
-  done
+  if [[ "$kind" == workspace ]]; then ALL=1 av_ws_each av_paths_repo; else av_paths_modules; fi
 
   echo "slots:"
   av_paths_slot VERIFY_STACKS VERIFY_STACKS
