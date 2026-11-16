@@ -368,3 +368,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: not wanting to re-approve this morning (then B).
   If it turns out wrong: S2b runs about 30 min longer; the night cap is 6h.
 **Timeline impact:** A: S2b about +0.5h (est. 4.5-6h). B: same. C: S2c +0.5h.
+
+### D-22: S2b left core-verify T24 parked and T8 waiting on it. Fold both into S2c tonight?            [blocks: S2c, prep, campaign, re-approval]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-16 by moab-checkin · **Decided:** 2026-11-16
+**Answer (user):** A (user). Fold core-verify T24 and T8 into S2c, first in order, and carry S2b's failed exit criteria 2 and 4 into S2c.
+**Unblocked:** S2c, prep, campaign, re-approval
+**Why it matters now:** S2c can't be prepared until campaign.md says where T24 and T8 go, and S2b's exit criteria 1, 2 and 4 stay failed until they land. Any change to campaign.md needs your `moab approve` again.
+**Context:** S2b finished 8 of 10 tasks in 4h 27m of 6h, about 1.8 tasks an hour (report-20261116T045221Z.md). S2c as staged has 7 tasks (core-verify T9 T10 T20-T23, core-hooks T13; campaign.md:89-99). core-verify D-4 blocks T22, so T24 has to come before T22 anyway (core-verify decisions.md). T24's test is already written (97c7a2e on worktree-agent-add6c63aec3aba4a0). Once core-verify D-7 is answered, about 15 minutes of test edits that you approve unblock it. Budget: day 3 of 10, $112 of $360, forecast 2026-11-20.
+**Options:**
+  A. Add T24 and T8 to S2c (9 tasks), first in order, and carry S2b's failed exit criteria 2 and 4 into S2c. Estimate about 5h of the 6h (a guess, at S2b's rate). Still eight nights.
+  B. A short extra stage tonight with only T24 and T8, then S2c tomorrow. Nine nights; the forecast moves to about 2026-11-21.
+  C. Finish T24 and T8 interactively today on S2b's branch, then run S2c as staged tonight. Costs about 1-2h of your day.
+**Recommendation:** A, because it costs no night and the run has the headroom. Confidence: medium.
+  What would change it: tonight's dry run estimating over 6h. Then split T23 out to S3.
+  If it turns out wrong: S2c parks or stops on budget, and the leftover moves to S3's night, as T24 did here.
+**Timeline impact:** A none; B +1 night; C none, but about 1-2h of your time today.

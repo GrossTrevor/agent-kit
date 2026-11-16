@@ -114,7 +114,9 @@ run, but its log would no longer be required test evidence. The web kit runs it 
 **Timeline impact:** none (about 10 lines; fits S2b's T8, js's other verbs).
 
 ### D-7: T24 can't meet "every existing test passes unchanged". May the six locked assertions that pin the old behaviour be amended?            [blocks: T24, T8]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-16 by hawthorne
+**Status:** decided · **Raised:** 2026-11-16 by hawthorne · **Decided:** 2026-11-16
+**Answer (user):** A (user). Amend the 6 locked assertions (test-verify-js.sh:369,376: test becomes suite; test-verify-diff.sh prime: the demo gets a one-step plan-fast), and implement D-4 as (a)+(b) so test-verify-graph.sh stays untouched.
+**Unblocked:** T24, T8
 **Why it matters now:** D-4 and D-6 (both decided A) change behaviour that three existing, locked test files assert. An implementation that follows the spec breaks them, but T24's plan (plan.md "T24", owns) says every existing test must pass unchanged. Locked files can't be edited without the user (D-1), so T24 parks. T8 waits on T24 because both edit `lib/stacks/js.sh`.
 **Context:** The T24 test-writer checked this against a scratch copy with a minimal fix (stacks.sh plus js.sh:146). Its new test, `tests/test-verify-followups.sh` (44 cases), is committed on branch `worktree-agent-add6c63aec3aba4a0` (97c7a2e) and isn't merged into the ship branch.
 - `tests/test-verify-js.sh:369` and `:376` assert the plan line `step\ttest\tJS fast: …`, but D-6 makes it `step\tsuite\t…`. That's 2 failures, and no implementation avoids them.

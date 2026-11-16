@@ -88,10 +88,13 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
 
 ### S2c: agent-verify in multi-repo workspaces
 <!-- core-hooks T13 added on 2026-11-15 (core-hooks D-6: A): the round-2 review's N1-N4 on the action-script rule. -->
-- Covers: core-verify: T9 T10 T20 T21 T22 T23; core-hooks: T13
+<!-- core-verify T24 and T8 moved here from S2b on 2026-11-16 (core-workflow D-22: A): T24 parked on core-verify D-7, and T8 waits on it. -->
+- Covers: core-verify: T24 T8 T9 T10 T20 T21 T22 T23; core-hooks: T13
 - Depends on: S2b
 - Exit criteria:
-  - core-verify T9, T10 and T20 to T23 are done, and `tests/run.sh` passes on the stage branch
+  - core-verify T24, T8, T9, T10 and T20 to T23 are done, and `tests/run.sh` passes on the stage branch
+  - the S2a review's finding 3 and D-4 repros (`r6-js-fast-cmd-skipped-by-test.sh`, `r3-plan-exit3-covers.sh`) now pass: `SKIP=test` still runs `JS_FAST_CMD`, and a plan that exits 3 leaves its files untested (carried from S2b)
+  - the web kit's formatter is the js module's format verb (`FORMATTERS=js`), not core code (carried from S2b)
   - core-hooks T13 is done: `.agent/review/ship/core-hooks/repro-round2.sh` prints `# fails 0`, and every core-hooks test passes unchanged
   - core-hooks T13 also has `cfg_get` read `export KEY=value` lines and trim trailing space as the driver does (core-verify D-5: A, added 2026-11-16): the S2a review's `r5-export-line-disagrees.sh` prints the same values for both
   - Python is an opt-in stack module (`VERIFY_STACKS=py`), with its own format verb, and unmanaged Python code is reported untested
@@ -169,6 +172,9 @@ already synced 0.3.0 goes back by syncing the 0.2.3 tarball, which `core.lock` n
   D-3 (A) re-cuts S2: S2a T1–T7 and T11, S2b T8 and T12–T19, S2c T9, T10 and T20–T23. Still eight nights.
   core-hooks D-6 (A) ships core-hooks with its round-2 review's N1-N4 known, and adds core-hooks T13 to S2c to fix
   them. T13's plan entry is written on main once core-hooks is merged, before S2c's prep.
+- Re-planned at the 2026-11-16 check-in: S2b parked core-verify T24 on core-verify D-7 (decided, A: amend the six
+  locked js and diff assertions), and T8 waited on it. D-22 (decided, A) moves both to the front of S2c, which carries
+  S2b's failed exit criteria 2 and 4. Still eight nights.
 - The specs follow the other decided questions in this log: D-4 and D-6 (`/kit-status`), D-7 (as D-5), D-8
   (workspaces), D-9 (module protocol), D-10 (guard rules), D-11 (no stamp, no gate), D-12 (`kit_tool_hint`) and D-13
   (onboard writes the agreed e2e framework).
