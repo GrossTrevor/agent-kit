@@ -22,11 +22,13 @@ What it holds:
 
 ```
 VERSION  ADAPTER.md  CHANGELOG.md  AGENTS.md (for agents changing the core)
-bin/        kit-info  hawthorne  kit-status  moab
+bin/        kit-info  hawthorne  kit-status  moab  agent-verify
 hooks/      the run's two hooks: the gate (PermissionRequest) and the guard (PreToolUse)
-            kit-*.sh  the kit's three hooks (Bash guard, test guard, verify-stamp Stop gate)
+            kit-*.sh  the kit's four hooks (Bash guard, test guard, verify-stamp Stop gate, format-and-lint)
+            kit-format-and-lint.sh  formats and lints a file after an edit
             kit-hooks.json  their registry
 lib/        adapter.sh  common.sh  steps.sh  kit-common.sh  kit-rules.sh  hawthorne/  status/  moab/
+            verify/  the agent-verify modes   stacks/  one module per language stack
 skills/     hawthorne/  moab/  decide/  status/  (templates, rendered by the kit's installer)
 rules/      CORE-RULES.md                         (template)
 templates/  morning-actions.txt (the default)  campaign.md (what /moab plan starts from)

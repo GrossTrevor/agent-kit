@@ -91,6 +91,15 @@ check-in, status and close. `view.jq` is the one view that `moab status`, the ch
 - `tests/test-moab.sh` runs a three-stage campaign with a fake clock (`MOAB_NOW`) on both mock kits. It's slow
   (several real Hawthorne runs); keep new cases inside the existing nights where you can.
 
+## agent-verify (`bin/agent-verify` → `lib/verify/`, `lib/stacks/`)
+
+`bin/agent-verify` is the driver. It owns the runner (one line per step, full logs on disk), SKIP, the test evidence
+check and the verify stamp the Stop hook reads. The stacks it knows (`lib/stacks/`) are modules; the module protocol
+lives in ADAPTER.md, so read it before adding one.
+- **Nothing kit-specific.** A kit changes what runs through config and adapter keys, never by editing the driver.
+- **Tests call the core's copy by path** (`$CORE/bin/agent-verify`), never one found on PATH, so they hold in a kit's
+  vendored `core/` too.
+
 ## Traps
 
 - Under `pipefail`, `cmd | grep -q` fails when grep exits early (SIGPIPE). Capture first, then grep. And
