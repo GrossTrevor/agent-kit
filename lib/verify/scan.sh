@@ -1,0 +1,179 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154,SC2034  # ROOT, LOGDIR, SKIP are set by the driver; the AV_* state is read by stacks.sh
+# The scanners of agent-verify full (core-verify R26-R28; design.md "Scanners"). Sourced; defines functions only. Needs
+# run.sh (step, skipped, warn, note, fail_now), tools.sh (need, reinstall_hint), stacks.sh (av_call and friends),
+# resolve.sh and the adapter (ka_val, VERIFY_STACKS, SCAN_RULE_PACKS, KIT_NAME not needed).
+#   av_scan   the code scanner (semgrep on what this branch adds, or each applied module's `scan new` when semgrep
+#             doesn't work), then gitleaks over the branch's commits
+# Rule packs, in order: each applied module's `rules`, SCAN_RULE_PACKS, the repo's .semgrep/. A pack that doesn't exist
+# fails at "rule packs exist", so a rule set can never silently not run.
+
+SCAN_EXCLUDES=(node_modules .agent dist build .next .turbo .svelte-kit .nuxt .vercel coverage .venv .claude playwright-report test-results)
+GITLEAKS_MIN_MAJOR=8
+GITLEAKS_MIN_MINOR=19
+
+av_vendored_list() { local v; for v in $(cfg_get "$ROOT" VENDORED_PATHS); do echo "${v%/}"; done; }
+
+av_applied_modules() {  # sets AV_MODS: each VERIFY_STACKS module whose detect exits 0, in order
+  local stacks e mod name
+  AV_MODS=()
+  ka_val stacks VERIFY_STACKS
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    mod=$(av_module_path "$e") || fail_now "at \"stack module $e\""
+    name=${mod##*/}; name=${name%.sh}
+    if [[ ! -f "$mod" || ! -x "$mod" ]]; then
+      printf 'stack module %s: %s is missing or not executable\n' "$name" "$mod"
+      fail_now "at \"stack module $name\""
+    fi
+    AV_STATE_DIR="$ROOT/.agent/verify/$name"
+    mkdir -p "$AV_STATE_DIR" "$LOGDIR" || fail_now "at \"stack module $name\""
+    AV_MAIN_DIR=$(main_root "$ROOT") || AV_MAIN_DIR=$ROOT
+    AV_CHANGED_FILE=""; AV_TARGETS_FILE=""
+    av_call "$mod" "$name" detect
+    [[ "$AV_RC" == 1 ]] && continue
+    av_exit_ok "$AV_RC" 0 || av_stack_fail "$name detect" "$AV_ERR" "$name detect exited $AV_RC"
+    AV_MODS+=("$mod")
+  done <<<"$stacks"
+}
+
+av_collect_packs() {  # sets AV_PACKS from the applied modules, SCAN_RULE_PACKS and .semgrep/
+  local mod name p
+  AV_PACKS=()
+  for mod in "${AV_MODS[@]}"; do
+    name=${mod##*/}; name=${name%.sh}
+    av_call "$mod" "$name" rules
+    av_exit_ok "$AV_RC" 0 3 || av_stack_fail "$name rules" "$AV_ERR" "$name rules exited $AV_RC"
+    [[ "$AV_RC" == 0 ]] || continue
+    while IFS= read -r p; do [[ -z "$p" ]] || AV_PACKS+=("$p"); done < "$AV_OUT"
+  done
+  ka_val p SCAN_RULE_PACKS
+  while IFS= read -r p; do [[ -z "$p" ]] || AV_PACKS+=("$p"); done <<<"$p"
+  [[ -d "$ROOT/.semgrep" ]] && AV_PACKS+=("$ROOT/.semgrep")
+  return 0
+}
+
+av_packs_exist() {  # step: every pack path exists
+  local p bad=0
+  for p in "${AV_PACKS[@]}"; do
+    if [[ -e "$p" ]]; then continue; fi
+    printf 'rule pack not found: %s\n' "$p"; bad=1
+  done
+  (( bad )) && printf 'fix: SCAN_RULE_PACKS (and the modules'"'"' rules) must name paths that exist\n'
+  (( ! bad ))
+}
+
+av_semgrep_probe() {  # prints semgrep's own words; returns 0 when `semgrep --version` works
+  local o
+  if ! command -v semgrep >/dev/null 2>&1; then echo "not installed"; return 1; fi
+  if o=$(semgrep --version 2>&1 </dev/null); then return 0; fi
+  o=${o//$'\n'/ }
+  echo "${o:0:300}"; return 1
+}
+
+av_semgrep_new() {  # step: findings new since the merge-base, plus every finding in new untracked files
+  local mb rc=0 f p v
+  local -a args=(scan --quiet --error --metrics=off --disable-version-check) untracked=()
+  for p in "${AV_PACKS[@]}"; do args+=(--config "$p"); done
+  for v in "${SCAN_EXCLUDES[@]}"; do args+=(--exclude "$v"); done
+  while IFS= read -r v; do [[ -z "$v" ]] || args+=(--exclude "$v"); done < <(av_vendored_list)
+  if ! mb=$(kit_merge_base "$ROOT"); then
+    semgrep "${args[@]}" .
+    return
+  fi
+  semgrep "${args[@]}" --baseline-commit "$mb" . || rc=1
+  while IFS= read -r f; do
+    [[ -f "$f" ]] || continue
+    [[ "$f" =~ $KIT_CACHE_EXCLUDE || "$f" =~ ^(\.agent|dist|build)/ ]] && continue
+    kit_vendored "$ROOT" "$f" && continue
+    untracked+=("$f")
+  done < <(git -C "$ROOT" ls-files -o --exclude-standard)
+  if (( ${#untracked[@]} )); then
+    echo "new untracked files (all findings are new): ${#untracked[@]}"
+    semgrep "${args[@]}" -- "${untracked[@]}" || rc=1
+  fi
+  return $rc
+}
+
+av_scan_fallback() {  # semgrep doesn't work: each applied module's `scan new`, output to $LOGDIR/scan-fallback.txt
+  local mod name out="$LOGDIR/scan-fallback.txt"
+  AV_FB_RAN=0; AV_FB_FOUND=0
+  : > "$out"
+  for mod in "${AV_MODS[@]}"; do
+    name=${mod##*/}; name=${name%.sh}
+    av_call "$mod" "$name" scan new
+    av_exit_ok "$AV_RC" 0 1 3 || av_stack_fail "$name scan new" "$AV_ERR" "$name scan new exited $AV_RC"
+    [[ "$AV_RC" == 3 ]] && continue
+    AV_FB_RAN=1
+    [[ "$AV_RC" == 1 ]] && AV_FB_FOUND=1
+    cat "$AV_OUT" >> "$out"
+  done
+}
+av_fallback_report() { cat "$LOGDIR/scan-fallback.txt"; (( ! AV_FB_FOUND )); }
+av_scanner_missing() {  # step: semgrep doesn't work and nothing else can scan
+  printf 'semgrep: %s\n' "$1"
+  printf 'no stack module offers a fallback scan, so no code scanner ran\n'
+  printf 'fix: %s\n' "$(reinstall_hint semgrep)"
+  return 1
+}
+
+av_scan_code() {
+  local probe
+  if skipped semgrep; then note "code scan skipped (semgrep is in SKIP): no fallback scanner runs either"; return 0; fi
+  av_applied_modules
+  if probe=$(av_semgrep_probe); then
+    av_collect_packs
+    step extra "rule packs exist" av_packs_exist
+    step extra "semgrep, new findings" av_semgrep_new
+    return 0
+  fi
+  av_scan_fallback
+  if (( ! AV_FB_RAN )); then step extra "code scanner works (semgrep, or a module's fallback)" av_scanner_missing "$probe"; return 0; fi
+  warn "semgrep isn't working ($probe): only the modules' fallback rules ran; semgrep's own rules did NOT run"
+  step extra "fallback code scan, new findings" av_fallback_report
+}
+
+av_gitleaks_ok() {  # step: gitleaks is installed and at least 8.19 (the `git` and `dir` commands)
+  local v maj min re='([0-9]+)\.([0-9]+)(\.[0-9]+)?'
+  need gitleaks "not installed" || return 1
+  v=$(gitleaks version 2>&1 </dev/null | head -n1)
+  if [[ "$v" =~ $re ]]; then maj=${BASH_REMATCH[1]}; min=${BASH_REMATCH[2]}
+  else printf 'gitleaks: could not read its version from "%s"; %s.%s or later is needed\nfix: %s\n' \
+    "$v" "$GITLEAKS_MIN_MAJOR" "$GITLEAKS_MIN_MINOR" "$(reinstall_hint gitleaks)"; return 1; fi
+  if (( maj > GITLEAKS_MIN_MAJOR || (maj == GITLEAKS_MIN_MAJOR && min >= GITLEAKS_MIN_MINOR) )); then return 0; fi
+  printf 'gitleaks: %s.%s is too old; %s.%s or later is needed (it adds the git and dir commands)\nfix: %s\n' \
+    "$maj" "$min" "$GITLEAKS_MIN_MAJOR" "$GITLEAKS_MIN_MINOR" "$(reinstall_hint gitleaks)"
+  return 1
+}
+
+av_gitleaks_config() {  # av_gitleaks_config <out file>: the default rules, with the core's excludes allowlisted
+  local v
+  {
+    echo '[extend]'; echo 'useDefault = true'; echo
+    echo '[allowlist]'; echo 'description = "agent-verify excludes"'
+    printf 'paths = [\n'
+    for v in "${SCAN_EXCLUDES[@]}"; do printf "  '''(^|/)%s/''',\n" "${v//./\\.}"; done
+    printf "  '''(^|/)\\\\.env\\\\.(example|sample|template)\$''',\n"
+    while IFS= read -r v; do [[ -z "$v" ]] || printf "  '''(^|/)%s/''',\n" "${v//./\\.}"; done < <(av_vendored_list)
+    printf ']\n'
+  } > "$1"
+}
+
+av_secrets_branch() {  # step: gitleaks over this branch's commits (uncommitted files are the pre-commit hook's)
+  local base cfg="$LOGDIR/gitleaks.toml"
+  git -C "$ROOT" rev-parse --verify -q HEAD >/dev/null || { echo "no commits yet"; return 0; }
+  base=$(base_ref "$ROOT")
+  if [[ -n "$base" ]]; then
+    [[ "$(git -C "$ROOT" rev-list --count "$base..HEAD")" -gt 0 ]] || { echo "no branch commits"; return 0; }
+  fi
+  av_gitleaks_config "$cfg"
+  if [[ -n "$base" ]]; then gitleaks git --no-banner --redact --config "$cfg" --log-opts="$base..HEAD" "$ROOT"
+  else gitleaks git --no-banner --redact --config "$cfg" "$ROOT"; fi
+}
+
+av_scan() {
+  av_scan_code
+  if skipped gitleaks; then return 0; fi
+  step extra "gitleaks works" av_gitleaks_ok
+  step extra "secret scan, branch commits" av_secrets_branch
+}
