@@ -112,7 +112,11 @@ health_hooks() {
     for k in ${needs//,/ }; do ka_val v "$k"; [[ -n "$v" ]] || off=$k; done
     if [[ -n "$off" ]]; then
       gate_off[$script]=1
-      hline WARN hooks "the Stop gate is off: $off isn't set, so the gate isn't registered ($script)"
+      if [[ "$script" == hooks/kit-require-verify.sh ]]; then
+        hline WARN hooks "the Stop gate is off: $off isn't set, so the gate isn't registered ($script)"
+      else
+        hline WARN hooks "$script is off: $off isn't set, so the hook isn't registered"
+      fi
     fi
   done <<<"$rows"
   for script in "${order[@]}"; do
