@@ -42,5 +42,6 @@ mode_full() {
   av_coverage
   tests_check
   untested_account
+  av_scan
   write_stamp
 }

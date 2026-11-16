@@ -27,6 +27,32 @@ av_cfg_value() {  # av_cfg_value <text after KEY=>: sets AV_V; "..." or '...' ke
   AV_V=$v
 }
 
+av_env_fallback() {  # av_env_fallback <root>: ENV_FALLBACK_FROM (R31), run once the config has loaded
+  # Each entry is a template (.example, .sample or .template). When the real file beside it (the template's path
+  # without its last suffix) isn't a regular file, the template's values are exported, never over a variable that is
+  # already set. The real file is never opened: only its type is tested.
+  local root=$1 e t real line key re='^[[:space:]]*(export[[:space:]]+)?([A-Za-z_][A-Za-z0-9_]*)=(.*)$'
+  for e in ${ENV_FALLBACK_FROM:-}; do
+    if [[ ! "$e" =~ \.(example|sample|template)$ || "$e" == /* || "/$e/" == *"/../"* ]]; then
+      warn "ENV_FALLBACK_FROM: '$e' isn't a template (a relative path ending in .example, .sample or .template); not read"
+      continue
+    fi
+    t="$root/$e"; real="${t%.*}"
+    [[ -f "$t" && ! -f "$real" ]] || continue
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line=${line%$'\r'}
+      [[ "$line" =~ $re ]] || continue
+      key=${BASH_REMATCH[2]}
+      av_reserved "$key" && continue
+      [[ -z "${!key+x}" ]] || continue
+      av_cfg_value "${BASH_REMATCH[3]}"
+      printf -v "$key" '%s' "$AV_V"
+      export "${key?}"
+    done < "$t"
+  done
+  return 0
+}
+
 av_load_config() {  # av_load_config <root>
   local root=$1 f n line key re='^[[:space:]]*(export[[:space:]]+)?([A-Z_][A-Z0-9_]*)=(.*)$'
   local -A cfg=()
@@ -53,5 +79,6 @@ av_load_config() {  # av_load_config <root>
     printf -v "$key" '%s' "${cfg[$key]}"
     export "${key?}"
   done
+  av_env_fallback "$root"
   return 0
 }
