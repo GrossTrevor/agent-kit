@@ -71,12 +71,19 @@ av_semgrep_probe() {  # prints semgrep's own words; returns 0 when `semgrep --ve
   echo "${o:0:300}"; return 1
 }
 
+av_semgrep_args() {  # sets AV_SG_ARGS: the packs and the excludes, shared by `full` and `audit`
+  local p v
+  AV_SG_ARGS=(--quiet --metrics=off --disable-version-check)
+  for p in "${AV_PACKS[@]}"; do AV_SG_ARGS+=(--config "$p"); done
+  for v in "${SCAN_EXCLUDES[@]}"; do AV_SG_ARGS+=(--exclude "$v"); done
+  while IFS= read -r v; do [[ -z "$v" ]] || AV_SG_ARGS+=(--exclude "$v"); done < <(av_vendored_list)
+}
+
 av_semgrep_new() {  # step: findings new since the merge-base, plus every finding in new untracked files
-  local mb rc=0 f p v
-  local -a args=(scan --quiet --error --metrics=off --disable-version-check) untracked=()
-  for p in "${AV_PACKS[@]}"; do args+=(--config "$p"); done
-  for v in "${SCAN_EXCLUDES[@]}"; do args+=(--exclude "$v"); done
-  while IFS= read -r v; do [[ -z "$v" ]] || args+=(--exclude "$v"); done < <(av_vendored_list)
+  local mb rc=0 f
+  local -a untracked=()
+  av_semgrep_args
+  local -a args=(scan --error "${AV_SG_ARGS[@]}")
   if ! mb=$(kit_merge_base "$ROOT"); then
     semgrep "${args[@]}" .
     return
@@ -171,9 +178,136 @@ av_secrets_branch() {  # step: gitleaks over this branch's commits (uncommitted 
   else gitleaks git --no-banner --redact --config "$cfg" "$ROOT"; fi
 }
 
+# ---- Risky values (R29, R30) ----------------------------------------------------------------------------------------
+# Never prints a matched value: a finding is "path:line: <kind> (value redacted)". The kinds, first match wins:
+# (a) a real dotenv file git would commit, (b) a secret-looking name behind a CLIENT_EXPOSED_PREFIXES prefix,
+# (c) each VALUE_RULES entry's label, after VALUE_ALLOW strings and FAKE_IDS words are removed, (d) IDENTIFIER_PATTERNS.
+AV_KIND_ENV='real .env file that git would commit (add it to .gitignore)'
+AV_KIND_EXPOSED='secret-looking name in a client-exposed env var (bundled into the browser)'
+AV_SECRET_WORDS='(SECRET|PRIVATE|SERVICE_ROLE|PASSWORD)'
+AV_ENV_BASE='^\.env($|\.)'
+AV_ENV_TEMPLATE='\.(example|sample|template)$'
+
+av_exposed_re() {  # sets AV_EXPOSED_RE: the (b) pattern from CLIENT_EXPOSED_PREFIXES, or empty; a bad entry warns
+  local pfx e good=""
+  AV_EXPOSED_RE=""
+  ka_val pfx CLIENT_EXPOSED_PREFIXES
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    if [[ "$e" =~ ^[A-Z][A-Z0-9_]*$ ]]; then good+="${good:+|}$e"
+    else warn "CLIENT_EXPOSED_PREFIXES: '$e' isn't a prefix (^[A-Z][A-Z0-9_]*\$); that entry is ignored"; fi
+  done <<<"$pfx"
+  [[ -z "$good" ]] || AV_EXPOSED_RE="($good)_[A-Z0-9_]*$AV_SECRET_WORDS"
+  return 0
+}
+
+av_values_init() {  # builds the patterns once per run; call it in the step's own shell so its warnings are kept
+  local rules e label re allow w
+  [[ -z "${AV_VALUES_READY:-}" ]] || return 0
+  AV_VALUES_READY=1
+  av_exposed_re
+  AV_VR_LABELS=(); AV_VR_RES=(); AV_STRIP=(); AV_VENDORED=()
+  ka_val rules VALUE_RULES
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    if [[ "$e" != *"|"* ]]; then warn "VALUE_RULES: '$e' isn't <label>|<ERE>; that entry is ignored"; continue; fi
+    label=${e%%|*}; re=${e#*|}
+    [[ -n "$label" && -n "$re" ]] || { warn "VALUE_RULES: an entry has an empty label or pattern; ignored"; continue; }
+    [[ "" =~ $re ]]
+    if (( $? == 2 )); then warn "VALUE_RULES: the pattern for '$label' isn't a valid ERE; that entry is ignored"; continue; fi
+    AV_VR_LABELS+=("$label"); AV_VR_RES+=("$re")
+  done <<<"$rules"
+  ka_val allow VALUE_ALLOW
+  while IFS= read -r e; do [[ -z "$e" ]] || AV_STRIP+=("$e"); done <<<"$allow"
+  for w in ${FAKE_IDS:-}; do AV_STRIP+=("$w"); done
+  AV_IDENT_RE=${IDENTIFIER_PATTERNS:-}
+  if [[ -n "$AV_IDENT_RE" ]]; then
+    [[ "" =~ $AV_IDENT_RE ]]
+    if (( $? == 2 )); then warn "IDENTIFIER_PATTERNS isn't a valid ERE; that check is off"; AV_IDENT_RE=""; fi
+  fi
+  while IFS= read -r e; do [[ -z "$e" ]] || AV_VENDORED+=("$e"); done < <(av_vendored_list)
+  return 0
+}
+
+av_is_vendored() {  # av_is_vendored <rel>: against the list av_values_init read
+  local v
+  for v in "${AV_VENDORED[@]}"; do [[ "$1" == "$v" || "$1" == "$v"/* ]] && return 0; done
+  return 1
+}
+
+av_is_real_envfile() {  # av_is_real_envfile <path>: a dotenv name that isn't a template
+  local base=${1##*/}
+  [[ "$base" =~ $AV_ENV_BASE && ! "$base" =~ $AV_ENV_TEMPLATE ]]
+}
+
+av_value_hits() {  # stdin: path<TAB>line<TAB>text; prints one redacted finding a flagged line
+  local path ln text kind s i t
+  local -A skip=()
+  av_values_init
+  while IFS=$'\t' read -r path ln text; do
+    if [[ -z "${skip[$path]+x}" ]]; then
+      if [[ "$path" == .agent/* ]] || av_is_vendored "$path"; then skip[$path]=1; else skip[$path]=0; fi
+    fi
+    [[ "${skip[$path]}" == 0 ]] || continue
+    kind=""
+    if av_is_real_envfile "$path"; then kind=$AV_KIND_ENV
+    elif [[ -n "$AV_EXPOSED_RE" && "$text" =~ $AV_EXPOSED_RE ]]; then kind=$AV_KIND_EXPOSED
+    else
+      if (( ${#AV_VR_RES[@]} )); then
+        t=$text
+        for s in "${AV_STRIP[@]}"; do t=${t//"$s"/}; done
+        for i in "${!AV_VR_RES[@]}"; do
+          if [[ "$t" =~ ${AV_VR_RES[$i]} ]]; then kind=${AV_VR_LABELS[$i]}; break; fi
+        done
+      fi
+      if [[ -z "$kind" && -n "$AV_IDENT_RE" && "$text" =~ $AV_IDENT_RE ]]; then kind="matches IDENTIFIER_PATTERNS"; fi
+    fi
+    [[ -z "$kind" ]] || printf '%s:%s: %s (value redacted)\n' "$path" "$ln" "$kind"
+  done
+  return 0
+}
+
+av_added_lines() {  # path<TAB>line<TAB>text for lines added since the merge-base, plus new untracked files
+  local mb f
+  mb=$(kit_merge_base "$ROOT" || git -C "$ROOT" rev-parse HEAD 2>/dev/null) || return 0
+  if [[ -n "$mb" ]]; then
+    git -C "$ROOT" diff -U0 --no-color --no-ext-diff "$mb" -- . | awk '
+      function num(s) { sub(/^[-+]/, "", s); split(s, a, ","); return (a[2] == "" ? 1 : a[2] + 0) }
+      ro > 0 || rn > 0 {
+        if ($0 ~ /^\+/) { rn--; printf "%s\t%d\t%s\n", f, ln, substr($0, 2); ln++ }
+        else if ($0 ~ /^-/) ro--
+        next
+      }
+      /^\+\+\+ / { f = substr($0, 5); sub(/^b\//, "", f); next }
+      /^@@ / { ro = num($2); rn = num($3); ln = substr($3, 2) + 0; next }
+    '
+  fi
+  while IFS= read -r -d '' f; do
+    [[ -f "$f" && ! "$f" =~ $KIT_CACHE_EXCLUDE ]] || continue
+    if av_is_real_envfile "$f"; then
+      printf '%s\t1\t\n' "$f"   # by name only: a real dotenv file is never opened
+    else
+      grep -Iq . "$f" 2>/dev/null || continue
+      awk -v f="$f" '{ printf "%s\t%d\t%s\n", f, NR, $0 }' "$f"
+    fi
+  done < <(git -C "$ROOT" ls-files -o --exclude-standard -z)
+}
+
+av_values_new() {  # step: risky values in lines this branch adds
+  local hits
+  av_values_init
+  hits=$(av_added_lines | av_value_hits)
+  [[ -n "$hits" ]] || { echo "nothing risky in added lines"; return 0; }
+  echo "Risky values in lines this change adds (values are never shown):"; echo "$hits"
+  echo "(documented fakes: VALUE_ALLOW and FAKE_IDS; extra formats: VALUE_RULES and IDENTIFIER_PATTERNS)"
+  return 1
+}
+
 av_scan() {
   av_scan_code
-  if skipped gitleaks; then return 0; fi
-  step extra "gitleaks works" av_gitleaks_ok
-  step extra "secret scan, branch commits" av_secrets_branch
+  if ! skipped gitleaks; then
+    step extra "gitleaks works" av_gitleaks_ok
+    step extra "secret scan, branch commits" av_secrets_branch
+  fi
+  skipped values || step extra "risky values in added lines" av_values_new
 }
