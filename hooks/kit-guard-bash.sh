@@ -71,7 +71,7 @@ if [[ -n "$ad" ]]; then
   kpm="(^|[;&|(\`${NL}{])[[:space:]]*"
   ko='(-[aksuU][[:space:]]+[^[:space:];&|-][^[:space:];&|]*[[:space:]]+|-[^[:space:];&|]*[[:space:]]+)'
   kw="((env|exec|nohup|sudo|command|time|timeout)[[:space:]]+(${ko}|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|[0-9][0-9a-z.]*[[:space:]]+)*)*"
-  kx='((bash|sh|source|\.)[[:space:]]+(((--[^[:space:];&|]*|-[^[:space:];&|c-][^[:space:];&|c]*)[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+)'
+  kx='((bash|sh|source|\.)[[:space:]]+(((--[^[:space:];&|]*|-|-[^[:space:];&|c-][^[:space:];&|c]*)[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+|(bash|sh)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*-[^[:space:];&|]*c[^[:space:];&|]*[[:space:]]+["'"'"']?(\./|(bash|sh|source|\.)(\\)?[[:space:]]))'
   re="${KR_START}(bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|]*${ade}/[^[:space:];&|]+"
   re+="|${kp}${kw}[^[:space:];&|]*${ade}/[^[:space:];&|]+"
   why="running a user action script — action scripts in $ad are written for the user to run themselves, never by an agent. Reading one (cat, less, ls) is fine. Stop and give the user the exact command."
@@ -80,10 +80,14 @@ if [[ -n "$ad" ]]; then
   # follows is cut at a later cd or pushd that can leave (a target starting with /, ~, - or .., or a bare cd; one in a
   # ( group doesn't change this shell's directory), and, when the cd opened a ( group, at the ) that closes it.
   cdre="${kpm}cd[[:space:]]+[\"']?([^[:space:];&|\"']*/)?${ade}(/[^[:space:];&|\"']*)?[\"']?[[:space:]]*([;&|${NL}]|\$)"
-  cutlv="(^|[;&|\`${NL}])[[:space:]]*(cd|pushd)([[:blank:]]*([;&|)${NL}]|\$)|[[:blank:]]+[\"']?(/|~|-|\\.\\.([/\"'[:blank:];&|)${NL}]|\$)))"
+  cutlv="(^|[;&|\`${NL}])[[:space:]]*(cd|pushd)[[:blank:]]+[\"']?(/|~|-|\\.\\.([/\"'[:blank:];&|)${NL}]|\$))"
+  cutlv+="|(^|[;\`${NL}]|&&|\\|\\|)[[:space:]]*(cd|pushd)[[:blank:]]*(;|&&|\\|\\||${NL}|\\)|\$)"
   rest=$cmd
   while [[ "$rest" =~ $cdre ]]; do
-    m=${BASH_REMATCH[0]}; rest=${rest#*"$m"}; ar=$rest
+    m=${BASH_REMATCH[0]}; rest=${rest#*"$m"}
+    # The cd's own terminator stays at the front of what follows, so a later bare cd sees its && or ||.
+    case "${m: -1}" in [\;\&\|]|"$NL") rest=${m: -1}$rest ;; esac
+    ar=$rest
     cutre=$cutlv; [[ "$m" == "("* ]] && cutre="\\)|$cutlv"
     [[ "$rest" =~ $cutre ]] && ar=${rest%%"${BASH_REMATCH[0]}"*}
     [[ "$ar" =~ ${kpm}${kw}${kx} ]] && block "$why"
