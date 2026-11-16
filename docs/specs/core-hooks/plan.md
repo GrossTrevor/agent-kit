@@ -375,6 +375,47 @@ sections of `repro-guards.sh`.
   `ACTIONS_DIR`, which the allowed cases pin. core-install's MIGRATION.md must list R3a's two answers as changes from
   the web kit.
 
+### T13: The round-2 review's N1-N4, and `cfg_get` reads `export` lines (core-hooks D-6, core-verify D-5)
+Added at the 2026-11-16 check-in; runs in S2c. N1-N4 are the confirmed findings in `.agent/review/ship/core-hooks.md`
+(round 2, "Findings"), each with its fix; their cases are in `.agent/review/ship/core-hooks/repro-round2.sh`. That
+file sits in the main checkout's `.agent/`, so copy the cases into the new test rather than calling it.
+- `goal`:
+  (a) N1, both guards (`hooks/kit-guard-bash.sh`'s `cutre`, `lib/hawthorne/policy.sh`'s `hw_seg`): a `)` ends the
+  cd form only when it closes a subshell that the cd itself opened (`(cd …)`), and a cd right after `(` isn't a later cd.
+  (b) N2, both guards: only a later cd that can leave the directory ends the cd form, meaning a target starting with
+  `/`, `~`, `-` or `..`, or a bare `cd`. `cd sub`, `cd .` and `cd ./x` stay inside. Multi-line commands too.
+  (c) N3: a script inside a `( … )` or `{ …; }` group after the cd, or with the cwd inside `ACTIONS_DIR`, refuses in
+  both guards (`[({][[:space:]]*` before `hw_kw${hw_kx}`; `{` added to `kpm`).
+  (d) N4, an over-block: a shell's `-c` with an unquoted word is code, not a script name, so `bash -c ls` from inside
+  `ACTIONS_DIR` and `cd <dir> && bash -c ls` pass. The unquoted alternative of `kx`/`hw_kx` takes only options
+  without `c`, as the quoted one already does.
+  (e) core-verify D-5: `cfg_get` (`lib/common.sh`) parses as `av_load_config`/`av_cfg_value` do
+  (`lib/verify/config.sh`): an optional `export ` prefix, `"…"` and `'…'` kept whole, and otherwise a trailing
+  ` # comment` and trailing space dropped. An environment variable still wins, and it still never sources anything.
+- `requirements`: R31a, R31b (a-d); the gate and the driver agree on config (core-verify design.md, D-1, D-5) (e).
+  No new key or command.
+- `size`: S (about 25 lines of code, a test of about 150)
+- `milestones`: none
+- `verify`: `bash tests/test-kit-guard-round2.sh && agent-verify fast`, with every existing `tests/test-*.sh`
+  unchanged; `.agent/review/ship/core-hooks/repro-round2.sh` prints `# fails 0`, and
+  `.agent/review/ship/core-workflow-s2a-core-verify/r5-export-line-disagrees.sh` prints `RESULT: agree` (both run by
+  the lead from the main checkout against the stage branch).
+- `owns`:
+  - tests (test-writer): `tests/test-kit-guard-round2.sh` (new, D-1), on both mocks, written with the file tools (R46):
+    - blocked, in both guards: every N1, N2 and N3 FAIL row in `repro-round2.sh`, including the multi-line N2 form;
+    - allowed: the N4 rows (`bash -c ls` and `sh -c pwd` with the cwd inside, `cd <dir> && bash -c ls`), and the
+      repro's controls, among them G3's `(cd <dir> && ls) && bash tools/build.sh`. `bash --norc 01-x.sh` still refuses;
+    - `cfg_get` with `export KEY=v`, `KEY="a # b"`, `KEY='x'`, `KEY=v   # note` and trailing spaces gives the same
+      value as `av_load_config` (the `r5` shape, with `BASE_BRANCH` and `PROTECTED_TESTS`), and an environment
+      variable still wins.
+  - code (implementer): `hooks/kit-guard-bash.sh` (`cutre`, `kpm`, `kx` only), the T9 entry in
+    `lib/hawthorne/policy.sh` (`hw_seg`, `hw_kx` and the cd alternative only), and `cfg_get` in `lib/common.sh`.
+- `deps` (must merge first): T12 (the same lines).
+- `risk`: high (`hooks`, `policy` risk paths). (a)-(c) tighten and (d) undoes an over-block, so nothing passes that
+  main at 2040097 refused. If a locked test asserts the old behaviour, park with a brief, as core-verify T24 did
+  (core-verify D-7). (e) changes what the Stop gate and guards read for `BASE_BRANCH`, `PROTECTED_TESTS` and
+  `VENDORED_PATHS` only for configs with `export` lines, quotes or trailing space.
+
 ## Ownership shared with user-steps (for the lead to reconcile)
 
 Within this spec, no two tasks own the same file, except `lib/kit-common.sh` (T2, then T3, serial: T3 depends on T2)
@@ -413,6 +454,7 @@ runs after T9, so it already has the action-script entry: its stub lead must not
 | T10 | S | T4,T9 | - | Review fixes: Stop gate fails closed on a changed-source error; T9's entry refuses shell flags (D-18) |
 | T11 | S | T10 | - | S1b review: changed-source git failures propagate (D-2), unreadable policy file refuses (F2), reads with `-…c` pass (F3) (D-19) |
 | T12 | S | T11 | - | Past parity: action scripts via `cd`, cwd and wrappers; every DB URL; the template copy exempts only itself (D-19) |
+| T13 | S | T12 | - | Round-2 review N1-N4 in both guards (D-6); `cfg_get` reads `export` lines as the driver does (core-verify D-5) |
 
 ```mermaid
 graph LR
@@ -433,6 +475,7 @@ graph LR
   T9 --> T10
   T10 --> T11
   T11 --> T12
+  T12 --> T13
   T8 -.-> US3["user-steps T3"]
   T9 -.-> US3
 ```
