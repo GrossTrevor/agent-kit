@@ -148,6 +148,7 @@ avk() {  # avk <adapter.conf> <driver> <dir> <args...>: the driver in <dir>, std
   return 0
 }
 prime() {  # prime <name> <adapter.conf> <driver> <repo>: a passing fast, so .agent/verify/untested.txt matches the tree
+  [[ -f "$4/.demo/plan-fast" ]] || printf 'step\ttest\tdemo unit tests\t.\techo "demo: 1 passed"\n' > "$4/.demo/plan-fast"   # D-7: a module that ran nothing no longer covers
   avk "$2" "$3" "$4" fast
   if [[ "$rc" == 0 && -f "$4/.agent/verify/untested.txt" ]] && grep -qE '^VERIFY fast: PASS' <<<"$out"; then ok
   else bad "$1: fast passes first and records untested.txt (precondition; exit $rc)"; fi
