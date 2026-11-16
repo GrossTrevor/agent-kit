@@ -143,7 +143,7 @@ js_plan() {  # js_plan fast|full
   printf 'need\t%s\n' "$PM"
   js_install
   if [[ -n "${JS_FAST_CMD:-}" ]]; then
-    pstep test "JS fast: $JS_FAST_CMD" . "$JS_FAST_CMD"
+    pstep suite "JS fast: $JS_FAST_CMD" . "$JS_FAST_CMD"
     if [[ "$mode" == full && -n "${JS_FULL_CMD:-}" ]]; then pstep extra "JS full: $JS_FULL_CMD" . "$JS_FULL_CMD"; fi
     return 0
   fi

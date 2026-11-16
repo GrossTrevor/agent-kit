@@ -121,7 +121,7 @@ Plan lines are tab-separated, and the driver checks them all before running any:
 | line | the driver |
 |---|---|
 | `need\t<tool>` | runs a step `<tool> works` |
-| `step\t<kind>\t<label>\t<dir>\t<command>` | runs `bash -c <command>` in `<root>/<dir>`; `kind` is one of `install typecheck lint test property build mutation e2e extra` |
+| `step\t<kind>\t<label>\t<dir>\t<command>` | runs `bash -c <command>` in `<root>/<dir>`; `kind` is one of `install typecheck lint test suite property build mutation e2e extra`; SKIP names no `suite` (`SKIP=test` doesn't skip it), and its log is test evidence like `test` |
 | `untested\t<package>\t<why>` | a warning, and one untested package |
 | `note\t<text>` / `warn\t<text>` | a note / a warning |
 
