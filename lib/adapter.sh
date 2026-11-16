@@ -46,6 +46,13 @@ KA_KEYS=(
   "RISK_REPORT_CMD|s||the command that writes the change (risk) report"
   "RISK_REPORT_FILE|s|.agent/change-report.md|where it writes it"
   "RISK_LEVEL_REGEX|s|^# Change report: ([A-Z]+)|reads the level from the report's first line"
+  "VERIFY_STACKS|l||stack modules agent-verify runs: a bare name (a core module) or a path (empty: none, and fast says so)"
+  "VERIFY_GRAPHS|l||commands that replace a module's affected-package graph: <stack>, a pipe, then <command>"
+  "FORMATTERS|l||modules whose format verb the format hook asks, in order (empty: the hook does nothing)"
+  "SCAN_RULE_PACKS|a||semgrep rule pack paths, added after the enabled modules' rules"
+  "CLIENT_EXPOSED_PREFIXES|a||env var prefixes a browser bundle exposes: flagged when followed by a secret-looking word"
+  "VALUE_RULES|a||risky values in added lines: a label, a bar, then an ERE"
+  "VALUE_ALLOW|a||strings removed from a line before VALUE_RULES match (documented fake values)"
   "REVIEW_UNIT|s|PR|PR or CR: what the user opens in the morning"
   "MORNING_ACTIONS_TEMPLATE|s|@CORE@/templates/morning-actions.txt|text for the human, never executed"
   "REVIEW_PATHS|l|.agent/review/{branch}.md|where the reviewer writes its verdict ({slug}, {branch})"
@@ -72,7 +79,7 @@ KA_KEYS=(
   "ACTIONS_DIR|s|.agent/actions|where agents write action scripts for the user to run"
   "MIN_DISK_MB|s|1024|health fails below this much free disk"
 )
-KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates)
+KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint)
 
 declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=() KA_CACHE=() KA_HAS=() KA_FILLING=()
 KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_FILE=""; KA_SH=""; KIT_DIR=""

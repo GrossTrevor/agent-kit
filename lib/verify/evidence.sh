@@ -1,0 +1,70 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154,SC2034  # ROOT, MODE, LOGDIR are set by the driver; the arrays are read by other lib/verify files
+# Test evidence and the untested accounting (core-verify R14, R16, R17). Sourced; defines functions only.
+#   tests_check            0 with no test logs. Else the step "test evidence in test output": every TEST_LOGS entry
+#                          must show results (TEST_EVIDENCE_REGEX replaces the default pattern); OPTIONAL_TEST_LOGS
+#                          (EXTRA_FAST_CMD's) count when they show results and needn't. REQUIRE_TESTS=0 warns
+#                          instead of failing. Writes .agent/last-tests: "yes|partial|no YYYY-MM-DD HH:MM:SS <mode>".
+#   untested_account       R14: with VERIFY_STACKS empty and changed source, the one warning, every changed source
+#                          file counted in UNTESTED_FILES. Then writes .agent/verify/untested.txt (R17).
+# .agent/verify/untested.txt, rewritten by every fast and full run, read by the change report (T16), line-based:
+#   line 1       the tree's fingerprint (kit_scope_fingerprint), 64 hex digits
+#   other lines  one untested item each: "file <path>" or "package <name>"; no other lines, none when nothing is untested
+# Items come from UNTESTED_ITEMS (an array, "file <path>" / "package <name>"); later tasks append to it and to the
+# UNTESTED_FILES and UNTESTED_PACKAGES counters in run.sh.
+
+# vitest "Tests  3 passed", jest "Tests: 3 passed", pytest "3 passed", playwright "3 passed", node --test "# pass 3"
+# (also "ℹ pass 3" in its spec reporter), unittest "Ran 3 tests"
+TEST_EVIDENCE_DEFAULT='([0-9]+ (passed|failed)|Tests:?[[:space:]]+[0-9]+|Test Files[[:space:]]+[0-9]+|collected [0-9]+ items?|Ran [0-9]+ tests?|^# (pass|tests) [0-9]+|ℹ (pass|tests) [0-9]+)'
+TEST_LOGS=()
+OPTIONAL_TEST_LOGS=()
+UNTESTED_ITEMS=()
+
+# Every required log must show results: one package's passing suite doesn't vouch for another that found none.
+check_tests_ran() {
+  local re=${TEST_EVIDENCE_REGEX:-$TEST_EVIDENCE_DEFAULT} f found=no missing=()
+  for f in "${TEST_LOGS[@]}"; do
+    if [[ -f "$f" ]] && grep -Eq "$re" "$f"; then found=yes; else missing+=("$f"); fi
+  done
+  for f in "${OPTIONAL_TEST_LOGS[@]}"; do
+    if [[ -f "$f" ]] && grep -Eq "$re" "$f"; then found=yes; fi
+  done
+  (( ${#missing[@]} )) && found=partial
+  mkdir -p "$ROOT/.agent" && echo "$found $(date '+%F %T') $MODE" > "$ROOT/.agent/last-tests"
+  [[ $found == yes ]] && { echo "test evidence found in every test step"; return 0; }
+  local names=("${missing[@]}")
+  (( ${#names[@]} )) || names=("${OPTIONAL_TEST_LOGS[@]}")
+  if [[ "${REQUIRE_TESTS:-1}" != 0 ]]; then
+    echo "These test steps ran but printed no test results (REQUIRE_TESTS=1):"; printf '  %s\n' "${names[@]}"
+    echo "Either there are no tests, or the runner's summary isn't recognized (set TEST_EVIDENCE_REGEX in the repo config)."
+    return 1
+  fi
+  warn "test steps printed no test results — the change may be untested (REQUIRE_TESTS=0): ${names[*]}"
+}
+tests_check() {
+  (( ${#TEST_LOGS[@]} + ${#OPTIONAL_TEST_LOGS[@]} )) || return 0
+  skipped test && return 0
+  step test "test evidence in test output" check_tests_ran
+}
+
+untested_account() {
+  local stacks changed f fp tmp dir="$ROOT/.agent/verify" i
+  ka_val stacks VERIFY_STACKS
+  if [[ -z "$stacks" ]]; then
+    changed=$(kit_changed_source "$ROOT") || fail_now 'at "changed files"'
+    if [[ -n "$changed" ]]; then
+      warn "no stack module checks this repo: nothing was typechecked, linted or tested"
+      while IFS= read -r f; do
+        [[ -n "$f" ]] || continue
+        UNTESTED_ITEMS+=("file $f"); UNTESTED_FILES=$((UNTESTED_FILES + 1))
+      done <<<"$changed"
+    fi
+  fi
+  kit_scope "$ROOT" || return 0   # not kit-enabled: no fingerprint, so no record
+  # kit_fingerprint can exit 1 with the right hash on stdout, so the output is what's checked
+  fp=$(kit_scope_fingerprint "$ROOT")
+  [[ "$fp" =~ $KIT_HEX64 ]] || fail_now 'at "record untested items"'
+  tmp="$dir/untested.txt.tmp.$$"
+  { mkdir -p "$dir" && { printf '%s\n' "$fp"; for i in "${UNTESTED_ITEMS[@]}"; do printf '%s\n' "$i"; done; } > "$tmp" \
+    && mv -f "$tmp" "$dir/untested.txt"; } || { rm -f "$tmp"; fail_now 'at "record untested items"'; }
+}

@@ -30,6 +30,9 @@ KI_LIBS=1
 . "$CORE_HOME/lib/kit-common.sh" 2>/dev/null || KI_LIBS=0
 # shellcheck source=../lib/kit-rules.sh
 . "$CORE_HOME/lib/kit-rules.sh" 2>/dev/null || KI_LIBS=0
+KI_RESOLVE=1
+# shellcheck source=../lib/verify/resolve.sh
+. "$CORE_HOME/lib/verify/resolve.sh" 2>/dev/null || KI_RESOLVE=0
 
 die() { printf 'kit-info: %s\n' "$*" >&2; exit 2; }
 ka_load
@@ -135,6 +138,32 @@ health_hooks() {
   grep -qxE '\.agent/allow-test-edits(\|.*)?' <<<"$v" || hline WARN hooks "WEAKENED_FILES doesn't list .agent/allow-test-edits: a run could start with existing tests unlocked"
 }
 
+# The verify keys (R19, R20): modules must resolve to executables, rule packs must exist, prefixes must be words.
+health_verify_keys() {
+  local key e p list
+  for key in VERIFY_STACKS FORMATTERS; do
+    ka_val list "$key"
+    [[ -n "$list" ]] || continue
+    if (( ! KI_RESOLVE )); then hline FAIL adapter "lib/verify/resolve.sh didn't load: $key can't be checked"; continue; fi
+    while IFS= read -r e; do
+      [[ -n "$e" ]] || continue
+      p=$(av_module_path "$e")
+      if [[ -f "$p" && -x "$p" ]]; then hline PASS adapter "$key entry $e: $p"
+      else hline FAIL adapter "$key entry $e: $p isn't an executable module"; fi
+    done <<<"$list"
+  done
+  ka_val list SCAN_RULE_PACKS
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    [[ -e "$e" ]] || hline FAIL adapter "SCAN_RULE_PACKS entry $e doesn't exist"
+  done <<<"$list"
+  ka_val list CLIENT_EXPOSED_PREFIXES
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    if [[ "$e" =~ ^[A-Z][A-Z0-9_]*$ && "$e" != *_ ]]; then :
+    else hline FAIL adapter "CLIENT_EXPOSED_PREFIXES entry '$e' must match ^[A-Z][A-Z0-9_]*\$ without a trailing _"; fi
+  done <<<"$list"
+}
 cmd_health() {
   local hours="" verify=1 a root main r name tool out rc line b dirty mb min
   while (( $# )); do
@@ -166,6 +195,7 @@ cmd_health() {
   done < <(
     # shellcheck source=../lib/hawthorne/policy.sh
     . "$CORE_HOME/lib/hawthorne/policy.sh"; for a in "${HW_FORBIDDEN_BAD[@]+"${HW_FORBIDDEN_BAD[@]}"}"; do echo "$a"; done )
+  health_verify_keys
   # The guards and hooks.
   health_guards
   if command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then health_hooks

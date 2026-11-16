@@ -13,3 +13,8 @@ kit_overlay_candidates() {  # npm installs and the root test script, as a web ki
   jq -e '.scripts.test' "$KIT_ROOT/package.json" >/dev/null 2>&1 && printf 'npm test *\tnpm test\ttest runner (package.json)\n'
   return 0
 }
+
+kit_tool_hint() {  # one line for the mock's own tool; exit 3 for anything else
+  [[ "${1:-}" == mocktool ]] || return 3
+  echo "mocktool: install it with the mock installer"
+}

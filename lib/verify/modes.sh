@@ -1,0 +1,46 @@
+# shellcheck shell=bash
+# shellcheck disable=SC2154  # ROOT is set by the driver
+# The fast and full modes. Later tasks add the stack modules and the scanners around the extra step.
+
+# The stamp is what clears the Stop gate. SKIP in the repo config is a reviewed, committed decision;
+# AGENT_VERIFY_SKIP is ad hoc, so a run that used it proves less than the gate asks for. Only this function
+# writes the stamp, only through kit_stamp_write, and only after every step passed.
+write_stamp() {
+  local stamp
+  if [[ -n "${AGENT_VERIFY_SKIP:-}" && -n "${AGENT_VERIFY_SKIP//[ ]/}" ]]; then
+    warn "no verify stamp written: AGENT_VERIFY_SKIP='$AGENT_VERIFY_SKIP' skipped checks, so the Stop gate still wants a run without it"
+    return 0
+  fi
+  kit_scope "$ROOT" || return 0
+  if ! stamp=$(kit_stamp_file "$ROOT"); then
+    note "no verify stamp written: VERIFY_STAMP is empty, so the Stop gate is off for this kit"
+    return 0
+  fi
+  if ! kit_stamp_write "$ROOT"; then
+    printf 'could not write the verify stamp: %s\n' "$stamp"
+    fail_now 'at "write the verify stamp"'
+  fi
+}
+
+extra_fast() {  # EXTRA_FAST_CMD: the repo's own command, a step of kind extra
+  [[ -n "${EXTRA_FAST_CMD:-}" ]] || return 0
+  step extra "extra: $EXTRA_FAST_CMD" run_in "$ROOT" "$EXTRA_FAST_CMD"
+  OPTIONAL_TEST_LOGS+=("$LAST_LOG")
+}
+
+mode_fast() {
+  av_run_stacks
+  extra_fast
+  av_coverage
+  tests_check
+  untested_account
+  write_stamp
+}
+mode_full() {
+  av_run_stacks
+  extra_fast
+  av_coverage
+  tests_check
+  untested_account
+  write_stamp
+}

@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
+# agent-verify — the single definition of "done" for a kit-enabled repo (monorepos included).
+#
+#   agent-verify fast [--all] [-v]   typecheck + lint + unit tests in AFFECTED packages (changed ones and
+#                                    everything that depends on them); checks that tests really ran
+#   agent-verify full [--all] [-v]   fast + build + property/mutation tests (where defined) + scanners on
+#                                    what this branch adds
+#   agent-verify e2e [filter]        dev services + the end-to-end tests
+#   agent-verify formal [model]      model checking; each mutant config must FAIL
+#   agent-verify diff                change report: affected packages, risk paths, dependency changes,
+#                                    deleted tests
+#   agent-verify audit [--accept]    read-only scan of EXISTING code; --accept makes it the baseline
+#   agent-verify paths               what agent-verify thinks this repo is (packages, tools, config)
+#
+#   --all   check every package, not just affected ones
+#   -v      stream step output (default: one line per step; full logs in .agent/logs/)
+#   -h      this text
+# Config: the repo's config files (KEY=value, read as data, never run), then the environment, which wins.
+# Exit: 0 pass, 1 a check failed, 2 usage or not inside a git repo.
+# shellcheck disable=SC2034,SC2154  # the flags are read by the sourced lib/verify/*.sh; c_dim, c_off and hint come from them
+set -uo pipefail
+
+MODE=fast; VERBOSE=0; ALL=0; ACCEPT=0; ARG=""; mode_set=0
+for a in "$@"; do
+  case "$a" in
+    -v|--verbose) VERBOSE=1 ;;
+    --all) ALL=1 ;;
+    --accept) ACCEPT=1 ;;
+    -h|--help|help) sed -n '3,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -*) echo "unknown flag: $a"; exit 2 ;;
+    *) if (( mode_set )); then [[ -z "$ARG" ]] || { echo "unexpected argument: $a"; exit 2; }; ARG=$a
+       else MODE=$a; mode_set=1; fi ;;
+  esac
+done
+case "$MODE" in fast|full|e2e|formal|diff|audit|paths) ;; *) echo "unknown mode: $MODE (see agent-verify --help)"; exit 2 ;; esac
+if [[ -n "$ARG" ]]; then
+  case "$MODE" in
+    e2e) E2E_FILTER=$ARG ;;
+    formal) FORMAL_MODEL=$ARG ;;
+    *) echo "$MODE takes no argument"; exit 2 ;;
+  esac
+fi
+
+AV_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+# shellcheck source=../lib/adapter.sh
+. "$AV_HOME/lib/adapter.sh"
+# shellcheck source=../lib/common.sh
+. "$AV_HOME/lib/common.sh"
+# shellcheck source=../lib/kit-common.sh
+. "$AV_HOME/lib/kit-common.sh"
+
+# The root: where the kit is on for this directory, else the git toplevel. A linked worktree is its own root.
+ENABLED=0
+if kit_scope "$PWD"; then ROOT=$KS_ROOT; ENABLED=1
+else ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "agent-verify: not inside a git repo"; exit 2; }; fi
+cd "$ROOT" || exit 2
+
+# CI=true keeps test runners out of watch mode, and makes tools behave as they do in CI.
+export CI=true FORCE_COLOR=0 NO_COLOR=1 SEMGREP_ENABLE_VERSION_CHECK=0 SEMGREP_SEND_METRICS=off
+LOGDIR="$ROOT/.agent/logs"; mkdir -p "$LOGDIR"
+rm -f "$LOGDIR/$MODE"-[0-9]*.log 2>/dev/null
+EXCLUDE_FILE=$(git rev-parse --git-path info/exclude)
+mkdir -p "$(dirname "$EXCLUDE_FILE")"
+grep -qxF '.agent/' "$EXCLUDE_FILE" 2>/dev/null \
+  || grep -qE '^/?\.agent/?$' .gitignore 2>/dev/null \
+  || echo '.agent/' >> "$EXCLUDE_FILE"
+# Agent worktrees are created inside the repo; untracked, they would show up as changes in every status.
+grep -qE '^/?\.claude/worktrees/?$' "$EXCLUDE_FILE" .gitignore 2>/dev/null \
+  || echo '/.claude/worktrees/' >> "$EXCLUDE_FILE"
+# The Playwright MCP writes snapshots and console logs to the session's cwd.
+grep -qE '^/?\.playwright-mcp/?$' "$EXCLUDE_FILE" .gitignore 2>/dev/null \
+  || echo '/.playwright-mcp/' >> "$EXCLUDE_FILE"
+
+for f in "$AV_HOME"/lib/verify/*.sh; do
+  # shellcheck source=/dev/null
+  . "$f"
+done
+av_load_config "$ROOT"
+SKIP=" ${SKIP:-} ${AGENT_VERIFY_SKIP:-} "
+
+case "$MODE" in fast|full) src=modes ;; *) src=$MODE ;; esac
+declare -F "mode_$MODE" >/dev/null || { echo "agent-verify: mode $MODE needs $AV_HOME/lib/verify/$src.sh, which is missing or doesn't define mode_$MODE"; exit 2; }
+
+case "$MODE" in
+  paths) mode_paths; exit 0 ;;
+  audit) mode_audit; finish ;;
+esac
+if (( ! ENABLED )); then
+  ka_val marker ENABLE_MARKER; ka_val hint ENABLE_HINT
+  note "this repo isn't kit-enabled (no $marker): hooks are off here; $hint"
+fi
+printf '%s%s · %s%s\n' "$c_dim" "$(basename "$(main_root "$ROOT")")" "$(git symbolic-ref --short -q HEAD || echo detached)" "$c_off"
+if [[ "$MODE" != formal ]]; then m=$(kit_base_missing_msg "$ROOT"); [[ -z "$m" ]] || warn "$m"; fi
+"mode_$MODE"
+finish
