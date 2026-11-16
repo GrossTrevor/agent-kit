@@ -55,8 +55,8 @@ step() {  # step <kind> "<label>" cmd args... — output to a log; on failure sh
   log=$(printf '%s/%s-%02d-%s.log' "$LOGDIR" "$MODE" "$STEPS" "$slug"); LAST_LOG=$log
   printf '%s▶ %s%s' "$c_dim" "$label" "$c_off"
   w0=$(wc -l < "$WARN_FILE"); IN_STEP=1
-  if (( VERBOSE )); then printf '\n'; "$@" 2>&1 | tee "$log"; rc=${PIPESTATUS[0]}
-  else "$@" > "$log" 2>&1; rc=$?; fi
+  if (( VERBOSE )); then printf '\n'; "$@" 2>&1 </dev/null | tee "$log"; rc=${PIPESTATUS[0]}
+  else "$@" > "$log" 2>&1 </dev/null; rc=$?; fi
   IN_STEP=0
   if (( rc == 0 )); then
     if (( VERBOSE )); then :

@@ -50,7 +50,8 @@ av_targets() {  # av_targets <mod> <name> <entry> <out>
   if (( ALL )); then
     av_call "$mod" "$name" packages
     av_exit_ok "$AV_RC" 0 3 || av_stack_fail "$name packages" "$AV_ERR" "$name packages exited $AV_RC"
-    if [[ "$AV_RC" == 0 ]]; then cp "$AV_OUT" "$out"; else printf '.\tno package list from the module\n' > "$out"; fi
+    if [[ "$AV_RC" == 0 ]]; then awk -F'\t' '{ print $1 "\tall packages (--all)" }' "$AV_OUT" > "$out"
+    else printf '.\tno package list from the module\n' > "$out"; fi
     return 0
   fi
   kit_changed_source "$ROOT" > "$changed" || fail_now 'at "changed files"'

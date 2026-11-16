@@ -66,7 +66,7 @@ av_exit_ok() {  # av_exit_ok <status> <allowed...>
 
 av_run_plan() {  # av_run_plan <file>: runs a plan already checked
   local line first rest kind label dir cmd pkg why before
-  while IFS= read -r line || [[ -n "$line" ]]; do
+  while IFS= read -r -u 3 line || [[ -n "$line" ]]; do
     line=${line%$'\r'}
     [[ -n "$line" ]] || continue
     first=${line%%$'\t'*}; rest=${line#*$'\t'}
@@ -88,7 +88,7 @@ av_run_plan() {  # av_run_plan <file>: runs a plan already checked
           case $kind in test|property|e2e) TEST_LOGS+=("$LAST_LOG") ;; esac
         fi ;;
     esac
-  done < "$1"
+  done 3< "$1"
 }
 
 av_run_module() {  # av_run_module <entry>
