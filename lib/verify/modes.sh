@@ -28,20 +28,23 @@ extra_fast() {  # EXTRA_FAST_CMD: the repo's own command, a step of kind extra
   OPTIONAL_TEST_LOGS+=("$LAST_LOG")
 }
 
+# The modules and coverage: once, or once per repo in a workspace (workspace.sh), where the extra command runs once at the root
+av_stacks_covered() { av_run_stacks; av_coverage; }
+av_checks() {
+  if av_ws_active; then av_ws_each av_stacks_covered; extra_fast
+  else av_run_stacks; extra_fast; av_coverage; fi
+}
+
 mode_fast() {
-  av_run_stacks
-  extra_fast
-  av_coverage
+  av_checks
   tests_check
   untested_account
   write_stamp
 }
 mode_full() {
-  av_run_stacks
-  extra_fast
-  av_coverage
+  av_checks
   tests_check
   untested_account
-  av_scan
+  av_ws_each av_scan
   write_stamp
 }
