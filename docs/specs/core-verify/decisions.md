@@ -112,3 +112,17 @@ run, but its log would no longer be required test evidence. The web kit runs it 
   What would change it: the user deciding that SKIP=test should skip a combined command.
   If it turns out wrong: one kind to remove, with no data involved.
 **Timeline impact:** none (about 10 lines; fits S2b's T8, js's other verbs).
+
+### D-7: T24 can't meet "every existing test passes unchanged". May the six locked assertions that pin the old behaviour be amended?            [blocks: T24, T8]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-16 by hawthorne
+**Why it matters now:** D-4 and D-6 (both decided A) change behaviour that three existing, locked test files assert. An implementation that follows the spec breaks them, but T24's plan (plan.md "T24", owns) says every existing test must pass unchanged. Locked files can't be edited without the user (D-1), so T24 parks. T8 waits on T24 because both edit `lib/stacks/js.sh`.
+**Context:** The T24 test-writer checked this against a scratch copy with a minimal fix (stacks.sh plus js.sh:146). Its new test, `tests/test-verify-followups.sh` (44 cases), is committed on branch `worktree-agent-add6c63aec3aba4a0` (97c7a2e) and isn't merged into the ship branch.
+- `tests/test-verify-js.sh:369` and `:376` assert the plan line `step\ttest\tJS fast: …`, but D-6 makes it `step\tsuite\t…`. That's 2 failures, and no implementation avoids them.
+- `tests/test-verify-diff.sh` `prime` (line 150) runs fast with the demo module and no plan-fast (exit 3), which is exactly the review's r3 shape. D-4 makes those files untested, so LOW becomes RISK. That's 4 failures, and none are avoidable.
+- `tests/test-verify-graph.sh` R15 property: gp's plans can have only `untested` lines. A literal "no step line" fix fails 33 cases. All 358 pass if (a) `AV_APPLIED` still counts a module that applies (so the R13 warning, not R14), and (b) an `untested` line also counts as accounting for the module's targets.
+**Options:**
+  A. Amend the 6 js and diff assertions (js: `test` becomes `suite`; diff: give `prime`'s demo a one-step plan-fast), and implement D-4 as (a)+(b), so graph stays untouched.
+  B. Implement D-4 literally (no step line means uncovered; R14 when nothing ran a step), and also amend graph's R15 expectations (33 cases).
+  C. Defer: T24 stays unmerged, and review findings r3 and r6 stay open.
+**Recommendation:** A, because it touches the fewest locked lines, and (b) avoids counting the same change twice (as a package and as files). Confidence: medium. What would change it: reading D-4 as "uncovered" even for plans that have only `untested` lines. If it turns out wrong: a graph-test amendment later, about an hour.
+**Timeline impact:** A: about 15 minutes of user-approved test edits, then T24 and T8 in the next stage. B: about an hour. C: T24 and T8 slip to the next stage.
