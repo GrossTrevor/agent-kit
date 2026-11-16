@@ -60,16 +60,28 @@ if [[ -n "$HW_ACTIONS_DIR" ]]; then
   hw_glob_ere "${HW_ACTIONS_DIR%/}" HW_ACTIONS_ERE
   # Its own command position: only a shell's -c counts, so `ls -lc <dir>/` and `wc -c <file>` are reads.
   hw_c_act=${HW_C//'(^|[[:space:]])-[a-z]*c[[:space:]]+'/'(bash|sh)[[:space:]]+-[a-z]*c[[:space:]]+'}
+  # The cd form's own prefix: not a ( (that group is read apart), where a ) ends the form.
+  hw_c_cd=${hw_c_act//'[;&|(`{]'/'[;&|`{]'}
   # hw_kw: wrappers with their options (env -i, timeout -s KILL 5, exec -a x, nohup --), as the shell guard reads them.
   hw_ko='(-[aksuU][[:space:]]+[^[:space:];&|-][^[:space:];&|]*[[:space:]]+|-[^[:space:];&|]*[[:space:]]+)'
   hw_kw="((env|exec|nohup|sudo|command|time|timeout)[[:space:]]+(${hw_ko}|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|[0-9][0-9a-z.]*[[:space:]]+)*)*"
-  # hw_seg: the text between two separators that doesn't start a cd or pushd (the cd form stops at a later one).
-  hw_seg='[[:space:]]*([^cp;&|)[:space:]][^;&|)]*|c|c[^d;&|)][^;&|)]*|cd[^[:space:];&|)][^;&|)]*|p|pu|pus|push|p[^u;&|)][^;&|)]*|pu[^s;&|)][^;&|)]*|pus[^h;&|)][^;&|)]*|push[^d;&|)][^;&|)]*|pushd[^[:space:];&|)][^;&|)]*)?'
+  # hw_mkseg <chars a segment's text excludes> <var>: the text between two separators that doesn't start a cd or pushd
+  # that can leave the directory (a target starting with /, ~, - or .., or a bare cd). `cd sub`, `cd .` and `cd ./x`
+  # stay inside, so the cd form runs on past them.
+  hw_mkseg() {
+    local x=$1 t="[^$1]*" rel
+    rel="[[:blank:]]+[\"']?([^-/~.'\"${x}[:space:]]${t}|\\.([^.${x}]${t})?)"
+    printf -v "$2" '%s' "[[:space:]]*([^cp${x}[:space:]]${t}|c|c[^d${x}]${t}|cd[^[:space:]${x}]${t}|cd${rel}|p|pu|pus|push|p[^u${x}]${t}|pu[^s${x}]${t}|pus[^h${x}]${t}|push[^d${x}]${t}|pushd[^[:space:]${x}]${t}|pushd${rel})?"
+  }
+  # In a ( group the cd's own ) ends the form, so its segments hold none; elsewhere a ) is only text.
+  hw_mkseg ';&|)' hw_segp
+  hw_mkseg ';&|' hw_seg
   # hw_kx: a script run by name (bash/sh/source/. <file>, quoted or not, or ./<file>), the file not absolute, ~, $ or an option.
-  hw_kx='((bash|sh|source|\.)[[:space:]]+((-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+)'
+  hw_kx='((bash|sh|source|\.)[[:space:]]+(((--[^[:space:];&|]*|-[^[:space:];&|c-][^[:space:];&|c]*)[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+)'
   HW_ACT_I=${#HW_FORBIDDEN[@]}  # hw_forbidden also tries this entry on the whole command (newlines folded to ;)
-  HW_FORBIDDEN+=("running a user action script|${hw_c_act}${hw_kw}((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/|${hw_c_act}cd[[:space:]]+${HW_Q}([^[:space:];&|\"']*/)?${HW_ACTIONS_ERE}(/[^[:space:];&|\"']*)?${HW_Q}[[:space:]]*[;&|](${hw_seg}[;&|])*[[:space:]]*${hw_kw}${hw_kx}")
-  unset HW_ACTIONS_ERE hw_c_act hw_ko hw_kw hw_seg hw_kx
+  HW_FORBIDDEN+=("running a user action script|${hw_c_act}${hw_kw}((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/|${hw_c_cd}cd[[:space:]]+${HW_Q}([^[:space:];&|\"']*/)?${HW_ACTIONS_ERE}(/[^[:space:];&|\"']*)?${HW_Q}[[:space:]]*[;&|](${hw_seg}[;&|])*[[:space:]]*([({][[:space:]]*)?${hw_kw}${hw_kx}|\\([[:space:]]*cd[[:space:]]+${HW_Q}([^[:space:];&|\"']*/)?${HW_ACTIONS_ERE}(/[^[:space:];&|\"']*)?${HW_Q}[[:space:]]*[;&|](${hw_segp}[;&|])*[[:space:]]*([({][[:space:]]*)?${hw_kw}${hw_kx}")
+  unset HW_ACTIONS_ERE hw_c_act hw_c_cd hw_ko hw_kw hw_seg hw_segp hw_kx
+  unset -f hw_mkseg
 fi
 unset HW_ACTIONS_DIR
 HW_CORE_N=${#HW_FORBIDDEN[@]}
