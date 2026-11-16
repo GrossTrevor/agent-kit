@@ -56,12 +56,15 @@ diff_hooks() {  # every AV_ATTENTION_HOOKS function's stdout, in the array's ord
 }
 
 diff_untested() {  # the untested lines (R17): the items when untested.txt's fingerprint matches the tree, else unknown
-  local f="$ROOT/.agent/verify/untested.txt" fp="" want="" line first=1
+  local f="$ROOT/.agent/verify/untested.txt" fp="" want="" line first=1 lab=${AV_REPO_LABEL:-}
+  # in a workspace the record is the workspace root's, its items prefixed with the repo's name (workspace.sh)
+  [[ -z "$lab" ]] || f="${AV_WS_ROOT:-$ROOT}/.agent/verify/untested.txt"
   [[ -f "$f" ]] && IFS= read -r want < "$f"
   kit_scope "$ROOT" && fp=$(kit_scope_fingerprint "$ROOT")
   if [[ "$fp" =~ $KIT_HEX64 && "$fp" == "$want" ]]; then
     while IFS= read -r line || [[ -n "$line" ]]; do
       if (( first )); then first=0; continue; fi
+      [[ -z "$lab" || "${line#* }" == "$lab/"* ]] || continue
       [[ -z "$line" ]] || printf -- '- untested: %s\n' "$line"
     done < "$f"
   else
@@ -75,16 +78,12 @@ diff_lines() {  # diff_lines <text>: the number of non-empty lines
   echo "$n"
 }
 
-mode_diff() {
-  local base mb files="" n_files=0 n_risk=0 f lab attn="" deps="" removed="" unt="" hooks="" level
-  local e mod name stacks applied=0 pkgs="" rep rel
-  # kit_protected_test needs the rule lists
-  # shellcheck source=../kit-rules.sh disable=SC1091
-  . "$AV_HOME/lib/kit-rules.sh" || fail_now 'at "load the test globs"'
-  ka_val rel RISK_REPORT_FILE; rel=${rel:-.agent/change-report.md}
-  REPORT_REL=$rel
-  rep="$ROOT/$rel"
-  base=$(base_ref "$ROOT"); mb=$(kit_merge_base "$ROOT" || true)
+diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's locals; ROOT and the cwd are that checkout
+  local f lab e mod name stacks cfg=$ROOT
+  # a linked worktree, or a repo in a workspace, takes its base from the workspace root's config
+  if kit_scope "$ROOT"; then cfg=$KS_CFG; fi
+  base=$(base_ref "$ROOT" "$cfg"); mb=$(kit_merge_base "$ROOT" "$cfg" || true)
+  files=""; n_files=0; n_risk=0; attn=""; deps=""; removed=""; unt=""; hooks=""; pkgs=""; applied=0
   files=$( { git status --porcelain --untracked-files=all | awk '{print $NF}'
              [[ -n "$mb" ]] && git diff --name-only "$mb"...HEAD; } \
            | grep -v '^\.agent/' | { grep -Ev "$KIT_CACHE_EXCLUDE" || true; } | sort -u)
@@ -144,31 +143,76 @@ mode_diff() {
   n_risk=$((n_risk + $(diff_lines "$hooks")))
 
   level=NONE; (( n_files )) && level=LOW; (( n_risk )) && level=RISK
-  mkdir -p "$(dirname "$rep")" || fail_now 'at "write the report"'
-  {
-    echo "# Change report: $level"; echo
-    echo "Compared with \`${base:-?}\` (merge-base ${mb:0:10}). $n_files changed files."; echo
-    if [[ -n "$attn$deps$removed$unt$hooks" ]]; then
-      echo "## Needs attention (put these first in the hand-off)"; echo
-      [[ -n "$attn" ]] && printf '%s\n' "$attn"
-      [[ -n "$deps" ]] && { echo "### Dependency changes"; echo "$deps"; echo; }
-      [[ -n "$removed" ]] && { echo "### Test files deleted"; echo "$removed"; echo; }
-      [[ -n "$unt" ]] && { printf '%s\n' "$unt"; echo; }
-      [[ -n "$hooks" ]] && { printf '%s\n' "$hooks"; echo; }
-    fi
-    if (( applied )); then
-      echo "## Affected packages"; echo; printf '%s' "$pkgs"; echo
-    fi
-    if [[ -n "${DIFF_CMD:-}" ]]; then
-      echo "## DIFF_CMD"; echo '```'; run_in "$ROOT" "$DIFF_CMD" 2>&1 | head -n 200; echo '```'; echo
-    fi
-    echo "## Changed files"; echo
-    [[ -z "$files" ]] || printf -- '- %s\n' "${files//$'\n'/$'\n'- }"
-  } > "$rep" || fail_now 'at "write the report"'
-  printf 'CHANGE REPORT: %s  (%d files, %d needing attention)\n' "$level" "$n_files" "$n_risk"
+  return 0
+}
+
+diff_render() {  # diff_render <extra heading depth, "" or "#">: the report body from "Compared with" on
+  local p=$1
+  echo "Compared with \`${base:-?}\` (merge-base ${mb:0:10}). $n_files changed files."; echo
+  if [[ -n "$attn$deps$removed$unt$hooks" ]]; then
+    echo "$p## Needs attention (put these first in the hand-off)"; echo
+    [[ -n "$attn" ]] && printf '%s\n' "$attn"
+    [[ -n "$deps" ]] && { echo "$p### Dependency changes"; echo "$deps"; echo; }
+    [[ -n "$removed" ]] && { echo "$p### Test files deleted"; echo "$removed"; echo; }
+    [[ -n "$unt" ]] && { printf '%s\n' "$unt"; echo; }
+    [[ -n "$hooks" ]] && { printf '%s\n' "$hooks"; echo; }
+  fi
+  if (( applied )); then
+    echo "$p## Affected packages"; echo; printf '%s' "$pkgs"; echo
+  fi
+  if [[ -n "${DIFF_CMD:-}" ]]; then
+    echo "$p## DIFF_CMD"; echo '```'; run_in "$ROOT" "$DIFF_CMD" 2>&1 | head -n 200; echo '```'; echo
+  fi
+  echo "$p## Changed files"; echo
+  [[ -z "$files" ]] || printf -- '- %s\n' "${files//$'\n'/$'\n'- }"
+  return 0
+}
+
+diff_summary_lines() {  # the lines printed under the CHANGE REPORT line
   [[ -z "$attn" ]] || printf '%s' "$attn" | sed 's/\*\*//g; s/`//g' | head -n 15
   [[ -z "$deps" ]] || { echo "dependency changes:"; sed 's/\*\*//g; s/`//g' <<<"$deps" | head -n 10; }
   [[ -z "$removed" ]] || { echo "test files deleted:"; printf '%s\n' "${removed//\`/}"; }
   [[ -z "$hooks" ]] || printf '%s\n' "$hooks"
+  return 0
+}
+
+# In a workspace, per repo (diff_ws_one, through av_ws_each): a section for each repo with changes goes to $DW_BODY and
+# its summary lines, prefixed with the repo's name, to $DW_SUM; DW_LEVEL, DW_FILES and DW_RISK are the totals.
+diff_ws_one() {
+  local br
+  diff_collect
+  (( n_files || n_risk )) || return 0
+  br=$(git symbolic-ref --short -q HEAD || echo detached)
+  case "$level" in
+    RISK) DW_LEVEL=RISK ;;
+    LOW) [[ "$DW_LEVEL" == RISK ]] || DW_LEVEL=LOW ;;
+  esac
+  DW_FILES=$((DW_FILES + n_files)); DW_RISK=$((DW_RISK + n_risk))
+  { printf '## %s (%s)\n\n' "$AV_REPO_LABEL" "$br"; diff_render '#'; echo; } >> "$DW_BODY" || fail_now 'at "write the report"'
+  diff_summary_lines | sed "s|^|$AV_REPO_LABEL: |" >> "$DW_SUM"
+}
+
+mode_diff() {
+  local base mb files="" n_files=0 n_risk=0 attn="" deps="" removed="" unt="" hooks="" level pkgs="" applied=0 rep rel
+  local DW_BODY="$LOGDIR/diff-sections.md" DW_SUM="$LOGDIR/diff-summary.txt" DW_LEVEL=NONE DW_FILES=0 DW_RISK=0
+  # kit_protected_test needs the rule lists
+  # shellcheck source=../kit-rules.sh disable=SC1091
+  . "$AV_HOME/lib/kit-rules.sh" || fail_now 'at "load the test globs"'
+  ka_val rel RISK_REPORT_FILE; rel=${rel:-.agent/change-report.md}
+  REPORT_REL=$rel
+  rep="$ROOT/$rel"
+  mkdir -p "$(dirname "$rep")" || fail_now 'at "write the report"'
+  if av_ws_active; then
+    : > "$DW_BODY"; : > "$DW_SUM"
+    ALL=1 av_ws_each diff_ws_one
+    { echo "# Change report: $DW_LEVEL"; echo; cat "$DW_BODY"; } > "$rep" || fail_now 'at "write the report"'
+    printf 'CHANGE REPORT: %s  (%d files, %d needing attention)\n' "$DW_LEVEL" "$DW_FILES" "$DW_RISK"
+    cat "$DW_SUM"
+    return 0
+  fi
+  diff_collect
+  { echo "# Change report: $level"; echo; diff_render ""; } > "$rep" || fail_now 'at "write the report"'
+  printf 'CHANGE REPORT: %s  (%d files, %d needing attention)\n' "$level" "$n_files" "$n_risk"
+  diff_summary_lines
   return 0
 }

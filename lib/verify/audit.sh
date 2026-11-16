@@ -82,44 +82,59 @@ av_audit_values() {  # step: tracked dotenv files, and client-exposed secret nam
   echo "value scan done"
 }
 
-mode_audit() {
-  local adir="$ROOT/.agent/audit" out acc tool rule file line key status vend v
-  local n_new=0 n_acc=0 n_v=0
-  local -A baseline=()
+av_audit_repo() {  # scan one checkout (ROOT and the cwd) and append its table to the report; a workspace repo gets a section
+  local tool rule file line key status vend v pre="" lab=${AV_REPO_LABEL:-} tsv
   local -a vlist=()
   while IFS= read -r v; do [[ -z "$v" ]] || vlist+=("$v"); done < <(av_vendored_list)
-  AV_AUDIT_TSV="$adir/findings.tsv"; out="$adir/report.md"; acc="$adir/accepted.tsv"
-  mkdir -p "$adir" || fail_now 'at "audit directory"'
-  : > "$AV_AUDIT_TSV"
-  need jq "not installed" >/dev/null 2>&1 || { warn "jq isn't installed: audit can't read the scanners' output"; fail_now 'at "audit needs jq"'; }
+  if [[ -n "$lab" ]]; then tsv="$adir/.repo.tsv"; pre="$lab/"; else tsv="$adir/findings.tsv"; fi
+  AV_AUDIT_TSV=$tsv
+  : > "$tsv"
   av_audit_code
   if skipped gitleaks; then note "secret audit skipped (gitleaks is in SKIP)"
   elif av_gitleaks_ok >/dev/null 2>&1; then step extra "audit gitleaks (files)" av_audit_gitleaks
   else warn "gitleaks isn't working: audit skips secrets ($(reinstall_hint gitleaks))"; fi
   step extra "audit risky values (tracked files)" av_audit_values
 
-  if [[ -f "$acc" ]]; then
-    while IFS=$'\t' read -r tool rule file _; do baseline["$tool|$rule|$file"]=1; done < "$acc"
-  fi
   {
-    echo "# Audit of existing code"; echo
-    echo "Read-only scan of the whole repo. Matched values are never shown."; echo
+    [[ -z "$lab" ]] || printf '## %s\n\n' "$lab"
     echo "| status | tool | rule | file:line | vendored |"; echo "|---|---|---|---|---|"
-  } > "$out"
+  } >> "$out"
   while IFS=$'\t' read -r tool rule file line; do
     [[ -n "$tool" ]] || continue
-    key="$tool|$rule|$file"; vend=""
+    key="$tool|$rule|$pre$file"; vend=""
     for v in "${vlist[@]}"; do
       if [[ "$file" == "$v" || "$file" == "$v"/* ]]; then vend="yes"; n_v=$((n_v + 1)); break; fi
     done
     if [[ -n "${baseline[$key]+x}" ]]; then status=accepted; n_acc=$((n_acc + 1))
     else status=NEW; n_new=$((n_new + 1)); fi
     echo "| $status | $tool | $rule | $file:$line | $vend |" >> "$out"
-  done < "$AV_AUDIT_TSV"
+  done < "$tsv"
+  [[ -z "$lab" ]] || { echo >> "$out"; awk -F'\t' -v OFS='\t' -v p="$pre" '{ $3 = p $3; print }' "$tsv" >> "$adir/findings.tsv"; rm -f "$tsv"; }
+  return 0
+}
+
+mode_audit() {
+  local adir="$ROOT/.agent/audit" out acc tool rule file
+  local n_new=0 n_acc=0 n_v=0
+  local -A baseline=()
+  AV_AUDIT_TSV="$adir/findings.tsv"; out="$adir/report.md"; acc="$adir/accepted.tsv"
+  mkdir -p "$adir" || fail_now 'at "audit directory"'
+  : > "$AV_AUDIT_TSV"
+  need jq "not installed" >/dev/null 2>&1 || { warn "jq isn't installed: audit can't read the scanners' output"; fail_now 'at "audit needs jq"'; }
+  if [[ -f "$acc" ]]; then
+    while IFS=$'\t' read -r tool rule file _; do baseline["$tool|$rule|$file"]=1; done < "$acc"
+  fi
+  {
+    echo "# Audit of existing code"; echo
+    echo "Read-only scan of the whole repo. Matched values are never shown."; echo
+  } > "$out"
+  # In a workspace every repo is scanned from inside (ROOT and the cwd are the repo) and gets a section; findings.tsv
+  # and the baseline name a file as <repo>/<path>.
+  if av_ws_active; then ALL=1 av_ws_each av_audit_repo; else av_audit_repo; fi
   printf '\nAUDIT: %d new, %d accepted, %d in vendored code. Report: %s\n' "$n_new" "$n_acc" "$n_v" ".agent/audit/report.md"
   if (( ACCEPT )); then
-    cp "$AV_AUDIT_TSV" "$acc" || fail_now 'at "record the baseline"'
-    note "accepted all $(wc -l < "$AV_AUDIT_TSV") current findings; later audits show only new ones"
+    cp "$adir/findings.tsv" "$acc" || fail_now 'at "record the baseline"'
+    note "accepted all $(wc -l < "$adir/findings.tsv") current findings; later audits show only new ones"
   else
     note "Review the report, then 'agent-verify audit --accept' to accept what's there as the baseline."
   fi
