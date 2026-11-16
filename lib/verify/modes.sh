@@ -31,6 +31,7 @@ extra_fast() {  # EXTRA_FAST_CMD: the repo's own command, a step of kind extra
 mode_fast() {
   av_run_stacks
   extra_fast
+  av_coverage
   tests_check
   untested_account
   write_stamp
@@ -38,6 +39,7 @@ mode_fast() {
 mode_full() {
   av_run_stacks
   extra_fast
+  av_coverage
   tests_check
   untested_account
   write_stamp

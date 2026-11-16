@@ -47,7 +47,7 @@ KA_KEYS=(
   "RISK_REPORT_FILE|s|.agent/change-report.md|where it writes it"
   "RISK_LEVEL_REGEX|s|^# Change report: ([A-Z]+)|reads the level from the report's first line"
   "VERIFY_STACKS|l||stack modules agent-verify runs: a bare name (a core module) or a path (empty: none, and fast says so)"
-  "VERIFY_GRAPHS|l||commands that replace a module's affected-package graph: <module>=<command>"
+  "VERIFY_GRAPHS|l||commands that replace a module's affected-package graph: <stack>, a pipe, then <command>"
   "FORMATTERS|l||modules whose format verb the format hook asks, in order (empty: the hook does nothing)"
   "SCAN_RULE_PACKS|a||semgrep rule pack paths, added after the enabled modules' rules"
   "CLIENT_EXPOSED_PREFIXES|a||env var prefixes a browser bundle exposes: flagged when followed by a secret-looking word"

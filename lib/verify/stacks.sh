@@ -109,20 +109,9 @@ av_run_module() {  # av_run_module <entry>
   av_exit_ok "$AV_RC" 0 || av_stack_fail "$name detect" "$AV_ERR" "$name detect exited $AV_RC"
   detail=$(head -n1 "$AV_OUT"); [[ -z "$detail" ]] || note "$name: $detail"
 
-  local targets="$LOGDIR/stack-$name.targets" changed="$LOGDIR/stack-$name.changed" got=0
-  if (( ALL )); then
-    av_call "$mod" "$name" packages
-    av_exit_ok "$AV_RC" 0 3 || av_stack_fail "$name packages" "$AV_ERR" "$name packages exited $AV_RC"
-    [[ "$AV_RC" == 0 ]] && { cp "$AV_OUT" "$targets" && got=1; }
-  else
-    kit_changed_source "$ROOT" > "$changed" || fail_now 'at "changed files"'
-    AV_CHANGED_FILE=$changed
-    av_call "$mod" "$name" affected
-    AV_CHANGED_FILE=""
-    av_exit_ok "$AV_RC" 0 3 || av_stack_fail "$name affected" "$AV_ERR" "$name affected exited $AV_RC"
-    [[ "$AV_RC" == 0 ]] && { cp "$AV_OUT" "$targets" && got=1; }
-  fi
-  (( got )) || printf '.\tno package list from the module\n' > "$targets"
+  local targets="$LOGDIR/stack-$name.targets"
+  av_targets "$mod" "$name" "$entry" "$targets"
+  av_note_applied "$targets"
 
   AV_TARGETS_FILE=$targets
   av_call "$mod" "$name" plan "$MODE"
