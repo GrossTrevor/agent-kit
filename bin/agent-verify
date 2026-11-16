@@ -60,6 +60,8 @@ cd "$ROOT" || exit 2
 export CI=true FORCE_COLOR=0 NO_COLOR=1 SEMGREP_ENABLE_VERSION_CHECK=0 SEMGREP_SEND_METRICS=off
 LOGDIR="$ROOT/.agent/logs"; mkdir -p "$LOGDIR"
 rm -f "$LOGDIR/$MODE"-[0-9]*.log 2>/dev/null
+# A workspace root isn't a git repo: its repos get the same exclude when they are checked (workspace.sh).
+if git rev-parse --git-dir >/dev/null 2>&1; then
 EXCLUDE_FILE=$(git rev-parse --git-path info/exclude)
 mkdir -p "$(dirname "$EXCLUDE_FILE")"
 grep -qxF '.agent/' "$EXCLUDE_FILE" 2>/dev/null \
@@ -71,6 +73,7 @@ grep -qE '^/?\.claude/worktrees/?$' "$EXCLUDE_FILE" .gitignore 2>/dev/null \
 # The Playwright MCP writes snapshots and console logs to the session's cwd.
 grep -qE '^/?\.playwright-mcp/?$' "$EXCLUDE_FILE" .gitignore 2>/dev/null \
   || echo '/.playwright-mcp/' >> "$EXCLUDE_FILE"
+fi
 
 for f in "$AV_HOME"/lib/verify/*.sh; do
   # shellcheck source=/dev/null
@@ -90,7 +93,12 @@ if (( ! ENABLED )); then
   ka_val marker ENABLE_MARKER; ka_val hint ENABLE_HINT
   note "this repo isn't kit-enabled (no $marker): hooks are off here; $hint"
 fi
-printf '%s%s · %s%s\n' "$c_dim" "$(basename "$(main_root "$ROOT")")" "$(git symbolic-ref --short -q HEAD || echo detached)" "$c_off"
-if [[ "$MODE" != formal ]]; then m=$(kit_base_missing_msg "$ROOT"); [[ -z "$m" ]] || warn "$m"; fi
+if av_ws_active; then
+  printf '%s%s · workspace%s\n' "$c_dim" "$(basename "$ROOT")" "$c_off"
+  if [[ "$MODE" != formal ]]; then av_ws_base_warnings; fi
+else
+  printf '%s%s · %s%s\n' "$c_dim" "$(basename "$(main_root "$ROOT")")" "$(git symbolic-ref --short -q HEAD || echo detached)" "$c_off"
+  if [[ "$MODE" != formal ]]; then m=$(kit_base_missing_msg "$ROOT"); [[ -z "$m" ]] || warn "$m"; fi
+fi
 "mode_$MODE"
 finish
