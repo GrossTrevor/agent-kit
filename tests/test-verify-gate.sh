@@ -175,7 +175,7 @@ wt_case() {  # wt_case <tag> <repo> <worktree> <branch> <start> <main root> <mai
   local tag=$1 repo=$2 wt=$3 mroot=$6 mstamp=$7 sname=$8 bytes m0
   git -C "$repo" worktree add -q -b "$4" "$wt" "$5" || { out="git worktree add $wt"; bad "$tag: the worktree is made"; return 0; }
   printf 'export const wt = 1;\n' > "$wt/src/wt.js"
-  touch -d "@$OLD" "$mstamp" 2>/dev/null || touch -t 200109090146.40 "$mstamp"
+  touch -d "@$OLD" "$mstamp"
   bytes=$(<"$mstamp"); m0=$(mtime "$mstamp")
   gate_is "$tag: changed, with no stamp of its own, blocks there" "$wt" 2
   fast_ok "$tag" "$wt"
