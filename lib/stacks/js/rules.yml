@@ -1,0 +1,30 @@
+# Offline TypeScript/JavaScript rules (no registry fetch).
+rules:
+  - id: ts-child-process-template
+    message: Shell command built from a template string; use execFile/spawn with an argument array.
+    severity: ERROR
+    languages: [typescript, javascript]
+    pattern-either:
+      - pattern: $CP.exec(`...${...}...`, ...)
+      - pattern: $CP.execSync(`...${...}...`, ...)
+      - pattern: exec(`...${...}...`, ...)
+      - pattern: execSync(`...${...}...`, ...)
+
+  - id: ts-eval
+    message: eval / new Function on a non-literal runs arbitrary code.
+    severity: ERROR
+    languages: [typescript, javascript]
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: new Function(...)
+      - pattern-not: eval("...")
+
+  - id: ts-tls-disabled
+    message: TLS certificate verification disabled.
+    severity: ERROR
+    languages: [typescript, javascript]
+    pattern-either:
+      - pattern: |
+          {..., rejectUnauthorized: false, ...}
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"

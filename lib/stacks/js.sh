@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The js stack module: JS/TS package manager, dependency install, workspace graph, per-package checks.
 # Called as `js.sh <verb> [args]` by the driver (ADAPTER.md "Stack modules and slots"); this file serves the verbs
-# detect, packages, affected and plan fast|full. Exit 3 for any other verb.
+# detect, packages, affected, plan fast|full|e2e, deps-diff, rules, paths, tools and format. Exit 3 for any other verb.
 # The choices are the web kit's (lib/vlib/js.sh), kept exactly. State is in $AV_STATE (the deps stamp).
 set -uo pipefail
 
@@ -159,6 +159,85 @@ js_plan() {  # js_plan fast|full
   return 0
 }
 
+js_e2e_plan() {
+  local d why
+  printf 'need\t%s\n' "$PM"
+  js_install
+  if pkg_has . test:e2e; then pstep e2e "e2e (root)" . "$PM run test:e2e"; return 0; fi
+  if [[ -n "${AV_TARGETS:-}" && -f "$AV_TARGETS" ]]; then
+    while IFS=$'\t' read -r d why; do
+      [[ -z "$d" ]] && continue
+      if pkg_has "$d" test:e2e; then pstep e2e "e2e ($d)" "$d" "$PM run test:e2e"; fi
+    done < "$AV_TARGETS"
+  fi
+  return 0
+}
+
+js_paths() {
+  local re='^(typecheck|type-check|lint|test|test:unit|test:property|test:mutation|test:e2e|build)$'
+  printf 'package manager:  %s\n' "${PM:-none (no package.json)}"
+  [[ -n "$PM" ]] || return 0
+  echo "JS/TS packages:"
+  ws_packages_json | jq -r --arg re "$re" '.[] | "  \(.dir)  \(.name)  scripts: \(.scripts | map(select(test($re))) | join(","))\(if (.deps | length) > 0 then "  uses: " + (.deps | join(",")) else "" end)"'
+}
+
+# format <root-relative file>: the edit hook's choices, with the forks it always made.
+FMT_DIR="" FMT_BIN=""
+fmt_find_bin() {  # nearest node_modules/.bin/<tool>, from the file's directory up to the root
+  local dir=$FMT_DIR
+  FMT_BIN=""
+  while :; do
+    if [[ -x "$dir/node_modules/.bin/$1" ]]; then FMT_BIN="$dir/node_modules/.bin/$1"; return 0; fi
+    [[ "$dir" == "$ROOT" || "$dir" == / || -z "$dir" ]] && return 1
+    dir=${dir%/*}
+  done
+}
+fmt_has_config() {  # globs, then optionally `-- <package.json key>`, from the file's directory up to the root
+  local dir=$FMT_DIR key="" g; local -a globs=()
+  while (( $# )); do [[ "$1" == -- ]] && { key=$2; break; }; globs+=("$1"); shift; done
+  while :; do
+    for g in "${globs[@]}"; do compgen -G "$dir/$g" >/dev/null && return 0; done
+    if [[ -n "$key" && -f "$dir/package.json" ]] && jq -e --arg k "$key" 'has($k)' "$dir/package.json" >/dev/null 2>&1; then return 0; fi
+    [[ "$dir" == "$ROOT" || "$dir" == / || -z "$dir" ]] && return 1
+    dir=${dir%/*}
+  done
+}
+fmt_prettier() {  # prettier --write, only where the project configured it
+  fmt_find_bin prettier && fmt_has_config '.prettierrc*' 'prettier.config.*' -- prettier || return 0
+  "$FMT_BIN" --write "$1" >/dev/null 2>&1
+  return 0
+}
+
+js_format() {
+  local file=$ROOT/$1 out="" e v major flag=""
+  FMT_DIR=${file%/*}
+  case $file in
+    *.ts|*.tsx|*.js|*.jsx|*.mjs|*.cjs|*.mts|*.cts|*.vue|*.svelte|*.astro)
+      if fmt_find_bin biome; then
+        e=$FMT_BIN
+        "$e" check --write "$file" >/dev/null 2>&1
+        out=$("$e" check "$file" 2>&1) && out=""
+      else
+        fmt_prettier "$file"
+        if fmt_find_bin eslint; then
+          e=$FMT_BIN
+          if fmt_has_config 'eslint.config.*'; then flag=--no-warn-ignored
+          elif [[ "${ESLINT_USE_FLAT_CONFIG:-}" != false ]]; then
+            v=$("$e" --version 2>/dev/null); major=${v//[!0-9.]/}; major=${major%%.*}
+            (( ${major:-0} >= 9 )) && flag=--no-warn-ignored
+          fi
+          (cd "$FMT_DIR" && "$e" --fix ${flag:+"$flag"} "$file" >/dev/null 2>&1)
+          out=$(cd "$FMT_DIR" && "$e" ${flag:+"$flag"} "$file" 2>&1) && out=""
+        fi
+      fi ;;
+    *.json|*.yml|*.yaml|*.css|*.scss|*.html|*.md|*.mdx) fmt_prettier "$file"; return 0 ;;
+    *) return 3 ;;
+  esac
+  [[ -z "$out" ]] && return 0
+  printf '%s\n' "$out"
+  return 1
+}
+
 verb=${1:-}
 [[ $# -eq 0 ]] || shift
 case $verb in
@@ -173,7 +252,13 @@ case $verb in
   plan)
     case ${1:-} in
       fast|full) detect_pm; [[ -n "$PM" ]] || exit 0; js_plan "$1" ;;
+      e2e) detect_pm; [[ -n "$PM" ]] || exit 0; js_e2e_plan ;;
       *) exit 3 ;;
     esac ;;
+  deps-diff) node "$WSG" deps-diff "$ROOT" "${1:-HEAD}" ;;
+  rules) printf '%s\n' "$HERE/js/rules.yml" ;;
+  paths) detect_pm; js_paths ;;
+  tools) detect_pm; printf 'node %s\n' "${PM:-npm}" ;;
+  format) [[ -n "${1:-}" ]] || exit 3; js_format "$1"; exit $? ;;
   *) exit 3 ;;
 esac
