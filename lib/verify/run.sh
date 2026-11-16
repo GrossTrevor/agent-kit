@@ -24,7 +24,11 @@ fail_now() { flush_warnings; printf '%sVERIFY %s: FAIL — %s%s\n' "$c_bad" "$MO
 finish() {
   local pk=${UNTESTED_PACKAGES:-0} fl=${UNTESTED_FILES:-0} u="" clause=""
   flush_warnings
-  if [[ "$MODE" == diff ]]; then printf '%sVERIFY diff: report written%s (.agent/change-report.md)\n' "$c_ok" "$c_off"; exit 0; fi
+  if [[ "$MODE" == diff ]]; then
+    printf '%sVERIFY diff: report written%s (%s)\n' "$c_ok" "$c_off" "${REPORT_REL:-.agent/change-report.md}"; exit 0
+  fi
+  # The attention seam: in full, each AV_ATTENTION_HOOKS function's lines come before the summary (diff.sh)
+  if [[ "$MODE" == full ]] && declare -F diff_hooks >/dev/null; then diff_hooks; fi
   (( pk > 0 )) && u="$pk packages"
   (( fl > 0 )) && u="${u:+$u, }$fl files"
   if (( STEPS == 0 )) && [[ -z "$u" ]]; then
