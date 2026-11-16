@@ -70,14 +70,14 @@ if [[ -n "$HW_ACTIONS_DIR" ]]; then
   # stay inside, so the cd form runs on past them.
   hw_mkseg() {
     local x=$1 t="[^$1]*" rel
-    rel="[[:blank:]]+[\"']?([^-/~.'\"${x}[:space:]]${t}|\\.([^.${x}]${t})?)"
+    rel="[[:blank:]]+[\"']?([^-/~.'\"${x}[:space:]]${t}|\\.(([^.${x}]|\\.[^/${x}[:space:]'\"])${t})?)"
     printf -v "$2" '%s' "[[:space:]]*([^cp${x}[:space:]]${t}|c|c[^d${x}]${t}|cd[^[:space:]${x}]${t}|cd${rel}|p|pu|pus|push|p[^u${x}]${t}|pu[^s${x}]${t}|pus[^h${x}]${t}|push[^d${x}]${t}|pushd[^[:space:]${x}]${t}|pushd${rel})?"
   }
   # In a ( group the cd's own ) ends the form, so its segments hold none; elsewhere a ) is only text.
   hw_mkseg ';&|)' hw_segp
   hw_mkseg ';&|' hw_seg
   # hw_kx: a script run by name (bash/sh/source/. <file>, quoted or not, or ./<file>), the file not absolute, ~, $ or an option.
-  hw_kx='((bash|sh|source|\.)[[:space:]]+(((--[^[:space:];&|]*|-[^[:space:];&|c-][^[:space:];&|c]*)[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+)'
+  hw_kx='((bash|sh|source|\.)[[:space:]]+(((--[^[:space:];&|]*|-|-[^[:space:];&|c-][^[:space:];&|c]*)[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+|(bash|sh)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*-[^[:space:];&|]*c[^[:space:];&|]*[[:space:]]+["'"'"']?(\./|(bash|sh|source|\.)(\\)?[[:space:]]))'
   HW_ACT_I=${#HW_FORBIDDEN[@]}  # hw_forbidden also tries this entry on the whole command (newlines folded to ;)
   HW_FORBIDDEN+=("running a user action script|${hw_c_act}${hw_kw}((bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*)?${HW_Q}[^[:space:];&|\"']*${HW_ACTIONS_ERE}/|${hw_c_cd}cd[[:space:]]+${HW_Q}([^[:space:];&|\"']*/)?${HW_ACTIONS_ERE}(/[^[:space:];&|\"']*)?${HW_Q}[[:space:]]*[;&|](${hw_seg}[;&|])*[[:space:]]*([({][[:space:]]*)?${hw_kw}${hw_kx}|\\([[:space:]]*cd[[:space:]]+${HW_Q}([^[:space:];&|\"']*/)?${HW_ACTIONS_ERE}(/[^[:space:];&|\"']*)?${HW_Q}[[:space:]]*[;&|](${hw_segp}[;&|])*[[:space:]]*([({][[:space:]]*)?${hw_kw}${hw_kx}")
   unset HW_ACTIONS_ERE hw_c_act hw_c_cd hw_ko hw_kw hw_seg hw_segp hw_kx

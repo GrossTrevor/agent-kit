@@ -26,10 +26,10 @@ LABEL='running a user action script'
 unset DATABASE_URL DIRECT_URL POSTGRES_URL LOCAL_DB_HOSTS PROTECTED_TESTS VENDORED_PATHS IDENTIFIER_PATTERNS
 cd "$WORK" || exit 2
 
-A="$WEB_A" KN="" hrc=0 sout=""
+A="$WEB_A" KN="" hrc=0
 hook() {  # hook <dir> <raw stdin>: the shell guard; stderr in $out, stdout in $sout, exit in $hrc
-  ( cd "$1" && printf '%s' "$2" | env KIT_ADAPTER="$A" "$HOOK" >"$WORK/hook.out" 2>"$WORK/hook.err" ); hrc=$?
-  out=$(<"$WORK/hook.err"); sout=$(<"$WORK/hook.out")
+  ( cd "$1" && printf '%s' "$2" | env KIT_ADAPTER="$A" "$HOOK" >/dev/null 2>"$WORK/hook.err" ); hrc=$?
+  out=$(<"$WORK/hook.err")
   return 0
 }
 bpay() {  # bpay <command> <cwd>: the PreToolUse payload Claude Code sends for Bash
