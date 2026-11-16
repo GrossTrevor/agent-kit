@@ -76,10 +76,12 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - the affected-package graph is a slot with the web kit's behaviour as a module, not core code
 
 ### S2b: agent-verify's formatter, scanners, diff, paths and the other modes
-- Covers: core-verify: T8 T12 T13 T14 T15 T16 T17 T18 T19
+<!-- core-verify T24 added on 2026-11-16 (core-workflow D-21: A): the S2a review's follow-ups, core-verify D-4: A and D-6: A. -->
+- Covers: core-verify: T24 T8 T12 T13 T14 T15 T16 T17 T18 T19
 - Depends on: S2a
 - Exit criteria:
-  - core-verify T8 and T12 to T19 are done, and `tests/run.sh` passes on the stage branch
+  - core-verify T24, T8 and T12 to T19 are done, and `tests/run.sh` passes on the stage branch
+  - the S2a review's finding 3 and D-4 repros (`r6-js-fast-cmd-skipped-by-test.sh`, `r3-plan-exit3-covers.sh`) now pass: `SKIP=test` still runs `JS_FAST_CMD`, and a plan that exits 3 leaves its files untested
   - in a scratch repo built from `tests/mocks/web`, the core's `agent-verify diff` and `paths` run
   - the formatter is a slot with the web kit's behaviour as a module, not core code, and its hook has a blocked and an allowed case on both mock kits
   - `agent-verify audit`, `formal` and `e2e` run against stubs, and e2e with nothing to run says "no e2e tests ran"
@@ -91,6 +93,7 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
 - Exit criteria:
   - core-verify T9, T10 and T20 to T23 are done, and `tests/run.sh` passes on the stage branch
   - core-hooks T13 is done: `.agent/review/ship/core-hooks/repro-round2.sh` prints `# fails 0`, and every core-hooks test passes unchanged
+  - core-hooks T13 also has `cfg_get` read `export KEY=value` lines and trim trailing space as the driver does (core-verify D-5: A, added 2026-11-16): the S2a review's `r5-export-line-disagrees.sh` prints the same values for both
   - Python is an opt-in stack module (`VERIFY_STACKS=py`), with its own format verb, and unmanaged Python code is reported untested
   - on `tests/mocks/workspace`, agent-verify runs per repo and writes one stamp at the workspace root, and a linked worktree is verified alone with its own stamp (D-8)
   - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer
