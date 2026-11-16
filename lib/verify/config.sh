@@ -5,10 +5,15 @@
 #                          Nothing is expanded or run. A reserved name, or a line that isn't blank, a comment or
 #                          KEY=value, is a warning naming <file>:<line>, and is ignored. Needs run.sh's warn.
 
-av_reserved() {  # av_reserved <KEY>: names a config file may never set (R7), plus the driver's own state
+av_reserved() {  # av_reserved <KEY>: names a config file may never set (R7): programs, bash's own variables, driver state
   case "$1" in
-    PATH|HOME|IFS|ENV|BASH_ENV|CDPATH|SHELLOPTS|PS4|PROMPT_COMMAND|GLOBIGNORE|BASH_*|LD_*) return 0 ;;
-    ROOT|MODE|VERBOSE|ALL|ACCEPT|ARG|LOGDIR|CORE_HOME|KIT_DIR|AV_HOME|KA_*) return 0 ;;
+    PATH|HOME|ENV|BASH_ENV|CDPATH|SHELLOPTS|GLOBIGNORE|EXECIGNORE|BASH*|LD_*|GIT_*) return 0 ;;
+    IFS|FUNCNEST|POSIXLY_CORRECT|TMOUT|OPTIND|OPTERR|OPTARG|FIGNORE|SHELL|TMPDIR|LANG|LC_*|TIMEFORMAT) return 0 ;;
+    PROMPT_*|PS[0-4]|HIST*|COMP_*|COMPREPLY|READLINE_*|EPOCH*|MAIL*|RANDOM|SRANDOM|SECONDS|LINENO|REPLY) return 0 ;;
+    PWD|OLDPWD|UID|EUID|PPID|SHLVL|LINES|COLUMNS|IGNOREEOF|INPUTRC|FCEDIT|FUNCNAME|PIPESTATUS|GROUPS|DIRSTACK) return 0 ;;
+    ROOT|MODE|VERBOSE|ALL|ACCEPT|ARG|LOGDIR|CORE_HOME|KIT_DIR|AV_*|KA_*|KIT_*|KS_*|KH_*) return 0 ;;
+    UNTESTED_*|TEST_LOGS|OPTIONAL_TEST_LOGS|LAST_LOG|ENABLED|STEPS|IN_STEP|WARN_FILE|SKIP_WARNED) return 0 ;;
+    EXCLUDE_FILE|TEST_EVIDENCE_DEFAULT) return 0 ;;
   esac
   return 1
 }
