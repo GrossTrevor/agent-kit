@@ -130,7 +130,9 @@ run, but its log would no longer be required test evidence. The web kit runs it 
 **Timeline impact:** A: about 15 minutes of user-approved test edits, then T24 and T8 in the next stage. B: about an hour. C: T24 and T8 slip to the next stage.
 
 ### D-8: May the locked assertion `tests/test-verify-js.sh:178` ("one VERIFY_STACKS line") be amended so T9 can append `VERIFY_STACKS=py` to the web mock?            [blocks: T9 (implementer), T10, T22]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-16 by hawthorne
+**Status:** decided · **Raised:** 2026-11-16 by hawthorne · **Decided:** 2026-11-17
+**Answer (user):** A: amend tests/test-verify-js.sh:178-179 to check that the first VERIFY_STACKS line is VERIFY_STACKS=js (head -n1), as test-verify-js-verbs.sh:201 does; T9 appends VERIFY_STACKS=py to the web mock. Decided by the user at the 2026-11-17 check-in.
+**Unblocked:** T9, (implementer), T10, T22
 **Why it matters now:** T9's implementer must append `VERIFY_STACKS=py` to `tests/mocks/web/kit/adapter.conf`. A locked T7 assertion requires exactly one `VERIFY_STACKS` line there, so any correct T9 merge fails `test-verify-js.sh` and `agent-verify fast`, and the task parks.
 **Context:**
 - `tests/test-verify-js.sh:178-179` compares every `^VERIFY_STACKS=` line of the mock, joined, against `VERIFY_STACKS=js`.
