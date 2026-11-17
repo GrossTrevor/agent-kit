@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # The py stack module: Python projects (every pyproject.toml directory), their checks, and unmanaged Python code.
 # Called as `py.sh <verb> [args]` by the driver (ADAPTER.md "Stack modules and slots"); this file serves the verbs
-# detect, packages, affected and plan fast|full. Exit 3 for any other verb (plan e2e too: there is no Python e2e).
+# detect, packages, affected, plan fast|full, rules, scan new|all, paths, tools and format. Exit 3 for any other
+# verb (plan e2e too: there is no Python e2e).
 # The choices are the web kit's (lib/vlib/py.sh), kept exactly.
 set -uo pipefail
 
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 ROOT=${AV_ROOT:-$PWD}
+RUFF_SECURITY_DEFAULT="S102,S105,S106,S107,S301,S307,S501,S506,S602,S605"
 
 py_projects() {
   (cd "$ROOT" && find . -maxdepth 4 -name pyproject.toml -not -path '*/node_modules/*' -not -path '*/.venv/*' \
@@ -76,6 +79,104 @@ py_plan() {
   return 0
 }
 
+# ---- scan: ruff's security rules (the semgrep fallback, and the audit's Python pass) -------------------------------
+py_vendored() {  # py_vendored <rel>: 0 when it is a VENDORED_PATHS path or inside one
+  local p; for p in ${VENDORED_PATHS:-}; do p=${p%/}; [[ "$1" == "$p" || "$1" == "$p"/* ]] && return 0; done
+  return 1
+}
+
+py_excluded() {  # py_excluded <rel>: a path scans never look into
+  [[ "/$1" =~ /(node_modules|\.agent|dist|build|\.venv|__pycache__)/ ]]
+}
+
+py_base_ref() {  # the local base branch if present, else origin/<base>: BASE_BRANCH, else origin/HEAD, else main/master
+  local b ref
+  b=${BASE_BRANCH:-}
+  if [[ -z "$b" ]]; then
+    ref=$(git -C "$ROOT" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null) && b=${ref#origin/}
+  fi
+  if [[ -z "$b" ]]; then
+    for ref in main master; do git -C "$ROOT" rev-parse --verify -q "$ref" >/dev/null 2>&1 && { b=$ref; break; }; done
+  fi
+  b=${b:-main}
+  if git -C "$ROOT" rev-parse --verify -q "$b" >/dev/null 2>&1; then echo "$b"
+  elif git -C "$ROOT" rev-parse --verify -q "origin/$b" >/dev/null 2>&1; then echo "origin/$b"; fi
+}
+
+py_added() {  # path<TAB>line for each .py line added since the merge-base (committed, uncommitted, untracked)
+  local base mb f
+  base=$(py_base_ref)
+  mb=""
+  [[ -n "$base" ]] && mb=$(git -C "$ROOT" merge-base "$base" HEAD 2>/dev/null)
+  [[ -n "$mb" ]] || mb=$(git -C "$ROOT" rev-parse --verify -q HEAD 2>/dev/null) || mb=""
+  {
+    [[ -z "$mb" ]] || (cd "$ROOT" && git diff -U0 --no-color --no-ext-diff "$mb" -- '*.py')
+    (cd "$ROOT" && git ls-files -o --exclude-standard -z -- '*.py') | while IFS= read -r -d '' f; do
+      (cd "$ROOT" && git diff --no-index -U0 --no-color --no-ext-diff -- /dev/null "$f" 2>/dev/null)
+    done
+  } | awk '
+    /^\+\+\+ / { f = substr($0, 5); sub(/^b\//, "", f); next }
+    /^@@ / { split($3, a, ","); ln = substr(a[1], 2) + 0; next }
+    /^\+/ && f != "" && f != "/dev/null" { printf "%s\t%d\n", f, ln; ln++ }'
+}
+
+py_ruff_json() {  # py_ruff_json <rules> <ruff args>...: ruff's JSON findings on stdout
+  local rules=$1; shift
+  ruff check --isolated --no-cache --exit-zero --select "$rules" --output-format json "$@" 2>/dev/null
+}
+
+PY_REL="(.filename | ltrimstr(\$root) | ltrimstr(\$proot))"  # jq: ruff's absolute filename, root-relative
+
+py_scan_new() {
+  local rules=${RUFF_SECURITY_RULES:-$RUFF_SECURITY_DEFAULT} added f json phys hits
+  local -a files=()
+  command -v ruff >/dev/null 2>&1 || { echo "ruff is not on PATH" >&2; return 3; }
+  added=$(py_added); [[ -n "$added" ]] || return 0
+  while IFS= read -r f; do
+    [[ -f "$ROOT/$f" ]] || continue
+    py_excluded "$f" && continue
+    py_vendored "$f" && continue
+    files+=("$f")
+  done < <(cut -f1 <<<"$added" | sort -u)
+  (( ${#files[@]} )) || return 0
+  phys=$(cd -P "$ROOT" && pwd)
+  json=$(cd "$ROOT" && py_ruff_json "$rules" -- "${files[@]}")
+  hits=$(jq -r --arg root "$ROOT/" --arg proot "$phys/" ".[]? | [$PY_REL, (.location.row | tostring), .code, .message] | @tsv" <<<"$json" \
+    | awk -F'\t' 'NR == FNR { a[$1 "\t" $2] = 1; next } ($1 "\t" $2) in a { printf "%s:%s: %s %s\n", $1, $2, $3, $4 }' <(printf '%s\n' "$added") -)
+  [[ -n "$hits" ]] || return 0
+  printf '%s\n' "$hits"
+  return 1
+}
+
+py_scan_all() {  # py_scan_all <tsv>
+  local rules=${RUFF_SECURITY_RULES:-$RUFF_SECURITY_DEFAULT} json phys
+  [[ -n "${1:-}" ]] || return 3
+  command -v ruff >/dev/null 2>&1 || { echo "ruff is not on PATH" >&2; return 3; }
+  phys=$(cd -P "$ROOT" && pwd)
+  json=$(cd "$ROOT" && py_ruff_json "$rules" --extend-exclude "node_modules,.agent,dist,build,.venv" .)
+  jq -r --arg root "$ROOT/" --arg proot "$phys/" ".[]? | [\"ruff\", .code, $PY_REL, (.location.row | tostring)] | @tsv" <<<"$json" >> "$1"
+  return 0
+}
+
+py_paths() {
+  local projects unmanaged
+  projects=$(py_projects); unmanaged=$(py_unmanaged)
+  if [[ -n "$projects" ]]; then echo "Python projects:"; printf '%s\n' "$projects"; fi
+  if [[ -n "$unmanaged" ]]; then echo "Python code agent-verify does NOT check (no pyproject.toml):"; printf '%s\n' "$unmanaged"; fi
+  return 0
+}
+
+py_format() {  # py_format <file>: ruff format, then ruff check --fix, then what is left
+  local file=$1 out
+  case $file in *.py) ;; *) return 3 ;; esac
+  command -v ruff >/dev/null 2>&1 || return 0
+  ruff format --quiet "$file" >/dev/null 2>&1
+  ruff check --fix --quiet "$file" >/dev/null 2>&1
+  out=$(ruff check --output-format concise "$file" 2>&1) && return 0
+  printf '%s\n' "$out"
+  return 1
+}
+
 verb=${1:-}
 [[ $# -eq 0 ]] || shift
 case $verb in
@@ -104,5 +205,15 @@ case $verb in
       fast|full) py_plan ;;
       *) exit 3 ;;
     esac ;;
+  rules) printf '%s\n' "$HERE/py/rules.yml" ;;
+  scan)
+    case ${1:-} in
+      new) py_scan_new; exit $? ;;
+      all) py_scan_all "${2:-}"; exit $? ;;
+      *) exit 3 ;;
+    esac ;;
+  paths) py_paths ;;
+  tools) echo "uv ruff" ;;
+  format) [[ -n "${1:-}" ]] || exit 3; py_format "$1"; exit $? ;;
   *) exit 3 ;;
 esac
