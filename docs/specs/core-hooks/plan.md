@@ -416,6 +416,39 @@ file sits in the main checkout's `.agent/`, so copy the cases into the new test 
   (core-verify D-7). (e) changes what the Stop gate and guards read for `BASE_BRANCH`, `PROTECTED_TESTS` and
   `VENDORED_PATHS` only for configs with `export` lines, quotes or trailing space.
 
+### T14: The round-3 re-review's L2b, L2c, L3b and D2 (core-hooks D-7: A)
+Added at the 2026-11-17 check-in; runs in S2e. The findings are in `.agent/review/ship/core-workflow-s2c-core-hooks.md`
+("Round 3 re-review (9ac1151)"), their cases in `.agent/review/ship/core-workflow-s2c-core-hooks/repro-rereview.sh`,
+and a fix that passes every guard suite on a scratch copy in `fix-sketch.pl` next to it. Those files sit in the main
+checkout's `.agent/`, so copy the cases into the new test rather than calling them.
+- `goal`:
+  (a) L2b, both guards (`kx` in `hooks/kit-guard-bash.sh`, `hw_kx` in `lib/hawthorne/policy.sh`): options after a
+  shell's `-c` (`bash -c -- ./01-x.sh`, `bash -c - …`, `sh -c -e …`) are skipped before the code is read.
+  (b) L2c, both guards: a shell's `-c` code passes only when it is a plain word (N4's `bash -c ls`, `sh -c pwd`).
+  Code that starts with anything else, or a word followed by `\ = $ < > ` { (` or a quote that goes on, or a shell or
+  wrapper word (`bash sh source exec env eval command builtin nohup time timeout sudo xargs`), refuses. This replaces
+  the list of script spellings that 9ac1151 added.
+  (c) L3b and D2, the shell guard (`cutlv`): a bare `cd` ends the cd form at once only after `;`, a newline, the start
+  or the cd form's own `&&`. After any other `&&` or `||` it can be skipped, so it ends the cd form only where main
+  did, and never before a `)`.
+- `requirements`: R31a, R31b. No new key or command.
+- `size`: S (about 3 changed lines of code, a test of about 100)
+- `milestones`: none
+- `verify`: `bash tests/test-kit-guard-round4.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-kit-guard-round4.sh` (new, D-1), on both mocks, written with the file tools (R46):
+    - blocked, in both guards (the shell guard only for L3b): every FAIL row of `repro-rereview.sh`;
+    - allowed: the N4 rows (`bash -c ls`, `sh -c pwd` with the cwd inside, `cd <dir> && bash -c ls`) and the repro's
+      controls; `bash -c 'bash --version'` may refuse (a known over-block, Codex P2);
+    - D2: `cd .agent/actions && (true; cd); bash 01-x.sh` gives the same answer in both guards (refused).
+  - code (implementer): `hooks/kit-guard-bash.sh` (`kx`, `cutlv` only), the T9 entry in `lib/hawthorne/policy.sh`
+    (`hw_kx` only).
+- `deps` (must merge first): T13 (the same lines).
+- `risk`: high (`hooks`, `policy` risk paths). Tightens only: compared with main before T13 (fdf621c), the lead runs
+  `.agent/review/ship/core-workflow-s2c-core-hooks/decision-diff.sh` and the only loosenings left are the 44 N4 rows.
+  The lead also checks that `repro-rereview.sh`, `repro-round3.sh` and `.agent/review/ship/core-hooks/repro-round2.sh`
+  print `# fails 0` against the stage branch. If a locked test asserts the old behaviour, park with a brief.
+
 ## Ownership shared with user-steps (for the lead to reconcile)
 
 Within this spec, no two tasks own the same file, except `lib/kit-common.sh` (T2, then T3, serial: T3 depends on T2)
@@ -455,6 +488,7 @@ runs after T9, so it already has the action-script entry: its stub lead must not
 | T11 | S | T10 | - | S1b review: changed-source git failures propagate (D-2), unreadable policy file refuses (F2), reads with `-…c` pass (F3) (D-19) |
 | T12 | S | T11 | - | Past parity: action scripts via `cd`, cwd and wrappers; every DB URL; the template copy exempts only itself (D-19) |
 | T13 | S | T12 | - | Round-2 review N1-N4 in both guards (D-6); `cfg_get` reads `export` lines as the driver does (core-verify D-5) |
+| T14 | S | T13 | - | Round-3 re-review L2b, L2c, L3b, D2: `-c` code only as a plain word; a skippable bare `cd` (D-7) |
 
 ```mermaid
 graph LR
@@ -476,6 +510,7 @@ graph LR
   T10 --> T11
   T11 --> T12
   T12 --> T13
+  T13 --> T14
   T8 -.-> US3["user-steps T3"]
   T9 -.-> US3
 ```
