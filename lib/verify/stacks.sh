@@ -8,7 +8,7 @@
 # A module is called with the repo root as cwd and stdin from /dev/null. Verbs and exits are in design.md; any exit the
 # table doesn't allow, an unknown plan line, a missing module: the run fails at a step naming the module and verb.
 
-AV_KINDS=" install typecheck lint test property build mutation e2e extra "
+AV_KINDS=" install typecheck lint test suite property build mutation e2e extra "
 
 av_plan_line_ok() {  # av_plan_line_ok <line>: sets AV_BAD to why not, and returns 1
   local line=$1 first=${1%%$'\t'*} rest n=0 t
@@ -66,6 +66,7 @@ av_exit_ok() {  # av_exit_ok <status> <allowed...>
 
 av_run_plan() {  # av_run_plan <file>: runs a plan already checked
   local line first rest kind label dir cmd pkg why before
+  AV_PLAN_RAN=0   # 1 once the plan has a step line or an untested line (the targets are accounted for)
   while IFS= read -r -u 3 line || [[ -n "$line" ]]; do
     line=${line%$'\r'}
     [[ -n "$line" ]] || continue
@@ -77,18 +78,27 @@ av_run_plan() {  # av_run_plan <file>: runs a plan already checked
       untested)
         pkg=${rest%%$'\t'*}; why=${rest#*$'\t'}
         warn "$pkg has no tests ($why) — changes there are untested"
+        AV_PLAN_RAN=1
         UNTESTED_PACKAGES=$((UNTESTED_PACKAGES + 1)); UNTESTED_ITEMS+=("package $pkg") ;;
       step)
         kind=${rest%%$'\t'*}; rest=${rest#*$'\t'}
         label=${rest%%$'\t'*}; rest=${rest#*$'\t'}
         dir=${rest%%$'\t'*}; cmd=${rest#*$'\t'}
-        before=$STEPS
+        before=$STEPS; AV_PLAN_RAN=1
         step "$kind" "$label" run_in "$ROOT/$dir" "$cmd"
         if (( STEPS > before )); then
-          case $kind in test|property|e2e) TEST_LOGS+=("$LAST_LOG") ;; esac
+          case $kind in test|suite|property|e2e) TEST_LOGS+=("$LAST_LOG") ;; esac
         fi ;;
     esac
   done 3< "$1"
+}
+
+av_note_covered() {  # av_note_covered <targets file>: the module's target dirs count as covered (graph.sh's AV_COVER)
+  local line dir
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    dir=${line%%$'\t'*}; dir=${dir#./}; dir=${dir%/}
+    [[ -z "$dir" ]] || AV_COVER+=("$dir")
+  done < "$1"
 }
 
 av_run_module() {  # av_run_module <entry>
@@ -111,19 +121,21 @@ av_run_module() {  # av_run_module <entry>
 
   local targets="$LOGDIR/stack-$name.targets"
   av_targets "$mod" "$name" "$entry" "$targets"
-  av_note_applied "$targets"
+  AV_APPLIED=$((AV_APPLIED + 1))
 
   AV_TARGETS_FILE=$targets
   av_call "$mod" "$name" plan "$MODE"
   AV_TARGETS_FILE=""
   av_exit_ok "$AV_RC" 0 3 || av_stack_fail "$name plan $MODE" "$AV_ERR" "$name plan $MODE exited $AV_RC"
-  [[ "$AV_RC" == 3 ]] && return 0
+  [[ "$AV_RC" == 3 ]] && return 0   # nothing planned: its targets stay uncovered
   pf="$LOGDIR/stack-$name.plan"
   cp "$AV_OUT" "$pf" || fail_now "at \"$name plan $MODE\""
   if ! detail=$(av_plan_check "$pf" 2>&1); then
     av_stack_fail "$name plan $MODE" "$AV_ERR" "$name plan $MODE printed a bad plan: $detail"
   fi
   av_run_plan "$pf"
+  (( AV_PLAN_RAN )) && av_note_covered "$targets"
+  return 0
 }
 
 av_run_stacks() {

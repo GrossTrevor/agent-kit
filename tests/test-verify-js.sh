@@ -366,12 +366,12 @@ ran "$S" "mutation tests (pkgs/h)" npm "run test:mutation" "$S/pkgs/h"
 FC='echo "js fast: 1 passed"'; FL='echo js-full-ran'
 JSENV=("JS_FAST_CMD=$FC" "JS_FULL_CMD=$FL")
 jsv "$S" plan fast
-eq "JS_FAST_CMD: fast's only step besides the install" "$(other_steps)" "step${TAB}test${TAB}JS fast: $FC${TAB}.${TAB}$FC"
+eq "JS_FAST_CMD: fast's only step besides the install" "$(other_steps)" "step${TAB}suite${TAB}JS fast: $FC${TAB}.${TAB}$FC"
 eq "JS_FAST_CMD: no untested line" "$(printf '%s\n' "$JO" | awk -F'\t' '$1=="untested"')" ""
 eq "JS_FAST_CMD: still need npm first" "$(head -n1 <<<"$JO")" "need${TAB}npm"
 jsv "$S" plan full
 eq "JS_FULL_CMD: full adds one step" "$(other_steps | wc -l | tr -d ' ')" 2
-eq "JS_FULL_CMD: the fast step first" "$(other_steps | head -n1)" "step${TAB}test${TAB}JS fast: $FC${TAB}.${TAB}$FC"
+eq "JS_FULL_CMD: the fast step first" "$(other_steps | head -n1)" "step${TAB}suite${TAB}JS fast: $FC${TAB}.${TAB}$FC"
 fl=$(other_steps | sed -n 2p)
 if [[ "$fl" =~ ^step$TAB(install|typecheck|lint|test|property|build|mutation|e2e|extra)${TAB}JS\ full:\ "$FL"$TAB\.$TAB"$FL"$ ]]; then ok
 else out="got: $fl"; bad "JS_FULL_CMD: step <kind> 'JS full: <cmd>' in . running <cmd>"; fi

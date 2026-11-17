@@ -128,3 +128,18 @@ run, but its log would no longer be required test evidence. The web kit runs it 
   C. Defer: T24 stays unmerged, and review findings r3 and r6 stay open.
 **Recommendation:** A, because it touches the fewest locked lines, and (b) avoids counting the same change twice (as a package and as files). Confidence: medium. What would change it: reading D-4 as "uncovered" even for plans that have only `untested` lines. If it turns out wrong: a graph-test amendment later, about an hour.
 **Timeline impact:** A: about 15 minutes of user-approved test edits, then T24 and T8 in the next stage. B: about an hour. C: T24 and T8 slip to the next stage.
+
+### D-8: May the locked assertion `tests/test-verify-js.sh:178` ("one VERIFY_STACKS line") be amended so T9 can append `VERIFY_STACKS=py` to the web mock?            [blocks: T9 (implementer), T10, T22]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-16 by hawthorne
+**Why it matters now:** T9's implementer must append `VERIFY_STACKS=py` to `tests/mocks/web/kit/adapter.conf`. A locked T7 assertion requires exactly one `VERIFY_STACKS` line there, so any correct T9 merge fails `test-verify-js.sh` and `agent-verify fast`, and the task parks.
+**Context:**
+- `tests/test-verify-js.sh:178-179` compares every `^VERIFY_STACKS=` line of the mock, joined, against `VERIFY_STACKS=js`.
+- plan.md T9 owns: the mock "appended: `VERIFY_STACKS=py`"; design.md:327 lists both lines for the web kit. A list key accumulates (ADAPTER.md "adapter.conf"; checked: with the line appended, `kit-info get VERIFY_STACKS` prints `js` then `py`, so js stays on).
+- `tests/test-verify-js-verbs.sh:201` already pins the FORMATTERS line with `head -n1`, so T10's append doesn't hit the same problem.
+- D-1 locks existing test files. D-7 (A) is the precedent for amendments the user approves.
+**Options:**
+  A. Amend lines 178-179 to "the first VERIFY_STACKS line is VERIFY_STACKS=js" (`head -n1`), as js-verbs:201 does. One line. `tests/test-verify-py.sh` pins both lines.
+  B. Don't append to the mock: T22 builds its own kit. This contradicts plan T9 and design.md:327, and health on the mock never covers py.
+  C. Defer: T9 parks after its test commit, and T10 and T22 wait.
+**Recommendation:** A, because it's one assertion, it follows the existing FORMATTERS pattern, and it keeps the intent (js stays on). Confidence: high. What would change it: a reason the mock must keep js as its only stack. If it turns out wrong: revert one line.
+**Timeline impact:** A: about 5 minutes. B: none now, and T22 grows a little. C: T9, T10 and T22 slip a stage.

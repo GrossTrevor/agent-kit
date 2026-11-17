@@ -127,7 +127,7 @@ line fails before anything runs:
 | line | the driver |
 |---|---|
 | `need\t<tool>` | runs step `<tool> works` (`need`, `tools.sh`) |
-| `step\t<kind>\t<label>\t<dir>\t<command>` | runs `bash -c <command>` in `<root>/<dir>` as step `<label>`. `kind` is one of `install typecheck lint test property build mutation e2e extra`; SKIP applies by kind; the logs of `test`, `property` and `e2e` steps count as test evidence |
+| `step\t<kind>\t<label>\t<dir>\t<command>` | runs `bash -c <command>` in `<root>/<dir>` as step `<label>`. `kind` is one of `install typecheck lint test suite property build mutation e2e extra`; SKIP applies by kind (none names `suite`, so `SKIP=test` still runs it); the logs of `test`, `suite`, `property` and `e2e` steps count as test evidence |
 | `untested\t<package>\t<why>` | R12's warning, and one untested package |
 | `note\t<text>` / `warn\t<text>` | `note` / `warn` |
 
@@ -139,7 +139,7 @@ installed tree matches the lockfile, as `js.sh:56-85` does outside a step today)
 `EXTRA_FAST_CMD` runs as a step of kind `extra`, its log optional evidence, as today. Then the test-evidence step, then
 (in `full`) the scanners, then untested accounting, then the stamp.
 
-**Coverage (R13, R14).** A changed file is covered when it's under a target directory of a module that applied (`.`
+**Coverage (R13, R14).** A changed file is covered when it's under a target directory of a module that applied and ran a step (or recorded `untested`) (`.`
 covers everything), or when `EXTRA_FAST_CMD` is set. Every other changed source file is untested. The `py` module also
 emits `untested` lines for Python code with no `pyproject.toml` (R22).
 
