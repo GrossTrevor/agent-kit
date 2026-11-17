@@ -106,3 +106,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because main gains strictly, tonight stays on plan, and T13 has room. Confidence: medium.
   What would change it: wanting core-hooks fully closed before S2a builds on it. If it turns out wrong: S2a doesn't read these rules, so nothing reworks.
 **Timeline impact:** A none (S2c +about 40 min); B about 1h today, S2a possibly later tonight; C about 20 min.
+
+### D-7: T13 is on main and lets about 20 `bash -c` spellings and 4 conditional bare-cd forms run an action script that main refused before T13. A small follow-up task now, revert N4, or record them?            [blocks: core-hooks hand-off (review verdict)]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-17 by web-reviewer · **Decided:** 2026-11-17
+**Answer (user):** A: follow-up task T14 in the shape of fix-sketch.pl (refuse -c code unless it is a plain word, after skipping options; narrower bare-cd cut without \)), with a new test file and a re-review. Decided by the user at the 2026-11-17 check-in.
+**Unblocked:** core-hooks, hand-off, (review, verdict)
+**Why it matters now:** the review can't say `approve`: T13's risk line ("nothing passes that main ... refused") no longer holds on main (19165ec).
+**Context:**
+- `.agent/review/ship/core-workflow-s2c-core-hooks/repro-rereview.sh`: 50 FAILs on HEAD; pre-T13 core (fdf621c) refused every one. Each runs the script in real bash, e.g. `cd .agent/actions && bash -c exec\ ./01-x.sh`, `bash -c -- ./01-x.sh`, `true || cd; bash 01-x.sh`.
+- 9ac1151 fixed L1-L3/D1 as asked; it lists code that runs a script, and round 3 has shown that lists miss spellings.
+- `fix-sketch.pl` (only refuse `-c` code that isn't a plain word; narrower bare-cd cut): 0 FAILs, every guard suite passes, so no locked test changes.
+- D-6: the guards are a tripwire (R31a).
+**Options:**
+  A. Follow-up task T14 using fix-sketch.pl's shape, with a new test file: about 3 lines of code and 100 of test, plus a re-review.
+  B. Revert N4 (`kx`/`hw_kx` back to main's): breaks locked N4 controls in test-kit-guard-round2/3.sh; cut fix still needed.
+  C. Record as known limits and fix later. Main stays looser than before T13.
+**Recommendation:** A. It's small, keeps N4, and follows the plan's rule. Confidence: medium. What would change it: a fifth round finding new spellings, which would point to B. If it turns out wrong: the next probe shows it, and undoing it costs about an hour.
+**Timeline impact:** A: about 1h in the next night. B: about 30 min, plus a decision to change a locked test. C: none now.

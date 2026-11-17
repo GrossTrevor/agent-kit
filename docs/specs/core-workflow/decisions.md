@@ -400,3 +400,19 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   C. Defer: S3 runs tonight without them and py waits until after S4b. Risk: core-install ships 0.3.0 with no py module.
 **Recommendation:** A, because the leftovers are small and finish one spec's whole review, and S3 is already a full night. Confidence: high. What would change it: if S3 is planned and comes out well under 12 tasks of work. If it turns out wrong: S2d finishes early, and nothing has to be undone.
 **Timeline impact:** A: forecast moves one day, to about 2026-11-21. B: no move on paper; S3 likely spills into another night. C: none now; py lands after the release.
+
+### D-24: S2d stopped after 0.8h with T9 parked. Run its scope again tonight as S2e, stacked on S2d, and add core-hooks' follow-up?            [blocks: tonight's prep, campaign re-approval]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-17 by moab-checkin · **Decided:** 2026-11-17
+**Answer (user):** A: new stage S2e stacked on S2d: core-verify T9 T10 T22 T23 and its wrap-up, plus core-hooks T14 (D-7: A) and its re-review; S3 depends on S2e. The user applies the D-8 patch on the S2d branch first. Decided by the user at the 2026-11-17 check-in.
+**Unblocked:** tonight's, prep, campaign, re-approval
+**Why it matters now:** S3 depends on S2d, and every S2d exit criterion failed. Tonight's prep needs a stage that can finish them.
+**Context:**
+- `moab checkin core-workflow`: S2d 0/4 done, $2.25. T9 parked because `hooks/kit-guard-tests.sh` refuses agents an edit to a test that exists on main, even after D-8 (journal quirk 05:46).
+- The D-8 patch (`.agent/tmp/d8.patch`), applied by the user on the S2d branch, passes test-verify-js 160/160 and test-verify-py 163/163 with T9's code (7df960e) in a scratch copy.
+- S2d's branch holds T9's tests only, so merging it into main breaks main until py.sh lands. Stacking keeps main green.
+- core-hooks D-7 (re-review of 9ac1151): A adds a small T14.
+**Options:**
+  A. New stage S2e, stacked on S2d: core-verify T9 T10 T22 T23 and its wrap-up, plus core-hooks T14 and a re-review if D-7 is A. S3 depends on S2e. Forecast moves to about 2026-11-21.
+  B. Fold into S3, which already has 15 unplanned tasks and won't fit.
+**Recommendation:** A. The patch removes the only blocker, and S2d's 6h are still unused. Confidence: high. What would change it: if the user wants core-hooks T14 in its own stage. If it turns out wrong: S2e ends early and nothing has to be undone.
+**Timeline impact:** A: one more night, to about 2026-11-21, inside the 10 days. B: S3 likely spills into a second night.
