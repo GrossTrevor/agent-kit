@@ -29,9 +29,17 @@ py_unmanaged() {
 
 py_changed() { if [[ -f "${AV_CHANGED:-}" ]]; then cat "$AV_CHANGED"; fi; return 0; }
 
-changed_under() {  # changed_under <dir> <changed text>: any changed file below <dir>/ (any changed file for the root .)
-  [[ "$1" != . ]] || { [[ -n "$2" ]]; return; }
-  awk -v p="$1/" 'index($0, p) == 1 { f = 1 } END { exit !f }' <<<"$2"
+changed_under() {  # changed_under <dir> <changed text>: any changed file below <dir>/; for the root ., a changed Python file
+  # (.py, requirements*.txt, setup.py) that sits under no pyproject.toml project
+  local projects
+  if [[ "$1" != . ]]; then awk -v p="$1/" 'index($0, p) == 1 { f = 1 } END { exit !f }' <<<"$2"; return; fi
+  projects=$(py_projects)
+  awk -v projects="$projects" '
+    BEGIN { n = split(projects, a, "\n") }
+    $0 !~ /(\.py|(^|\/)requirements[^\/]*\.txt)$/ { next }
+    { for (i = 1; i <= n; i++) if (a[i] != "" && a[i] != "." && index($0, a[i] "/") == 1) next }
+    { f = 1 }
+    END { exit !f }' <<<"$2"
 }
 
 py_targets() {

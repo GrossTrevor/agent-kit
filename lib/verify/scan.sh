@@ -20,6 +20,12 @@ av_vendored_list() {  # each value as given, plus its repo-relative form (D-13):
   kit_vendored_forms "$ROOT" "$(av_cfg_root)" ${vs[@]+"${vs[@]}"}
 }
 
+av_repo_vendored() {  # 0 when VENDORED_PATHS names this whole repo, or a directory above it (D-10, D-13)
+  local v; local -a vs
+  v=$(cfg_get "$ROOT" VENDORED_PATHS); read -ra vs <<<"$v"
+  kit_vendored_whole "$ROOT" "$(av_cfg_root)" ${vs[@]+"${vs[@]}"}
+}
+
 av_applied_modules() {  # sets AV_MODS: each VERIFY_STACKS module whose detect exits 0, in order
   local stacks e mod name
   AV_MODS=()
@@ -88,6 +94,7 @@ av_semgrep_args() {  # sets AV_SG_ARGS: the packs and the excludes, shared by `f
 av_semgrep_new() {  # step: findings new since the merge-base, plus every finding in new untracked files
   local mb rc=0 f
   local -a untracked=()
+  if av_repo_vendored; then echo "the whole repo is in VENDORED_PATHS: nothing to scan"; return 0; fi
   av_semgrep_args
   local -a args=(scan --error "${AV_SG_ARGS[@]}")
   if ! mb=$(kit_merge_base "$ROOT"); then
@@ -172,6 +179,7 @@ av_gitleaks_config() {  # av_gitleaks_config <out file>: the default rules, with
     for v in "${SCAN_EXCLUDES[@]}"; do printf "  '''(^|/)%s/''',\n" "${v//./\\.}"; done
     printf "  '''(^|/)\\\\.env\\\\.(example|sample|template)\$''',\n"
     while IFS= read -r v; do [[ -z "$v" ]] || printf "  '''(^|/)%s/''',\n" "${v//./\\.}"; done < <(av_vendored_list)
+    if av_repo_vendored; then printf "  '''.*''',\n"; fi   # the whole repo is vendored
     printf ']\n'
   } > "$1"
 }
@@ -279,7 +287,7 @@ av_added_lines() {  # path<TAB>line<TAB>text for lines added since the merge-bas
   local mb f
   mb=$(kit_merge_base "$ROOT" || git -C "$ROOT" rev-parse HEAD 2>/dev/null) || return 0
   if [[ -n "$mb" ]]; then
-    git -C "$ROOT" diff -U0 --no-color --no-ext-diff "$mb" -- . | awk '
+    git -C "$ROOT" diff -U0 --no-renames --no-color --no-ext-diff "$mb" -- . | awk '
       function num(s) { sub(/^[-+]/, "", s); split(s, a, ","); return (a[2] == "" ? 1 : a[2] + 0) }
       ro > 0 || rn > 0 {
         if ($0 ~ /^\+/) { rn--; printf "%s\t%d\t%s\n", f, ln, substr($0, 2); ln++ }
@@ -293,7 +301,7 @@ av_added_lines() {  # path<TAB>line<TAB>text for lines added since the merge-bas
     while IFS=$'\t' read -r -d '' a d f; do
       [[ "$a" == 0 && "$d" == 0 && -n "$f" && ! "$f" =~ $KIT_CACHE_EXCLUDE ]] || continue
       av_is_real_envfile "$f" && printf '%s\t1\t\n' "$f"
-    done < <(git -C "$ROOT" diff --numstat -z --diff-filter=A --no-color --no-ext-diff "$mb" -- . )
+    done < <(git -C "$ROOT" diff --numstat -z --no-renames --diff-filter=A --no-color --no-ext-diff "$mb" -- . )
   fi
   while IFS= read -r -d '' f; do
     [[ -f "$f" && ! "$f" =~ $KIT_CACHE_EXCLUDE ]] || continue
