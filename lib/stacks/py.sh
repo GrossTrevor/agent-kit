@@ -51,10 +51,10 @@ py_untested_unmanaged() {
 }
 
 py_plan() {
-  local d why l pre n=0 changed s; local -a seen=()
+  local d l pre n=0 changed s; local -a seen=()
   changed=$(py_changed)
   if [[ -n "${AV_TARGETS:-}" && -f "$AV_TARGETS" ]]; then
-    while IFS=$'\t' read -r d why; do
+    while IFS=$'\t' read -r d _; do
       [[ -n "$d" ]] || continue
       if [[ ! -f "$ROOT/$d/pyproject.toml" ]]; then py_untested_unmanaged "$d"; seen+=("$d"); continue; fi
       n=$((n + 1)); l="py:$d"
