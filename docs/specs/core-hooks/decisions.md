@@ -125,7 +125,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: about 1h in the next night. B: about 30 min, plus a decision to change a locked test. C: none now.
 
 ### D-8: Stack core-hooks' S2e stage branch on core-verify's S2e branch, so T14's verify can pass?            [blocks: core-hooks T14]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-17 by hawthorne · **Decided:** 2026-11-17
+**Status:** decided · **Raised:** 2026-11-17 by hawthorne · **Decided:** 2026-11-17 · **Decided:** 2026-11-17
+**Answer (user):** Kept (user, 2026-11-17 check-in): option A stands; both S2e branches are merged into main together.
+**Unblocked:** core-hooks, T14
 **Answer (Hawthorne, review in the morning):** Option A. the stage branch lacks py.sh, so its own test suite fails whatever T14 does; stacking on core-verify S2e makes it whole, as S1 did.
   To reverse: recreate ship/core-workflow-s2e-core-hooks from ship/core-workflow-s2d-core-verify and cherry-pick T14's test and fix commits. (cost: about ten minutes of git, plus one agent-verify fast run (about 16 minutes).)
 **Unblocked:** core-hooks, T14
@@ -140,7 +142,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: none. B: none. C: core-hooks T14 and S2e exits 5 and 6 slip a night.
 
 ### D-9: N4 lets `cd <dir> && bash -c ls` run an action script once the same command sets BASH_ENV. Keep N4 (fix-sketch5, record the residual) or revert N4?            [blocks: core-hooks T15, hand-off]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-17 by web-reviewer
+**Status:** decided · **Raised:** 2026-11-17 by web-reviewer · **Decided:** 2026-11-17
+**Answer (user):** A: keep N4. fix-sketch5 is already on main (08189b7), so T15 is: record the 4 BASH_ENV spellings (declare -x, read, escaped name, quoted name) as a known limit, reword T14's risk line, add a new test file pinning the residual, and get a Codex re-review of T13+T14+the round-4 fix. Chosen by the user at the 2026-11-17 check-in, after a Codex second opinion that also picked A.
+**Unblocked:** core-hooks, T15, hand-off
 **Why it matters now:** T14's risk line ("only the 44 N4 rows loosen") fails, and while N4 stands no text rule can make it hold. T15's shape depends on the answer.
 **Context:**
 - Round 4 found 37 new spellings in 6 families. repro-round4.sh: 58 FAILs on HEAD and on 19165ec; fdf621c refuses every one.

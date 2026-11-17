@@ -147,7 +147,9 @@ run, but its log would no longer be required test evidence. The web kit runs it 
 **Timeline impact:** A: about 5 minutes. B: none now, and T22 grows a little. C: T9, T10 and T22 slip a stage.
 
 ### D-9: Should the py module apply to Python code that has no pyproject.toml anywhere?            [blocks: fix for py.sh detect]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-17 by web-reviewer
+**Status:** decided · **Raised:** 2026-11-17 by web-reviewer · **Decided:** 2026-11-17
+**Answer (user):** A: detect also exits 0 when py_unmanaged is non-empty; plan emits only the untested lines (no need uv), and rules and scan apply. The user approves amending the locked assertion in tests/test-verify-py.sh ("detect: exit 1 with no project"). Chosen by the user at the 2026-11-17 check-in.
+**Unblocked:** py.sh, detect
 **Why it matters now:** a Python-only change can pass silently when another module covers `.` (f6), and py's semgrep
 pack never runs for such repos (f6b). R22 and R26 say it must.
 **Context:** design.md's py `detect` is "any pyproject.toml to depth 4". tests/test-verify-py.sh (locked, D-1) pins
@@ -163,7 +165,9 @@ pack never runs for such repos (f6b). R22 and R26 say it must.
 **Timeline impact:** none (one task, about 40 lines).
 
 ### D-10: In a workspace, what base are VENDORED_PATHS relative to?            [blocks: fix for format hook, scan.sh, guard-tests]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-17 by web-reviewer
+**Status:** decided · **Raised:** 2026-11-17 by web-reviewer · **Decided:** 2026-11-17
+**Answer (user):** C: accept both forms; a VENDORED_PATHS entry matches either the raw path or the repo-relative path, in the format hook, scan.sh, paths.sh, py.sh and kit-guard-tests.sh. Chosen by the user at the 2026-11-17 check-in.
+**Unblocked:** fix, for, format, hook, scan.sh, guard-tests
 **Why it matters now:** no value works everywhere (f2). Vendored code is reformatted in one place and flagged in another.
 **Context:** the config lives at the workspace root. The hook at the root uses workspace-relative paths. The hook in a
 worktree and the driver per repo use repo-relative paths. kit-guard-tests.sh (core-hooks) has the same split.
@@ -178,7 +182,9 @@ worktree and the driver per repo use repo-relative paths. kit-guard-tests.sh (co
 **Timeline impact:** none.
 
 ### D-11: When a path matches both a default risk rule and a labelled RISK_PATHS entry, which label wins?            [blocks: nothing]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-17 by web-reviewer
+**Status:** decided · **Raised:** 2026-11-17 by web-reviewer · **Decided:** 2026-11-17
+**Answer (user):** A: RISK_PATHS first, as the web kit does; reorder risk_label and add a test in a new file. Chosen by the user at the 2026-11-17 check-in.
+**Unblocked:** nothing else
 **Why it matters now:** the report shows "API surface" where the repo asked for "billing" (f7). The level and count don't change.
 **Context:** R32 and plan T16: "the web kit's defaults, then RISK_PATHS". The web kit (modes.sh:107-122) tries
 RISK_PATHS first. R8: the keys keep their meaning.
@@ -190,7 +196,9 @@ RISK_PATHS first. R8: the keys keep their meaning.
 **Timeline impact:** none.
 
 ### D-12: May R2's sentence on the default regexes be scoped to the fast/full/e2e/formal lines?            [blocks: nothing]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-17 by web-reviewer
+**Status:** decided · **Raised:** 2026-11-17 by web-reviewer · **Decided:** 2026-11-17
+**Answer (user):** A: amend R2 so the default regexes match the PASS and FAIL lines; docs only. Chosen by the user at the 2026-11-17 check-in.
+**Unblocked:** nothing
 **Why it matters now:** R2 claims the default `VERIFY_LINE_REGEX` matches `VERIFY diff: report written` and `AUDIT:`.
 It can't (f10), and R39 forbids changing the default.
 **Context:** lib/adapter.sh:44. Hawthorne uses the regex only for fast and full lines (lib/hawthorne/run.sh:194,560).

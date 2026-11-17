@@ -416,3 +416,17 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   B. Fold into S3, which already has 15 unplanned tasks and won't fit.
 **Recommendation:** A. The patch removes the only blocker, and S2d's 6h are still unused. Confidence: high. What would change it: if the user wants core-hooks T14 in its own stage. If it turns out wrong: S2e ends early and nothing has to be undone.
 **Timeline impact:** A: one more night, to about 2026-11-21, inside the 10 days. B: S3 likely spills into a second night.
+
+### D-25: Add a stage S2f tonight for core-verify T25 and core-hooks T15, before S3?            [blocks: tonight's prep, campaign re-approval]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-17 by lead · **Decided:** 2026-11-17
+**Answer (user):** A: add S2f tonight (core-verify T25, core-hooks T15), S3 moves to the next night. Chosen by the user at the 2026-11-17 check-in.
+**Unblocked:** tonight's, prep, campaign, re-approval
+**Why it matters now:** the six decisions made at the 2026-11-17 check-in need code (core-verify D-9 to D-11), a docs edit (D-12), a recorded limit (core-hooks D-9) and two Codex re-reviews. No stage covers them, and S2e's exits 2, 4, 5 and 6 stay failed until they're done.
+**Context:** `moab checkin core-workflow` (S2e exits 2, 4-6 fail). core-verify's S2e review fixes 1-8 (e814056) and core-hooks' round-4 fix (08189b7) are not re-reviewed. Codex raised two unconfirmed P2s in lib/stacks/py.sh (31-32, 158-159; .agent/review/ship/core-workflow-s2e-core-hooks/codex-review.out). D-9 A amends the locked tests/test-verify-py.sh:207-208, which the test guard refuses agents (S2d parked on that). S3 is 15 unplanned tasks.
+**Options:**
+  A. S2f tonight: core-verify T25 (D-9 to D-12, the two Codex P2s, whole-spec re-review) and core-hooks T15 (BASH_ENV limit recorded, T14's risk line reworded, a new test, Codex re-review). About 3h. S3 moves a night; finish about 11-21.
+  B. Fold T25 and T15 into S3, which is likely over a night already.
+  C. Run S3 tonight; the follow-ups go after S4b, with the findings open on main until then.
+**Recommendation:** A, because it's small, closes S2 cleanly, and S3 starts on reviewed code. Confidence: high.
+  What would change it: S3 turning out small enough to absorb 3h. If it turns out wrong: a light night, seen in the morning report; the cost is one day of slack.
+**Timeline impact:** A: one night; finish about day 8 of 10, about $190 of $360 (estimate from 7 stages averaging $23.56). B: S3 likely spills. C: none now; S2 debt carries to the release.
