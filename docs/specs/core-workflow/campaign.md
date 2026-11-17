@@ -113,9 +113,23 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - core-hooks' round-3 fix 9ac1151 is re-reviewed, and `kit-status --check core-hooks` no longer reports the review verdict as fix-needed
   - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer (carried from S2c)
 
+### S2e: the py module and core-verify's wrap-up, again, and core-hooks T14
+<!-- Added at the 2026-11-17 check-in (core-workflow D-24: A, core-hooks D-7: A): S2d stopped after 0.8h with T9 parked,
+     because the test guard refuses agents the D-8 edit. The user applies that edit on S2d's branch before S2e. Stacked on S2d. -->
+- Covers: core-verify: T9 T10 T22 T23; core-hooks: T14
+- Depends on: S2d
+- Exit criteria:
+  - core-verify T9, T10, T22 and T23 and core-hooks T14 are done, and `tests/run.sh` passes on each stage branch
+  - Python is an opt-in stack module (`VERIFY_STACKS=py`), with its own format verb, and unmanaged Python code is reported untested (carried from S2d)
+  - the web mock's `VERIFY_STACKS` lines are `js` then `py`, and `tests/test-verify-js.sh` checks only the first (core-verify D-8: A, carried from S2d)
+  - core-verify has `agent-verify full` passing, a change report, a review with the Codex second opinion and a verifier's evidence file, with no confirmed finding left open (carried from S2d)
+  - `.agent/review/ship/core-workflow-s2c-core-hooks/repro-rereview.sh`, `repro-round3.sh` and `.agent/review/ship/core-hooks/repro-round2.sh` print `# fails 0` against core-hooks' stage branch, and against main before T13 only the 44 N4 rows loosen
+  - core-hooks T13 and T14 are re-reviewed with the Codex second opinion, and `kit-status --check core-hooks` no longer reports the review verdict as fix-needed
+  - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer (carried from S2d)
+
 ### S3: The pipeline's agents and skills, with the e2e slot
 - Covers: core-pipeline; capability-slots
-- Depends on: S2d
+- Depends on: S2e
 - Exit criteria:
   - every core-pipeline and capability-slots task is done, and `tests/run.sh` passes on the stage branch
   - the agent and skill templates render for both mock kits with no unknown `{{KEY}}`

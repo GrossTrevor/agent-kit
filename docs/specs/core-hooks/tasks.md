@@ -199,10 +199,17 @@ kits only gain lines (D-1). Existing tests must pass unchanged.
   - Verify: `tests/test-kit-guard-round2.sh`, then `tests/run.sh`, with every existing test unchanged.
   - Covers R31a, R31b, and core-verify D-5.
 
+- [ ] T14: The round-3 re-review's L2b, L2c, L3b and D2 (core-hooks D-7: A; added at the 2026-11-17 check-in). Needs
+  T13. Runs in S2e.
+  - Files: `hooks/kit-guard-bash.sh` (`kx`, `cutlv`); the T9 entry in `lib/hawthorne/policy.sh` (`hw_kx`); test:
+    `tests/test-kit-guard-round4.sh` (new, D-1).
+  - Verify: `tests/test-kit-guard-round4.sh`, then `tests/run.sh`, with every existing test unchanged.
+  - Covers R31a, R31b.
+
 ## Order
 T1 → T2 → T3 → {T4 (needs T2), T5 (needs T3), T6 (needs T3)} → T7 → T8 → T9 (needs T6 and user-steps T2). Hawthorne
 runs one foreground task at a time, so the night runs them in this order. T10 (needs T4 and T9) runs in S1b. T11
-(needs T10), then T12 (needs T11), run in the daytime on 2026-11-15. T13 (needs T12) runs in S2c (D-6: A).
+(needs T10), then T12 (needs T11), run in the daytime on 2026-11-15. T13 (needs T12) runs in S2c (D-6: A). T14 (needs T13) runs in S2e (D-7: A).
 
 ## S1 exit criteria, and the tasks that make each one checkable
 | exit criterion (campaign.md, S1) | checked by |
