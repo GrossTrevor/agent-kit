@@ -27,21 +27,22 @@ declare -gA AV_RISK_NOT=(
   ['API surface']='(^|/)(reducers|actions|components|store|stores|slices|features)/([^/]+/)*routes/'
 )
 
-# risk_label <path>: the label of the first matching risk rule (the defaults and their exceptions, then RISK_PATHS
-# entries, which are EREs, optionally "label=ERE" with _ and - in the label shown as spaces); 1 when none
+# risk_label <path>: the label of the first matching risk rule: RISK_PATHS entries first (EREs, optionally
+# "label=ERE" with _ and - in the label shown as spaces), then the defaults and their exceptions (D-11: a project's
+# own label wins over a default one for the same path; the level and the count don't change); 1 when none
 risk_label() {
   local f=$1 r re lab; local -a extra
-  for r in "${AV_RISK_DEFAULT[@]}"; do
-    lab=${r%%|*}; re=${r#*|}
-    [[ "$f" =~ $re ]] || continue
-    [[ -n "${AV_RISK_NOT[$lab]:-}" && "$f" =~ ${AV_RISK_NOT[$lab]} ]] && continue
-    echo "$lab"; return 0
-  done
   read -r -a extra <<<"${RISK_PATHS:-}"
   for r in "${extra[@]}"; do
     if [[ "$r" =~ ^([A-Za-z][A-Za-z0-9_-]*)=(.+)$ ]]; then lab=${BASH_REMATCH[1]//[_-]/ }; re=${BASH_REMATCH[2]}
     else lab="project risk path"; re=$r; fi
     grep -Eq -- "$re" <<<"$f" && { echo "$lab"; return 0; }
+  done
+  for r in "${AV_RISK_DEFAULT[@]}"; do
+    lab=${r%%|*}; re=${r#*|}
+    [[ "$f" =~ $re ]] || continue
+    [[ -n "${AV_RISK_NOT[$lab]:-}" && "$f" =~ ${AV_RISK_NOT[$lab]} ]] && continue
+    echo "$lab"; return 0
   done
   return 1
 }

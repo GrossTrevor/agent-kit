@@ -12,7 +12,13 @@ SCAN_EXCLUDES=(node_modules .agent dist build .next .turbo .svelte-kit .nuxt .ve
 GITLEAKS_MIN_MAJOR=8
 GITLEAKS_MIN_MINOR=19
 
-av_vendored_list() { local v; for v in $(cfg_get "$ROOT" VENDORED_PATHS); do echo "${v%/}"; done; }
+av_cfg_root() { echo "${AV_WS_ROOT:-${AV_CFG_ROOT:-$ROOT}}"; }
+export AV_CFG_ROOT AV_WS_ROOT   # stack modules (py) read them to match a workspace-relative VENDORED_PATHS value
+av_vendored_list() {  # each value as given, plus its repo-relative form (D-13): semgrep's --exclude, gitleaks' allowlist
+  local v; local -a vs
+  v=$(cfg_get "$ROOT" VENDORED_PATHS); read -ra vs <<<"$v"
+  kit_vendored_forms "$ROOT" "$(av_cfg_root)" ${vs[@]+"${vs[@]}"}
+}
 
 av_applied_modules() {  # sets AV_MODS: each VERIFY_STACKS module whose detect exits 0, in order
   local stacks e mod name
@@ -234,9 +240,7 @@ av_values_init() {  # builds the patterns once per run; call it in the step's ow
 }
 
 av_is_vendored() {  # av_is_vendored <rel>: against the list av_values_init read
-  local v
-  for v in "${AV_VENDORED[@]}"; do [[ "$1" == "$v" || "$1" == "$v"/* ]] && return 0; done
-  return 1
+  kit_vendored_in "$ROOT" "$1" "$(av_cfg_root)" ${AV_VENDORED[@]+"${AV_VENDORED[@]}"}
 }
 
 av_is_real_envfile() {  # av_is_real_envfile <path>: a dotenv name that isn't a template
