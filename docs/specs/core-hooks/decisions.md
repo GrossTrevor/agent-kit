@@ -123,3 +123,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   C. Record as known limits and fix later. Main stays looser than before T13.
 **Recommendation:** A. It's small, keeps N4, and follows the plan's rule. Confidence: medium. What would change it: a fifth round finding new spellings, which would point to B. If it turns out wrong: the next probe shows it, and undoing it costs about an hour.
 **Timeline impact:** A: about 1h in the next night. B: about 30 min, plus a decision to change a locked test. C: none now.
+
+### D-8: Stack core-hooks' S2e stage branch on core-verify's S2e branch, so T14's verify can pass?            [blocks: core-hooks T14]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-17 by hawthorne · **Decided:** 2026-11-17
+**Answer (Hawthorne, review in the morning):** Option A. the stage branch lacks py.sh, so its own test suite fails whatever T14 does; stacking on core-verify S2e makes it whole, as S1 did.
+  To reverse: recreate ship/core-workflow-s2e-core-hooks from ship/core-workflow-s2d-core-verify and cherry-pick T14's test and fix commits. (cost: about ten minutes of git, plus one agent-verify fast run (about 16 minutes).)
+**Unblocked:** core-hooks, T14
+**Why it matters now:** `ship/core-workflow-s2e-core-hooks` was cut from `ship/core-workflow-s2d-core-verify`, which has T9's test (`tests/test-verify-py.sh`) but not `lib/stacks/py.sh`. On it, that test fails 113 of 163, so `agent-verify fast` (T14's verify) fails whatever T14 does, and T14 would park on retries for a reason that isn't its own.
+**Context:** run file 20261117T063141Z gives both S2e specs `from: ship/core-workflow-s2d-core-verify`. `ship/core-workflow-s2e-core-verify` now has T9, T10, T22, T23 and the review fixes, with `VERIFY full: PASS (6 steps)`. In S1 the lead stacked core-hooks on user-steps for the same kind of reason (user-steps D-4, campaign journal 2026-11-15T00:39). core-hooks T14 owns only `hooks/kit-guard-bash.sh` and `lib/hawthorne/policy.sh` (hw_kx), plus a new test, and core-verify S2e touches neither.
+**Options:**
+  A. Merge `ship/core-workflow-s2e-core-verify` into `ship/core-workflow-s2e-core-hooks` (`git merge --no-ff`), then run T14 there. Morning merge order: core-verify's stage branch first, then core-hooks'. Local only.
+  B. Merge only the py.sh commits into the core-hooks stage branch. Smaller, but it carries half of core-verify's work without its tests and review fixes.
+  C. Park T14: nothing about core-hooks moves tonight.
+**Recommendation:** A, because it makes the branch's test suite whole and matches the S1 precedent. Confidence: high.
+  What would change it: the user wanting core-hooks to merge to main before core-verify. If it turns out wrong: the morning merge of core-hooks would bring core-verify's S2e commits with it; the cost to undo is recreating the core-hooks stage branch from the S2d base and cherry-picking T14's two commits.
+**Timeline impact:** A: none. B: none. C: core-hooks T14 and S2e exits 5 and 6 slip a night.
