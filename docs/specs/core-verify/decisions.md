@@ -208,3 +208,17 @@ It can't (f10), and R39 forbids changing the default.
 **Recommendation:** A. Confidence: high.
   What would change it: a consumer that greps the diff or audit line with this regex (none found). If it turns out wrong: a consumer that greps diff or audit lines with the default regex misses them, seen in that consumer's tests; undoing it is a docs edit.
 **Timeline impact:** none.
+
+### D-13: Under D-10 C, how does a workspace-relative VENDORED_PATHS value match in a worktree and per repo?            [blocks: T25]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-17 by hawthorne · **Decided:** 2026-11-17
+**Answer (Hawthorne, review in the morning):** Option A. D-10 C says either form keeps working everywhere, and plan.md T25 (b) and its test require it in worktrees and per repo.
+  To reverse: drop the workspace-relative form from the kit-common.sh helper and from av_vendored_list in lib/verify/scan.sh, and its assertions in tests/test-verify-review-s2f.sh case 3. (cost: a few lines and one test case; no other caller depends on it.)
+**Unblocked:** T25
+**Why it matters now:** in a worktree and per repo the raw and repo-relative paths are the same (`vendor/x.js`), so a workspace-relative value (`src/pkga/vendor`) matches nothing unless the helper also builds the workspace-relative path. T25's test (tests/test-verify-review-s2f.sh, case 3, 10 assertions) expects both forms to hide the path everywhere, as plan.md T25 (b) says.
+**Context:** D-10 answer C, "existing configs keep working whichever form they use" (decisions.md D-10). plan.md T25 (b): one helper in lib/kit-common.sh used by kit_vendored, av_vendored/AV_VENDORED (scan.sh) and py_vendored (py.sh). The repo's path inside the workspace can be derived from the main checkout's location under the workspace config root (KS_CFG), per the test-writer. semgrep's --exclude and the gitleaks allowlist come from av_vendored_list in scan.sh, so that list must carry both forms too: slightly wider than "the vendored match only" in plan.md T25's owns line.
+**Options:**
+  A. The helper matches the value against the raw path, the repo-relative path and the workspace-relative path (repo prefix derived from the main checkout under the workspace root); av_vendored_list emits both forms. Meets the plan and the test.
+  B. Match only raw and repo-relative, literally; the workspace-relative form stops working in worktrees and per repo, and case 3's 10 assertions are dropped.
+**Recommendation:** A, because it is what D-10 C intends and what the plan's test line says; it only adds matches. Confidence: medium.
+  What would change it: the user reading D-10 C literally. If it turns out wrong: remove the third form from the helper and av_vendored_list (a few lines).
+**Timeline impact:** none.
