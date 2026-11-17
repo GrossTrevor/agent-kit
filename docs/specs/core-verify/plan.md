@@ -668,6 +668,49 @@ campaign.md match them. The planner's notes on each are kept below for the recor
 - `risk`: low-medium. D-4 can raise `untested:` counts for a kit module that legitimately has nothing to run; that is
   D-4's accepted trade-off. `suite` is a plan-line kind, so it's adapter contract: its name is API from here on.
 
+### T25: The S2e wrap-up review's follow-ups (D-9, D-10, D-11, D-12)
+Added at the 2026-11-17 check-in (core-workflow D-25: A); runs in S2f, from main. The findings and repros are in
+`.agent/review/ship/core-workflow-s2e-core-verify.md` (f2, f6, f6b, f7, f10) and Codex's two P2s in
+`.agent/review/ship/core-workflow-s2e-core-hooks/codex-review.out`. Those files sit in the main checkout's `.agent/`,
+so copy the cases into the new test rather than calling them.
+- `goal`:
+  (a) D-9: A. `lib/stacks/py.sh` `detect` also exits 0 when `py_unmanaged` is non-empty (one line naming the unmanaged
+  directories); `plan` then emits only the `untested` lines (no `need uv`), and `rules` and `scan` apply. The user
+  amends the locked `tests/test-verify-py.sh:208` (and the header at line 16) on `ship/core-workflow-s2f-core-verify`,
+  created from main before prep (on main it would fail preflight); the run continues on that branch. If that edit is
+  missing, park with a brief rather than touching the file.
+  (b) D-10: C. A VENDORED_PATHS entry matches when it equals, or is a prefix directory of, either the raw path or the
+  path relative to the repo's own root. One helper in `lib/kit-common.sh` (next to `kit_vendored`), used by
+  `kit_vendored`, `av_vendored`/`AV_VENDORED` in `lib/verify/scan.sh` and `py_vendored` in `lib/stacks/py.sh`, so the
+  format hook, `kit-guard-tests.sh`, the scanners and py agree at a workspace root, in a worktree and per repo.
+  (c) D-11: A. `risk_label` (`lib/verify/diff.sh:30-45`) tries RISK_PATHS before the defaults; the level and count don't
+  change. Update the comment and design.md's sentence on the order.
+  (d) D-12: A. requirements.md R2: the adapter's default regexes match the PASS and FAIL summary lines (not the diff or
+  audit lines). Docs only.
+  (e) Codex's P2s, each confirmed with a repro first, or dismissed with a reason in the review file: the root directory
+  `.` in unmanaged change matching (`py.sh:31-32`), and VENDORED_PATHS not excluded from py's audit scan
+  (`py.sh:158-159`; with (b)'s helper).
+- `requirements`: R2, R22, R26, R32 (D-11 reading), and VENDORED_PATHS in R24, R28 and R29
+- `size`: M (about 200 lines: py.sh about 25, kit-common.sh about 12, scan.sh about 4, diff.sh about 6, docs about 6,
+  a test of about 150)
+- `milestones`: none
+- `verify`: `bash tests/test-verify-review-s2f.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-verify-review-s2f.sh` (new, D-1), on both mocks: f6 (a Python-only change under a
+    `requirements.txt` directory, with js covering `.`, reports `untested`), f6b (py's semgrep pack loads with no
+    pyproject.toml), f2 (one VENDORED_PATHS value, repo-relative and workspace-relative, hides the path at the
+    workspace root, in a worktree and per repo, in the format hook, the test guard and the scanners), f7 (a path in
+    both a default rule and a labelled RISK_PATHS entry shows the RISK_PATHS label at the same level), and the two
+    P2s if confirmed. Every other existing test passes unchanged; only `test-verify-py.sh:16,208` changes, by the user.
+  - code (implementer): `lib/stacks/py.sh` (`detect`, `plan`, `py_unmanaged`'s matching, the audit scan's vendored
+    filter), `lib/kit-common.sh` (the new helper and `kit_vendored`), `lib/verify/scan.sh` (the vendored match only),
+    `lib/verify/diff.sh` (`risk_label` only), `docs/specs/core-verify/requirements.md` (R2), `design.md` (py's
+    detect row, the risk-label order).
+- `deps` (must merge first): T22 (done in S2e), and the user's edit of `tests/test-verify-py.sh:16,208` on the stage branch.
+- `risk`: medium (`hooks`: `kit-common.sh` is read by every kit hook). D-9 can add `untested` warnings in repos with
+  stray `requirements.txt` files, D-9's accepted trade-off. D-10 C lets a vendored path in one repo also hide the same
+  path in another, D-10's accepted trade-off. Run shellcheck on every touched file before committing (S2e lesson).
+
 ## Files more than one task edits
 
 Within this spec, each of these is edited by one task at a time. The dependencies make the order below, and each later
@@ -712,7 +755,7 @@ history, so treat it as ±20%.
 | S2c | T20-T23 → about 2.7h | T9, T10, T20-T23 → about 3.6h |
 
 Per task (minutes, estimated): T1 28, T2 25, T3 44, T4 34, T5 38, T6 31, T7 36, T8 31, T9 28, T10 24, T11 26; T12 30,
-T13 24, T14 34, T15 34, T16 34, T17 27, T18 30, T19 22; T20 30, T21 27, T22 26, T23 15; T24 25 (added with D-21: A, 18 + 0.07 × about 100 lines).
+T13 24, T14 34, T15 34, T16 34, T17 27, T18 30, T19 22; T20 30, T21 27, T22 26, T23 15; T24 25 (added with D-21: A, 18 + 0.07 × about 100 lines); T25 32 (added with core-workflow D-25: A, 18 + 0.07 × about 200 lines), S2f with core-hooks T15 and two wrap-ups about 3h.
 
 ## Task index
 
@@ -742,6 +785,7 @@ T13 24, T14 34, T15 34, T16 34, T17 27, T18 30, T19 22; T20 30, T21 27, T22 26, 
 | T22 | M | T8,T10,T11,T19,T21 | - | The S2 exit check, end to end on the web mock |
 | T23 | S | T22 | - | A read-through for kit-specific words |
 | T24 | S | T7 | - | S2a review follow-ups: coverage only after a plan runs a step (D-4), the `suite` kind for JS_FAST_CMD (D-6) |
+| T25 | M | T22 | - | S2e review follow-ups: py detect for unmanaged Python (D-9), VENDORED_PATHS in both forms (D-10), RISK_PATHS labels first (D-11), R2 (D-12), Codex's py.sh P2s |
 
 ```mermaid
 graph LR

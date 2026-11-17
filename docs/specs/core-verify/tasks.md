@@ -70,6 +70,10 @@ values and rule pack, T5 the workspace demo module, T7 and T8 the js lines, T9 a
   D-4: A), and a `suite` plan-line kind that SKIP doesn't skip and that counts as test evidence, used for js's
   `JS_FAST_CMD` (D-6: A, review finding 3). Needs T7; T8 needs it. Runs first in S2b. Verify:
   `tests/test-verify-followups.sh`.
+- [ ] T25: The S2e wrap-up review's follow-ups (core-verify D-9: A, D-10: C, D-11: A, D-12: A; added at the 2026-11-17
+  check-in, core-workflow D-25: A): py's `detect` applies to unmanaged Python, VENDORED_PATHS matches the raw or the
+  repo-relative path, RISK_PATHS labels win, R2 names only the PASS and FAIL lines, and Codex's two py.sh P2s. Needs
+  T22. Runs in S2f. Verify: `tests/test-verify-review-s2f.sh`.
 
 **Three stages (core-workflow D-17: A, re-cut by core-verify D-3: A, 2026-11-15).** S2a is T1–T7 and T11: the keys,
 the driver, the stamp against S1's gate, the module protocol, the graph slot and js. S2b is T24, T8 and T12–T19: the S2a

@@ -449,6 +449,38 @@ checkout's `.agent/`, so copy the cases into the new test rather than calling th
   The lead also checks that `repro-rereview.sh`, `repro-round3.sh` and `.agent/review/ship/core-hooks/repro-round2.sh`
   print `# fails 0` against the stage branch. If a locked test asserts the old behaviour, park with a brief.
 
+### T15: Keep N4 with the round-4 fix: the BASH_ENV residual as a known limit, and the re-review (core-hooks D-9: A)
+Added at the 2026-11-17 check-in (core-workflow D-25: A); runs in S2f, from main. The round-4 fix (fix-sketch5,
+08189b7: `-c` code as one bare word that ends the command, BASH_ENV/ENV assignments refuse, a narrower bare-cd cut) is
+already on main with `tests/test-kit-guard-round5.sh`. The residual is in
+`.agent/review/ship/core-workflow-s2e-core-hooks/probe-resid-fix.out`; copy its cases into the new test.
+- `goal`:
+  (a) Record the known limit in requirements.md under R31a/R31b: a command that sets BASH_ENV (or ENV) in a form the
+  guard can't read as an assignment (`declare -x`, `read`, an escaped or quoted name) and then runs a shell's `-c` from
+  inside ACTIONS_DIR can run an action script. Main before T13 (fdf621c) let `export BASH_ENV=…; bash -c ls` through
+  without a cd; the guards are a tripwire (D-6).
+  (b) Reword T14's risk line: compared with fdf621c, the loosenings are the N4 rows plus the recorded BASH_ENV
+  residual, and nothing else.
+  (c) The wrap-up re-reviews T13, T14 and the round-4 fix with the Codex second opinion. A confirmed new finding that
+  isn't the recorded residual is fixed in this task if it tightens only; otherwise park with a brief.
+- `requirements`: R31a, R31b. No new key or command.
+- `size`: S (docs about 10 lines, a test of about 80)
+- `milestones`: none
+- `verify`: `bash tests/test-kit-guard-round6.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-kit-guard-round6.sh` (new, D-1), on both mocks, written with the file tools (R46):
+    - pins the residual as known: the four `probe-resid-fix.out` spellings are allowed today (a known-limit case, named
+      as such, so a later fix flips it on purpose);
+    - blocked, in both guards: `BASH_ENV=…` and `export BASH_ENV=…` / `ENV=…` before a `-c`, and every FAIL row of
+      `repro-round4.sh`;
+    - allowed: the N4 rows (`bash -c ls`, `sh -c pwd` with the cwd inside, `cd <dir> && bash -c ls`).
+  - code (implementer): `docs/specs/core-hooks/requirements.md` (the known-limit note), `docs/specs/core-hooks/plan.md`
+    (T14's risk line). `hooks/kit-guard-bash.sh` and `lib/hawthorne/policy.sh` only for a confirmed re-review finding.
+- `deps` (must merge first): T14 (done in S2e).
+- `risk`: high (`hooks`, `policy` risk paths) only if the re-review leads to a code change; otherwise docs and a test.
+  The lead checks that `repro-round2.sh`, `repro-rereview.sh`, `repro-round3.sh` and `repro-round4.sh` print
+  `# fails 0` against the stage branch.
+
 ## Ownership shared with user-steps (for the lead to reconcile)
 
 Within this spec, no two tasks own the same file, except `lib/kit-common.sh` (T2, then T3, serial: T3 depends on T2)
@@ -489,6 +521,7 @@ runs after T9, so it already has the action-script entry: its stub lead must not
 | T12 | S | T11 | - | Past parity: action scripts via `cd`, cwd and wrappers; every DB URL; the template copy exempts only itself (D-19) |
 | T13 | S | T12 | - | Round-2 review N1-N4 in both guards (D-6); `cfg_get` reads `export` lines as the driver does (core-verify D-5) |
 | T14 | S | T13 | - | Round-3 re-review L2b, L2c, L3b, D2: `-c` code only as a plain word; a skippable bare `cd` (D-7) |
+| T15 | S | T14 | - | Keep N4 with the round-4 fix: BASH_ENV residual as a known limit, T14's risk line, Codex re-review (D-9) |
 
 ```mermaid
 graph LR
@@ -511,6 +544,7 @@ graph LR
   T11 --> T12
   T12 --> T13
   T13 --> T14
+  T14 --> T15
   T8 -.-> US3["user-steps T3"]
   T9 -.-> US3
 ```
