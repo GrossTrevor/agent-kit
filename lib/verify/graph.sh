@@ -77,15 +77,6 @@ av_targets() {  # av_targets <mod> <name> <entry> <out>
   fi
 }
 
-av_note_applied() {  # av_note_applied <targets file>: records an applied module and its target dirs
-  local line dir
-  AV_APPLIED=$((AV_APPLIED + 1))
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    dir=${line%%$'\t'*}; dir=${dir#./}; dir=${dir%/}
-    [[ -z "$dir" ]] || AV_COVER+=("$dir")
-  done < "$1"
-}
-
 av_coverage() {
   local stacks changed f d covered bad=() n i list
   ka_val stacks VERIFY_STACKS
@@ -114,7 +105,7 @@ av_coverage() {
   for f in "${bad[@]}"; do UNTESTED_ITEMS+=("file $f"); done
   UNTESTED_FILES=$((UNTESTED_FILES + n))
   list=""
-  for ((i = 0; i < n && i < 10; i++)); do list+="${list:+ }${bad[i]}"; done
+  for ((i = 0; i < n && i < 10; i++)); do list+="${list:+ }${AV_REPO_LABEL:+$AV_REPO_LABEL/}${bad[i]}"; done
   (( n <= 10 )) || list+=" (and $((n - 10)) more)"
   warn "$n changed source files aren't checked by any stack module: $list"
 }

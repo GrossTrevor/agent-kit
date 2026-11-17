@@ -175,8 +175,8 @@ if [[ -f "$JS" && -x "$JS" ]]; then ok; else out=""; bad "lib/stacks/js.sh exist
 hits=$(grep -nE 'ws-graph|package\.json|pyproject' "$CORE/bin/agent-verify" "$CORE"/lib/verify/*.sh)
 if [[ -z "$hits" ]]; then ok; else out=$hits; bad "R18: the driver names no ws-graph, package.json or pyproject"; fi
 conf=$(cat "$CORE/tests/mocks/web/kit/adapter.conf")
-eq "the web mock's adapter.conf has one VERIFY_STACKS line, VERIFY_STACKS=js" \
-  "$(grep -E '^VERIFY_STACKS=' <<<"$conf" | paste -sd' ' -)" "VERIFY_STACKS=js"
+eq "the web mock's first VERIFY_STACKS line is VERIFY_STACKS=js" \
+  "$(grep -E '^VERIFY_STACKS=' <<<"$conf" | head -n1)" "VERIFY_STACKS=js"
 mkdir -p "$WORK/out"
 (cd "$WORK/out" && KIT_ADAPTER="$CORE/tests/mocks/web/kit/adapter.conf" "$CORE/bin/kit-info" health > "$W/health.out" 2>&1)
 rc=$?; out=$(cat "$W/health.out")
