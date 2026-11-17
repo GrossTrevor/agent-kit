@@ -104,13 +104,16 @@ av_semgrep_new() {  # step: findings new since the merge-base, plus every findin
 
 av_scan_fallback() {  # semgrep doesn't work: each applied module's `scan new`, output to $LOGDIR/scan-fallback.txt
   local mod name out="$LOGDIR/scan-fallback.txt"
-  AV_FB_RAN=0; AV_FB_FOUND=0
+  AV_FB_RAN=0; AV_FB_FOUND=0; AV_FB_WHY=""
   : > "$out"
   for mod in "${AV_MODS[@]}"; do
     name=${mod##*/}; name=${name%.sh}
     av_call "$mod" "$name" scan new
     av_exit_ok "$AV_RC" 0 1 3 || av_stack_fail "$name scan new" "$AV_ERR" "$name scan new exited $AV_RC"
-    [[ "$AV_RC" == 3 ]] && continue
+    if [[ "$AV_RC" == 3 ]]; then   # no fallback from this module: keep its reason (R27)
+      [[ ! -s "$AV_ERR" ]] || AV_FB_WHY+="$name: $(head -n1 "$AV_ERR")"$'\n'
+      continue
+    fi
     AV_FB_RAN=1
     [[ "$AV_RC" == 1 ]] && AV_FB_FOUND=1
     cat "$AV_OUT" >> "$out"
@@ -120,6 +123,7 @@ av_fallback_report() { cat "$LOGDIR/scan-fallback.txt"; (( ! AV_FB_FOUND )); }
 av_scanner_missing() {  # step: semgrep doesn't work and nothing else can scan
   printf 'semgrep: %s\n' "$1"
   printf 'no stack module offers a fallback scan, so no code scanner ran\n'
+  [[ -z "${AV_FB_WHY:-}" ]] || printf '%s' "$AV_FB_WHY"
   printf 'fix: %s\n' "$(reinstall_hint semgrep)"
   return 1
 }
@@ -281,6 +285,11 @@ av_added_lines() {  # path<TAB>line<TAB>text for lines added since the merge-bas
       /^\+\+\+ / { f = substr($0, 5); sub(/^b\//, "", f); next }
       /^@@ / { ro = num($2); rn = num($3); ln = substr($3, 2) + 0; next }
     '
+    # A committed EMPTY dotenv file has no hunk, so it is flagged by name here, like an untracked one (R29a).
+    while IFS=$'\t' read -r -d '' a d f; do
+      [[ "$a" == 0 && "$d" == 0 && -n "$f" && ! "$f" =~ $KIT_CACHE_EXCLUDE ]] || continue
+      av_is_real_envfile "$f" && printf '%s\t1\t\n' "$f"
+    done < <(git -C "$ROOT" diff --numstat -z --diff-filter=A --no-color --no-ext-diff "$mb" -- . )
   fi
   while IFS= read -r -d '' f; do
     [[ -f "$f" && ! "$f" =~ $KIT_CACHE_EXCLUDE ]] || continue
