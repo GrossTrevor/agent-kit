@@ -3,7 +3,7 @@
 # Called as `py.sh <verb> [args]` by the driver (ADAPTER.md "Stack modules and slots"); this file serves the verbs
 # detect, packages, affected, plan fast|full, rules, scan new|all, paths, tools and format. Exit 3 for any other
 # verb (plan e2e too: there is no Python e2e).
-# The choices are the web kit's (lib/vlib/py.sh), kept exactly.
+# The choices are a kit's original Python flow, kept exactly.
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
