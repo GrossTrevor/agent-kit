@@ -101,9 +101,21 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - on `tests/mocks/workspace`, agent-verify runs per repo and writes one stamp at the workspace root, and a linked worktree is verified alone with its own stamp (D-8)
   - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer
 
+### S2d: the py module, and core-verify's wrap-up
+<!-- Added at the 2026-11-17 check-in (core-workflow D-23: A): S2c left T9 parked on core-verify D-8, and T10, T22 and T23 waiting on it. -->
+- Covers: core-verify: T9 T10 T22 T23
+- Depends on: S2c
+- Exit criteria:
+  - core-verify T9, T10, T22 and T23 are done, and `tests/run.sh` passes on the stage branch
+  - Python is an opt-in stack module (`VERIFY_STACKS=py`), with its own format verb, and unmanaged Python code is reported untested (carried from S2c)
+  - the web mock's `VERIFY_STACKS` lines are `js` then `py`, and `tests/test-verify-js.sh` checks only the first (core-verify D-8: A)
+  - core-verify has `agent-verify full` passing, a change report, a review with the Codex second opinion and a verifier's evidence file, with no confirmed finding left open
+  - core-hooks' round-3 fix 9ac1151 is re-reviewed, and `kit-status --check core-hooks` no longer reports the review verdict as fix-needed
+  - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer (carried from S2c)
+
 ### S3: The pipeline's agents and skills, with the e2e slot
 - Covers: core-pipeline; capability-slots
-- Depends on: S2c
+- Depends on: S2d
 - Exit criteria:
   - every core-pipeline and capability-slots task is done, and `tests/run.sh` passes on the stage branch
   - the agent and skill templates render for both mock kits with no unknown `{{KEY}}`

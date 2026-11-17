@@ -383,3 +383,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: tonight's dry run estimating over 6h. Then split T23 out to S3.
   If it turns out wrong: S2c parks or stops on budget, and the leftover moves to S3's night, as T24 did here.
 **Timeline impact:** A none; B +1 night; C none, but about 1-2h of your time today.
+
+### D-23: S2c left core-verify T9 parked (D-8) and T10, T22, T23 waiting on it. Add a stage S2d for them before S3?            [blocks: tonight's prep, campaign re-approval]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-17 by moab-checkin · **Decided:** 2026-11-17
+**Answer (user):** A: add stage S2d (core-verify T9 T10 T22 T23 after D-8, core-verify's review and evidence, a re-review of core-hooks 9ac1151); S3 depends on S2d. Decided by the user at the 2026-11-17 check-in.
+**Unblocked:** tonight's, prep, campaign, re-approval
+**Why it matters now:** S3 depends on S2c, and S2c's exit criteria 1, 6 and 8 failed. Tonight's prep needs to know which stage runs and what it covers.
+**Context:**
+- `moab checkin core-workflow`: 5/8 stages done, day 4 of 10, $135.87 of $360 (about $27 a stage). Forecast 2026-11-20 assumes three stages left.
+- Left over: core-verify T9 (tests done on worktree-agent-a5c7050ca1419d4f9, 163 checks), T10 (py verbs), T22, T23 (the human read-through), plus core-verify's review and evidence file. S2c fit 5 tasks with wrap-ups in 4h22m.
+- S3 is core-pipeline (7 tasks) and capability-slots (8 tasks), both still unplanned. S1's 12 tasks only just fit one night (D-17).
+- Core-hooks round-3 fix 9ac1151 has no reviewer re-stamp (`kit-status --check core-hooks`: review verdict fix-needed).
+**Options:**
+  A. New stage S2d: core-verify T9 T10 T22 T23 (after D-8), core-verify's review and evidence, and a re-review of core-hooks 9ac1151. S3 depends on S2d. One more night: finish about 2026-11-21, still inside 10 days. About $27.
+  B. Fold the four tasks into S3. No extra night, but S3 grows to 19 tasks plus two plannings, so it won't fit one night (D-17 precedent).
+  C. Defer: S3 runs tonight without them and py waits until after S4b. Risk: core-install ships 0.3.0 with no py module.
+**Recommendation:** A, because the leftovers are small and finish one spec's whole review, and S3 is already a full night. Confidence: high. What would change it: if S3 is planned and comes out well under 12 tasks of work. If it turns out wrong: S2d finishes early, and nothing has to be undone.
+**Timeline impact:** A: forecast moves one day, to about 2026-11-21. B: no move on paper; S3 likely spills into another night. C: none now; py lands after the release.
