@@ -1,0 +1,58 @@
+# Offline Python rules (no registry fetch). High-signal only: each finding should be worth a look.
+rules:
+  - id: py-subprocess-shell-true
+    message: subprocess with shell=True runs through a shell; pass an argument list instead (injection risk).
+    severity: ERROR
+    languages: [python]
+    pattern-either:
+      - pattern: subprocess.$F(..., shell=True, ...)
+      - pattern: os.system(...)
+
+  - id: py-yaml-unsafe-load
+    message: yaml.load without a safe Loader can construct arbitrary objects. Use yaml.safe_load.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern: yaml.load(...)
+      - pattern-not: yaml.load(..., Loader=yaml.SafeLoader, ...)
+      - pattern-not: yaml.load(..., Loader=yaml.CSafeLoader, ...)
+
+  - id: py-requests-verify-false
+    message: TLS verification disabled. Fix the CA bundle instead of verify=False.
+    severity: ERROR
+    languages: [python]
+    pattern: requests.$M(..., verify=False, ...)
+
+  - id: py-eval-exec
+    message: eval/exec on a non-literal runs arbitrary code.
+    severity: WARNING
+    languages: [python]
+    patterns:
+      - pattern-either:
+          - pattern: eval($X)
+          - pattern: exec($X)
+      - pattern-not: eval("...")
+      - pattern-not: exec("...")
+
+  - id: py-pickle-load
+    message: pickle.load(s) on untrusted data runs arbitrary code; prefer json or a schema'd format.
+    severity: WARNING
+    languages: [python]
+    pattern-either:
+      - pattern: pickle.load(...)
+      - pattern: pickle.loads(...)
+
+  - id: py-hardcoded-password
+    message: Password-like value assigned from a string literal. Read it from a secret store or the environment.
+    severity: ERROR
+    languages: [python]
+    patterns:
+      - pattern-either:
+          - pattern: $K = "$V"
+          - pattern: $F(..., $K="$V", ...)
+      - metavariable-regex:
+          metavariable: $K
+          regex: (?i)^(password|passwd|pwd|secret|api_key|apikey|token|auth_token)$
+      - metavariable-regex:
+          metavariable: $V
+          regex: ^.{4,}$
