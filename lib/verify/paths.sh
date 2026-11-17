@@ -37,7 +37,7 @@ av_paths_deploy() {  # the deploy config files under ROOT, relative to it
   deploy=$(find "$ROOT" \( -name .git -o -name node_modules -o -name .claude -o -name .agent \) -prune -o -type f \
     \( -name 'Dockerfile*' -o -name fly.toml -o -name vercel.json -o -name netlify.toml -o -name railway.json \
     -o -name railway.toml -o -name firebase.json -o -name wrangler.toml -o -name render.yaml -o -name Procfile \
-    -o -name 'docker-compose*.y*ml' -o -name 'compose*.y*ml' \) -print 2>/dev/null | sed "s|^$ROOT/||" | sort | tr '\n' ' ')
+    -o -name 'docker-compose*.y*ml' -o -name 'compose*.y*ml' -o -name .gitlab-ci.yml -o -name bitbucket-pipelines.yml \) -print 2>/dev/null | sed "s|^$ROOT/||" | sort | tr '\n' ' ')
   deploy=${deploy% }
   printf 'deploy config: %s\n' "${deploy:-none}"
 }

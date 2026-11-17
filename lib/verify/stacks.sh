@@ -66,7 +66,7 @@ av_exit_ok() {  # av_exit_ok <status> <allowed...>
 
 av_run_plan() {  # av_run_plan <file>: runs a plan already checked
   local line first rest kind label dir cmd pkg why before
-  AV_PLAN_RAN=0   # 1 once the plan has a step line or an untested line (the targets are accounted for)
+  AV_PLAN_RAN=0   # 1 once a step ran or an untested line was read (the targets are accounted for)
   while IFS= read -r -u 3 line || [[ -n "$line" ]]; do
     line=${line%$'\r'}
     [[ -n "$line" ]] || continue
@@ -77,16 +77,17 @@ av_run_plan() {  # av_run_plan <file>: runs a plan already checked
       warn) warn "$rest" ;;
       untested)
         pkg=${rest%%$'\t'*}; why=${rest#*$'\t'}
-        warn "$pkg has no tests ($why) — changes there are untested"
+        warn "${AV_REPO_LABEL:+$AV_REPO_LABEL/}$pkg has no tests ($why) — changes there are untested"
         AV_PLAN_RAN=1
         UNTESTED_PACKAGES=$((UNTESTED_PACKAGES + 1)); UNTESTED_ITEMS+=("package $pkg") ;;
       step)
         kind=${rest%%$'\t'*}; rest=${rest#*$'\t'}
         label=${rest%%$'\t'*}; rest=${rest#*$'\t'}
         dir=${rest%%$'\t'*}; cmd=${rest#*$'\t'}
-        before=$STEPS; AV_PLAN_RAN=1
+        before=$STEPS
         step "$kind" "$label" run_in "$ROOT/$dir" "$cmd"
         if (( STEPS > before )); then
+          AV_PLAN_RAN=1   # a step SKIP skipped didn't run, so it doesn't cover its targets (D-4)
           case $kind in test|suite|property|e2e) TEST_LOGS+=("$LAST_LOG") ;; esac
         fi ;;
     esac

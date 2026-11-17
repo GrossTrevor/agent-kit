@@ -120,9 +120,16 @@ py_added() {  # path<TAB>line for each .py line added since the merge-base (comm
     /^\+/ && f != "" && f != "/dev/null" { printf "%s\t%d\n", f, ln; ln++ }'
 }
 
-py_ruff_json() {  # py_ruff_json <rules> <ruff args>...: ruff's JSON findings on stdout
-  local rules=$1; shift
-  ruff check --isolated --no-cache --exit-zero --select "$rules" --output-format json "$@" 2>/dev/null
+py_ruff_json() {  # py_ruff_json <rules> <ruff args>...: ruff's JSON findings on stdout; 2, with ruff's message on stderr, when ruff failed
+  local rules=$1 out err rc=0; shift
+  err=$(mktemp "${TMPDIR:-/tmp}/av-ruff.XXXXXX") || { echo "ruff: couldn't make a temp file" >&2; return 2; }
+  out=$(ruff check --isolated --no-cache --exit-zero --select "$rules" --output-format json "$@" 2>"$err") || rc=$?
+  if (( rc != 0 )) || ! jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out"; then
+    { echo "ruff failed (exit $rc), so no Python findings can be trusted:"; head -c 2000 "$err"; [[ -s "$err" ]] || printf '%s\n' "$out" | head -c 2000; } >&2
+    rm -f "$err"; return 2
+  fi
+  rm -f "$err"
+  printf '%s\n' "$out"
 }
 
 PY_REL="(.filename | ltrimstr(\$root) | ltrimstr(\$proot))"  # jq: ruff's absolute filename, root-relative
@@ -140,7 +147,7 @@ py_scan_new() {
   done < <(cut -f1 <<<"$added" | sort -u)
   (( ${#files[@]} )) || return 0
   phys=$(cd -P "$ROOT" && pwd)
-  json=$(cd "$ROOT" && py_ruff_json "$rules" -- "${files[@]}")
+  json=$(cd "$ROOT" && py_ruff_json "$rules" -- "${files[@]}") || return 2
   hits=$(jq -r --arg root "$ROOT/" --arg proot "$phys/" ".[]? | [$PY_REL, (.location.row | tostring), .code, .message] | @tsv" <<<"$json" \
     | awk -F'\t' 'NR == FNR { a[$1 "\t" $2] = 1; next } ($1 "\t" $2) in a { printf "%s:%s: %s %s\n", $1, $2, $3, $4 }' <(printf '%s\n' "$added") -)
   [[ -n "$hits" ]] || return 0
@@ -153,7 +160,7 @@ py_scan_all() {  # py_scan_all <tsv>
   [[ -n "${1:-}" ]] || return 3
   command -v ruff >/dev/null 2>&1 || { echo "ruff is not on PATH" >&2; return 3; }
   phys=$(cd -P "$ROOT" && pwd)
-  json=$(cd "$ROOT" && py_ruff_json "$rules" --extend-exclude "node_modules,.agent,dist,build,.venv" .)
+  json=$(cd "$ROOT" && py_ruff_json "$rules" --extend-exclude "node_modules,.agent,dist,build,.venv" .) || return 2
   jq -r --arg root "$ROOT/" --arg proot "$phys/" ".[]? | [\"ruff\", .code, $PY_REL, (.location.row | tostring)] | @tsv" <<<"$json" >> "$1"
   return 0
 }
