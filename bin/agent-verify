@@ -52,8 +52,9 @@ AV_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 
 # The root: where the kit is on for this directory, else the git toplevel. A linked worktree is its own root.
 ENABLED=0
-if kit_scope "$PWD"; then ROOT=$KS_ROOT; ENABLED=1
-else ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "agent-verify: not inside a git repo"; exit 2; }; fi
+# AV_CFG_ROOT is where config is read: the root, or a linked worktree's workspace (as the hooks, diff and paths do).
+if kit_scope "$PWD"; then ROOT=$KS_ROOT; AV_CFG_ROOT=$KS_CFG; ENABLED=1
+else ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "agent-verify: not inside a git repo"; exit 2; }; AV_CFG_ROOT=$ROOT; fi
 cd "$ROOT" || exit 2
 
 # CI=true keeps test runners out of watch mode, and makes tools behave as they do in CI.
@@ -79,7 +80,7 @@ for f in "$AV_HOME"/lib/verify/*.sh; do
   # shellcheck source=/dev/null
   . "$f"
 done
-av_load_config "$ROOT"
+av_load_config "$AV_CFG_ROOT"
 SKIP=" ${SKIP:-} ${AGENT_VERIFY_SKIP:-} "
 
 case "$MODE" in fast|full) src=modes ;; *) src=$MODE ;; esac
@@ -98,7 +99,7 @@ if av_ws_active; then
   if [[ "$MODE" != formal ]]; then av_ws_base_warnings; fi
 else
   printf '%s%s · %s%s\n' "$c_dim" "$(basename "$(main_root "$ROOT")")" "$(git symbolic-ref --short -q HEAD || echo detached)" "$c_off"
-  if [[ "$MODE" != formal ]]; then m=$(kit_base_missing_msg "$ROOT"); [[ -z "$m" ]] || warn "$m"; fi
+  if [[ "$MODE" != formal ]]; then m=$(kit_base_missing_msg "$ROOT" "$AV_CFG_ROOT"); [[ -z "$m" ]] || warn "$m"; fi
 fi
 "mode_$MODE"
 finish

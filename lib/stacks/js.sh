@@ -2,7 +2,7 @@
 # The js stack module: JS/TS package manager, dependency install, workspace graph, per-package checks.
 # Called as `js.sh <verb> [args]` by the driver (ADAPTER.md "Stack modules and slots"); this file serves the verbs
 # detect, packages, affected, plan fast|full|e2e, deps-diff, rules, paths, tools and format. Exit 3 for any other verb.
-# The choices are the web kit's (lib/vlib/js.sh), kept exactly. State is in $AV_STATE (the deps stamp).
+# The choices are a kit's original JS flow, kept exactly. State is in $AV_STATE (the deps stamp).
 set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)

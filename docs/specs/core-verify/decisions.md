@@ -145,3 +145,58 @@ run, but its log would no longer be required test evidence. The web kit runs it 
   C. Defer: T9 parks after its test commit, and T10 and T22 wait.
 **Recommendation:** A, because it's one assertion, it follows the existing FORMATTERS pattern, and it keeps the intent (js stays on). Confidence: high. What would change it: a reason the mock must keep js as its only stack. If it turns out wrong: revert one line.
 **Timeline impact:** A: about 5 minutes. B: none now, and T22 grows a little. C: T9, T10 and T22 slip a stage.
+
+### D-9: Should the py module apply to Python code that has no pyproject.toml anywhere?            [blocks: fix for py.sh detect]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-17 by web-reviewer
+**Why it matters now:** a Python-only change can pass silently when another module covers `.` (f6), and py's semgrep
+pack never runs for such repos (f6b). R22 and R26 say it must.
+**Context:** design.md's py `detect` is "any pyproject.toml to depth 4". tests/test-verify-py.sh (locked, D-1) pins
+"detect: exit 1 with no project". The web kit ran `py_unmanaged_warn` and its Python pack always
+(web-agent-kit/lib/vlib/py.sh:42-44, common.sh:119-122).
+**Options:**
+  A. `detect` also exits 0 when `py_unmanaged` is non-empty. `plan` then emits only the `untested` lines, with no `need
+     uv`, and `rules` and `scan` apply. This amends one locked assertion (as D-7 and D-8 did). Small.
+  B. Keep `detect`, and have the driver collect `rules` from every enabled module. That fixes R26 only, and f6 stays.
+  C. Defer: unmanaged Python stays silent under a covering module.
+**Recommendation:** A, because it restores R22 and R26 together. Confidence: medium.
+  What would change it: wanting `detect` to mean "a project exists" for other kits' modules. If it turns out wrong: a repo with stray Python files gets untested warnings it doesn't want; the cost to undo is one detect line and the amended assertion.
+**Timeline impact:** none (one task, about 40 lines).
+
+### D-10: In a workspace, what base are VENDORED_PATHS relative to?            [blocks: fix for format hook, scan.sh, guard-tests]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-17 by web-reviewer
+**Why it matters now:** no value works everywhere (f2). Vendored code is reformatted in one place and flagged in another.
+**Context:** the config lives at the workspace root. The hook at the root uses workspace-relative paths. The hook in a
+worktree and the driver per repo use repo-relative paths. kit-guard-tests.sh (core-hooks) has the same split.
+**Options:**
+  A. Repo-relative everywhere: at the workspace root, the hooks strip the repo prefix before matching. One helper in
+     kit-common.sh, used by three call sites.
+  B. Workspace-relative everywhere: the worktree and per-repo callers add the repo's path. They need the repo's path
+     inside the workspace, which a worktree outside it lacks.
+  C. Accept both forms: match either the raw or the repo-relative path.
+**Recommendation:** C, because existing configs keep working whichever form they use. Confidence: medium.
+  What would change it: wanting a vendored path in one repo not to hide the same path in another (then A). If it turns out wrong: a vendored path in one repo also hides the same path in another, seen in the format hook or a scan; switching to A is one helper.
+**Timeline impact:** none.
+
+### D-11: When a path matches both a default risk rule and a labelled RISK_PATHS entry, which label wins?            [blocks: nothing]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-17 by web-reviewer
+**Why it matters now:** the report shows "API surface" where the repo asked for "billing" (f7). The level and count don't change.
+**Context:** R32 and plan T16: "the web kit's defaults, then RISK_PATHS". The web kit (modes.sh:107-122) tries
+RISK_PATHS first. R8: the keys keep their meaning.
+**Options:**
+  A. RISK_PATHS first, as the web kit does. Reorder risk_label, and add a test in a new file.
+  B. Keep the defaults first, and read R32 as written.
+**Recommendation:** A, because a repo's own label is the more specific one. Confidence: high.
+  What would change it: R32's order was meant as precedence on purpose. If it turns out wrong: a default label like "auth" is hidden behind a repo's own label in the report; the level is unchanged, and undoing it is reordering two loops.
+**Timeline impact:** none.
+
+### D-12: May R2's sentence on the default regexes be scoped to the fast/full/e2e/formal lines?            [blocks: nothing]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-17 by web-reviewer
+**Why it matters now:** R2 claims the default `VERIFY_LINE_REGEX` matches `VERIFY diff: report written` and `AUDIT:`.
+It can't (f10), and R39 forbids changing the default.
+**Context:** lib/adapter.sh:44. Hawthorne uses the regex only for fast and full lines (lib/hawthorne/run.sh:194,560).
+**Options:**
+  A. Amend R2: "match the PASS and FAIL lines". A docs-only change.
+  B. Leave it as is: a stated requirement stays unmet.
+**Recommendation:** A. Confidence: high.
+  What would change it: a consumer that greps the diff or audit line with this regex (none found). If it turns out wrong: a consumer that greps diff or audit lines with the default regex misses them, seen in that consumer's tests; undoing it is a docs edit.
+**Timeline impact:** none.
