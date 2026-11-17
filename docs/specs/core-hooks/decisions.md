@@ -138,3 +138,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it makes the branch's test suite whole and matches the S1 precedent. Confidence: high.
   What would change it: the user wanting core-hooks to merge to main before core-verify. If it turns out wrong: the morning merge of core-hooks would bring core-verify's S2e commits with it; the cost to undo is recreating the core-hooks stage branch from the S2d base and cherry-picking T14's two commits.
 **Timeline impact:** A: none. B: none. C: core-hooks T14 and S2e exits 5 and 6 slip a night.
+
+### D-9: N4 lets `cd <dir> && bash -c ls` run an action script once the same command sets BASH_ENV. Keep N4 (fix-sketch5, record the residual) or revert N4?            [blocks: core-hooks T15, hand-off]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-17 by web-reviewer
+**Why it matters now:** T14's risk line ("only the 44 N4 rows loosen") fails, and while N4 stands no text rule can make it hold. T15's shape depends on the answer.
+**Context:**
+- Round 4 found 37 new spellings in 6 families. repro-round4.sh: 58 FAILs on HEAD and on 19165ec; fdf621c refuses every one.
+- D-7's brief: "a fifth round finding new spellings… would point to B".
+- fix-sketch5.pl makes `-c` code an allowlist (one bare word that ends the command). It closes F1-F6 and needs no locked-test change.
+- Tonight (S2e) the run applied fix-sketch5 once as a review fix (tightens only, all guard suites unchanged); B would still revert its `-c` part.
+- probe-resid-fix.out: 4 BASH_ENV spellings (`declare -x`, `read`, escaped name) still pass on the fix copy. fdf621c let `export BASH_ENV=…; bash -c ls` through without a cd. D-6: the guards are a tripwire.
+**Options:**
+  A. T15 = fix-sketch5 plus a new test file. Record the BASH_ENV residual as a known limit and reword T14's risk line. About 1h.
+  B. Revert N4's `-c` handling to fdf621c's and keep fix-sketch5's cut part. Needs the user to unlock N4 controls in round2/3/4 (D-1). `cd <dir> && bash -c ls` refuses again. About 1h.
+  C. Defer: HEAD keeps F1-F6 open.
+**Recommendation:** A. The rounds kept finding spellings because the rule listed bad code. A makes the rule an allowlist, and the only gap left is the environment, which fdf621c left open too. Confidence: medium. What would change it: the user wanting "tightens only" to hold literally (then B). If it turns out wrong: a probe shows it; about 1h to undo.
+**Timeline impact:** A or B: about 1h next night plus a re-review. C: none now.
+
