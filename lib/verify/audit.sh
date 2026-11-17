@@ -12,6 +12,7 @@ av_audit_tmp() { mktemp "${TMPDIR:-/tmp}/av-audit.XXXXXX"; }
 
 av_audit_semgrep() {  # step: semgrep --json over the whole repo, no baseline; appends rows to $AV_AUDIT_TSV
   local tmp rc=0
+  if av_repo_vendored; then echo "the whole repo is in VENDORED_PATHS: nothing to scan"; return 0; fi
   tmp=$(av_audit_tmp) || return 1
   av_semgrep_args
   semgrep scan "${AV_SG_ARGS[@]}" --json -o "$tmp" . || rc=$?
