@@ -206,10 +206,18 @@ kits only gain lines (D-1). Existing tests must pass unchanged.
   - Verify: `tests/test-kit-guard-round4.sh`, then `tests/run.sh`, with every existing test unchanged.
   - Covers R31a, R31b.
 
+- [ ] T15: Keep N4 with the round-4 fix: the BASH_ENV residual as a known limit, T14's risk line reworded, and the
+  Codex re-review (core-hooks D-9: A; added at the 2026-11-17 check-in, core-workflow D-25: A). Needs T14. Runs in S2f.
+  - Files: `docs/specs/core-hooks/requirements.md` (R31a/R31b's known limit), `docs/specs/core-hooks/plan.md` (T14's
+    risk line); test: `tests/test-kit-guard-round6.sh` (new, D-1). No guard code changes unless the re-review confirms a
+    finding.
+  - Verify: `tests/test-kit-guard-round6.sh`, then `tests/run.sh`, with every existing test unchanged.
+  - Covers R31a, R31b.
+
 ## Order
 T1 → T2 → T3 → {T4 (needs T2), T5 (needs T3), T6 (needs T3)} → T7 → T8 → T9 (needs T6 and user-steps T2). Hawthorne
 runs one foreground task at a time, so the night runs them in this order. T10 (needs T4 and T9) runs in S1b. T11
-(needs T10), then T12 (needs T11), run in the daytime on 2026-11-15. T13 (needs T12) runs in S2c (D-6: A). T14 (needs T13) runs in S2e (D-7: A).
+(needs T10), then T12 (needs T11), run in the daytime on 2026-11-15. T13 (needs T12) runs in S2c (D-6: A). T14 (needs T13) runs in S2e (D-7: A). T15 (needs T14) runs in S2f (D-9: A).
 
 ## S1 exit criteria, and the tasks that make each one checkable
 | exit criterion (campaign.md, S1) | checked by |

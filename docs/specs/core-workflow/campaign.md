@@ -127,9 +127,25 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - core-hooks T13 and T14 are re-reviewed with the Codex second opinion, and `kit-status --check core-hooks` no longer reports the review verdict as fix-needed
   - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer (carried from S2d)
 
+### S2f: core-verify's and core-hooks' S2e review follow-ups, and their re-reviews
+<!-- Added at the 2026-11-17 check-in (core-workflow D-25: A): S2e left core-verify D-9 to D-12 and core-hooks D-9 for the
+     user, and its review fixes un-re-reviewed. S2d and S2e are merged into main, so S2f starts from main. Before prep, the
+     user amends the locked tests/test-verify-py.sh:16 and 208 (core-verify D-9: A) on S2f's core-verify branch, created from main;
+     the test guard refuses agents it, and on main it would fail preflight. -->
+- Covers: core-verify: T25; core-hooks: T15
+- Depends on: S2e
+- Exit criteria:
+  - core-verify T25 and core-hooks T15 are done, and `tests/run.sh` passes on each stage branch
+  - Python with no pyproject.toml anywhere but a `requirements*.txt` or `setup.py` is reported untested and py's rules load (core-verify D-9: A; the S2e review's f6 and f6b repros pass)
+  - a VENDORED_PATHS entry matches the raw or the repo-relative path everywhere it is read (D-10: C), a RISK_PATHS label wins over a default rule's (D-11: A), and R2 names only the PASS and FAIL lines (D-12: A)
+  - core-verify has `agent-verify full` passing, a change report, a whole-spec re-review with the Codex second opinion that covers the S2e review fixes (e814056) and T25, and a verifier's evidence file, with no confirmed finding left open; Codex's two py.sh P2s (py.sh:31-32, 158-159) are confirmed and fixed, or dismissed with a reason
+  - core-hooks' four repros (`repro-round2.sh`, `repro-rereview.sh`, `repro-round3.sh`, `repro-round4.sh`) print `# fails 0` against the stage branch; the BASH_ENV residual is a recorded known limit and T14's risk line is reworded (core-hooks D-9: A)
+  - core-hooks T13, T14 and the round-4 fix (08189b7) are re-reviewed with the Codex second opinion, and `kit-status --check core-hooks` no longer reports the review verdict as fix-needed
+  - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer
+
 ### S3: The pipeline's agents and skills, with the e2e slot
 - Covers: core-pipeline; capability-slots
-- Depends on: S2e
+- Depends on: S2f
 - Exit criteria:
   - every core-pipeline and capability-slots task is done, and `tests/run.sh` passes on the stage branch
   - the agent and skill templates render for both mock kits with no unknown `{{KEY}}`
