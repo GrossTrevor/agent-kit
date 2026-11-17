@@ -53,14 +53,25 @@ config_files() {
   done <<<"$list"
 }
 cfg_get() {  # cfg_get <root> <KEY> → value without sourcing; an environment variable of that name wins
-  local key=$2 f v=""
+  # Reads a line as av_load_config does (lib/verify/config.sh): an optional leading `export `, "..." or '...' kept
+  # whole (a # inside stays), otherwise a trailing " # comment" and trailing space dropped. The last file wins.
+  local key=$2 f line v="" re dq sq
   [[ -n "${!key:-}" ]] && { echo "${!key}"; return 0; }
+  re="^[[:space:]]*(export[[:space:]]+)?${key}=(.*)\$"
+  dq='^"(.*)"[[:space:]]*(#.*)?$'; sq="^'(.*)'[[:space:]]*(#.*)?\$"
   while read -r f; do
     [[ -n "$f" ]] || continue
-    local x; x=$(sed -n "s/^[[:space:]]*$key=//p" "$f" | tail -n1)
-    [[ -n "$x" ]] && v=$x
+    while IFS= read -r line || [[ -n "$line" ]]; do
+      line=${line%$'\r'}
+      [[ "$line" =~ $re ]] || continue
+      v=${BASH_REMATCH[2]}
+      v=${v#"${v%%[![:space:]]*}"}
+      if [[ "$v" =~ $dq ]]; then v=${BASH_REMATCH[1]}
+      elif [[ "$v" =~ $sq ]]; then v=${BASH_REMATCH[1]}
+      else v=${v%%[[:space:]]#*}; v=${v%"${v##*[![:space:]]}"}; fi
+    done < "$f"
   done < <(config_files "$1")
-  sed -E "s/[[:space:]]+#.*$//; s/^[\"']//; s/[\"']$//" <<<"$v"
+  printf '%s\n' "$v"
 }
 kc_config_name() {  # where a user sets BASE_BRANCH and friends: the first REPO_CONFIG entry
   local list; ka_val list REPO_CONFIG
