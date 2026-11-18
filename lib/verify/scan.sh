@@ -26,6 +26,10 @@ av_repo_vendored() {  # 0 when VENDORED_PATHS names this whole repo, or a direct
   kit_vendored_whole "$ROOT" "$(av_cfg_root)" ${vs[@]+"${vs[@]}"}
 }
 
+av_warn_vendored() {  # the whole repo is vendored: say so once per repo (the summary de-duplicates the line)
+  warn "semgrep and gitleaks skip $(kc_repo_name "$ROOT" "$(av_cfg_root)"): VENDORED_PATHS covers it whole"
+}
+
 av_applied_modules() {  # sets AV_MODS: each VERIFY_STACKS module whose detect exits 0, in order
   local stacks e mod name
   AV_MODS=()
@@ -94,7 +98,7 @@ av_semgrep_args() {  # sets AV_SG_ARGS: the packs and the excludes, shared by `f
 av_semgrep_new() {  # step: findings new since the merge-base, plus every finding in new untracked files
   local mb rc=0 f
   local -a untracked=()
-  if av_repo_vendored; then echo "the whole repo is in VENDORED_PATHS: nothing to scan"; return 0; fi
+  if av_repo_vendored; then echo "the whole repo is in VENDORED_PATHS: nothing to scan"; av_warn_vendored; return 0; fi
   av_semgrep_args
   local -a args=(scan --error "${AV_SG_ARGS[@]}")
   if ! mb=$(kit_merge_base "$ROOT"); then
@@ -179,9 +183,10 @@ av_gitleaks_config() {  # av_gitleaks_config <out file>: the default rules, with
     for v in "${SCAN_EXCLUDES[@]}"; do printf "  '''(^|/)%s/''',\n" "${v//./\\.}"; done
     printf "  '''(^|/)\\\\.env\\\\.(example|sample|template)\$''',\n"
     while IFS= read -r v; do [[ -z "$v" ]] || printf "  '''(^|/)%s/''',\n" "${v//./\\.}"; done < <(av_vendored_list)
-    if av_repo_vendored; then printf "  '''.*''',\n"; fi   # the whole repo is vendored
+    if av_repo_vendored; then printf "  '''.*''',\n"; fi
     printf ']\n'
   } > "$1"
+  if av_repo_vendored; then av_warn_vendored; fi   # the whole repo is vendored: say so (de-duplicated), outside the file
 }
 
 av_secrets_branch() {  # step: gitleaks over this branch's commits (uncommitted files are the pre-commit hook's)
