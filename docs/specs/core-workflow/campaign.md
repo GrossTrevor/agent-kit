@@ -143,9 +143,24 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - core-hooks T13, T14 and the round-4 fix (08189b7) are re-reviewed with the Codex second opinion, and `kit-status --check core-hooks` no longer reports the review verdict as fix-needed
   - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer
 
+### S2g: The last S2 round: core-hooks D-10, core-verify D-14, and one capped re-review of each
+<!-- Added at the 2026-11-18 check-in (core-workflow D-26: A): S2f left core-hooks T15 parked on D-10 and both specs'
+     review fixes (core-verify 2c252a3, core-hooks 4bafc2d) un-re-reviewed. The user merges both S2f branches before
+     prep, so S2g starts from main. This is the last S2 round: a confirmed re-review finding that only tightens, or a
+     bug with a test, is fixed in the round; anything else is filed as a brief for after the campaign. No re-review of
+     the round's own fixes. S3's specs are planned at the 2026-11-19 check-in, because a run needs plans at prep. -->
+- Covers: core-verify: T26; core-hooks: T15
+- Depends on: S2f
+- Exit criteria:
+  - core-verify T26 and core-hooks T15 are done, and `tests/run.sh` passes on each stage branch
+  - R31a's known limit names what N4's bare word reaches through the environment or files (BASH_ENV/ENV, PATH, exported functions, build files), a new test pins the R5-4 rows as that limit, and T14's risk line names N4 and that limit and nothing else (core-hooks D-10: A); `repro-round2.sh`, `repro-rereview.sh`, `repro-round3.sh`, `repro-round4.sh` and `repro-round5.sh` print `# fails 0` against the stage branch
+  - when VENDORED_PATHS covers a whole workspace repo, `agent-verify full` prints a warning naming the repo and the scanners it skips, and still passes (core-verify D-14: A)
+  - each spec has one re-review with the Codex second opinion covering its unreviewed fixes (core-verify 2c252a3 and T26; core-hooks 4bafc2d and the D-10 change), `agent-verify full` passing and a verifier's evidence file; every confirmed finding is fixed in the round with a test, or filed as a brief for after the campaign (D-26: A)
+  - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer
+
 ### S3: The pipeline's agents and skills, with the e2e slot
 - Covers: core-pipeline; capability-slots
-- Depends on: S2f
+- Depends on: S2g
 - Exit criteria:
   - every core-pipeline and capability-slots task is done, and `tests/run.sh` passes on the stage branch
   - the agent and skill templates render for both mock kits with no unknown `{{KEY}}`

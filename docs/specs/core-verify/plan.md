@@ -711,6 +711,32 @@ so copy the cases into the new test rather than calling them.
   stray `requirements.txt` files, D-9's accepted trade-off. D-10 C lets a vendored path in one repo also hide the same
   path in another, D-10's accepted trade-off. Run shellcheck on every touched file before committing (S2e lesson).
 
+### T26: The whole-repo VENDORED_PATHS warning (D-14), and the last re-review of S2f's fixes
+Added at the 2026-11-18 check-in (core-workflow D-26: A); runs in S2g, from main once both S2f branches are merged. The
+S2f re-review's file is `.agent/review/ship/core-workflow-s2f-core-verify.md`, and the verifier's brief D-a (filed as
+D-14) was in `docs/proposals/core-verify-s2f-verifier.md`.
+- `goal`:
+  (a) D-14: A. When a VENDORED_PATHS entry covers a whole workspace repo, so semgrep and gitleaks skip it (today
+  `lib/verify/scan.sh` and `audit.sh` return 0 with only a log line, and gitleaks gets a `.*` allowlist), `full` and
+  `audit` add one warning to the summary: `semgrep and gitleaks skip <repo>: VENDORED_PATHS covers it whole`. The
+  step's result doesn't change.
+  (b) The wrap-up re-reviews S2f's unreviewed fix (2c252a3) and T26 with the Codex second opinion. It is the last S2
+  round (D-26: A): a confirmed finding that is a bug is fixed in this task with a case in the new test; one that needs
+  a decision is filed as a brief for after the campaign. The round's own fixes get no further re-review.
+- `requirements`: R24, R28, R29 (VENDORED_PATHS), and WEB-RULES' "name skipped scanners"
+- `size`: S (scan.sh and audit.sh about 15 lines, a test of about 80)
+- `milestones`: none
+- `verify`: `bash tests/test-verify-vendored-warn.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-verify-vendored-warn.sh` (new, D-1), on the workspace mock: `VENDORED_PATHS=src`
+    covering a repo whole gives the warning and still `PASS` in `full` and `audit`; a value covering part of a repo
+    gives none; an empty value still FAILs as today. Every existing test passes unchanged.
+  - code (implementer): `lib/verify/scan.sh` and `lib/verify/audit.sh` (the whole-repo check and the warning only).
+    Other files only for a confirmed re-review finding.
+- `deps` (must merge first): T25 (merged with S2f).
+- `risk`: low; medium if the re-review leads to a change in `lib/kit-common.sh` (`hooks`). Run shellcheck on every
+  touched file before committing.
+
 ## Files more than one task edits
 
 Within this spec, each of these is edited by one task at a time. The dependencies make the order below, and each later
@@ -755,7 +781,7 @@ history, so treat it as ±20%.
 | S2c | T20-T23 → about 2.7h | T9, T10, T20-T23 → about 3.6h |
 
 Per task (minutes, estimated): T1 28, T2 25, T3 44, T4 34, T5 38, T6 31, T7 36, T8 31, T9 28, T10 24, T11 26; T12 30,
-T13 24, T14 34, T15 34, T16 34, T17 27, T18 30, T19 22; T20 30, T21 27, T22 26, T23 15; T24 25 (added with D-21: A, 18 + 0.07 × about 100 lines); T25 32 (added with core-workflow D-25: A, 18 + 0.07 × about 200 lines), S2f with core-hooks T15 and two wrap-ups about 3h.
+T13 24, T14 34, T15 34, T16 34, T17 27, T18 30, T19 22; T20 30, T21 27, T22 26, T23 15; T24 25 (added with D-21: A, 18 + 0.07 × about 100 lines); T25 32 (added with core-workflow D-25: A, 18 + 0.07 × about 200 lines), S2f with core-hooks T15 and two wrap-ups about 3h. T26 20 (added with core-workflow D-26: A, 18 + 0.07 × about 95 lines), S2g with core-hooks T15's rest and two capped wrap-ups about 3h.
 
 ## Task index
 
@@ -786,6 +812,7 @@ T13 24, T14 34, T15 34, T16 34, T17 27, T18 30, T19 22; T20 30, T21 27, T22 26, 
 | T23 | S | T22 | - | A read-through for kit-specific words |
 | T24 | S | T7 | - | S2a review follow-ups: coverage only after a plan runs a step (D-4), the `suite` kind for JS_FAST_CMD (D-6) |
 | T25 | M | T22 | - | S2e review follow-ups: py detect for unmanaged Python (D-9), VENDORED_PATHS in both forms (D-10), RISK_PATHS labels first (D-11), R2 (D-12), Codex's py.sh P2s |
+| T26 | S | T25 | - | Whole-repo VENDORED_PATHS warning (D-14), last re-review of S2f's fixes (D-26) |
 
 ```mermaid
 graph LR
