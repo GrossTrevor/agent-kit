@@ -44,6 +44,11 @@ MORNING_ACTIONS_TEMPLATE	$K/tpl/actions.txt
 REVIEW_PATHS	.agent/r/{slug}.md
 EVIDENCE_PATHS	.agent/e/{slug}.md ;; .agent/e2/{slug}.md
 EVIDENCE_DOCUMENTED	.agent/e2/{slug}.md
+TEST_STACK_HINTS
+WORKTREE_DEPS_NOTE
+REVIEW_CHECKS	authorization gaps (client and server side) ;; data loss in migrations ;; injection ;; secrets in output or logs ;; cross-package breakage ;; races ;; tests that assert implementation details
+ONBOARD_STEPS_FILE
+TOOLS_CHECK_CMD
 OVERLAY_ALLOW_CANDIDATES	demo-metrics log *|demo-metrics log x|metrics
 OVERLAY_FORBIDDEN	releasing a widget|cmd:widget release ;; touching the vault|re:(^|[[:space:]])vault[[:space:]]+write
 OVERLAY_FORBIDDEN_SUMMARY	widget releases,
