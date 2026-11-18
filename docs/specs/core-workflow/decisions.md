@@ -484,3 +484,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because the split is fine and only the night is short, and the money fits. Confidence: medium.
   What would change it: preflight saying the Claude login can't last 8 h; then B. If it turns out wrong: the run stops on budget, and the spend shows in the morning report.
 **Timeline impact:** A: none, finish about day 9. B: none if both fit. C: likely an S3c, finish day 10 of 10.
+
+### D-29: S3a's run cuts core-pipeline's ship branch from main, but its tasks need capability-slots T1-T3. How does it get stacked tonight?   [blocks: tonight's approval of run 20261118T175848Z]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-18 by moab-checkin · **Decided:** 2026-11-18
+**Answer (user):** A. Keep run 20261118T175848Z. The journal tells S3a's lead to cut ship/core-workflow-s3a-core-pipeline from ship/core-workflow-s3a-capability-slots once capability-slots T3 is done, and to park core-pipeline T1, T2, T4, T6 and T7 if capability-slots T1-T3 park. A core brief for after the campaign: moab prep should pass --from within a stage. Chosen by the user at the 2026-11-18 check-in.
+**Unblocked:** tonight's, approval, of, run, 20261118T175848Z
+**Why it matters now:** core-pipeline T1 adds rows beside capability-slots' in `lib/adapter.sh` and the D-5 fixtures, and T4, T6 and T7 render `{{E2E_FRAMEWORK}}`. Cut from main, those tasks fail or the two branches conflict when merged.
+**Context:**
+- The run file gives both specs `from: null` (run-20261118T175848Z.json). `moab prep` passes `--from` only when a whole stage stacks (lib/moab/stage.sh:128-142); `hawthorne init` takes `--from <slug>=<branch>` (bin/hawthorne header).
+- Both plans say to cut core-pipeline's S3a branch from capability-slots' S3a branch after its T3 (the plan.md files' cross-spec order).
+- The same gap hit S1 and S2e; both leads stacked by hand (journal 2026-11-15T00:39, 2026-11-17T09:56). The overlay allows `git switch *`.
+**Options:**
+  A. Keep this run. Add a journal entry the lead reads first: cut `ship/core-workflow-s3a-core-pipeline` from `ship/core-workflow-s3a-capability-slots` once its T3 is done, and park core-pipeline T1, T2, T4, T6 and T7 if T1-T3 park. File a core brief for after the campaign: `moab prep` should pass `--from` within a stage.
+  B. Re-run `hawthorne init` by hand with `--from`. Moab's stage record still names the old run; untested.
+  C. Defer: the run goes as is, and core-pipeline's tasks likely park.
+**Recommendation:** A, because it worked twice before and the plans already say it. Confidence: medium.
+  What would change it: wanting the script, not the lead, to own the stacking tonight. If it turns out wrong: core-pipeline's tasks park and the morning report shows it; nothing to undo.
+**Timeline impact:** A: none. B: about 20 minutes now, unknown risk at start. C: core-pipeline likely moves to S3b, and S3b spills.
