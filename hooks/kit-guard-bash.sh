@@ -71,7 +71,7 @@ if [[ -n "$ad" ]]; then
   kpm="(^|[;&|(\`${NL}{])[[:space:]]*"
   ko='(-[aksuU][[:space:]]+[^[:space:];&|-][^[:space:];&|]*[[:space:]]+|-[^[:space:];&|]*[[:space:]]+)'
   kw="((env|exec|nohup|sudo|command|time|timeout)[[:space:]]+(${ko}|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+|[0-9][0-9a-z.]*[[:space:]]+)*)*"
-  kx='((bash|sh|source|\.)[[:space:]]+(((--[^[:space:];&|]*|-|-[^[:space:];&|c-][^[:space:];&|c]*)[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+|(bash|sh)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*-[^[:space:];&|]*c[^[:space:];&|]*([[:space:]]+-[^[:space:];&|]*)*[[:space:]]+([^A-Za-z0-9_[:space:]"'"'"'-]|[A-Za-z0-9_-]+([^A-Za-z0-9_[:space:];&|)-]|[[:blank:]]+[^[:space:];&|)])|["'"'"']([^A-Za-z0-9_[:space:]"'"'"'-]|[A-Za-z0-9_.+-]+([\\=$<>`{(]|["'"'"'][^[:space:];&|)]))|["'"'"']?(bash|sh|source|exec|env|eval|command|builtin|nohup|time|timeout|sudo|xargs)([[:space:];&|<>]|$))|(export[[:space:]]+)?(BASH_ENV|ENV)=[^[:space:];&|])'
+  kx='((bash|sh|source|\.)[[:space:]]+(((--[^[:space:];&|]*|-|-[^[:space:];&|c-][^[:space:];&|c]*)[[:space:]]+)*[^[:space:];&|"'"'"'/$~-][^[:space:];&|]*|(-[^[:space:];&|c]*[[:space:]]+)*["'"'"'][^[:space:];&|"'"'"'/$~-][^[:space:];&|"'"'"']*)|["'"'"']?\./[^[:space:];&|]+|(bash|sh)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*-[^[:space:];&|]*c[^[:space:];&|]*([[:space:]]+-[^[:space:];&|]*)*[[:space:]]+([^A-Za-z0-9_[:space:]"'"'"'-]|[A-Za-z0-9_-]+([^A-Za-z0-9_[:space:];&|)-]|[[:blank:]]+[^[:space:];&|)])|["'"'"']([^A-Za-z0-9_[:space:]"'"'"'-]|[A-Za-z0-9_.+-]+([\\=$<>`{(]|["'"'"'][^[:space:];&|)]))|["'"'"']?(bash|sh|source|exec|env|eval|command|builtin|nohup|time|timeout|sudo|xargs|[A-Za-z0-9_-]*sh[0-9]*|busybox|toybox|batch|parallel)([[:space:];&|<>)"'"'"']|$))|(export[[:space:]]+)?(BASH_ENV|ENV)=[^[:space:];&|]|(bash|sh)[[:space:]]+([+-][^[:space:];&|]*[[:space:]]+)*-[^[:space:];&|]*[il])'
   re="${KR_START}(bash|sh|source|\\.)[[:space:]]+(-[^[:space:];&|]*[[:space:]]+)*[^[:space:];&|]*${ade}/[^[:space:];&|]+"
   re+="|${kp}${kw}[^[:space:];&|]*${ade}/[^[:space:];&|]+"
   why="running a user action script — action scripts in $ad are written for the user to run themselves, never by an agent. Reading one (cat, less, ls) is fine. Stop and give the user the exact command."
@@ -82,14 +82,18 @@ if [[ -n "$ad" ]]; then
   cdre="${kpm}cd[[:space:]]+[\"']?([^[:space:];&|\"']*/)?${ade}(/[^[:space:];&|\"']*)?[\"']?[[:space:]]*([;&|${NL}]|\$)"
   cutlv="(^|[;&|\`${NL}])[[:space:]]*(cd|pushd)[[:blank:]]+[\"']?(/|~|-|\\.\\.([/\"'[:blank:];&|)${NL}]|\$))"
   cutlv+="|(^|[;\`${NL}]|&&|\\|\\|)[[:space:]]*(cd|pushd)([[:blank:]]+(;|&&|\\|\\||${NL}|\$)|${NL}|\$)"
-  [[ "$cmd" =~ (HOME|CDPATH)=|unset[[:space:]]|\(\)|function[[:space:]] ]] || cutlv+="|^(&&|;|${NL})[[:space:]]*cd[[:blank:]]*(;|&&|\\|\\||${NL}|\$)"
-  rest=$cmd
+  # A bare `cd;` right after the cd form cuts it only when the cd form starts the command (lead): nothing earlier
+  # can then have changed HOME or redefined cd. The heuristic above stays for the rest.
+  cut3=""
+  [[ "$cmd" =~ (HOME|CDPATH)=|unset[[:space:]]|\(\)|function[[:space:]] ]] || cut3="|^(&&|;|${NL})[[:space:]]*cd[[:blank:]]*(;|&&|\\|\\||${NL}|\$)"
+  rest=$cmd; lead=1
   while [[ "$rest" =~ $cdre ]]; do
-    m=${BASH_REMATCH[0]}; rest=${rest#*"$m"}
+    m=${BASH_REMATCH[0]}; pre=${rest%%"$m"*}; rest=${rest#*"$m"}
     # The cd's own terminator stays at the front of what follows, so a later bare cd sees its && or ||.
     case "${m: -1}" in [\;\&\|]|"$NL") rest=${m: -1}$rest ;; esac
     ar=$rest
-    cutre=$cutlv; [[ "$m" == "("* ]] && cutre="\\)|$cutlv"
+    cutre=$cutlv; (( lead )) && [[ -z "${pre//[[:space:]]/}" ]] && cutre+=$cut3; lead=0
+    [[ "$m" == "("* ]] && cutre="\\)|$cutre"
     [[ "$rest" =~ $cutre ]] && ar=${rest%%"${BASH_REMATCH[0]}"*}
     [[ "$ar" =~ ${kpm}${kw}${kx} ]] && block "$why"
   done
