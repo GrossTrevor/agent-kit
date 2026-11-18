@@ -159,3 +159,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A. The rounds kept finding spellings because the rule listed bad code. A makes the rule an allowlist, and the only gap left is the environment, which fdf621c left open too. Confidence: medium. What would change it: the user wanting "tightens only" to hold literally (then B). If it turns out wrong: a probe shows it; about 1h to undo.
 **Timeline impact:** A or B: about 1h next night plus a re-review. C: none now.
 
+
+### D-10: N4's bare `-c` word also runs an action script through PATH, an exported function or a file it reads, which fdf621c refused. Widen the known limit to that class, or revert N4?            [blocks: core-hooks T15 (c), hand-off]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-18 by hawthorne
+**Why it matters now:** T15's risk line ("N4 plus the recorded BASH_ENV residual, and nothing else") fails on repro-round5.sh's R5-4 rows. No text rule closes them while a bare word passes, since `ls() {…}; export -f ls; cd <dir> && bash -c ls` is N4's own row.
+**Context:**
+- R5-4 rows (PATH with `.` or an empty entry, `export -f` or `set -a` functions, a Makefile) give fdf621c 2/2 and HEAD 0/0, and each one runs (probe6*.out).
+- fdf621c passes the same commands without the `-c` (`f() {…}; cd <dir> && f`, `…; make`). R31a already puts "deeper indirection" past a tripwire.
+- D-9 (user): keep N4, because "the only gap left is the environment". R31a's note names only BASH_ENV/ENV.
+- R5-1 to R5-3 are separate, and fix-sketch6.pl closes them tighten-only.
+**Options:**
+  A. Widen R31a's known limit to "what N4's bare word reaches through the environment or files (BASH_ENV/ENV, PATH, exported functions, build files)". Pin the R5-4 and K rows in a new test, and reword T14's risk line. About 30 min.
+  B. Revert N4 (D-9 B). Every bare `-c` word refuses, and the N4 controls in round2 to round6 have to be unlocked (D-1). About 1h.
+  C. Defer. The docs go on saying "nothing else".
+**Recommendation:** A, because it's the class D-9 already accepted, and fdf621c passed the same commands without the `-c`. Confidence: medium.
+  What would change it: wanting "tightens only" to hold literally (then B). If it turns out wrong: a later probe shows it, and reverting N4 costs about 1h.
+**Timeline impact:** A: about 30 min inside T15. B: about 1h plus a re-review. C: none now.
+
+**Note (lead, 2026-11-18):** R5-1 to R5-3 are already fixed tighten-only on ship/core-workflow-s2f-core-hooks (4bafc2d, tests/test-kit-guard-round7.sh 198/198; repro-round5.sh # fails 0, # open 23). Only R5-4 and the extra BASH_ENV spellings (the open rows) wait on this.
