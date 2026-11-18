@@ -6,6 +6,14 @@ then T1–T7 here, then capability-slots T4–T8 (its T8 after T4 and T6 here). 
 core-verify (S2). Otherwise the templates name keys that aren't registered, and they can't render. Both specs edit
 `lib/adapter.sh`, `ADAPTER.md`, `bin/kit-info`, `README.md`, the web mock and the D-5 fixtures, one task at a time.
 
+**Each id is its own tests, then its code** (core-pipeline D-1: A, 2026-11-18, as core-verify D-2: A). T1 and T3 below
+were test-only and would stay red until a later id, and Hawthorne needs `agent-verify fast` to pass after every task.
+So each id now writes one new test file and the code it tests, as plan.md's Task index lists: T1 the five keys and the
+`kit-status` default; T2 the derived render values; T3 WORKFLOW-RULES; T4 the agents; T5 the spec, verify and
+formal-model skills; T6 ship and onboard; T7 the cross-template test (`tests/test-pipeline.sh`) and README.
+`PIPELINE_ONLY` is dropped. plan.md is the source for each id's owned files and verify. All seven run in S3a
+(core-workflow D-27: A).
+
 - [ ] T1: Tests for the new keys and the derived values. Owns `tests/test-pipeline-keys.sh` (new). It covers R23,
   R27 (defaults, mock values), R28 and R29, per design.md "Tests". Verify: `bash tests/test-pipeline-keys.sh` runs and
   fails only on the keys and values T2 adds, not on a setup error.

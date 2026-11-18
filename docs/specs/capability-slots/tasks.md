@@ -11,6 +11,14 @@ shellcheck) before the task is called done.
 If the night runs short: T6 and T7 (the onboarding brief) are the part that can move to a new stage at the check-in.
 Everything that checks the stage's exit criteria is in T1 to T5.
 
+**Each id is its own tests, then its code** (capability-slots D-2: A, 2026-11-18, as core-verify D-2: A). The test-only
+ids below (T1, T4, T6) would stay red until the next id, and Hawthorne needs `agent-verify fast` to pass after every
+task. So each id now writes one new test file and the code it tests, split by scope as plan.md's Task index lists:
+T1 the registry and resolution; T2 the e2e state, E1-E7 and the framework files; T3 `kit-info slots`, health and
+ADAPTER.md; T4 e2e dispatch (read as D-3: A); T5 slot reporting; T6 the surface detector and `slots suggest`; T7 the
+brief; T8 the template test. plan.md is the source for each id's owned files and verify. The campaign runs T1-T3 in
+S3a and T4-T8 in S3b (core-workflow D-27: A).
+
 - [ ] T1: test: the slot registry and the e2e slot's state, validation and resolution (R1-R3, R5-R7, R9, R10, R12-R15, R20 for `kit-info`, R36, R37)
   - Owns: `tests/test-slots.sh` (new).
   - Both mock kits, copied next to a copy of the core. Web has no `E2E_FRAMEWORK`, so the slot is unfilled. Workspace
@@ -26,7 +34,7 @@ Everything that checks the stage's exit criteria is in T1 to T5.
     `E2E_CMD` set or not × `E2E_NONE_REASON` set or not × the source the value comes from ∈ {environment, local, repo,
     kit}. Each combination has exactly one state (R3). The state is unfilled, invalid or non-committed iff
     `ks_attention` prints an e2e line (R36). The highest layer wins (R37).
-  - Verify: `tests/test-slots.sh`. Expected to fail until T3.
+  - Verify: `tests/test-slots.sh`; with its code in the same id (D-2: A).
 
 - [ ] T2: the registry, resolution and e2e state (R1-R7, R10, R13-R15)
   - Owns:
@@ -78,7 +86,7 @@ Everything that checks the stage's exit criteria is in T1 to T5.
     - **Environment or local source:** an attention line in `diff` and `full`.
     - **fast:** its output is identical with and without each slot state (R26).
     - **paths:** it has a `slots:` block.
-  - Verify: `tests/test-slot-verify.sh`. Expected to fail until T5.
+  - Verify: `tests/test-slot-verify.sh`; with its code in the same id (D-2: A).
 
 - [ ] T5: e2e dispatch and slot reporting in agent-verify (R16-R26)
   - Owns:
@@ -107,7 +115,7 @@ Everything that checks the stage's exit criteria is in T1 to T5.
     is at most 260 words, and lists its signals.
   - A fixture `.env` holding a marker string never shows up in the output (R27).
   - In the workspace mock, the brief says the choice covers every repo.
-  - Verify: `tests/test-slot-brief.sh`. Expected to fail until T7.
+  - Verify: `tests/test-slot-brief.sh`; with its code in the same id (D-2: A).
 
 - [ ] T7: the surface detector and the brief (R27-R31)
   - Owns: `lib/slots/surface.sh` (new), `bin/kit-info` (`slots suggest e2e`, `slots brief e2e`).
