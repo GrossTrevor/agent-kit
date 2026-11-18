@@ -36,7 +36,7 @@ copy), and `@CORE@` is the core's own directory.
 | `KIT_VERSION` | `0.0.0` | the kit's own version |
 | `MOAB_STATUS` | `experimental` | the multi-night campaign tier (`moab`, `/moab`): `experimental`, or `off` to refuse it |
 | `MOAB_MAX_UNATTENDED_NIGHTS` | `2` | how many nights in a row a campaign may run without a check-in: `1` or `2`. A campaign's own `UNATTENDED_NIGHTS` can only be lower, and nothing allows more than 2 |
-| `KIT_CREDENTIALS` | empty | `none`: the kit's runs need no credentials beyond Claude's login, so `kit-info credentials` says OK without `kit_credentials_ok_for`. Empty: ask that function, and without it the answer is UNKNOWN, which stops a Moab stage |
+| `KIT_CREDENTIALS` | empty | `none`: the kit's runs need no credentials beyond Claude's login, so `kit-info credentials` says OK without `kit_credentials_ok_for`. Empty: ask that function, and without it the answer is UNKNOWN, which stops a Moab stage (slot: credentials) |
 
 ### Layout and names
 
@@ -79,11 +79,11 @@ they weren't run.
 | `RISK_REPORT_CMD` | none | the command that writes the change (risk) report |
 | `RISK_REPORT_FILE` | `.agent/change-report.md` | where it writes it; a run keeps a copy per spec |
 | `RISK_LEVEL_REGEX` | `^# Change report: ([A-Z]+)` | reads the level from the report's first line |
-| `VERIFY_STACKS` | none | list: stack modules `agent-verify` runs. A bare name is a core module (`$CORE_HOME/lib/stacks/<name>.sh`); a path (with `@KIT@`, `@CORE@`) is the kit's own. Empty: no module runs, and `fast` says so. A kit's list replaces the default |
-| `VERIFY_GRAPHS` | none | list: `<stack>|<command>` replaces that module's affected-package graph |
-| `FORMATTERS` | none | list: modules whose `format` verb the format hook asks, in order. Empty: the hook does nothing |
-| `SCAN_RULE_PACKS` | none | list: semgrep rule pack paths, added after the enabled modules' rules. A missing path fails the run |
-| `CLIENT_EXPOSED_PREFIXES` | none | list: env var prefixes a browser bundle exposes, each `^[A-Z][A-Z0-9_]*$`. Flagged when followed by a secret-looking word. Empty: the check doesn't run |
+| `VERIFY_STACKS` | none | list: stack modules `agent-verify` runs. A bare name is a core module (`$CORE_HOME/lib/stacks/<name>.sh`); a path (with `@KIT@`, `@CORE@`) is the kit's own. Empty: no module runs, and `fast` says so. A kit's list replaces the default (slot: stack) |
+| `VERIFY_GRAPHS` | none | list: `<stack>|<command>` replaces that module's affected-package graph (slot: graph) |
+| `FORMATTERS` | none | list: modules whose `format` verb the format hook asks, in order. Empty: the hook does nothing (slot: formatter) |
+| `SCAN_RULE_PACKS` | none | list: semgrep rule pack paths, added after the enabled modules' rules. A missing path fails the run (slot: scanner-rules) |
+| `CLIENT_EXPOSED_PREFIXES` | none | list: env var prefixes a browser bundle exposes, each `^[A-Z][A-Z0-9_]*$`. Flagged when followed by a secret-looking word. Empty: the check doesn't run (slot: client-prefixes) |
 | `VALUE_RULES` | none | list: `<label>\|<ERE>`: risky values in added lines. A match prints the label, never the value |
 | `VALUE_ALLOW` | none | list: strings removed from a line before `VALUE_RULES` match (documented fake values) |
 
@@ -128,6 +128,49 @@ Plan lines are tab-separated, and the driver checks them all before running any:
 Slots are plain keys with core defaults: the affected-package graph (`VERIFY_GRAPHS`), the formatter (`FORMATTERS`),
 code-scanner rule packs (`SCAN_RULE_PACKS`), stack steps (`VERIFY_STACKS`), client-exposed prefixes
 (`CLIENT_EXPOSED_PREFIXES`) and value rules (`VALUE_RULES`, `VALUE_ALLOW`). Each is empty by default.
+
+### Capability slots
+
+A capability slot is a named place a repo needs filled: its e2e framework, its stack, its formatter. The registry is
+`KS_SLOTS` in `lib/slots.sh`; each row names keys that already exist, and `kit-info slots` prints where each stands. A
+slot is `filled`, `declined` (e2e only: the repo chose `none`, with a reason), `unfilled` or `invalid`. Layers, highest
+first: the environment, the repo's config files (the last `REPO_CONFIG` entry first), the kit's `adapter.conf`, then
+the core's default. A list slot marked additive (scanner rules, the guards, client prefixes) shows the merged list, the
+lower layer first; a higher layer adds and never removes.
+
+```
+kit-info slots                 one line a slot, in registry order; exit 1 when any slot is invalid
+kit-info slots e2e             the e2e slot with its run:, tests:, evidence: and tool: lines
+kit-info slots [<id>] --json   an array of {id, kind, required, additive, state, value, source, message, fix}
+```
+
+An unfilled slot and a missing framework tool are never a `WARN` or `FAIL` in `kit-info health`. A `FAIL slots` line
+means a config that can't work: a malformed framework file, or the adapter setting `E2E_FRAMEWORK=custom` or `none`
+(always checked), and an invalid e2e choice in the repo's config (checked when `kit-info` runs in a kit root).
+
+An e2e framework is a file `<name>.conf` in a directory listed by `E2E_FRAMEWORK_DIRS`: `LABEL`, `TOOL`, `INSTALL`,
+`SCRIPT` or `CMD`, `FILES`, `EVIDENCE` (an ERE the run's output must match), `SURFACES` and `TESTS`. A kit's file of the
+same name replaces the core's. `custom` and `none` are reserved: they are a repo's choice, not a file.
+
+| key | default | |
+|---|---|---|
+| `E2E_FRAMEWORK` | empty | the e2e framework: a file's name, or in a repo's config `custom` or `none`. Empty: a repo must choose. The adapter may name a framework file, never `custom` or `none` (slot: e2e) |
+| `E2E_FRAMEWORK_DIRS` | `@CORE@/lib/slots/e2e` | list: directories of framework files, read in order; a later file of the same name replaces an earlier one. A kit adds its own directory (slot: e2e) |
+
+### Repo config keys
+
+Read from the repo's config files (`REPO_CONFIG`), as `KEY=value` lines, parsed and never sourced. They are not adapter
+keys: `kit-info` doesn't list them, and the adapter setting one is an unknown key.
+
+| key | default | |
+|---|---|---|
+| `E2E_FRAMEWORK` | empty | see above; the repo's own choice (slot: e2e) |
+| `E2E_CMD` | empty | the command `agent-verify e2e` runs for `custom`, or in place of a framework's own (slot: e2e) |
+| `E2E_NONE_REASON` | empty | why the repo has no e2e; needed with `E2E_FRAMEWORK=none`, ignored otherwise (slot: e2e) |
+| `E2E_EVIDENCE_REGEX` | empty | an ERE the e2e run's output must match, in place of the framework's `EVIDENCE` (slot: e2e) |
+| `E2E_COMPOSE` | empty | the compose file or services the e2e run needs started first (slot: e2e) |
+| `EXTRA_FAST_CMD` | empty | a command `fast` runs when no stack module applies (slot: stack) |
+| `TEST_EVIDENCE_REGEX` | empty | an ERE that counts a test run's output as evidence; empty uses the module's own |
 
 ### Reviews
 
@@ -185,11 +228,11 @@ against each edited file's path, relative to its repo (and, in a workspace, to t
 
 | key | default | |
 |---|---|---|
-| `GUARD_PROD_RULES` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Production commands the guard refuses, added to the built-in list |
-| `GUARD_DESTRUCTIVE_DB` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Destructive database commands, added to the built-in list |
-| `GUARD_LOCAL_DB_HOSTS` | none | list: database hosts that count as local, added to the built-in list |
-| `GUARD_SNAPSHOT_RULES` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Commands that rewrite snapshots, added to the built-in list |
-| `PROTECTED_TEST_GLOBS` | none | list: globs of test files the guard protects, added to the built-in list |
+| `GUARD_PROD_RULES` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Production commands the guard refuses, added to the built-in list (slot: prod-guards) |
+| `GUARD_DESTRUCTIVE_DB` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Destructive database commands, added to the built-in list (slot: prod-guards) |
+| `GUARD_LOCAL_DB_HOSTS` | none | list: database hosts that count as local, added to the built-in list (slot: prod-guards) |
+| `GUARD_SNAPSHOT_RULES` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Commands that rewrite snapshots, added to the built-in list (slot: prod-guards) |
+| `PROTECTED_TEST_GLOBS` | none | list: globs of test files the guard protects, added to the built-in list (slot: prod-guards) |
 
 **The built-in lists always apply, and a kit can only add to them.** Each key defaults to empty, a kit's lines come
 after the built-in ones, and no key removes, narrows or switches off a built-in rule or a hook.
@@ -230,7 +273,7 @@ the core never guesses its answer.
 | function | |
 |---|---|
 | `kit_health` | prints `PASS\|WARN\|FAIL <check> <message>` lines; `kit-info health` adds them after its own. Lines in another shape become a `WARN`, and a nonzero exit a `FAIL` |
-| `kit_credentials_ok_for <hours>` | exit 0 if the credentials the work needs will last that many hours, nonzero if not; print one line saying why. Undefined: `UNKNOWN`, which a caller that needs an answer treats as a stop |
+| `kit_credentials_ok_for <hours>` | exit 0 if the credentials the work needs will last that many hours, nonzero if not; print one line saying why. Undefined: `UNKNOWN`, which a caller that needs an answer treats as a stop (slot: credentials) |
 | `kit_list_repos` | prints the workspace's repos, one a line, absolute or relative to the root. Replaces `WORKSPACE_REPOS` |
 | `kit_tool_hint <tool>` | prints one line saying how to install a missing tool the kit's modules need, and exits 3 for a tool that isn't the kit's. Undefined: the core prints a generic line |
 | `kit_overlay_candidates` | prints `rule body<TAB>example command<TAB>why` lines for this repo, such as its package manager's test commands. They go through the same checks as every other rule |

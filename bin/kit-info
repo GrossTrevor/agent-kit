@@ -16,6 +16,8 @@
 #   kit-info render <template> [<out>]   fill {{KEY}}; a line starting {{?KEY}} stays only if KEY is set, {{!KEY}} only if not
 #   kit-info forbidden               what a Hawthorne run may never do: the core's list, then the kit's additions
 #   kit-info guards                  the shell and test guards' compiled rules, as core|kit<TAB>list<TAB>label<TAB>value
+#   kit-info slots [<id>] [--json]   each capability slot: filled, declined, unfilled or invalid, and what fills it.
+#                                    Exit 1 when a slot is invalid (ADAPTER.md, "Capability slots")
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -33,6 +35,14 @@ KI_LIBS=1
 KI_RESOLVE=1
 # shellcheck source=../lib/verify/resolve.sh
 . "$CORE_HOME/lib/verify/resolve.sh" 2>/dev/null || KI_RESOLVE=0
+# The slot libraries load tolerantly too: a missing one is a FAIL slots line in health, not a crash.
+KI_SLOTS=1
+# shellcheck source=../lib/slots.sh
+. "$CORE_HOME/lib/slots.sh" 2>/dev/null || KI_SLOTS=0
+# shellcheck source=../lib/slots/e2e.sh
+. "$CORE_HOME/lib/slots/e2e.sh" 2>/dev/null || KI_SLOTS=0
+# shellcheck source=../lib/slots/list.sh
+. "$CORE_HOME/lib/slots/list.sh" 2>/dev/null || KI_SLOTS=0
 
 die() { printf 'kit-info: %s\n' "$*" >&2; exit 2; }
 ka_load
@@ -168,6 +178,47 @@ health_verify_keys() {
     else hline FAIL adapter "CLIENT_EXPOSED_PREFIXES entry '$e' must match ^[A-Z][A-Z0-9_]*\$ without a trailing _"; fi
   done <<<"$list"
 }
+# health_slots: a FAIL slots line for a config that can't work. A malformed framework file (E6) and the adapter's own
+# custom or none (E7) are checked anywhere; a repo's invalid choice (E1-E5) only in a kit root. An unfilled slot and a
+# missing tool are never a WARN or FAIL.
+health_slots() {
+  local root r id fw
+  if (( ! KI_SLOTS )); then hline FAIL slots "lib/slots.sh, lib/slots/e2e.sh or lib/slots/list.sh didn't load: the slots can't be checked"; return 0; fi
+  if root=$(kc_find_root "$PWD"); then
+    for r in "${KS_SLOTS[@]}"; do
+      id=${r%%|*}
+      ks_state "$root" "$id" || { hline FAIL slots "$id: its state couldn't be read"; continue; }
+      [[ "$KS_STATE" != invalid ]] || hline FAIL slots "$id: $KS_MSG"
+    done
+    return 0
+  fi
+  ks__fw_load
+  for r in "${KS_FW_ERRORS[@]+"${KS_FW_ERRORS[@]}"}"; do hline FAIL slots "e2e: $r"; done
+  ka_val fw E2E_FRAMEWORK
+  if [[ "$fw" == custom || "$fw" == none ]]; then
+    ks__repo_cfg
+    hline FAIL slots "e2e: kit/adapter.conf sets E2E_FRAMEWORK=$fw; custom and none are a repo's choice, set in $KS_CFG"
+  fi
+}
+cmd_slots() {
+  local id="" json=0 root rc=0 a
+  (( KI_SLOTS )) || die "lib/slots.sh, lib/slots/e2e.sh or lib/slots/list.sh didn't load: the slots can't be read"
+  for a in "$@"; do
+    case "$a" in
+      --json) json=1 ;;
+      -*) die "slots: unknown flag $a (usage: kit-info slots [<id>] [--json])" ;;
+      *) [[ -z "$id" ]] || die "slots: one slot at a time (usage: kit-info slots [<id>] [--json])"; id=$a ;;
+    esac
+  done
+  if [[ -n "$id" ]]; then
+    for a in "${KS_SLOTS[@]}"; do [[ "${a%%|*}" != "$id" ]] || rc=1; done
+    (( rc )) || die "slots: no slot $id"
+    rc=0
+  fi
+  root=$(kc_find_root "$PWD") || die "not inside a kit-enabled repo or workspace ($(ka_get ENABLE_MARKER))"
+  if (( json )); then ksl_json "$root" "$id" || rc=$?; else ksl_table "$root" "$id" || rc=$?; fi
+  exit "$rc"
+}
 cmd_health() {
   local hours="" verify=1 a root main r name tool out rc line b dirty mb min
   while (( $# )); do
@@ -202,6 +253,7 @@ cmd_health() {
   health_verify_keys
   # The guards and hooks.
   health_guards
+  health_slots
   if command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then health_hooks
   else hline WARN hooks "not probed: jq and git are both needed"; fi
   # Tools.
@@ -339,7 +391,7 @@ cmd_render() {
 
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,19p' "$0" ;;
+  -h|--help|help) sed -n '3,21p' "$0" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;
   get) [[ -n "${2:-}" ]] || die "usage: kit-info get <KEY>"; ka_get "$2" ;;
@@ -354,5 +406,6 @@ case "${1:-}" in
     hw_forbidden_list
     (( ${#HW_FORBIDDEN_BAD[@]} == 0 )) || exit 1 ;;
   guards) cmd_guards ;;
+  slots) shift; cmd_slots "$@" ;;
   *) die "unknown command: $1 (see kit-info --help)" ;;
 esac
