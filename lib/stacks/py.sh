@@ -8,6 +8,8 @@ set -uo pipefail
 
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 ROOT=${AV_ROOT:-$PWD}
+# shellcheck source=/dev/null
+. "$HERE/../kit-common.sh"
 RUFF_SECURITY_DEFAULT="S102,S105,S106,S107,S301,S307,S501,S506,S602,S605"
 
 py_projects() {
@@ -27,8 +29,17 @@ py_unmanaged() {
 
 py_changed() { if [[ -f "${AV_CHANGED:-}" ]]; then cat "$AV_CHANGED"; fi; return 0; }
 
-changed_under() {  # changed_under <dir> <changed text>: any changed file below <dir>/
-  awk -v p="$1/" 'index($0, p) == 1 { f = 1 } END { exit !f }' <<<"$2"
+changed_under() {  # changed_under <dir> <changed text>: any changed file below <dir>/; for the root ., a changed Python file
+  # (.py, requirements*.txt, setup.py) that sits under no pyproject.toml project
+  local projects
+  if [[ "$1" != . ]]; then awk -v p="$1/" 'index($0, p) == 1 { f = 1 } END { exit !f }' <<<"$2"; return; fi
+  projects=$(py_projects)
+  awk -v projects="$projects" '
+    BEGIN { n = split(projects, a, "\n") }
+    $0 !~ /(\.py|(^|\/)requirements[^\/]*\.txt)$/ { next }
+    { for (i = 1; i <= n; i++) if (a[i] != "" && a[i] != "." && index($0, a[i] "/") == 1) next }
+    { f = 1 }
+    END { exit !f }' <<<"$2"
 }
 
 py_targets() {
@@ -80,9 +91,9 @@ py_plan() {
 }
 
 # ---- scan: ruff's security rules (the semgrep fallback, and the audit's Python pass) -------------------------------
-py_vendored() {  # py_vendored <rel>: 0 when it is a VENDORED_PATHS path or inside one
-  local p; for p in ${VENDORED_PATHS:-}; do p=${p%/}; [[ "$1" == "$p" || "$1" == "$p"/* ]] && return 0; done
-  return 1
+py_vendored() {  # py_vendored <rel>: 0 when it is a VENDORED_PATHS path or inside one (either form, D-10)
+  local -a vs; read -ra vs <<<"${VENDORED_PATHS:-}"
+  kit_vendored_in "$ROOT" "$1" "${AV_WS_ROOT:-${AV_CFG_ROOT:-$ROOT}}" ${vs[@]+"${vs[@]}"}
 }
 
 py_excluded() {  # py_excluded <rel>: a path scans never look into
@@ -161,7 +172,9 @@ py_scan_all() {  # py_scan_all <tsv>
   command -v ruff >/dev/null 2>&1 || { echo "ruff is not on PATH" >&2; return 3; }
   phys=$(cd -P "$ROOT" && pwd)
   json=$(cd "$ROOT" && py_ruff_json "$rules" --extend-exclude "node_modules,.agent,dist,build,.venv" .) || return 2
-  jq -r --arg root "$ROOT/" --arg proot "$phys/" ".[]? | [\"ruff\", .code, $PY_REL, (.location.row | tostring)] | @tsv" <<<"$json" >> "$1"
+  while IFS=$'\t' read -r t c f r; do   # VENDORED_PATHS code is left out, as semgrep's audit leaves it out
+    py_vendored "$f" || printf '%s\t%s\t%s\t%s\n' "$t" "$c" "$f" "$r" >> "$1"
+  done < <(jq -r --arg root "$ROOT/" --arg proot "$phys/" ".[]? | [\"ruff\", .code, $PY_REL, (.location.row | tostring)] | @tsv" <<<"$json")
   return 0
 }
 
@@ -189,8 +202,10 @@ verb=${1:-}
 case $verb in
   detect)
     n=$(py_projects | sed '/^$/d' | wc -l | tr -d ' ')
-    (( n )) || exit 1
-    printf '%s Python project%s\n' "$n" "$( (( n == 1 )) || echo s)" ;;
+    um=$(py_unmanaged | tr '\n' ' '); um=${um% }
+    (( n )) || [[ -n "$um" ]] || exit 1
+    if (( n )); then printf '%s Python project%s\n' "$n" "$( (( n == 1 )) || echo s)"
+    else printf 'Python code without a pyproject.toml: %s\n' "$um"; fi ;;
   packages)
     while read -r d; do
       [[ -n "$d" ]] || continue

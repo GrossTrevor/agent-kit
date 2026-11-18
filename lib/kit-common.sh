@@ -145,13 +145,87 @@ kit_policy_files() {  # kit_policy_files <dir> <deny-commands|allow-commands>: o
   for f in "${KIT_POLICY_FILES[@]}"; do printf '%s\n' "$f"; done
 }
 
+# kit_repo_prefix <root> <cfgroot>: sets KIT_RPFX to where <root>'s main checkout sits below <cfgroot> ("" when it
+# isn't below it, or they are the same). A linked worktree's .git file names the main checkout (a relative gitdir is
+# taken from the worktree root). When the two paths differ only by a symlink, both are compared in their physical form
+# (a cd -P each, only on a mismatch, so the common path stays subshell-free).
+kit_repo_prefix() {
+  local root=$1 cfg=$2 m=$1 gd="" pc pm
+  KIT_RPFX=""
+  [[ -n "$cfg" && "$cfg" != "$root" ]] || return 0
+  if [[ -f "$root/.git" ]]; then
+    read -r _ gd < "$root/.git" 2>/dev/null || gd=""
+    if [[ "$gd" == */.git/worktrees/* ]]; then
+      [[ "$gd" == /* ]] || gd="$root/$gd"
+      m=${gd%%/.git/worktrees/*}
+      if [[ "$m" == *..* ]]; then m=$(cd -P "$m" 2>/dev/null && pwd) || m=""; fi
+    fi
+  fi
+  if [[ "$m" == "$cfg"/* ]]; then KIT_RPFX=${m#"$cfg"/}; return 0; fi
+  [[ -n "$m" ]] || return 0
+  pc=$(cd -P "$cfg" 2>/dev/null && pwd) || return 0
+  pm=$(cd -P "$m" 2>/dev/null && pwd) || return 0
+  [[ "$pm" == "$pc"/* ]] && KIT_RPFX=${pm#"$pc"/}
+  return 0
+}
+
+# kit_vendored_forms <root> <cfgroot> [<values>...]: each VENDORED_PATHS value as given, and, when <root> sits below
+# <cfgroot>, the repo-relative form of a workspace-relative value (D-10, D-13). Trailing slashes dropped.
+kit_vendored_forms() {
+  local root=$1 cfg=$2 v; shift 2
+  (( $# )) || return 0
+  kit_repo_prefix "$root" "$cfg"
+  for v in "$@"; do
+    v=${v%/}; [[ -n "$v" ]] || continue
+    printf '%s\n' "$v"
+    if [[ -n "$KIT_RPFX" && "$v" == "$KIT_RPFX"/* ]]; then printf '%s\n' "${v#"$KIT_RPFX"/}"; fi
+  done
+}
+
+# kit_vendored_whole <root> <cfgroot> [<values>...]: 0 when a value names the whole repo <root> (or its main checkout)
+# or a directory above it, below <cfgroot>: nothing in that repo is the kit's to scan (D-10, D-13).
+kit_vendored_whole() {
+  local root=$1 cfg=$2 v; shift 2
+  (( $# )) || return 1
+  kit_repo_prefix "$root" "$cfg"
+  [[ -n "$KIT_RPFX" ]] || return 1
+  for v in "$@"; do
+    v=${v%/}; [[ -n "$v" ]] || continue
+    [[ "$KIT_RPFX" == "$v" || "$KIT_RPFX" == "$v"/* ]] && return 0
+  done
+  return 1
+}
+
+# kit_vendored_in <root> <rel> <cfgroot> [<values>...]: 0 when <rel> equals, or is inside, a value, matched against the
+# raw path, the repo-relative path and the workspace-relative path (D-10 C, D-13). A workspace root finds the repo
+# of <rel> by walking up to a .git; a repo or worktree below <cfgroot> adds its prefix. No subshell.
+kit_vendored_in() {
+  local root=$1 rel=$2 cfg=$3 p f d w="" r=""; shift 3
+  (( $# )) || return 1
+  kit_repo_prefix "$root" "$cfg"
+  [[ -z "$KIT_RPFX" ]] || w="$KIT_RPFX/$rel"
+  if [[ "$root" == "$cfg" ]] && { kc_multi || [[ ! -e "$root/.git" ]]; }; then
+    d="$root/$rel"
+    while d=${d%/*}; [[ "$d" == "$root"/* ]]; do
+      if [[ -e "$d/.git" ]]; then r=${rel#"${d#"$root"/}"/}; break; fi
+    done
+  fi
+  for p in "$@"; do
+    p=${p%/}; [[ -n "$p" ]] || continue
+    for f in "$rel" "$w" "$r"; do
+      [[ -n "$f" ]] || continue
+      [[ "$f" == "$p" || "$f" == "$p"/* ]] && return 0
+    done
+  done
+  return 1
+}
+
 # kit_vendored <root> <rel> [<cfgroot>]: 0 when <rel> is a VENDORED_PATHS path or inside one (R22).
 kit_vendored() {
-  local v p; local -a vs
+  local v; local -a vs
   v=$(cfg_get "${3:-$1}" VENDORED_PATHS)
   read -ra vs <<<"$v"
-  for p in "${vs[@]}"; do p=${p%/}; [[ "$2" == "$p" || "$2" == "$p"/* ]] && return 0; done
-  return 1
+  kit_vendored_in "$1" "$2" "${3:-${AV_WS_ROOT:-${AV_CFG_ROOT:-$1}}}" ${vs[@]+"${vs[@]}"}
 }
 
 # kit_protected_test <root> <rel> [<cfgroot>]: 0 when <rel> is a protected test (R21). A PROTECTED_TESTS config value

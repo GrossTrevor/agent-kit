@@ -45,7 +45,7 @@ modes.
   are 0 on pass, 1 on fail, 2 on a usage error (D-19: the name stays).
 - R2. WHEN a mode finishes, THE driver SHALL print exactly one summary line in the web kit's form: `VERIFY <mode>: PASS
   (<n> steps)` or `VERIFY <mode>: PASS (nothing to check)`, `VERIFY <mode>: FAIL — at "<label>"`, `VERIFY diff: report
-  written`, `AUDIT: …`. The adapter's default `VERIFY_PASS_REGEX` and `VERIFY_LINE_REGEX` SHALL match it unchanged.
+  written`, `AUDIT: …`. The adapter's default `VERIFY_PASS_REGEX` and `VERIFY_LINE_REGEX` SHALL match the PASS and FAIL summary lines unchanged (not the `diff` or `audit` lines; D-12).
 - R3. WHILE a step runs, THE driver SHALL write its output to `.agent/logs/<mode>-<NN>-<label>.log` and print one line per
   step (`ok`, `WARN` or `FAIL` with the log's last 40 lines and its path). With `-v` it SHALL stream the output instead.
 - R4. WHEN `agent-verify` runs outside a kit-enabled root, THE driver SHALL still run, and SHALL print a note naming the
@@ -166,7 +166,7 @@ modes.
 - R32. WHEN `diff` runs, THE driver SHALL write the change report to `RISK_REPORT_FILE` with the first line `# Change
   report: NONE|LOW|RISK`, a "Needs attention (put these first in the hand-off)" section, "Affected packages", the
   `DIFF_CMD` output and "Changed files". It SHALL print `CHANGE REPORT: <level> (<n> files, <k> needing attention)`.
-  Needs attention SHALL cover the risk-path rules (the web kit's defaults, then `RISK_PATHS`), vendored code, dependency
+  Needs attention SHALL cover the risk-path rules (`RISK_PATHS` first, then the web kit's defaults; D-11), vendored code, dependency
   changes (from each module's `deps-diff`), deleted protected tests, untested items (R17), and any lines the slot seam
   adds (Interfaces).
 - R33. WHEN `audit` runs, THE driver SHALL scan the whole repo read-only (semgrep, or the modules' fallback; gitleaks

@@ -165,9 +165,9 @@ or links or keeps the tree when the lockfile matches.
 ### The core's `py` module
 
 This is `py.sh`, re-expressed the same way (R22):
-- `detect`: any `pyproject.toml` to depth 4. `packages`: those directories.
+- `detect`: any `pyproject.toml` to depth 4, or unmanaged Python code (a `requirements*.txt` or `setup.py` under no project; D-9), so `rules` and `scan` apply. `packages`: the project directories.
 - `affected`: `py_targets`, including the root project's rule (`.py`, `pyproject.toml`, `uv.lock`, `requirements*.txt`).
-- `plan`: `need uv` once, then per project `ruff`, pyright or mypy, and pytest. A project without tests is `untested`,
+- `plan`: `need uv` once (not for unmanaged code alone), then per project `ruff`, pyright or mypy, and pytest. A project without tests is `untested`,
   and so is unmanaged Python code with changes.
 - `rules`: `py/rules.yml`.
 - `scan new|all`: `ruff_new`, and the audit's ruff pass, with `RUFF_SECURITY_RULES`.
@@ -225,7 +225,7 @@ The scanners are ported from `common.sh:116-248` with the same behaviour. The ch
 - **diff** (`diff.sh`, R32): `mode_diff` as today, with `RISK_DEFAULT` and `RISK_NOT` unchanged. Those regexes are
   framework paths (migrations, auth, API routes, configs), harmless where they don't match, so they stay in the core
   without a key. Dependencies come from each applied module's `deps-diff`, affected packages from the graph slot, and the
-  report path from `RISK_REPORT_FILE`. `diff_attention` collects the Needs attention lines: risk paths, vendored,
+  report path from `RISK_REPORT_FILE`. `diff_attention` collects the Needs attention lines: risk paths (`RISK_PATHS` before the defaults, D-11), vendored,
   dependencies, deleted tests, untested (R17), and then every line from the functions in `AV_ATTENTION_HOOKS`, an array
   that is empty in S2 and that capability-slots appends to in S3 ("e2e: no framework chosen", D-20). The level is
   `RISK` when any of these exists.

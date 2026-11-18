@@ -13,7 +13,7 @@
 #   - projects: every directory holding a pyproject.toml that `find . -maxdepth 4 -name pyproject.toml` finds, so
 #     a/b/c/pyproject.toml (depth 4) is one and a/b/c/d/pyproject.toml (depth 5) isn't; nothing under node_modules,
 #     .venv or .agent. "." is the root project;
-#   - detect: exit 1 with no project; else exit 0 and one line naming how many ("2 Python projects");
+#   - detect: exit 1 with no project and no unmanaged Python (D-9: A); else exit 0 and one line naming how many ("2 Python projects");
 #   - packages: "<dir>\t<name>" per project, the dir as find gives it without "./";
 #   - affected (py_targets, over AV_CHANGED): a project other than the root is affected by a changed file under
 #     "<dir>/"; the root project by any changed .py file, or any pyproject.toml, uv.lock or requirements*.txt at any
@@ -205,7 +205,7 @@ code "detect: a pyproject.toml only at depth 5: exit 1 (not a project)" 1
 N=$(mkrepo nopy) || exit 2
 put "$N/scripts/requirements.txt" "requests==2.0"; put "$N/scripts/run.py" "print(1)"; commit "$N"
 pyv "$N" detect
-code "detect: no pyproject.toml (only requirements.txt): exit 1" 1
+code "detect: no pyproject.toml (only requirements.txt), unmanaged Python (D-9: A): exit 0" 0
 RT=$(mkrepo rootonly) || exit 2
 pyp "$RT"; commit "$RT"
 pyv "$RT" packages
