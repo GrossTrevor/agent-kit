@@ -1,0 +1,118 @@
+---
+name: {{SKILL_SHIP}}
+description: Run an approved spec through the full pipeline (planner, test-writers, parallel implementers in worktrees, change report, Claude + Codex review, verifier) and hand the user an evidence bundle. Never deploys, pushes or opens the review unit.
+---
+# /{{SKILL_SHIP}} <spec slug>
+
+You are the lead: coordination and judgment, not typing code.
+
+{{?WORKSPACE}}This repo is a workspace of several git repos. Every git step below (the clean tree, the branch, the worktrees, the merges, the cleanup) happens in each repo the spec changes, never only at the workspace root.
+
+1. **Preconditions.** `{{SPECS_DIR}}/<slug>/` exists and the user approved it (otherwise /{{SKILL_SPEC}}). The
+   repo is kit-enabled (`{{VERIFY_CMD}} paths`; its base branch must resolve, with no warning). The spec and the
+   kit config (`{{ENABLE_MARKER}}`) are **committed on the base branch** and `git status` is clean: agent
+   worktrees are made from commits, so anything uncommitted is invisible to them. If not, stop and ask the user
+   to commit (or to let you).
+{{?WORKSPACE}}   Check this in each repo, and note the base branch of each repo.
+   Run `kit-status init <slug>` and `kit-status sync <slug>`.
+   **Resuming** (`{{BRANCH_PREFIX}}<slug>` exists, for example after `/decide`): read `kit-status <slug> --json`,
+   switch to `{{BRANCH_PREFIX}}<slug>`, and continue from the first unfinished step. An uncommitted `decisions.md`
+   doesn't count against a clean tree. If its open decisions still block the next step, stop and point to `/decide`.
+2. **Branch.** Create the integration branch `{{BRANCH_PREFIX}}<slug>` from the base branch.
+{{?WORKSPACE}}   Create it in each repo the spec changes, with the same name.
+3. **Plan.** Run `{{AGENT_PLANNER}}` (it files open questions as D-entries and sets the phase to planned). Open
+   questions: stop, open with `kit-status <slug> --line` and point the user to `/decide <slug>`. Reject plans
+   where parallel tasks share files. Before any worktree starts, commit `plan.md` and `decisions.md` on
+   `{{BRANCH_PREFIX}}<slug>` (`docs(<slug>): plan`), or the agents won't see them.
+4. **Interface tasks** (shared types, schemas, migrations, shared packages) first, one at a time:
+   `{{AGENT_TEST_WRITER}}`, then `{{AGENT_IMPLEMENTER}}`, then merge into `{{BRANCH_PREFIX}}<slug>`.
+5. **Fan out.** For each ready task: `{{AGENT_TEST_WRITER}}`, then `{{AGENT_IMPLEMENTER}}` (worktrees, background,
+   at most 5 in flight). Start the next ready task as one finishes. When a test-writer reports a
+   behaviour-preserving task, run the mutations it lists yourself, after the implementer's change, in
+   a scratch worktree. Confirm each makes a test fail, then discard the scratch worktree.
+   With implementers in flight, end your turn and wait for them; don't run `{{VERIFY_CMD}}` on a branch
+   that's red on purpose.
+   **You keep the status**, here in the main checkout; agents in worktrees can't. For each plan task:
+   `kit-status set <slug> task <id> start --owner <agent>` when you launch it, and
+   `kit-status set <slug> task <id> done --branch <its branch>` when it finishes.
+   `… block --reason-file <f>` and `… unblock` for anything stuck. A brief in a task's `{{PROPOSALS_DIR}}/`
+   or `questions-<task-id>.md`: file it with `kit-status decision add`, then point the user to `/decide`.
+6. **Integrate.** Merge finished task branches into `{{BRANCH_PREFIX}}<slug>` in DAG order; `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`
+   after each merge (dependents of shared packages are checked automatically). Failures go back to
+   the owning implementer. `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}` runs here, on `{{BRANCH_PREFIX}}<slug>` in the main checkout, one
+   build at a time, not in parallel task worktrees.
+{{?WORKSPACE}}   Merge in each repo, and run the kit's checks in each repo.
+7. **Change report.**
+{{?RISK_REPORT_CMD}}   `{{RISK_REPORT_CMD}}`. Risk-path changes, dependency changes or deleted tests the spec didn't call for go back to the implementer.
+{{!RISK_REPORT_CMD}}   This kit has no change report. Read the diff yourself and name anything that touches migrations, auth, API, config, CI, deploy or dependencies. Anything the spec didn't call for goes back to the implementer.
+8. **Review.** `kit-status set <slug> phase review`, then `{{AGENT_REVIEWER}}`; confirmed findings back to an
+   implementer; re-review once. Spec questions go to the user as D-entries, through `/decide`.
+9. **Verify.** `{{AGENT_VERIFIER}}` (it sets the phase to verified on `READY…`). Proceed only on `READY…`.
+   Run `kit-status --check <slug>`; resolve or report every mismatch.
+10. **Hand-off.** `kit-status set <slug> phase handoff`, then one short message that opens with
+    `kit-status <slug> --line`, then the verdict line and the "Needs attention" items; the evidence
+    file (`{{EVIDENCE_PATH}}`); what the user must do themselves (migrations, env vars,
+    deploy steps); what you're unsure about; and the steps below. Commit any
+    uncommitted `decisions.md` on `{{BRANCH_PREFIX}}<slug>` first so the {{REVIEW_UNIT}} carries it.
+{{?WORKSPACE}}    Say which repo each step is for, and repeat the push and the {{REVIEW_UNIT}} steps in each repo.
+
+{{?METRICS_FILE}}**Log.** After the hand-off, run `kit-metrics log <slug>`.
+
+If an agent failed for lack of knowledge, propose the edit to the repo's agent docs or rules that would have
+prevented it.
+
+## Hand-off steps
+
+Give these as copy-ready steps in CORE-RULES.md's step format: one command per block, numbered from 1, a blank line
+before every `---`. Fill in the real slug, remote and branch names. The user opens the {{REVIEW_UNIT}} and reports
+each step afterwards; you never push, open it or run `kit-status mark` yourself.
+
+---
+
+**Step 1 — Push the integration branch** (expect: `branch '{{BRANCH_PREFIX}}<slug>' set up to track` the remote branch)
+```bash
+git push -u origin {{BRANCH_PREFIX}}<slug>
+```
+
+---
+
+**Step 2 — Open the {{REVIEW_UNIT}}**
+Open it from `{{BRANCH_PREFIX}}<slug>` to the base branch in the browser, and paste the hand-off message as its description.
+
+---
+
+**Step 3 — Report the open {{REVIEW_UNIT}}**
+```bash
+kit-status mark <slug> pr-open
+```
+
+---
+
+**Step 4 — Report the merge** (optional: after the {{REVIEW_UNIT}} is merged)
+```bash
+kit-status mark <slug> merged
+```
+
+---
+
+**Step 5 — Report a deploy** (optional: after each deploy; use the stage's name)
+```bash
+kit-status mark <slug> deployed <stage>
+```
+
+---
+
+**Step 6 — Clean up merged worktrees**
+```bash
+bash <absolute path to the action script>
+```
+
+---
+
+## Cleaning up
+
+Worktrees whose branches are merged into `{{BRANCH_PREFIX}}<slug>` (`git branch --merged`) are cleaned up by the user.
+Inside the sandbox `git worktree remove/prune` fails ("Device or resource busy" on `.git/worktrees/*`), so the last
+step runs an action script instead: write it with the file tool (CORE-RULES.md's step format says where and how). It
+removes each merged worktree, prunes, and deletes the merged worktree branches, with an `echo` before each command.
+{{?WORKSPACE}}Do this in each repo: one section in the script per repo, each starting with a `cd` into that repo.
