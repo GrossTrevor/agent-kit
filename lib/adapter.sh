@@ -53,6 +53,8 @@ KA_KEYS=(
   "CLIENT_EXPOSED_PREFIXES|a||env var prefixes a browser bundle exposes: flagged when followed by a secret-looking word"
   "VALUE_RULES|a||risky values in added lines: a label, a bar, then an ERE"
   "VALUE_ALLOW|a||strings removed from a line before VALUE_RULES match (documented fake values)"
+  "E2E_FRAMEWORK|s||the e2e framework a kit defaults to: playwright, hurl, bats, maestro, or one the kit adds (empty: a repo must choose; slot: e2e)"
+  "E2E_FRAMEWORK_DIRS|a|@CORE@/lib/slots/e2e|directories of e2e framework files (<name>.conf), read in order; a later file of the same name replaces an earlier one (slot: e2e)"
   "REVIEW_UNIT|s|PR|PR or CR: what the user opens in the morning"
   "MORNING_ACTIONS_TEMPLATE|s|@CORE@/templates/morning-actions.txt|text for the human, never executed"
   "REVIEW_PATHS|l|.agent/review/{branch}.md|where the reviewer writes its verdict ({slug}, {branch})"
