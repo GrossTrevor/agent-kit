@@ -19,3 +19,40 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because the fix is one config line, and catching it before a night is cheapest. Confidence: medium.
   What would change it: wanting health to know nothing about repo config. If it turns out wrong: drop the health line; `full` still fails.
 **Timeline impact:** none; A adds about 15 lines to T3.
+
+### D-2: tasks.md's test-only ids (T1, T4, T6) stay red until the next id, so Hawthorne would park them. Make each id its own tests, then its code, as core-verify D-2: A did?   [blocks: S3a prep, capability-slots T1-T7]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-18 by web-planner · **Decided:** 2026-11-18
+**Answer (user):** A: keep T1-T8, the stages and the order; each id is its own tests (one new test file per id), then its code, split by scope as plan.md lists. tasks.md's lines are updated to match. Chosen by the user at the 2026-11-18 check-in, as core-verify D-2: A.
+**Unblocked:** S3a, T1-T7
+**Why it matters now:** after each merge, Hawthorne needs the task's verify and `agent-verify fast` to pass, and fast runs every `tests/test-*.sh`. A test that is red by design parks T1, and everything tonight waits behind it.
+**Context:**
+- tasks.md:29, 81, 110: "Expected to fail until T3 / T5 / T7".
+- skills/hawthorne/SKILL.md, loop steps 5-7; lib/hawthorne/run.sh:408.
+- core-verify D-2: A (2026-11-15) settled the same shape: ids kept, each id tests then code, split by scope.
+- Journal, 2026-11-18: a test file on HEAD can't be extended later in the stage, so each id gets its own test file.
+**Options:**
+  A. Keep T1-T8, the stages and the order; split each pair's work by scope as plan.md lists it, one new test file per id. tasks.md's lines change to match.
+  B. Keep tasks.md as written: T1, T4 and T6 park.
+  (C. defer: S3a runs plan.md as written, which is A.)
+**Recommendation:** A, as in core-verify D-2: ids, stages and status records stay. Confidence: high.
+  What would change it: Hawthorne gaining a task kind that may stay red.
+  If it turns out wrong: the task times show it at the check-in; nothing to undo.
+**Timeline impact:** A none. B stalls S3a at T1.
+
+### D-3: R16 and R19 as written break nine locked core-verify e2e cases. Should the framework's own command, and its tool probe, apply only when nothing else runs?   [blocks: capability-slots T4, S3b prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-18 by web-planner · **Decided:** 2026-11-18
+**Answer (user):** A: unfilled warns, then runs E2E_CMD, else the modules' planned e2e steps, as today; the framework's TOOL is probed only before the framework's own CMD. No locked test changes; R16 and R19 are read this way. Chosen by the user at the 2026-11-18 check-in.
+**Unblocked:** capability-slots, T4, S3b, prep
+**Why it matters now:** T4 replaces `mode_e2e`. D-1 locks the core-verify tests, and the test guard refuses agents any edit to them, so a literal T4 parks.
+**Context:**
+- R19: unfilled runs `E2E_CMD`, "and otherwise run nothing". `tests/test-verify-modes.sh:416-470` runs a web-mock kit, which leaves `E2E_FRAMEWORK` unset, and expects the modules' `plan e2e` steps to run (six cases).
+- R16 probes the framework's `TOOL` before it runs `E2E_CMD`. T2 sets `E2E_FRAMEWORK=bats` in the workspace mock (tasks.md T2). `tests/test-verify-workspace-modes.sh:345-357` runs `E2E_CMD=synthetic-e2e` there (three runs), and bats isn't on PATH on this box.
+- R36 (never silent) holds either way: unfilled still warns, and diff lists it.
+**Options:**
+  A. Unfilled: warn, then run `E2E_CMD`, else the modules' planned e2e steps, as today. Probe `TOOL` only before the framework's own `CMD`. No locked test changes.
+  B. Keep the literal reading. The user amends both locked files before S3b's prep.
+  (C. defer: S3b builds A.)
+**Recommendation:** A. It keeps today's behaviour for a repo that hasn't chosen a framework, and an `E2E_CMD` that doesn't use the framework's tool still runs. Confidence: medium.
+  What would change it: wanting an unfilled slot to run strictly less than today.
+  If it turns out wrong: about two conditions in `lib/verify/e2e.sh`, and a new test file.
+**Timeline impact:** none for A or C. B adds an edit at the S3b check-in.

@@ -448,3 +448,39 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it matches D-25 (close review findings before S3) and the cap stops S2 from spilling again. Confidence: medium.
   What would change it: a hard day-10 limit with the leftovers able to ride along (then B). If it turns out wrong: S3 slips a night, visible at the next check-in.
 **Timeline impact:** A: S3 starts 2026-11-19, finish about day 10. B: about day 8 to 9. C: about day 8 to 9.
+
+### D-27: S3 holds 15 unplanned tasks across two specs. Split it into S3a and S3b before planning?   [blocks: S3 plans, tonight's prep, campaign re-approval]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-18 by moab-checkin · **Decided:** 2026-11-18
+**Answer (user):** A. The user merged both S2g branches. S3 splits at the order the specs fix: S3a = capability-slots T1 T2 T3 and core-pipeline T1-T7 (the template-render and D-18 exit criteria); S3b = capability-slots T4-T8 (the e2e Needs-attention criterion), depends on S3a. Both specs are planned at this check-in.
+**Unblocked:** S3, plans, tonight's, prep, campaign, re-approval
+**Why it matters now:** the planner runs this morning, and tonight's overlay is built from the stage's task list. A stage that doesn't fit one night spills, unplanned, as S2 did (S2a grew to S2g).
+**Context:**
+- S3 = core-pipeline (7 tasks) + capability-slots (8), campaign.md "S3".
+- The order is fixed (core-pipeline tasks.md:3-5): capability-slots T1-T3, then core-pipeline T1-T7, then capability-slots T4-T8.
+- Past nights: S1 12 tasks stopped on budget; S2b 10 tasks, 8 done; S2a 8 tasks, all done. 6 h a night (campaign.md Budget).
+- Day 5 of 10, $201 of $360, about $22 a stage (moab checkin).
+**Options:**
+  A. Split at the fixed order: S3a = capability-slots T1-T3 + core-pipeline (10 tasks, the template exit criteria); S3b = capability-slots T4-T8 (5 tasks, the e2e Needs-attention criterion). Adds a stage, about $22.
+  B. Keep S3 as one stage of 15 tasks; any spill becomes a follow-up stage.
+  C. Defer: B by default.
+**Recommendation:** A, because 15 tasks is beyond any night so far, and the split follows the order the specs already fix. Confidence: medium.
+  What would change it: a hard stop before day 9. If it turns out wrong: S3b finishes early, and S4a can join it.
+**Timeline impact:** A: finish about 2026-11-22, day 9 of 10, one night spare. B: 2026-11-21 if it fits, about day 9 or later if it spills.
+
+### D-28: Both S3 planners put S3a at about 8 h against a 6 h night. Rebalance the split, or give S3a and S3b longer nights?   [blocks: tonight's prep, campaign re-approval]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-18 by moab-checkin · **Decided:** 2026-11-18
+**Answer (user):** A. Hours a night 6 to 8 in campaign.md's Budget, keeping D-27's split (S3a: capability-slots T1-T3 and core-pipeline T1-T7; S3b: capability-slots T4-T8). Chosen by the user at the 2026-11-18 check-in.
+**Unblocked:** tonight's, prep, campaign, re-approval
+**Why it matters now:** tonight's overlay is built from S3a's task list and the night's hours. A night that runs out of time checkpoints, and the remainder rolls into S3b, which is already about 5 h.
+**Context:**
+- Estimates (guesses, from about a week of task times): capability-slots T1-T3 about 2.3 h; core-pipeline T1-T7 about 4.7 h; S3a with both wrap-ups near 8 h; S3b (capability-slots T4-T8 and its wrap-up) about 5.2 h (planner reports for docs/specs/*/plan.md).
+- Each task's verify ends in `agent-verify fast`, about 19 min (journal, S2g).
+- Budget: 6 h a night, $60 a night, $360 in all; $201 spent; S2g cost $16.65 for 3.6 h (campaign.md Budget; moab checkin).
+- D-27: A split at the order the specs fix.
+**Options:**
+  A. Hours a night 6 to 8 (campaign.md Budget), keeping D-27's split. About $35-40 a night, under the $60 cap; total near $320 of $360 (guess).
+  B. Keep 6 h and move core-pipeline T6 T7 to S3b (S3a about 6.7 h, S3b about 6.5 h; the D-18 and template criteria move to S3b).
+  C. Defer: keep D-27 as is; S3a checkpoints and S3b grows.
+**Recommendation:** A, because the split is fine and only the night is short, and the money fits. Confidence: medium.
+  What would change it: preflight saying the Claude login can't last 8 h; then B. If it turns out wrong: the run stops on budget, and the spend shows in the morning report.
+**Timeline impact:** A: none, finish about day 9. B: none if both fit. C: likely an S3c, finish day 10 of 10.
