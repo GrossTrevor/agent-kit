@@ -74,6 +74,9 @@ values and rule pack, T5 the workspace demo module, T7 and T8 the js lines, T9 a
   check-in, core-workflow D-25: A): py's `detect` applies to unmanaged Python, VENDORED_PATHS matches the raw or the
   repo-relative path, RISK_PATHS labels win, R2 names only the PASS and FAIL lines, and Codex's two py.sh P2s. Needs
   T22. Runs in S2f. Verify: `tests/test-verify-review-s2f.sh`.
+- [ ] T26: A summary warning when VENDORED_PATHS covers a whole workspace repo, so semgrep and gitleaks skip it
+  (core-verify D-14: A), and the last re-review of S2f's fixes (2c252a3), capped by core-workflow D-26: A. Added at the
+  2026-11-18 check-in. Needs T25. Runs in S2g. Verify: `tests/test-verify-vendored-warn.sh`.
 
 **Three stages (core-workflow D-17: A, re-cut by core-verify D-3: A, 2026-11-15).** S2a is T1–T7 and T11: the keys,
 the driver, the stamp against S1's gate, the module protocol, the graph slot and js. S2b is T24, T8 and T12–T19: the S2a

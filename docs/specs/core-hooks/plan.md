@@ -463,10 +463,18 @@ already on main with `tests/test-kit-guard-round5.sh`. The residual is in
   residual, and nothing else.
   (c) The wrap-up re-reviews T13, T14 and the round-4 fix with the Codex second opinion. A confirmed new finding that
   isn't the recorded residual is fixed in this task if it tightens only; otherwise park with a brief.
+  Added at the 2026-11-18 check-in (core-workflow D-26: A); (a) to (c) ran in S2f, and the rest runs in S2g:
+  (d) D-10: A. Widen R31a's known limit (and its R31b mention) to what N4's bare `-c` word reaches through the
+  environment or files: BASH_ENV/ENV, PATH with `.` or an empty entry, `export -f` or `set -a` functions, and build
+  files such as a Makefile. fdf621c let the same commands through without the `-c`. Reword T14's risk line: the N4
+  rows plus that limit, and nothing else. Pin the R5-4 rows and repro-round5.sh's open rows as known-limit cases.
+  (e) The last S2 re-review (D-26: A) of the round-5 fix (4bafc2d) and (d), with the Codex second opinion. A confirmed
+  finding that tightens only is fixed in this task with a case in the new test; anything else is filed as a brief for
+  after the campaign. The round's own fixes get no further re-review.
 - `requirements`: R31a, R31b. No new key or command.
 - `size`: S (docs about 10 lines, a test of about 80)
 - `milestones`: none
-- `verify`: `bash tests/test-kit-guard-round6.sh && agent-verify fast`
+- `verify`: `bash tests/test-kit-guard-round6.sh && bash tests/test-kit-guard-round8.sh && agent-verify fast`
 - `owns`:
   - tests (test-writer): `tests/test-kit-guard-round6.sh` (new, D-1), on both mocks, written with the file tools (R46):
     - pins the residual as known: the four `probe-resid-fix.out` spellings are allowed today (a known-limit case, named
@@ -474,6 +482,9 @@ already on main with `tests/test-kit-guard-round5.sh`. The residual is in
     - blocked, in both guards: `BASH_ENV=…` and `export BASH_ENV=…` / `ENV=…` before a `-c`, and every FAIL row of
       `repro-round4.sh`;
     - allowed: the N4 rows (`bash -c ls`, `sh -c pwd` with the cwd inside, `cd <dir> && bash -c ls`).
+  - tests for (d) and (e) (test-writer): `tests/test-kit-guard-round8.sh` (new, D-1; `round7` is S2f's), on both mocks,
+    written with the file tools (R46): the R5-4 rows and repro-round5.sh's open rows pinned as the known limit (named
+    as such), R5-1 to R5-3 still blocked in both guards, the N4 rows still allowed, and a case per fixed (e) finding.
   - code (implementer): `docs/specs/core-hooks/requirements.md` (the known-limit note), `docs/specs/core-hooks/plan.md`
     (T14's risk line). `hooks/kit-guard-bash.sh` and `lib/hawthorne/policy.sh` only for a confirmed re-review finding.
 - `deps` (must merge first): T14 (done in S2e).
@@ -521,7 +532,7 @@ runs after T9, so it already has the action-script entry: its stub lead must not
 | T12 | S | T11 | - | Past parity: action scripts via `cd`, cwd and wrappers; every DB URL; the template copy exempts only itself (D-19) |
 | T13 | S | T12 | - | Round-2 review N1-N4 in both guards (D-6); `cfg_get` reads `export` lines as the driver does (core-verify D-5) |
 | T14 | S | T13 | - | Round-3 re-review L2b, L2c, L3b, D2: `-c` code only as a plain word; a skippable bare `cd` (D-7) |
-| T15 | S | T14 | - | Keep N4 with the round-4 fix: BASH_ENV residual as a known limit, T14's risk line, Codex re-review (D-9) |
+| T15 | S | T14 | - | Keep N4 with the round-4 fix: BASH_ENV residual as a known limit, T14's risk line, Codex re-review (D-9); the wider known limit (D-10) and the last re-review in S2g (D-26) |
 
 ```mermaid
 graph LR
