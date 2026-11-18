@@ -147,6 +147,11 @@ core-install (S4) registers these hooks. Both need the interfaces defined here.
   script behind `env`, `exec`, `nohup` or `timeout <n>`. Reading stays allowed in every case, including from inside
   the directory (`cat 01-x.sh`, `ls`). Deeper indirection (a script that runs one, an alias, `eval` of a variable) is
   past what a command-text tripwire can see.
+  Known limit (R31a and R31b both; D-6, D-9): a command that sets `BASH_ENV` (or `ENV`) in a form the guard can't read
+  as an assignment (`declare -x`, `read`, an escaped or quoted name) and then runs a shell's `-c` from inside
+  `ACTIONS_DIR` can run an action script. Main before T13 (fdf621c) let `export BASH_ENV=...; bash -c ls` through
+  without a cd, so this is no new loosening. The guards are a tripwire (D-6), and `tests/test-kit-guard-round6.sh`
+  pins those four spellings as a known limit.
 - R31b. Hawthorne's forbidden list (`HW_FORBIDDEN` in `lib/hawthorne/policy.sh`) SHALL gain one core entry,
   "running a user action script", built from `ka_val ACTIONS_DIR` with `hw_glob_ere` and `HW_C`'s command positions,
   so a run's guard and `kit-info forbidden` refuse the same forms R31a refuses. Reading one stays allowed, including
