@@ -445,8 +445,8 @@ checkout's `.agent/`, so copy the cases into the new test rather than calling th
     (`hw_kx` only).
 - `deps` (must merge first): T13 (the same lines).
 - `risk`: high (`hooks`, `policy` risk paths). Tightens only: compared with main before T13 (fdf621c), the lead runs
-  `.agent/review/ship/core-workflow-s2c-core-hooks/decision-diff.sh` and the only loosenings left are the 44 N4 rows
-  and the known limit recorded under R31a/R31b (a bare `-c` word reaching `BASH_ENV`/`ENV`, `PATH`, exported
+  `.agent/review/ship/core-workflow-s2c-core-hooks/decision-diff.sh` and the only loosenings left are the N4 rows
+  (4 decisions on corpus.txt: `bash -c ls` with the cwd inside `ACTIONS_DIR`) and the known limit recorded under R31a/R31b (a bare `-c` word reaching `BASH_ENV`/`ENV`, `PATH`, exported
   functions or build files; D-10), and nothing else.
   The lead also checks that `repro-rereview.sh`, `repro-round3.sh` and `.agent/review/ship/core-hooks/repro-round2.sh`
   print `# fails 0` against the stage branch. If a locked test asserts the old behaviour, park with a brief.
