@@ -430,3 +430,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it's small, closes S2 cleanly, and S3 starts on reviewed code. Confidence: high.
   What would change it: S3 turning out small enough to absorb 3h. If it turns out wrong: a light night, seen in the morning report; the cost is one day of slack.
 **Timeline impact:** A: one night; finish about day 8 of 10, about $190 of $360 (estimate from 7 stages averaging $23.56). B: S3 likely spills. C: none now; S2 debt carries to the release.
+
+### D-26: S2f left core-hooks T15 parked (D-10) and both specs' review fixes un-re-reviewed. What runs tonight?   [blocks: tonight's prep, campaign re-approval]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-18 by moab-checkin · **Decided:** 2026-11-18
+**Answer (user):** A. The user merged both S2f branches. S2g tonight (core-verify T26, core-hooks T15 (d) and (e)) is the last S2 round, with one capped re-review of each: a confirmed finding that tightens only, or a bug with a test, is fixed in the round; anything else is filed as a brief for after the campaign. S3's specs are planned at the 2026-11-19 check-in.
+**Unblocked:** tonight's, prep, campaign, re-approval
+**Why it matters now:** S3 depends on S2f, and tonight's prep needs a stage. Another uncapped S2 round could spill again; skipping the re-reviews leaves S2f's exit criteria 4 and 6 failing.
+**Context:**
+- S2f: core-verify T25 done, but the re-review's six fixes (2c252a3) are unreviewed and the verifier says NOT READY; core-hooks T15 parked on D-10, and R5-1 to R5-3's fix (4bafc2d) is unreviewed (moab checkin, S2f exit criteria).
+- Journal (S2f lesson): every guard re-review has found new families; a verify-review-fix-verify cycle is about 1h.
+- S3 has 15 unplanned tasks (core-pipeline 7, capability-slots 8). A run needs plans at prep (lib/hawthorne/run.sh:188).
+- Day 5 of 10, $184.78 of $360 spent.
+**Options:**
+  A. The user merges both S2f branches; S2g tonight: core-hooks T15 with D-10, core-verify T26 for D-14, and one last re-review of each, capped (tighten-only or bug fixes in the round, the rest filed for after the campaign). Finish about day 10.
+  B. Merge S2f; S3a tonight with the S2 leftovers folded in. Saves a night, but a crowded night and a three-spec review.
+  C. Merge S2f; drop the re-reviews to follow-ups after the campaign and start S3a. Fastest; S2f's criteria 4 and 6 never pass.
+**Recommendation:** A, because it matches D-25 (close review findings before S3) and the cap stops S2 from spilling again. Confidence: medium.
+  What would change it: a hard day-10 limit with the leftovers able to ride along (then B). If it turns out wrong: S3 slips a night, visible at the next check-in.
+**Timeline impact:** A: S3 starts 2026-11-19, finish about day 10. B: about day 8 to 9. C: about day 8 to 9.

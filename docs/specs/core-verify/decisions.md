@@ -210,7 +210,9 @@ It can't (f10), and R39 forbids changing the default.
 **Timeline impact:** none.
 
 ### D-13: Under D-10 C, how does a workspace-relative VENDORED_PATHS value match in a worktree and per repo?            [blocks: T25]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-17 by hawthorne · **Decided:** 2026-11-17
+**Status:** decided · **Raised:** 2026-11-17 by hawthorne · **Decided:** 2026-11-17 · **Decided:** 2026-11-18
+**Answer (user):** A, confirmed by the user at the 2026-11-18 check-in: keep the workspace-relative VENDORED_PATHS form in worktrees and per repo.
+**Unblocked:** T25
 **Answer (Hawthorne, review in the morning):** Option A. D-10 C says either form keeps working everywhere, and plan.md T25 (b) and its test require it in worktrees and per repo.
   To reverse: drop the workspace-relative form from the kit-common.sh helper and from av_vendored_list in lib/verify/scan.sh, and its assertions in tests/test-verify-review-s2f.sh case 3. (cost: a few lines and one test case; no other caller depends on it.)
 **Unblocked:** T25
@@ -222,3 +224,19 @@ It can't (f10), and R39 forbids changing the default.
 **Recommendation:** A, because it is what D-10 C intends and what the plan's test line says; it only adds matches. Confidence: medium.
   What would change it: the user reading D-10 C literally. If it turns out wrong: remove the third form from the helper and av_vendored_list (a few lines).
 **Timeline impact:** none.
+
+### D-14: When VENDORED_PATHS covers a whole workspace repo, should full say that semgrep and gitleaks skipped it?   [blocks: nothing]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-18 by web-verifier · **Decided:** 2026-11-18
+**Answer (user):** A. When VENDORED_PATHS covers a whole workspace repo, full and audit add a summary warning naming the repo and the scanners it skips; the step's result doesn't change. With a new test. Runs in S2g as core-verify T26 (core-workflow D-26: A).
+**Unblocked:** nothing
+**Why it matters now:** Today the step prints `ok` and the summary says nothing, so a broad value can turn off scanning
+for every repo without anyone noticing.
+**Context:** lib/verify/scan.sh:243 and audit.sh:174 return 0 with only a log line, and scan.sh:251 adds a `.*` gitleaks allowlist.
+D-10 C lets `src` match both forms. I probed it: `VENDORED_PATHS=src` gives `PASS (4 steps…)` with no warning, while an empty value FAILs. WEB-RULES asks hand-offs to name skipped scanners.
+**Options:**
+  A. Add a summary warning ("! semgrep and gitleaks skip <repo>: VENDORED_PATHS covers it whole"). Small change and a new test; nothing is ruled out.
+  B. Leave it as it is. The only cost is visibility.
+  C. Defer. The default is B until someone re-reviews.
+**Recommendation:** A, because a scanner that skips silently is what this kit warns about everywhere else. Confidence: medium.
+  What would change it: if no real workspace keeps repos under a directory someone would also name per repo. If it turns out wrong: one noisy line, removed in a single commit.
+**Timeline impact:** A costs about one small task in the re-review round. B and C cost none.

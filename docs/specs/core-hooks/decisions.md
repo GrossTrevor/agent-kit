@@ -161,7 +161,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 
 
 ### D-10: N4's bare `-c` word also runs an action script through PATH, an exported function or a file it reads, which fdf621c refused. Widen the known limit to that class, or revert N4?            [blocks: core-hooks T15 (c), hand-off]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-18 by hawthorne
+**Status:** decided · **Raised:** 2026-11-18 by hawthorne · **Decided:** 2026-11-18
+**Answer (user):** A. Widen R31a's known limit to what N4's bare word reaches through the environment or files (BASH_ENV/ENV, PATH with `.` or an empty entry, exported functions, build files such as a Makefile); pin the R5-4 rows in tests/test-kit-guard-round8.sh; reword T14's risk line. Runs in S2g as core-hooks T15 (d) (core-workflow D-26: A).
+**Unblocked:** core-hooks, T15, (c), hand-off
 **Why it matters now:** T15's risk line ("N4 plus the recorded BASH_ENV residual, and nothing else") fails on repro-round5.sh's R5-4 rows. No text rule closes them while a bare word passes, since `ls() {…}; export -f ls; cd <dir> && bash -c ls` is N4's own row.
 **Context:**
 - R5-4 rows (PATH with `.` or an empty entry, `export -f` or `set -a` functions, a Makefile) give fdf621c 2/2 and HEAD 0/0, and each one runs (probe6*.out).
