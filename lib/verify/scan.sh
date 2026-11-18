@@ -183,9 +183,10 @@ av_gitleaks_config() {  # av_gitleaks_config <out file>: the default rules, with
     for v in "${SCAN_EXCLUDES[@]}"; do printf "  '''(^|/)%s/''',\n" "${v//./\\.}"; done
     printf "  '''(^|/)\\\\.env\\\\.(example|sample|template)\$''',\n"
     while IFS= read -r v; do [[ -z "$v" ]] || printf "  '''(^|/)%s/''',\n" "${v//./\\.}"; done < <(av_vendored_list)
-    if av_repo_vendored; then printf "  '''.*''',\n"; av_warn_vendored; fi   # the whole repo is vendored: say so (de-duplicated)
+    if av_repo_vendored; then printf "  '''.*''',\n"; fi
     printf ']\n'
   } > "$1"
+  if av_repo_vendored; then av_warn_vendored; fi   # the whole repo is vendored: say so (de-duplicated), outside the file
 }
 
 av_secrets_branch() {  # step: gitleaks over this branch's commits (uncommitted files are the pre-commit hook's)
