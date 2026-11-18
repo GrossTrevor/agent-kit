@@ -204,7 +204,7 @@ kit_vendored_in() {
   (( $# )) || return 1
   kit_repo_prefix "$root" "$cfg"
   [[ -z "$KIT_RPFX" ]] || w="$KIT_RPFX/$rel"
-  if [[ "$root" == "$cfg" ]] && { kc_multi || [[ ! -e "$root/.git" ]]; }; then
+  if [[ "$root" == "$cfg" ]] && { [[ ! -e "$root/.git" ]] || { declare -F kc_multi >/dev/null && kc_multi; }; }; then   # kc_multi only where common.sh is loaded
     d="$root/$rel"
     while d=${d%/*}; [[ "$d" == "$root"/* ]]; do
       if [[ -e "$d/.git" ]]; then r=${rel#"${d#"$root"/}"/}; break; fi
