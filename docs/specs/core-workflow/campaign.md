@@ -34,8 +34,9 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
 - No inbox item other than 12 and 13. Item 1's Stop-gate fix moves as it is; item 14's notifications aren't touched.
 
 ## Budget
+<!-- Hours a night 6 to 8 at the 2026-11-18 check-in (core-workflow D-28: A): both S3 planners put S3a near 8 h. -->
 - Days: 10
-- Hours a night: 6
+- Hours a night: 8
 - USD a night: 60
 - USD total: 360
 
@@ -158,18 +159,29 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - each spec has one re-review with the Codex second opinion covering its unreviewed fixes (core-verify 2c252a3 and T26; core-hooks 4bafc2d and the D-10 change), `agent-verify full` passing and a verifier's evidence file; every confirmed finding is fixed in the round with a test, or filed as a brief for after the campaign (D-26: A)
   - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer
 
-### S3: The pipeline's agents and skills, with the e2e slot
-- Covers: core-pipeline; capability-slots
+### S3a: The e2e slot's registry, and the pipeline's agents and skills
+<!-- Added at the 2026-11-18 check-in (core-workflow D-27: A): S3 held 15 tasks, more than any night has finished, so
+     it splits at the order the specs already fix (core-pipeline tasks.md): capability-slots T1-T3, then core-pipeline
+     T1-T7 tonight; capability-slots T4-T8 in S3b. The user merged both S2g branches, so S3a starts from main. -->
+- Covers: capability-slots: T1 T2 T3; core-pipeline
 - Depends on: S2g
 - Exit criteria:
-  - every core-pipeline and capability-slots task is done, and `tests/run.sh` passes on the stage branch
+  - capability-slots T1 to T3 and every core-pipeline task are done, and `tests/run.sh` passes on each stage branch
   - the agent and skill templates render for both mock kits with no unknown `{{KEY}}`
   - the D-18 grep in the definition of done prints nothing
-  - `E2E_FRAMEWORK` unset shows "e2e: no framework chosen" under Needs attention; `none` without `E2E_NONE_REASON`, or `custom` without `E2E_CMD`, is an error
+  - `E2E_FRAMEWORK=none` without `E2E_NONE_REASON`, or `custom` without `E2E_CMD`, is an error in `kit-info health`, and `kit-info slots` lists the e2e slot
+
+### S3b: The e2e slot in agent-verify, onboarding and the templates
+- Covers: capability-slots: T4 T5 T6 T7 T8
+- Depends on: S3a
+- Exit criteria:
+  - capability-slots T4 to T8 are done, and `tests/run.sh` passes on the stage branch
+  - `E2E_FRAMEWORK` unset shows "e2e: no framework chosen" under Needs attention
+  - the planner, test-writer, verifier and onboard templates take e2e from the slot and render for both mock kits with no unknown `{{KEY}}`
 
 ### S4a: Install mechanics
 - Covers: core-install: T1 T2 T3 T4 T5 T6 T7 T8 T9 T10 T11 T12
-- Depends on: S3
+- Depends on: S3b
 - Exit criteria:
   - core-install T1 to T12 are done, and `tests/run.sh` passes on the stage branch
   - the installer's end-to-end tests pass on both mock kits, and `kit-info tools` reports every tool's status
@@ -195,7 +207,7 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
 
 ## Rollback
 Every stage is additive: the kits keep their own copies until they sync a release, and the campaign never syncs one.
-To undo it, revert the stage merges on main newest first (S4b, S4a, S3, S2c, S2b, S2a, S1b, S1) with `git revert -m 1 <merge>`, and delete
+To undo it, revert the stage merges on main newest first (S4b, S4a, S3b, S3a, S2g back to S2a, S1b, S1) with `git revert -m 1 <merge>`, and delete
 any `dist/agent-kit-core-0.3.0.*` built from them. There is no data or installed config to restore. A kit that has
 already synced 0.3.0 goes back by syncing the 0.2.3 tarball, which `core.lock` names.
 
