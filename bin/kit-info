@@ -350,10 +350,22 @@ cmd_credentials() {
 }
 
 # ---- render ------------------------------------------------------------------------------------------
+is_derived() {
+  case "$1" in
+    CORE_VERSION|WORKSPACE|REVIEW_PATH|EVIDENCE_PATH|DENY_COMMANDS_FILE|ALLOW_COMMANDS_FILE) return 0 ;;
+    *) return 1 ;;
+  esac
+}
 render_value() {
   case "$1" in
     CORE_VERSION) echo "$CORE_VERSION" ;;
     WORKSPACE) if kc_multi; then echo yes; fi ;;  # for {{?WORKSPACE}} lines: set only in a multi-repo workspace
+    REVIEW_PATH) ka_get REVIEW_PATHS | head -n1 ;;
+    EVIDENCE_PATH) ka_get EVIDENCE_PATHS | head -n1 ;;
+    DENY_COMMANDS_FILE|ALLOW_COMMANDS_FILE)
+      local m n=${1%_COMMANDS_FILE}; m=$(ka_get ENABLE_MARKER)
+      n=${n,,}-commands
+      if [[ "$m" == */* ]]; then echo "${m%/*}/$n"; else echo "$n"; fi ;;
     *) ka_get "$1" | paste -sd'\t' | sed 's/\t/, /g' ;;
   esac
 }
@@ -366,7 +378,7 @@ cmd_render() {
     while [[ "$l" =~ \{\{([A-Z][A-Z0-9_]*)\}\} ]]; do
       key=${BASH_REMATCH[1]}
       if [[ -z "${cache[$key]+x}" ]]; then
-        [[ "$key" == CORE_VERSION || "$key" == WORKSPACE || -n "${KA_KIND[$key]:-}" ]] || { printf 'kit-info: %s names an unknown key {{%s}}\n' "$tpl" "$key" >&2; return 2; }
+        is_derived "$key" || [[ -n "${KA_KIND[$key]:-}" ]] || { printf 'kit-info: %s names an unknown key {{%s}}\n' "$tpl" "$key" >&2; return 2; }
         cache[$key]=$(render_value "$key")
       fi
       l=${l//"{{$key}}"/${cache[$key]}}
@@ -378,7 +390,7 @@ cmd_render() {
       keep=1
       if [[ "$line" =~ ^\{\{([?!])([A-Z][A-Z0-9_]*)\}\}(.*)$ ]]; then
         key=${BASH_REMATCH[2]}
-        [[ "$key" == CORE_VERSION || "$key" == WORKSPACE || -n "${KA_KIND[$key]:-}" ]] || { printf 'kit-info: %s names an unknown key {{%s}}\n' "$tpl" "$key" >&2; exit 2; }
+        is_derived "$key" || [[ -n "${KA_KIND[$key]:-}" ]] || { printf 'kit-info: %s names an unknown key {{%s}}\n' "$tpl" "$key" >&2; exit 2; }
         val=$(render_value "$key")
         if [[ "${BASH_REMATCH[1]}" == '?' ]]; then [[ -n "$val" ]] || keep=0; else [[ -z "$val" ]] || keep=0; fi
         line=${BASH_REMATCH[3]}
