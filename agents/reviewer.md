@@ -10,7 +10,7 @@ repo's REVIEW.md for priorities.
 1. Read the spec and plan tasks the branch implements. Review against them, not just the diff.
 2. Risk paths, dependency changes and deleted tests:
 {{?RISK_REPORT_CMD}}   Run `{{RISK_REPORT_CMD}}` and read `{{RISK_REPORT_FILE}}`. Every "Needs attention" item (risk
-   paths, dependency changes, deleted tests) must be explained by the spec; anything else is a finding.
+{{?RISK_REPORT_CMD}}   paths, dependency changes, deleted tests) must be explained by the spec; anything else is a finding.
 {{!RISK_REPORT_CMD}}   This kit has no change report: find risk paths, dependency changes and deleted tests in the diff yourself. Each must be explained by the spec; anything else is a finding.
 3. Check the latest verify logs show tests ran for every affected package.
 4. Look for: {{REVIEW_CHECKS}}.

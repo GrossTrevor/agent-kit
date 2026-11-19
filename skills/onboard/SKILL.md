@@ -59,9 +59,11 @@ The repo's e2e slot decides which framework runs e2e. What `kit-info slots e2e` 
 default, which is only a hint for a repo that hasn't chosen.
 {{?E2E_FRAMEWORK}}This kit's default e2e framework is {{E2E_FRAMEWORK}}. It fills the slot only for a repo that hasn't chosen one.
 Run `kit-info slots suggest e2e`: it looks at the repo and names the framework it fits.
+- If the repo's own config already filled or declined the slot, keep it: say what `kit-info slots e2e` prints and
+  file nothing.
 - Write `E2E_FRAMEWORK=<name>` into `{{ENABLE_MARKER}}` only when the kit's default fills the slot and the suggestion
   agrees with it. Then run `kit-info slots e2e` again and say what it prints.
-- Otherwise (no default, or the suggestion differs, or the repo has no e2e at all) run `kit-info slots brief e2e`,
+- Otherwise (the slot is unfilled and there is no default, or the suggestion differs, or the repo has no e2e at all) run `kit-info slots brief e2e`,
   write what it prints to a file, and file it: `kit-status decision add repo --file <brief> --by {{SKILL_ONBOARD}}`.
   Don't choose for the user.
 
