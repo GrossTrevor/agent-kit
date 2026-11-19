@@ -51,7 +51,7 @@ You are the lead: coordination and judgment, not typing code.
    Run `kit-status --check <slug>`; resolve or report every mismatch.
 10. **Hand-off.** `kit-status set <slug> phase handoff`, then one short message that opens with
     `kit-status <slug> --line`, then the verdict line and the "Needs attention" items; the evidence
-    file (`{{EVIDENCE_PATH}}`); what the user must do themselves (migrations, env vars,
+    file (`{{EVIDENCE_PATH}}`, where `{branch}` is `{{BRANCH_PREFIX}}<slug>`); what the user must do themselves (migrations, env vars,
     deploy steps); what you're unsure about; and the steps below. Commit any
     uncommitted `decisions.md` on `{{BRANCH_PREFIX}}<slug>` first so the {{REVIEW_UNIT}} carries it.
 {{?WORKSPACE}}    Say which repo each step is for, and repeat the push and the {{REVIEW_UNIT}} steps in each repo.
@@ -64,7 +64,7 @@ prevented it.
 ## Hand-off steps
 
 Give these as copy-ready steps in CORE-RULES.md's step format: one command per block, numbered from 1, a blank line
-before every `---`. Fill in the real slug, remote and branch names. The user opens the {{REVIEW_UNIT}} and reports
+before every `---`. Fill in the real slug, remote and branch names, and the action script's path. The user opens the {{REVIEW_UNIT}} and reports
 each step afterwards; you never push, open it or run `kit-status mark` yourself.
 
 ---
@@ -95,16 +95,16 @@ kit-status mark <slug> merged
 
 ---
 
-**Step 5 — Report a deploy** (optional: after each deploy; use the stage's name)
+**Step 5 — Clean up merged worktrees**
 ```bash
-kit-status mark <slug> deployed <stage>
+bash <absolute path to the action script>
 ```
 
 ---
 
-**Step 6 — Clean up merged worktrees**
+**Step 6 — Report a deploy** (optional: after each deploy; use the stage's name)
 ```bash
-bash <absolute path to the action script>
+kit-status mark <slug> deployed <stage>
 ```
 
 ---
