@@ -55,6 +55,7 @@ student must never see another student's data", "grades are only written by admi
 Then `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}} --all` should pass. If a framework is chosen below: `{{VERIFY_CMD}} e2e`.
 
 ## 5. Choose the e2e framework
+Run `kit-info slots`. For each required slot that's unfilled, file a brief, as below for e2e.
 The repo's e2e slot decides which framework runs e2e. What `kit-info slots e2e` prints at run time wins over the kit's
 default, which is only a hint for a repo that hasn't chosen.
 {{?E2E_FRAMEWORK}}This kit's default e2e framework is {{E2E_FRAMEWORK}}. It fills the slot only for a repo that hasn't chosen one.
