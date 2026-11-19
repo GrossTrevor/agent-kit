@@ -18,3 +18,17 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it lets the spec run tonight and repeats your core-verify choice. Confidence: high.
   What would change it: wanting tests reviewed before any code is written. If it turns out wrong: each id still commits its tests separately and first, so they can be reviewed on their own.
 **Timeline impact:** A: none. B: S3a delivers no core-pipeline work, and S3b and S4a each slip about a night.
+
+### D-2: Should WORKFLOW-RULES.md's production, data and secrets rules apply in every repo, or only in repos with the kit's enable marker?            [blocks: core-pipeline, T7 review fix]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19
+**Answer (Hawthorne, review in the morning):** Option A. keeps the web kit's meaning (WEB-RULES.md applies its safety rules in every repo) and design.md's "move unweakened"; only the Definition of done stays scoped to enabled repos.
+  To reverse: restore line 3 of rules/WORKFLOW-RULES.md to "a repo that has {{ENABLE_MARKER}}" and drop the scope test file added with the fix. (cost: one line and one new test file; no other template depends on the header wording.)
+**Unblocked:** core-pipeline, T7, review, fix
+**Why it matters now:** design.md:235 limits the whole file to enabled repos, and T3 shipped it that way. When the web kit slims WEB-RULES.md, agents in repos that aren't enabled lose the written rules against deploying, touching hosted DBs, reading env files and pushing.
+**Context:** WEB-RULES.md:3 says "every repo here", and only its Definition of done (:12) names `.kit/verify.env`. design.md:391 says these rules "move unweakened". The shell guard enforces the production, DB and secret rules "Everywhere on this machine" (hooks/kit-guard-bash.sh:4). WORKFLOW-RULES is loaded globally, next to CORE-RULES (design.md "Gives").
+**Options:**
+  A. The header says every repo, and only the Definition of done keeps "In a repo with {{ENABLE_MARKER}}". It matches the source and the guard, and costs one line plus a test.
+  B. Keep the scoping as it is. That is shorter, but it loses written safety rules outside enabled repos after slimming.
+  C. Defer. The web kit keeps its full WEB-RULES.md until this is decided, so the slimming night is blocked.
+**Recommendation:** A, because the design's own security section requires the move to be unweakened, and the guard already treats these rules as machine-wide. Confidence: high. What would change it: a decision that the core's rules should govern only enabled repos. If it turns out wrong: the user restores the scoping line; the cost to undo is one line.
+**Timeline impact:** A: none (a one-line fix in S3a). B: none. C: the web kit's slimming waits.
