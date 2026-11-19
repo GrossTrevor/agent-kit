@@ -232,8 +232,8 @@ else is kept word for word unless listed. Wording may be tightened where the mea
 **formal-model**: `:3` "of a web app" → "of a system". `:19`: `{{VERIFY_CMD}} formal <area>`. Otherwise unchanged.
 
 **WORKFLOW-RULES** (`WEB-RULES.md`)
-- `:1-9`, the header: "Workflow rules ({{KIT_NAME}})", for Claude Code and Codex in every repo with
-  `{{ENABLE_MARKER}}`. Project facts win on facts and these rules win on safety. They're loaded with CORE-RULES.md
+- `:1-9`, the header: "Workflow rules ({{KIT_NAME}})", for every coding agent in every repo; only the Definition
+  of done is limited to a repo with `{{ENABLE_MARKER}}` (D-2: A). Project facts win on facts and these rules win on safety. They're loaded with CORE-RULES.md
   and the kit's own rules, and all of them apply. The zsh `bash -c` sentence (`:5-6`) goes: CORE-RULES.md's step
   format, from user-steps, covers how commands reach the user.
 - `:11-24`, Definition of done: modes as in the verify skill. The `diff` item is `{{?RISK_REPORT_CMD}}`. The
