@@ -49,7 +49,7 @@ copy), and `@CORE@` is the core's own directory.
 | `BRANCH_PREFIX` | `ship/` | a spec's integration branch is `<prefix><slug>` |
 | `AGENT_PLANNER`, `AGENT_TEST_WRITER`, `AGENT_IMPLEMENTER`, `AGENT_REVIEWER`, `AGENT_VERIFIER` | `planner`, `test-writer`, `implementer`, `reviewer`, `verifier` | the kit's subagents |
 | `SKILL_SPEC`, `SKILL_SHIP`, `SKILL_VERIFY`, `SKILL_ONBOARD` | `spec`, `ship`, `verify`, `onboard` | the kit's skills, as `/name` |
-| `SKILL_STATUS` | `status` | the name the core's status skill is installed under. Claude Code has a built-in `/status`, so pick another |
+| `SKILL_STATUS` | `kit-status` | the name the core's status skill is installed under: the name of the CLI whose output it explains |
 | `PROPOSALS_DIR` | `docs/proposals` | where agents in a worktree leave proposals for the lead to file |
 | `ACTIONS_DIR` | `.agent/actions` | where agents write action scripts (`<NN>-<slug>.sh`) for the user to run, in their own checkout |
 | `METRICS_FILE` | `.agent/metrics.csv` | one row a finished task, if the kit keeps metrics |
@@ -196,6 +196,18 @@ keys: `kit-info` doesn't list them, and the adapter setting one is an unknown ke
 
 The `kit-status mark` lines that follow are the core's.
 
+### Pipeline templates
+
+| key | default | |
+|---|---|---|
+| `TEST_STACK_HINTS` | empty | the test frameworks and property tools the test-writer's brief names; a kit sets its own wording |
+| `WORKTREE_DEPS_NOTE` | empty | a note in the implementer's brief about dependencies in a worktree |
+| `REVIEW_CHECKS` | `authorization gaps (client and server side)`, `data loss in migrations`, `injection`, `secrets in output or logs`, `cross-package breakage`, `races`, `tests that assert implementation details` | list the kit adds to: what the reviewer checks for |
+| `ONBOARD_STEPS_FILE` | empty | a file of onboarding steps the onboard template includes (`{{?…}}` lines) |
+| `TOOLS_CHECK_CMD` | empty | the command the onboard template runs to check the kit's tools (`{{?…}}` and `{{!…}}` lines) |
+
+These are read at render time, by `kit-info render`, and by no hook.
+
 ### A run's overlay
 
 | key | default | |
@@ -285,10 +297,16 @@ clean tree, and `VERIFY_BIN <fast mode>` on the base when every repo is clean an
 
 ## Skills and rules
 
-The core's skills (`skills/*/SKILL.md`) and rules (`rules/CORE-RULES.md`) are templates. A kit's installer renders
+The core's skills (`skills/*/SKILL.md`), agents (`agents/*.md`) and rules (`rules/CORE-RULES.md`,
+`rules/WORKFLOW-RULES.md`) are templates. A kit's installer renders
 them with `kit-info render <template> <out>`: `{{KEY}}` becomes the key's value, and a line starting `{{?KEY}}` stays
 only when the key is set (`{{!KEY}}`, only when it isn't). `{{?WORKSPACE}}` is set only in a multi-repo workspace, and
 `{{CORE_VERSION}}` is the core's version. An unknown key is an error, in a condition too, so a typo can't ship.
+
+Four more values are derived, not adapter keys, so a kit can't set them (a line naming one in `adapter.conf` is an
+unknown key): `REVIEW_PATH` and `EVIDENCE_PATH` are the first line of `REVIEW_PATHS` and `EVIDENCE_PATHS`;
+`DENY_COMMANDS_FILE` and `ALLOW_COMMANDS_FILE` are `deny-commands` and `allow-commands` in the directory of
+`ENABLE_MARKER` (the bare name when the marker has no `/`). A template's rendered `name:` is the name it's installed under.
 
 ## Versions
 

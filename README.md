@@ -15,6 +15,8 @@ What it holds:
   credentials, and a FAIL means the stage doesn't start. The `moab` launcher only wraps `hawthorne start`.
 - **kit-status** (`bin/kit-status`, `skills/status/`): where each spec stands, computed from files and git, with a
   forecast labelled as an estimate; and the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks.
+- **The pipeline** (`agents/`, `skills/{spec,ship,verify,onboard,formal-model}/`, `rules/WORKFLOW-RULES.md`): the five
+  agents, the five skills and the workflow rules, as templates a kit renders with its adapter.
 - **kit-info** (`bin/kit-info`): the adapter's keys, health checks and credential checks.
 - **Core rules** (`rules/CORE-RULES.md`): truthfulness, decision briefs, unattended runs and status, for every kit.
 
@@ -29,8 +31,10 @@ hooks/      the run's two hooks: the gate (PermissionRequest) and the guard (Pre
             kit-hooks.json  their registry
 lib/        adapter.sh  common.sh  steps.sh  kit-common.sh  kit-rules.sh  hawthorne/  status/  moab/
             verify/  the agent-verify modes   stacks/  one module per language stack
-skills/     hawthorne/  moab/  decide/  status/  (templates, rendered by the kit's installer)
-rules/      CORE-RULES.md                         (template)
+agents/     planner.md  test-writer.md  implementer.md  reviewer.md  verifier.md  (templates)
+skills/     hawthorne/  moab/  decide/  status/  spec/  ship/  verify/  onboard/  formal-model/
+            (templates, rendered by the kit's installer)
+rules/      CORE-RULES.md  WORKFLOW-RULES.md      (templates)
 templates/  morning-actions.txt (the default)  campaign.md (what /moab plan starts from)
 tests/      run.sh, the contract tests, two mock kits (mocks/web, mocks/workspace) and a stub lead
 tools/      make-release.sh  sync-core.sh  core-check.sh

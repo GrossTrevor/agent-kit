@@ -17,7 +17,7 @@ SKILL_SPEC	spec
 SKILL_SHIP	ship
 SKILL_VERIFY	verify
 SKILL_ONBOARD	onboard
-SKILL_STATUS	status
+SKILL_STATUS	kit-status
 WORKSPACE_MODE	repo
 WORKSPACE_REPOS	src/*
 VERIFY_CMD
@@ -44,6 +44,11 @@ MORNING_ACTIONS_TEMPLATE	$CORE/templates/morning-actions.txt
 REVIEW_PATHS	.agent/review/{branch}.md
 EVIDENCE_PATHS	.agent/evidence/{branch}.md
 EVIDENCE_DOCUMENTED
+TEST_STACK_HINTS
+WORKTREE_DEPS_NOTE
+REVIEW_CHECKS	authorization gaps (client and server side) ;; data loss in migrations ;; injection ;; secrets in output or logs ;; cross-package breakage ;; races ;; tests that assert implementation details
+ONBOARD_STEPS_FILE
+TOOLS_CHECK_CMD
 OVERLAY_ALLOW_CANDIDATES
 OVERLAY_FORBIDDEN
 OVERLAY_FORBIDDEN_SUMMARY
