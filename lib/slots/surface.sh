@@ -7,14 +7,47 @@ KSF_SURF_ORDER=(mobile web-ui http-api cli)
 KSF_WEB_DEPS=(react-dom vue svelte @sveltejs/kit next nuxt astro solid-js @angular/core @remix-run/react)
 KSF_API_DEPS=(express fastify koa hono @nestjs/core)
 
+# ksf_glob_match <relative path> <glob>: one framework FILES glob against one path, with globstar's meaning: `*` and `?`
+# stay inside a path segment, `**/` is any number of directories (none included), `**` is anything. Regexes are cached.
+declare -gA KSF_REC=()
+ksf_glob_match() {
+  local g=$2 re="" c i
+  if [[ -z "${KSF_REC[$g]+x}" ]]; then
+    for ((i = 0; i < ${#g}; i++)); do
+      c=${g:i:1}
+      case "$c" in
+        '*')
+          if [[ "${g:i:3}" == '**/' ]]; then re+='(.*/)?'; i=$((i + 2))
+          elif [[ "${g:i:2}" == '**' ]]; then re+='.*'; i=$((i + 1))
+          else re+='[^/]*'; fi ;;
+        '?') re+='[^/]' ;;
+        [a-zA-Z0-9_/-]) re+=$c ;;
+        *) re+="\\$c" ;;
+      esac
+    done
+    KSF_REC[$g]="^${re}\$"
+  fi
+  [[ $1 =~ ${KSF_REC[$g]} ]]
+}
+
+# ksf_fw_match <framework> <relative path>: the path matches one of the framework's FILES globs.
+ksf_fw_match() {
+  local g
+  for g in ${KS_FW_FILES[$1]:-}; do ksf_glob_match "$2" "$g" && return 0; done
+  return 1
+}
+
 # ksf__scan <dir>: adds the dir's signals to KSF_HAS (surface → 1), KSF_COUNT (framework → files) and KSF_MANIFEST.
 ksf__scan() {
-  local dir=$1 f r deps x n g fw
+  local dir=$1 f r deps x fw
   local -a prune=()
   for x in "${SCAN_EXCLUDES[@]}" .git .claude; do prune+=(-name "$x" -o); done
   unset 'prune[${#prune[@]}-1]'
   while IFS= read -r -d '' f; do
     r=${f#"$dir"/}
+    for fw in "${KS_FW_NAMES[@]}"; do  # existing tests: the framework's FILES globs, on the paths this walk yields
+      ksf_fw_match "$fw" "$r" && KSF_COUNT[$fw]=$(( ${KSF_COUNT[$fw]:-0} + 1 ))
+    done
     case "${r##*/}" in
       package.json)
         deps=$(jq -r '[((.dependencies // {}), (.devDependencies // {})) | keys[]] | .[]' "$f" 2>/dev/null) || continue
@@ -40,18 +73,6 @@ ksf__scan() {
     if [[ "$r" =~ (^|/)bin/[^/]+$ && -x "$f" ]] && [[ "$(head -c2 "$f" 2>/dev/null)" == '#!' ]]; then KSF_HAS[cli]=1; fi
   done < <(find "$dir" -mindepth 1 -maxdepth 4 \( -type d \( "${prune[@]}" \) -prune \) -o \
              \( -type f ! -name '.env*' -print0 \))
-  # existing tests: each framework's FILES globs, relative to the dir
-  local had_g had_n
-  had_g=$(shopt -p globstar); had_n=$(shopt -p nullglob)
-  shopt -s globstar nullglob
-  for fw in "${KS_FW_NAMES[@]}"; do
-    n=0
-    for g in ${KS_FW_FILES[$fw]:-}; do
-      for x in "$dir"/$g; do [[ -f "$x" ]] && n=$((n + 1)); done
-    done
-    (( n )) && KSF_COUNT[$fw]=$(( ${KSF_COUNT[$fw]:-0} + n ))
-  done
-  eval "$had_g"; eval "$had_n"
   if [[ -n "${KSF_PWDEP:-}" && -z "${KSF_COUNT[playwright]:-}" ]]; then KSF_COUNT[playwright]=1; fi
   return 0
 }
