@@ -100,6 +100,7 @@ mode_paths() {
   av_paths_slot FORMATTERS FORMATTERS
   av_paths_slot "rule packs" SCAN_RULE_PACKS
   av_paths_slot "client-exposed prefixes" CLIENT_EXPOSED_PREFIXES
+  av_paths_slots
   echo "tools:"
   seen=" "
   for t in $tools_list; do

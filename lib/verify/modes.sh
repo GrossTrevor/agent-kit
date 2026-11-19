@@ -42,6 +42,7 @@ mode_fast() {
   write_stamp
 }
 mode_full() {
+  av_slots_check
   av_checks
   tests_check
   untested_account
