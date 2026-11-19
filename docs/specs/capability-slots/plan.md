@@ -454,6 +454,39 @@ have one owner each. A later task sources them and doesn't edit them.
 - `risk`: low for this repo's code. For the schedule it's medium: if core-pipeline's templates don't carry design §7's
   text, the fix lands in S3b, in another spec's files.
 
+### T9: Slot layers for adapter-only keys and empty overrides (D-5), and one capped re-review of F1-F5
+Added at the 2026-11-19 check-in (core-workflow D-30: A, capability-slots D-5: A); runs in S3c, stacked on S3b's
+branch. The S3b review is `.agent/review/ship/core-workflow-s3b-capability-slots.md`, its repros are in the directory
+next to it, and the verifier's F5 is in `.agent/evidence/ship/core-workflow-s3b-capability-slots.md`.
+- `goal`:
+  (a) D-5: A, F1. `ks_value` reads every layer only for the repo keys (`KS_REPO_KEYS`) and `E2E_FRAMEWORK`. Every
+  other registry key (`VERIFY_STACKS`, `GUARD_*`, `FORMATTERS` and the rest: the keys consumers read only through
+  `ka_val`) reads the kit, then the core, so `kit-info slots` and `diff` report what agent-verify and the guards use.
+  Before coding, grep the consumers (`lib/verify/`, `lib/kit-rules.sh`, `lib/stacks/`) to confirm that list.
+  (b) D-5: A, F2. In `ks__file_get`, an empty `KEY=` on the highest file that has the line wins, as `cfg_get` and
+  `av_load_config` do, so an empty `E2E_CMD=` in the local file is what the slot reports.
+  (c) ADAPTER.md's Layers sentence (Capability slots) and R2's note say (a) and (b).
+  (d) The wrap-up re-reviews S3b's unreviewed fixes (ee4617b F3/F4, 5aead0d F5) and T9 with the Codex second opinion,
+  once. A confirmed finding that is a bug is fixed in this task with a case in a new test; one that needs a decision is
+  filed as a brief for after the campaign. The round's own fixes get no further re-review.
+- `requirements`: R2, R3, R10, R38; the S3b review's F1-F5
+- `size`: S (lib/slots.sh about 40 lines, two tests of about 80 each)
+- `milestones`: none
+- `verify`: `bash tests/test-slots-adapter-layers.sh && bash tests/test-slots-empty-override.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-slots-adapter-layers.sh` (new, D-1): on both mocks, `VERIFY_STACKS` or a
+    `GUARD_PROD_RULES` rule set in the environment or the repo config doesn't change `kit-info slots` or `diff`, while
+    the same value in the kit's adapter does; `E2E_FRAMEWORK` and the repo keys still read every layer.
+    `tests/test-slots-empty-override.sh` (new, D-1): an empty `E2E_CMD=` in the local file over a set one in the repo
+    file reports the empty value, as `agent-verify e2e` runs it. The S3b repros `repro-adapter-key-layers.sh`,
+    `repro-additive-repo-layer.sh` and `repro-empty-override.sh` exit 0. Every existing test passes unchanged.
+  - code (implementer): `lib/slots.sh` (`ks_value`, `ks__file_get` only; D-5 grants this edit to S3a's frozen file),
+    the Layers sentence in `ADAPTER.md`. Other files only for a confirmed re-review finding.
+- `deps` (must merge first): T4-T8 and the S3b review fixes (on S3b's branch; S3c stacks on it).
+- `risk`: medium. `lib/slots.sh` feeds `kit-info health`, `diff` and `full`; no hook reads it (R10, R38), so a guard
+  can't change. Run every locked suite against the new tests before committing them (S3a lesson) and shellcheck on
+  every touched file.
+
 ## Files more than one task edits
 
 Within this spec, each of these is edited by one task at a time, in this order, and each later task adds to what the
@@ -493,6 +526,7 @@ task and 35 min for an M one. Each night has about 20 min of startup. A spec's w
 | T6 | L | T3 | - | Surface detector and kit-info slots suggest e2e, with the shared fixture helper |
 | T7 | M | T6 | - | The onboarding brief: kit-info slots brief e2e, accepted by kit-status decision add |
 | T8 | M | T3 | - | Test: planner, test-writer, verifier and onboard templates take e2e from the slot (after core-pipeline T4, T6) |
+| T9 | S | T4-T8 | - | Slot layers for adapter-only keys and empty overrides (D-5), one capped re-review of S3b's F1-F5 (D-30) |
 
 ```mermaid
 graph LR

@@ -133,3 +133,9 @@ S3a and T4-T8 in S3b (core-workflow D-27: A).
     - with `E2E_FRAMEWORK=playwright` appended to a copy of the web mock's adapter, the onboard template renders the
       kit-default line, and without it, it doesn't.
   - Verify: `tests/test-slot-templates.sh`; then `tests/run.sh`.
+
+- [ ] T9: slot layers for adapter-only keys and empty overrides (D-5: A), and one capped re-review of S3b's F1-F5
+  - Added at the 2026-11-19 check-in (core-workflow D-30: A); runs in S3c, stacked on S3b.
+  - Owns: `lib/slots.sh` (`ks_value`, `ks__file_get`), ADAPTER.md's Layers sentence; new tests
+    `tests/test-slots-adapter-layers.sh` and `tests/test-slots-empty-override.sh`.
+  - Verify: both new tests; then `tests/run.sh`.

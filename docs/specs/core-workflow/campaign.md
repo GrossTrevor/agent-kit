@@ -179,9 +179,22 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - `E2E_FRAMEWORK` unset shows "e2e: no framework chosen" under Needs attention
   - the planner, test-writer, verifier and onboard templates take e2e from the slot and render for both mock kits with no unknown `{{KEY}}`
 
+### S3c: capability-slots D-5, and one capped re-review of S3b's fixes
+<!-- Added at the 2026-11-19 check-in (core-workflow D-30: A, capability-slots D-5: A): S3b's review was NOT READY, with
+     F1 and F2 parked on D-5 and the F3-F5 fixes un-re-reviewed. Stacked on S3b; the user merges S3b and S3c together.
+     One round, as S2g: a confirmed re-review finding that is a bug is fixed with a test; anything else is filed as a
+     brief for after the campaign. No re-review of the round's own fixes. -->
+- Covers: capability-slots: T9
+- Depends on: S3b
+- Exit criteria:
+  - capability-slots T9 is done, and `tests/run.sh` passes on the stage branch
+  - the S3b review repros `repro-adapter-key-layers.sh`, `repro-additive-repo-layer.sh` and `repro-empty-override.sh` exit 0 against the stage branch, and the verifier's `deep.sh` still gives `VERIFY e2e: PASS (3 steps)`
+  - capability-slots has one re-review with the Codex second opinion covering ee4617b, 5aead0d and T9, `agent-verify full` passing and a verifier's evidence file; every confirmed finding is fixed in the round with a test, or filed as a brief for after the campaign (D-30: A)
+  - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer
+
 ### S4a: Install mechanics
 - Covers: core-install: T1 T2 T3 T4 T5 T6 T7 T8 T9 T10 T11 T12
-- Depends on: S3b
+- Depends on: S3c
 - Exit criteria:
   - core-install T1 to T12 are done, and `tests/run.sh` passes on the stage branch
   - the installer's end-to-end tests pass on both mock kits, and `kit-info tools` reports every tool's status
@@ -207,7 +220,7 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
 
 ## Rollback
 Every stage is additive: the kits keep their own copies until they sync a release, and the campaign never syncs one.
-To undo it, revert the stage merges on main newest first (S4b, S4a, S3b, S3a, S2g back to S2a, S1b, S1) with `git revert -m 1 <merge>`, and delete
+To undo it, revert the stage merges on main newest first (S4b, S4a, S3c, S3b, S3a, S2g back to S2a, S1b, S1) with `git revert -m 1 <merge>`, and delete
 any `dist/agent-kit-core-0.3.0.*` built from them. There is no data or installed config to restore. A kit that has
 already synced 0.3.0 goes back by syncing the 0.2.3 tarball, which `core.lock` names.
 
