@@ -140,7 +140,7 @@ the core's default. That holds for the repo keys and
 core's default, and a repo file or the environment never sets them. The other list keys (`VERIFY_GRAPHS`, `FORMATTERS`,
 `SCAN_RULE_PACKS`, `CLIENT_EXPOSED_PREFIXES`) still read every layer; a follow-up makes them adapter-only. An empty
 `KEY=` line in the highest file that has the key wins, so `E2E_FRAMEWORK=` leaves the slot unfilled even when the kit
-sets one. A list slot marked additive (scanner rules, the guards, client prefixes) shows the merged list, the
+sets one, except an additive key (`SCAN_RULE_PACKS`, `CLIENT_EXPOSED_PREFIXES`), where an empty line adds nothing. A list slot marked additive (scanner rules, the guards, client prefixes) shows the merged list, the
 lower layer first; a higher layer adds and never removes.
 
 ```
