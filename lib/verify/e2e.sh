@@ -9,6 +9,8 @@
 . "${BASH_SOURCE[0]%/*}/../slots.sh"
 # shellcheck source=../slots/e2e.sh disable=SC1091
 . "${BASH_SOURCE[0]%/*}/../slots/e2e.sh"
+# shellcheck source=../slots/surface.sh disable=SC1091
+. "${BASH_SOURCE[0]%/*}/../slots/surface.sh"
 declare -gA E2E_ENV0=()
 for __e2e_k in E2E_FRAMEWORK E2E_CMD E2E_NONE_REASON E2E_EVIDENCE_REGEX; do
   [[ -z "${!__e2e_k:-}" ]] || E2E_ENV0[$__e2e_k]=${!__e2e_k}
@@ -43,12 +45,17 @@ e2e_slot_state() {  # the slot's state, with only the environment's own values a
   ks_state "${AV_CFG_ROOT:-$ROOT}" e2e
 }
 
-e2e_files_match() {  # e2e_files_match <globs>: any file in the root matches one
-  local p pats
+e2e_files_match() {  # e2e_files_match <globs>: a file in the root matches one (the surface detector's bounded, pruned walk)
+  local f r x g
+  local -a prune=() pats
   read -ra pats <<<"$1"
-  cd "$ROOT" || return 1
-  shopt -s globstar
-  for p in "${pats[@]}"; do compgen -G "$p" >/dev/null && return 0; done
+  for x in "${SCAN_EXCLUDES[@]}" .git .claude; do prune+=(-name "$x" -o); done
+  unset 'prune[${#prune[@]}-1]'
+  while IFS= read -r -d '' f; do
+    r=${f#"$ROOT"/}
+    for g in "${pats[@]}"; do ksf_glob_match "$r" "$g" && return 0; done
+  done < <(find "$ROOT" -mindepth 1 -maxdepth 4 \( -type d \( "${prune[@]}" \) -prune \) -o \
+             \( -type f ! -name '.env*' -print0 \))
   return 1
 }
 

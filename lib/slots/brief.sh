@@ -4,12 +4,15 @@
 # Needs surface.sh and its dependencies sourced first.
 
 ksb__scan() {  # ksb__scan <dir> <prefix>: one "- Detected: ..." line per signal, into KSB_DET; manifests into KSB_MAN
-  local dir=$1 pre=$2 f r p deps x
+  local dir=$1 pre=$2 f r p deps x fw
   local -a prune=()
   for x in "${SCAN_EXCLUDES[@]}" .git .claude; do prune+=(-name "$x" -o); done
   unset 'prune[${#prune[@]}-1]'
   while IFS= read -r -d '' f; do
     r=${f#"$dir"/}; p="$pre$r"
+    for fw in "${KS_FW_NAMES[@]}"; do  # existing tests: the framework's FILES globs, on the paths this walk yields
+      ksf_fw_match "$fw" "$r" && KSB_TESTS[$fw]+="$p"$'\n'
+    done
     case "${r##*/}" in
       package.json)
         deps=$(jq -r '[((.dependencies // {}), (.devDependencies // {})) | keys[]] | .[]' "$f" 2>/dev/null) || continue
@@ -39,15 +42,6 @@ ksb__scan() {  # ksb__scan <dir> <prefix>: one "- Detected: ..." line per signal
     fi
   done < <(find "$dir" -mindepth 1 -maxdepth 4 \( -type d \( "${prune[@]}" \) -prune \) -o \
              \( -type f ! -name '.env*' -print0 \))
-  local had_g had_n fw g
-  had_g=$(shopt -p globstar); had_n=$(shopt -p nullglob)
-  shopt -s globstar nullglob
-  for fw in "${KS_FW_NAMES[@]}"; do
-    for g in ${KS_FW_FILES[$fw]:-}; do
-      for x in "$dir"/$g; do [[ -f "$x" ]] && KSB_TESTS[$fw]+="${KSB_TESTS[$fw]:+, }$pre${x#"$dir"/}"; done
-    done
-  done
-  eval "$had_g"; eval "$had_n"
 }
 
 ksb__opt() {  # ksb__opt <letter> <name>
@@ -62,7 +56,7 @@ ksb__opt() {  # ksb__opt <letter> <name>
 
 # ksb_brief <root>: prints the brief.
 ksb_brief() {
-  local root=$1 line fw conf surf d alt="" n x kd cfg why globs="" ex="" letters=ABCDEFG i=0
+  local root=$1 line fw conf surf d alt="" n x kd cfg why globs="" ex="" letters=ABCDEFG i=0 paths
   ks__fw_load || return 2
   line=$(ksf_suggest "$root") || return 2
   read -r fw conf surf <<<"$line"
@@ -84,7 +78,17 @@ ksb_brief() {
   ka_val kd E2E_FRAMEWORK
   ks__repo_cfg; cfg=$KS_CFG
   for x in "${KS_FW_NAMES[@]}"; do globs+="${globs:+ }${KS_FW_FILES[$x]:-}"; done
-  for x in "${!KSB_TESTS[@]}"; do ex+="${ex:+; }$x: ${KSB_TESTS[$x]}"; done
+  # R28: a big repo must not break the word cap. Per framework: the count, and the paths when there are at most three,
+  # else one example (design 6.3).
+  for x in "${KS_FW_NAMES[@]}"; do
+    [[ -n "${KSB_TESTS[$x]:-}" ]] || continue
+    mapfile -t paths < <(sort -u <<<"${KSB_TESTS[$x]%$'\n'}")
+    n=${#paths[@]}
+    ex+="${ex:+; }$n file$([[ $n == 1 ]] || echo s) for $x (e.g. ${paths[0]}"
+    if (( n <= 3 )); then for ((i = 1; i < n; i++)); do ex+=", ${paths[i]}"; done; fi  # a few: all of them; many: one
+    ex+=")"
+  done
+  i=0
   if [[ -n "$ex" ]]; then why="the repo already has $fw tests"
   elif [[ "$fw" == none ]]; then why="only a library was found (library, no user journeys)"
   elif [[ "$fw" == custom ]]; then why="nothing the core knows was detected"
@@ -92,7 +96,9 @@ ksb_brief() {
   printf '### D-<n>: Which e2e framework should this repo use?   [blocks: e2e tests for journey-changing specs]  [reversible: yes]\n'
   printf '**Why it matters now:** no e2e framework is chosen, so every `agent-verify diff` and `full` lists "e2e: no framework chosen", and the planner plans no e2e tests. A wrong guess means tests in a tool nobody runs.\n'
   printf '**Context:**\n'
-  if (( ${#KSB_DET[@]} )); then for x in "${KSB_DET[@]}"; do printf -- '- Detected: %s.\n' "$x"; done
+  if (( ${#KSB_DET[@]} )); then
+    for x in "${KSB_DET[@]:0:4}"; do printf -- '- Detected: %s.\n' "$x"; done
+    if (( ${#KSB_DET[@]} > 4 )); then printf -- '- Detected: and %d more signals.\n' "$(( ${#KSB_DET[@]} - 4 ))"; fi
   elif (( ${#KSB_MAN[@]} )); then printf -- '- Detected: a library (%s, no other signal).\n' "${KSB_MAN[*]}"
   else printf -- '- Detected: no surface.\n'; fi
   if [[ -n "$ex" ]]; then printf -- '- Existing e2e tests: %s.\n' "$ex"
