@@ -56,3 +56,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: wanting an unfilled slot to run strictly less than today.
   If it turns out wrong: about two conditions in `lib/verify/e2e.sh`, and a new test file.
 **Timeline impact:** none for A or C. B adds an edit at the S3b check-in.
+
+### D-4: Should an unknown key in an e2e framework file fail E6?            [blocks: S3b review fix]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-19 by moab-checkin · **Decided:** 2026-11-19
+**Answer (user):** A, chosen by the user at the 2026-11-19 check-in. An unknown key in an e2e framework file fails E6 with "e2e: framework file <path>: line <n>: unknown key <KEY>"; design.md 4.5's E6 row says so (bb5579a). S3b's review pass makes the fix: one check in ks__fw_parse (lib/slots/e2e.sh), so the file is rejected whole like any other E6, and its cases go in a new test file (existing test files stay locked, D-1). This decision is the user's permission for that one edit to lib/slots/e2e.sh outside T4 and T5's files (plan.md "Frozen here").
+**Unblocked:** S3b, review, fix
+**Why it matters now:** S3b runs capability-slots' full review tonight. Decided now, the fix lands in that review pass; otherwise it waits for a later stage.
+**Context:**
+- design.md:201 (E6) listed a non-KEY=value line, missing LABEL/EVIDENCE/TESTS, neither SCRIPT nor CMD, a bad EVIDENCE and a bad name, but not an unknown key (journal 2026-11-18T19:16: "design silent").
+- lib/slots/e2e.sh:30-37 (ks__fw_parse) stores every KEY=value and keeps only the nine fields of design 4.2. Checked at the 2026-11-19 check-in: a scratch copy of the web mock with SURFACE=web and INSTAL=npm i x in a framework file gives kit-info health exit 0, no e2e line, and SURFACES and INSTALL empty.
+- A typo in a required key already fails (the key is then missing). Only the optional TOOL, INSTALL, FILES and SURFACES slip, and SURFACES picks the brief's options (design.md:298, :310).
+- design.md:399: a malformed framework file fails closed, so it never silently drops a framework.
+**Options:**
+  A. Fail E6 with "line <n>: unknown key <KEY>". One check in ks__fw_parse and a new test file. A kit file that uses a key a later core adds fails on an older core.
+  B. WARN in kit-info health, without failing. Typos are visible and the format stays open, but weaker than every other malformed-file case.
+  C. Leave it as designed; file it for after the campaign.
+**Recommendation:** A, because it matches design.md:399's fail-closed rule, and no kit ships framework files yet, so nothing breaks. Confidence: medium.
+  What would change it: wanting kits to add their own keys to framework files. If it turns out wrong: a kit's health FAILs naming the key; undo is one check.
+**Timeline impact:** A: none (rides on S3b's review fix). B: none. C: none.
