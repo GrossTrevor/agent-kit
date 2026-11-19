@@ -198,7 +198,7 @@ unfilled but `E2E_CMD` is set, the fix line suggests `E2E_FRAMEWORK=custom`, sin
 | E3 | `custom` and `E2E_CMD` empty | `e2e: E2E_FRAMEWORK=custom in <file> needs E2E_CMD (the command that runs the e2e tests)` |
 | E4 | `none` and `E2E_CMD` set | `e2e: E2E_FRAMEWORK=none in <file> contradicts E2E_CMD; remove one` |
 | E5 | `E2E_EVIDENCE_REGEX` doesn't compile (`grep -E` exits 2) | `e2e: E2E_EVIDENCE_REGEX in <file> isn't a valid ERE` |
-| E6 | a framework file has a non-`KEY=value` line, lacks `LABEL`, `EVIDENCE`, `TESTS` or both `SCRIPT`/`CMD`, has an `EVIDENCE` that doesn't compile, or has a reserved/bad name | `e2e: framework file <path>: <what>` |
+| E6 | a framework file has a non-`KEY=value` line, a key that isn't one of the nine in §4.2 (D-4), lacks `LABEL`, `EVIDENCE`, `TESTS` or both `SCRIPT`/`CMD`, has an `EVIDENCE` that doesn't compile, or has a reserved/bad name | `e2e: framework file <path>: <what>`; for an unknown key, `<what>` is `line <n>: unknown key <KEY>` |
 | E7 | the adapter's `E2E_FRAMEWORK` is `custom` or `none` | `e2e: kit/adapter.conf sets E2E_FRAMEWORK=<v>; custom and none are a repo's choice, with its own E2E_CMD or reason` |
 
 `E2E_NONE_REASON` set while the framework isn't `none` is not an error. `kit-info slots e2e` notes it as ignored.
