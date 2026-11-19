@@ -46,7 +46,8 @@ repo's committed config: the first `REPO_CONFIG` file, `.kit/verify.env` in the 
   (`VERIFY_STACKS`, the `GUARD_*` keys and `PROTECTED_TEST_GLOBS`) read the kit, then the core default. The other list
   keys (`VERIFY_GRAPHS`, `FORMATTERS`, `SCAN_RULE_PACKS`, `CLIENT_EXPOSED_PREFIXES`) keep reading every layer until a
   follow-up makes them adapter-only. An empty `KEY=` in the highest file that has the line wins, as `cfg_get` does, so
-  an empty `E2E_FRAMEWORK=` leaves the slot unfilled.
+  an empty `E2E_FRAMEWORK=` leaves the slot unfilled. An additive key (`SCAN_RULE_PACKS`,
+  `CLIENT_EXPOSED_PREFIXES`) is the exception: an empty line adds nothing.
 - [PROPERTY] R3. For every combination of slot keys across every layer, a slot SHALL be in exactly one of four
   states: `filled` (with its source), `declined` (an explicit `none` with a reason), `unfilled` or `invalid`.
 - R4. WHEN a required slot is `unfilled`, THE core SHALL list it under Needs attention in `agent-verify diff` and

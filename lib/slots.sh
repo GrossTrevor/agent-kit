@@ -47,7 +47,7 @@ ks__files() {
 }
 
 # ks__file_get <file> <KEY>: sets KS_FV to the value on the file's last KEY= line, read as cfg_get reads it (an optional
-# leading `export `, "..." or '...' kept whole, else a trailing " # comment" and trailing space dropped). Returns 1
+# leading `export `, "..." or '...' kept whole, else a trailing " # comment" and trailing space dropped). Returns 0
 # when the file has a KEY= line (KS_FV may be empty: an empty line is a value), 1 when it has none.
 ks__file_get() {
   local f=$1 key=$2 line v="" re dq sq found=1
@@ -83,7 +83,8 @@ ks__layered() {
 # ks_value <root> <KEY>: sets KS_V and KS_SRC and prints the value. The highest layer with a non-empty value wins: the
 # environment (source `environment`), the repo-config files last first (`repo:<file>` for the first REPO_CONFIG entry,
 # `local:<file>` for any other), the adapter (`kit`), then the key's default (`core`). A KEY= line on the highest file
-# that has one wins even when empty (D-7): KS_V is "" and nothing prints. An adapter-only key reads the adapter alone.
+# that has one wins even when empty (D-7): KS_V is "" and nothing prints, except for an additive key, where an
+# empty line adds nothing and the walk goes on. An adapter-only key reads the adapter alone.
 ks_value() {
   local root=$1 key=$2 i
   KS_V=""; KS_SRC=core
@@ -92,7 +93,8 @@ ks_value() {
     if [[ -n "${!key:-}" ]]; then KS_V=${!key}; KS_SRC=environment; printf '%s\n' "$KS_V"; return 0; fi
     ks__files "$root"
     for (( i = ${#KS_FP[@]} - 1; i >= 0; i-- )); do
-      if ks__file_get "${KS_FP[i]}" "$key"; then
+      # an empty line stops the walk (D-7) unless the key is additive: a higher layer adds and never removes
+      if ks__file_get "${KS_FP[i]}" "$key" && { [[ -n "$KS_FV" ]] || [[ "${KA_KIND[$key]:-}" != a ]]; }; then
         KS_V=$KS_FV; KS_SRC="${KS_FL[i]}:${KS_FN[i]}"
         [[ -z "$KS_V" ]] || printf '%s\n' "$KS_V"
         return 0
