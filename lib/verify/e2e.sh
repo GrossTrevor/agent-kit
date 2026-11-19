@@ -45,7 +45,7 @@ e2e_slot_state() {  # the slot's state, with only the environment's own values a
   ks_state "${AV_CFG_ROOT:-$ROOT}" e2e
 }
 
-e2e_files_match() {  # e2e_files_match <globs>: a file in the root matches one (the surface detector's bounded, pruned walk)
+e2e_files_match() {  # e2e_files_match <globs>: a file in the root, at any depth, matches one (pruned walk, no symlinked dirs)
   local f r x g
   local -a prune=() pats
   read -ra pats <<<"$1"
@@ -54,7 +54,7 @@ e2e_files_match() {  # e2e_files_match <globs>: a file in the root matches one (
   while IFS= read -r -d '' f; do
     r=${f#"$ROOT"/}
     for g in "${pats[@]}"; do ksf_glob_match "$r" "$g" && return 0; done
-  done < <(find "$ROOT" -mindepth 1 -maxdepth 4 \( -type d \( "${prune[@]}" \) -prune \) -o \
+  done < <(find "$ROOT" -mindepth 1 \( -type d \( "${prune[@]}" \) -prune \) -o \
              \( -type f ! -name '.env*' -print0 \))
   return 1
 }
