@@ -22,7 +22,7 @@ ks__ere_ok() {
 
 # ks__fw_parse <file> <name>: reads one framework file into KS_FW_*, or adds one entry to KS_FW_ERRORS and keeps nothing.
 ks__fw_parse() {
-  local f=$1 name=$2 line n=0 why="" key f2 v KA_V=""  # KA_V: ka_unquote_to's result, kept out of the caller's scope
+  local f=$1 name=$2 line n=0 why="" key known f2 v KA_V=""  # KA_V: ka_unquote_to's result, kept out of the caller's scope
   local -A got=()
   local re='^[[:space:]]*([A-Z][A-Z0-9_]*)=(.*)$'
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -31,6 +31,9 @@ ks__fw_parse() {
     [[ "$line" =~ ^[[:space:]]*(#|$) ]] && continue
     if [[ ! "$line" =~ $re ]]; then why="line $n isn't KEY=value"; break; fi
     key=${BASH_REMATCH[1]}
+    known=""
+    for f2 in "${KS_E2E_FIELDS[@]}"; do [[ "$f2" == "$key" ]] && known=1; done
+    if [[ -z "$known" ]]; then why="line $n: unknown key $key"; break; fi
     ka_unquote_to "${BASH_REMATCH[2]}"
     got[$key]=$KA_V
   done < "$f"
