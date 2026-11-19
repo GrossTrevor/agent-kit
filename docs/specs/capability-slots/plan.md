@@ -526,7 +526,7 @@ task and 35 min for an M one. Each night has about 20 min of startup. A spec's w
 | T6 | L | T3 | - | Surface detector and kit-info slots suggest e2e, with the shared fixture helper |
 | T7 | M | T6 | - | The onboarding brief: kit-info slots brief e2e, accepted by kit-status decision add |
 | T8 | M | T3 | - | Test: planner, test-writer, verifier and onboard templates take e2e from the slot (after core-pipeline T4, T6) |
-| T9 | S | T4-T8 | - | Slot layers for adapter-only keys and empty overrides (D-5), one capped re-review of S3b's F1-F5 (D-30) |
+| T9 | S | T4,T5,T6,T7,T8 | - | Slot layers for adapter-only keys and empty overrides (D-5), one capped re-review of S3b's F1-F5 (D-30) |
 
 ```mermaid
 graph LR
