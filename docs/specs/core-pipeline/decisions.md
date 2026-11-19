@@ -20,7 +20,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: none. B: S3a delivers no core-pipeline work, and S3b and S4a each slip about a night.
 
 ### D-2: Should WORKFLOW-RULES.md's production, data and secrets rules apply in every repo, or only in repos with the kit's enable marker?            [blocks: core-pipeline, T7 review fix]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19
+**Status:** decided · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19 · **Decided:** 2026-11-19
+**Answer (user):** A, confirmed by the user at the 2026-11-19 check-in: WORKFLOW-RULES.md's production, data and secrets rules apply in every repo; only the Definition of done is limited to a repo with the kit's enable marker. design.md's WORKFLOW-RULES header note is updated to match.
+**Unblocked:** core-pipeline, T7, review, fix
 **Answer (Hawthorne, review in the morning):** Option A. keeps the web kit's meaning (WEB-RULES.md applies its safety rules in every repo) and design.md's "move unweakened"; only the Definition of done stays scoped to enabled repos.
   To reverse: restore line 3 of rules/WORKFLOW-RULES.md to "a repo that has {{ENABLE_MARKER}}" and drop the scope test file added with the fix. (cost: one line and one new test file; no other template depends on the header wording.)
 **Unblocked:** core-pipeline, T7, review, fix
