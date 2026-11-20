@@ -520,3 +520,37 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because it follows the campaign's review-stage pattern, keeps defects out of 0.3.0, and still fits the budget. Confidence: medium.
   What would change it: the user wanting S4a tonight and having the morning for C. If it turns out wrong: S3c parks; we notice at the next check-in, cost one night.
 **Timeline impact:** A: finish about 22 Nov (from 21 Nov), day 9 of 10, about $337 of $360. B: none on paper, risk to S4b. C: none, but costs the user's morning.
+
+### D-31: S4a's twelve tasks are about 9.2 h against an 8 h night. Re-cut S4 into three stages now?   [blocks: S4a exit criteria, S4b prep, campaign re-approval]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-20 by planner · **Decided:** 2026-11-20
+**Answer (user):** A (the user's, at the 2026-11-20 check-in): S4 becomes three stages. S4a: core-install T1-T10 (exit: kit-info tools reports every tool's status). S4b: T11-T16 and a review of the installer. S4c: T17-T19 and the spec's wrap-up. campaign.md edited at this check-in; the user re-approves.
+**Unblocked:** S4a, exit, criteria
+**Why it matters now:** S4a runs T1-T12 tonight. The tasks alone overrun the cap, so it will checkpoint near T10 and fail its installer exit criterion, and S4b as approved has no room to absorb T11-T12.
+**Context:**
+- Pace: 30-50 min a task with fast at about 22 min (journal, 2026-11-19 10:44); about 12 tasks a night, with no room for review (campaign Risks).
+- core-install plan.md "Estimate per stage" (an estimate): S4a 8.8 h of tasks plus 20 min startup, and 11-11.8 h with a wrap-up. S4b 7.7-8.5 h with its wrap-up; T19 alone about 70 min.
+- D-17 and D-27 re-cut S2 and S3 the same way.
+**Options:**
+  A. Cut now: S4a T1-T10 (about 7.5 h; exit: `kit-info tools` reports every tool's status), S4b T11-T16 and a review of the installer (5.9-6.4 h), S4c T17-T19 and the spec's wrap-up (4.8-5.6 h).
+  B. Keep two stages. Tonight checkpoints, and the morning check-in re-plans S4b.
+  (C. defer: B, which leaves the same tasks done tonight.)
+**Recommendation:** A, because it plans the third night calmly and gives the installer, the riskiest code, its own review. Confidence: medium (the estimates).
+  What would change it: tonight finishing T12 with time left. If it turns out wrong: S4b has slack and pulls T17 forward.
+**Timeline impact:** A and B both add one night (about $60); A decides it now.
+
+### D-32: The money left covers only tonight. Raise the campaign's USD total so S4's remaining nights can pass preflight?   [blocks: S4b prep, S4c prep, campaign, re-approval]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-20 by moab-checkin · **Decided:** 2026-11-20
+**Answer (user):** A (the user's, at the 2026-11-20 check-in): USD total $420 (from $360), $60 a night unchanged, so S4b's and S4c's preflight clear the one-night floor (about $404 before S4c, an estimate). Expected real spend about $372; each check-in may lower it again.
+**Unblocked:** S4b, prep, S4c, prep, campaign, re-approval
+**Why it matters now:** preflight starts a night only if spend plus the night's cap fits the total (lib/moab/stage.sh:223-227). After tonight, the next night fails on money either way S4 is cut (D-31).
+**Context:**
+- campaign.md Budget: $60 a night, $360 total; spent $274.97 (moab checkin, day 7 of 10).
+- Pace (estimate): S3b $23.41 in 5.0 h, S3c $10.01 in 1.7 h, so about $5 an hour. core-install plan.md's estimates (D-31: A): S4a 7.5 h, S4b 6.4 h, S4c 5.6 h, about $37, $32 and $28.
+- Expected finish spend about $372. Before S4c's preflight: about $344, which needs a total of at least $404 at a $60 cap.
+**Options:**
+  A. Total $420, $60 a night. About $15 of margin over the preflight floor. Expected real spend stays about $372.
+  B. Total $400, and $45 a night. It fits on paper, but a night that hits $45 checkpoints early.
+  C. Keep $360. S4a runs tonight; S4b and S4c can't start, and the rest of core-install runs outside the campaign.
+**Recommendation:** A, because the floor is what binds, not the expected spend. Confidence: medium (estimates from two nights).
+  What would change it: tonight costing much less than $37. If it turns out wrong: the check-in sees the spend each morning and can lower the total again.
+**Timeline impact:** A, B: none (S4c on 22 Nov, day 9-10 of 10). C: core-install T11-T19 move outside the campaign.

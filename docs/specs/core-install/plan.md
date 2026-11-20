@@ -1,10 +1,11 @@
 # core-install: plan
 
-Stage S4 of the `core-workflow` campaign, approved as two nights (core-workflow D-14: A): S4a is T1-T12, S4b is
-T13-T19. Input: requirements.md (R1-R58), design.md, tasks.md (T1-T19), and the decided questions: core-install D-1
+Stage S4 of the `core-workflow` campaign, re-cut into three nights at the 2026-11-20 check-in (core-workflow D-31: A,
+replacing D-14's two): S4a is T1-T10, S4b is T11-T16 and a review of the installer, S4c is T17-T19 and the wrap-up. Was:
+S4a T1-T12, S4b T13-T19. Input: requirements.md (R1-R58), design.md, tasks.md (T1-T19), and the decided questions: core-install D-1
 (C), core-workflow D-4, D-5 (A), D-10 to D-14 (A), as requirements.md cites them, and capability-slots D-2 (A) and
 core-verify D-2 (A) as the precedent for the task shape. This plan keeps tasks.md's nineteen ids, their stages and
-their order. It changes what each id holds (proposed core-install D-2 below): every id is its own tests and then its
+their order. It changes what each id holds (core-install D-2: A): every id is its own tests and then its
 code.
 
 ## Open questions
@@ -16,11 +17,11 @@ files the first two with `kit-status decision add core-install --file <file> --b
 `/decide core-workflow`. The ids below are what kit-status will assign if nothing else is filed first. All three can
 safely take the default tonight; the plan is written to the defaults.
 
-- **core-install D-2 (proposed; blocks S4a's prep; default A): the test-only ids can't pass Hawthorne's per-task
+- **core-install D-2 (decided A by the user, 2026-11-20 check-in): the test-only ids can't pass Hawthorne's per-task
   check.** tasks.md's T1, T3, T5, T7, T9, T11, T13, T15 and T17 commit a test that stays red until the next id, so each
   would park. This plan is written as option A: each id is tests then code, split by scope as the Tasks section says.
   If the user picks B, the ids still hold, but T1 parks tonight.
-- **core-install D-3 (proposed; blocks the default change in T10; default A): `TOOLS_CHECK_CMD`'s new default breaks
+- **core-install D-3 (decided A by the user, 2026-11-20 check-in): `TOOLS_CHECK_CMD`'s new default breaks
   two locked assertions.** tasks.md has T10 change the default to `kit-info tools`. The locked
   `tests/test-pipeline-ship.sh:137` pins the workspace mock's value as empty, and `:313` expects the workspace mock's
   onboard skill to carry the `{{!TOOLS_CHECK_CMD}}` line (`skills/onboard/SKILL.md:15`). The workspace mock can't set
@@ -29,7 +30,7 @@ safely take the default tonight; the plan is written to the defaults.
   (T17) tells a kit to set `TOOLS_CHECK_CMD=kit-info tools`. Under B, the user amends both lines on the S4a branch at
   the check-in before prep, and T10 also owns the `lib/adapter.sh` default, its line in
   `tests/fixtures/kit-info-defaults.tsv` and the ADAPTER.md row.
-- **core-workflow D-31 (proposed; blocks S4a's exit criteria and S4b's prep; default B): S4a doesn't fit one night.**
+- **core-workflow D-31 (decided A by the user, 2026-11-20 check-in: three stages): S4a doesn't fit one night.**
   The estimate below puts T1-T12 at about 9.2 h against the 8 h cap, before any wrap-up, and S4b as approved at 7.7-8.5
   h before it absorbs anything S4a leaves. The brief recommends A: three stages, cut now (S4a T1-T10, S4b T11-T16 and a
   review of the installer, S4c T17-T19 and the spec's wrap-up). If nobody decides, S4a runs as approved and checkpoints
