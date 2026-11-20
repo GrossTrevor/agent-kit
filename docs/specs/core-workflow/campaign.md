@@ -35,10 +35,12 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
 
 ## Budget
 <!-- Hours a night 6 to 8 at the 2026-11-18 check-in (core-workflow D-28: A): both S3 planners put S3a near 8 h. -->
+<!-- USD total 360 to 420 at the 2026-11-20 check-in (core-workflow D-32: A): preflight needs a night's $60 left, and
+     S4's third night (D-31: A) would otherwise fail it. Expected real spend about $372, an estimate. -->
 - Days: 10
 - Hours a night: 8
 - USD a night: 60
-- USD total: 360
+- USD total: 420
 
 ## Options
 <!-- UNATTENDED_NIGHTS=2 lets one night in two run without a check-in, after a clean night. Delete this line to keep 1. -->
@@ -192,20 +194,32 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - capability-slots has one re-review with the Codex second opinion covering ee4617b, 5aead0d and T9, `agent-verify full` passing and a verifier's evidence file; every confirmed finding is fixed in the round with a test, or filed as a brief for after the campaign (D-30: A)
   - `tests/test-clean.sh` passes, and the new files name no kit, host, person or employer
 
-### S4a: Install mechanics
-- Covers: core-install: T1 T2 T3 T4 T5 T6 T7 T8 T9 T10 T11 T12
+### S4a: Install mechanics: keys, the install library and kit-info tools
+<!-- Re-cut at the 2026-11-20 check-in (core-workflow D-31: A): the core-install planner put T1-T12 at about 9.2 h against
+     an 8 h night (plan.md "Estimate per stage", an estimate), so S4 is three stages. S3b and S3c are merged, so S4a
+     starts from main. If T10 doesn't fit, it moves to S4b ahead of T12. -->
+- Covers: core-install: T1 T2 T3 T4 T5 T6 T7 T8 T9 T10
 - Depends on: S3c
 - Exit criteria:
-  - core-install T1 to T12 are done, and `tests/run.sh` passes on the stage branch
-  - the installer's end-to-end tests pass on both mock kits, and `kit-info tools` reports every tool's status
+  - core-install T1 to T10 are done, and `tests/run.sh` passes on the stage branch
+  - `kit-info tools` reports every tool's status on both mock kits
 
-### S4b: Enable, migration note and the release
-- Covers: core-install: T13 T14 T15 T16 T17 T18 T19
+### S4b: The installer, enable and metrics, and a review of the installer
+- Covers: core-install: T11 T12 T13 T14 T15 T16
 - Depends on: S4a
 - Exit criteria:
-  - core-install T13 to T19 are done, and `tests/run.sh` passes on the stage branch
+  - core-install T11 to T16 are done, and `tests/run.sh` passes on the stage branch
+  - the installer's end-to-end tests pass on both mock kits
+  - core-install T1 to T12 have one review with the Codex second opinion; every confirmed finding is fixed in the round with a test, or filed as a brief
+
+### S4c: Migration note and the release, and core-install's wrap-up
+- Covers: core-install: T17 T18 T19
+- Depends on: S4b
+- Exit criteria:
+  - core-install T17 to T19 are done, and `tests/run.sh` passes on the stage branch
   - `MIGRATION.md`, `VERSION` 0.3.0 and its `CHANGELOG.md` entry are committed
   - `tools/make-release.sh` builds from the stage branch, and `tools/sync-core.sh` of it into a scratch copy of `tests/mocks/web` passes
+  - core-install has `agent-verify full` passing, a change report, a review with the Codex second opinion covering T13 to T19 and S4b's review fixes, and a verifier's evidence file, with no confirmed finding left open
 
 ## Risks
 | risk | likelihood | impact | mitigation |
@@ -220,7 +234,7 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
 
 ## Rollback
 Every stage is additive: the kits keep their own copies until they sync a release, and the campaign never syncs one.
-To undo it, revert the stage merges on main newest first (S4b, S4a, S3c, S3b, S3a, S2g back to S2a, S1b, S1) with `git revert -m 1 <merge>`, and delete
+To undo it, revert the stage merges on main newest first (S4c, S4b, S4a, S3c, S3b, S3a, S2g back to S2a, S1b, S1) with `git revert -m 1 <merge>`, and delete
 any `dist/agent-kit-core-0.3.0.*` built from them. There is no data or installed config to restore. A kit that has
 already synced 0.3.0 goes back by syncing the 0.2.3 tarball, which `core.lock` names.
 
