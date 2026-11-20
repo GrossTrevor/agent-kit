@@ -18,6 +18,8 @@
 #   kit-info guards                  the shell and test guards' compiled rules, as core|kit<TAB>list<TAB>label<TAB>value
 #   kit-info slots [<id>] [--json]   each capability slot: filled, declined, unfilled or invalid, and what fills it.
 #                                    Exit 1 when a slot is invalid (ADAPTER.md, "Capability slots")
+#   kit-info slots suggest e2e       the e2e framework the repo's files suggest: <framework> <confidence> <surfaces>
+#   kit-info slots brief e2e         the onboarding decision brief for the e2e slot, for kit-status decision add
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -43,6 +45,12 @@ KI_SLOTS=1
 . "$CORE_HOME/lib/slots/e2e.sh" 2>/dev/null || KI_SLOTS=0
 # shellcheck source=../lib/slots/list.sh
 . "$CORE_HOME/lib/slots/list.sh" 2>/dev/null || KI_SLOTS=0
+# shellcheck source=../lib/verify/scan.sh
+. "$CORE_HOME/lib/verify/scan.sh" 2>/dev/null || KI_SLOTS=0
+# shellcheck source=../lib/slots/surface.sh
+. "$CORE_HOME/lib/slots/surface.sh" 2>/dev/null || KI_SLOTS=0
+# shellcheck source=../lib/slots/brief.sh
+. "$CORE_HOME/lib/slots/brief.sh" 2>/dev/null || KI_SLOTS=0
 
 die() { printf 'kit-info: %s\n' "$*" >&2; exit 2; }
 ka_load
@@ -203,6 +211,18 @@ health_slots() {
 cmd_slots() {
   local id="" json=0 root rc=0 a
   (( KI_SLOTS )) || die "lib/slots.sh, lib/slots/e2e.sh or lib/slots/list.sh didn't load: the slots can't be read"
+  if [[ "${1:-}" == suggest ]]; then
+    [[ $# -eq 2 && "$2" == e2e ]] || die "usage: kit-info slots suggest e2e"
+    root=$(kc_find_root "$PWD") || die "not inside a kit-enabled repo or workspace ($(ka_get ENABLE_MARKER))"
+    ksf_suggest "$root" || exit 2
+    exit 0
+  fi
+  if [[ "${1:-}" == brief ]]; then
+    [[ $# -eq 2 && "$2" == e2e ]] || die "usage: kit-info slots brief e2e"
+    root=$(kc_find_root "$PWD") || die "not inside a kit-enabled repo or workspace ($(ka_get ENABLE_MARKER))"
+    ksb_brief "$root" || exit 2
+    exit 0
+  fi
   for a in "$@"; do
     case "$a" in
       --json) json=1 ;;
@@ -403,7 +423,7 @@ cmd_render() {
 
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,21p' "$0" ;;
+  -h|--help|help) sed -n '3,23p' "$0" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;
   get) [[ -n "${2:-}" ]] || die "usage: kit-info get <KEY>"; ka_get "$2" ;;

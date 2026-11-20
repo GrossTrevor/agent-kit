@@ -93,3 +93,37 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it makes the report match what runs, and the guards stay as they are. Confidence: high.
   What would change it: wanting repos to be able to set adapter-only keys. If it turns out wrong: revert one function in lib/slots.sh; the new tests show what moved.
 **Timeline impact:** A: one short fix task (about 45 min with fast) in the next stage or a check-in. B: a new spec. C: none now.
+
+### D-6: D-5's fix breaks 9 locked assertions. Which adapter-only keys stop reading the environment and repo config?   [blocks: capability-slots T9 (a)]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19
+**Answer (Hawthorne, review in the morning):** Option B. matches the user's D-5 answer (VERIFY_STACKS, GUARD_*) and keeps every locked test unchanged, as D-1 and T9 require.
+  To reverse: add VERIFY_GRAPHS, FORMATTERS, SCAN_RULE_PACKS and CLIENT_EXPOSED_PREFIXES to the adapter-only list in lib/slots.sh and amend the 9 locked cases (needs the user's OK for the locked files). (cost: about 30 minutes plus a fast verify run.)
+**Unblocked:** capability-slots, T9, (a)
+**Why it matters now:** plan T9 says both "every other registry key reads the kit, then the core" and "every existing test passes unchanged". Both can't hold, so the implementer can't satisfy T9 as written.
+**Context:**
+- tests/test-slots.sh:155-175 pins `VERIFY_GRAPHS` reading environment > local > repo > kit > core; :244-247 an environment `CLIENT_EXPOSED_PREFIXES` adding to the merged list; :256-268 `graph` from the environment, local or repo. tests/test-slots-kit-info.sh:250 pins repo and environment `SCAN_RULE_PACKS` (test-writer, T9).
+- Consumers read those keys only through `ka_val` (lib/verify/graph.sh:16, lib/verify/scan.sh:66, :217), so the locked cases pin the F1 misreport.
+- With every adapter-only key at kit-then-core: test-slots.sh 74/82, test-slots-kit-info.sh 153/154. With only `VERIFY_STACKS` and the guard keys: every locked slot suite passes. The new T9 tests pass either way.
+- D-1 locks both files. D-5's answer (the user's) names "adapter-only keys (VERIFY_STACKS, GUARD_*)"; R2's note says "and the other adapter-only keys".
+**Options:**
+  A. All adapter-only keys read kit-then-core. Needs the user to allow edits to 9 locked cases. F1 fixed for every slot.
+  B. Only `VERIFY_STACKS`, the `GUARD_*` keys and `PROTECTED_TEST_GLOBS` now. Every existing test passes; graph, formatter, scanner-rules and client-prefixes keep F1's misreport until a follow-up.
+  (C. defer: the default is B.)
+**Recommendation:** B tonight, as D-5's answer names it; A as a follow-up once the user allows the locked edit. Confidence: medium.
+  What would change it: the user grants the locked-test edit. If it turns out wrong: `kit-info slots graph` keeps reporting a repo `VERIFY_GRAPHS` that verify ignores; undo is a one-list change in lib/slots.sh plus the 9 test cases.
+**Timeline impact:** B: none. A: about 30 min more, and it needs the user.
+
+### D-7: Does an empty `E2E_FRAMEWORK=` in a repo-config file also beat the kit's value?   [blocks: capability-slots T9 (b), unpinned]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19
+**Answer (Hawthorne, review in the morning):** Option A. an explicit KEY= line is a repo choice and a kit default never overrides one (R37); matches cfg_get's highest-file rule.
+  To reverse: in lib/slots.sh ks_value, let an empty file value for E2E_FRAMEWORK fall through to ka_val. (cost: one condition and a new test case, about 20 minutes with verify.)
+**Unblocked:** capability-slots, T9, (b), unpinned
+**Why it matters now:** F2's rule (D-5: A) is "the highest file with the line wins". For the one key that is also an adapter key, it doesn't say whether that file wins over the kit too.
+**Context:** cfg_get (lib/common.sh) has no kit layer. R37: "a kit default never overrides a repo choice". The T9 tests don't pin this case (test-writer, T9).
+**Options:**
+  A. The empty file value wins, so the slot is unfilled (the test-writer's reference fix does this).
+  B. An empty value falls through to the kit's E2E_FRAMEWORK.
+  (C. defer: the default is A.)
+**Recommendation:** A, because an explicit line is a repo choice (R37). Confidence: medium.
+  What would change it: the user reads a blank line as "use the kit default". If it turns out wrong: a repo that blanks it sees "e2e: unfilled"; undo is one condition in ks_value.
+**Timeline impact:** none.

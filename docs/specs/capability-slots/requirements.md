@@ -42,9 +42,12 @@ repo's committed config: the first `REPO_CONFIG` file, `.kit/verify.env` in the 
   the owning spec, what runs and what counts as evidence.
 - R2. WHEN a slot key is read for a repo, THE core SHALL take the first value found in this order: environment, local,
   repo, kit, core default. It SHALL record which of these the value came from, as the slot's *source*.
-  Note (D-5: A): this order holds for the repo keys and `E2E_FRAMEWORK`. A key that consumers read only from the
-  adapter (`VERIFY_STACKS`, the `GUARD_*` keys and the other adapter-only keys) reads the kit, then the core default.
-  An empty `KEY=` in the highest file that has the line wins, as `cfg_get` does.
+  Note (D-5: A, D-6: B, D-7: A): this order holds for the repo keys and `E2E_FRAMEWORK`. The adapter-only keys
+  (`VERIFY_STACKS`, the `GUARD_*` keys and `PROTECTED_TEST_GLOBS`) read the kit, then the core default. The other list
+  keys (`VERIFY_GRAPHS`, `FORMATTERS`, `SCAN_RULE_PACKS`, `CLIENT_EXPOSED_PREFIXES`) keep reading every layer until a
+  follow-up makes them adapter-only. An empty `KEY=` in the highest file that has the line wins, as `cfg_get` does, so
+  an empty `E2E_FRAMEWORK=` leaves the slot unfilled. An additive key (`SCAN_RULE_PACKS`,
+  `CLIENT_EXPOSED_PREFIXES`) is the exception: an empty line adds nothing.
 - [PROPERTY] R3. For every combination of slot keys across every layer, a slot SHALL be in exactly one of four
   states: `filled` (with its source), `declined` (an explicit `none` with a reason), `unfilled` or `invalid`.
 - R4. WHEN a required slot is `unfilled`, THE core SHALL list it under Needs attention in `agent-verify diff` and

@@ -150,13 +150,14 @@ diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's 
 diff_render() {  # diff_render <extra heading depth, "" or "#">: the report body from "Compared with" on
   local p=$1
   echo "Compared with \`${base:-?}\` (merge-base ${mb:0:10}). $n_files changed files."; echo
-  if [[ -n "$attn$deps$removed$unt$hooks" ]]; then
+  if [[ -n "$attn$deps$removed$unt$hooks${slots:-}" ]]; then
     echo "$p## Needs attention (put these first in the hand-off)"; echo
     [[ -n "$attn" ]] && printf '%s\n' "$attn"
     [[ -n "$deps" ]] && { echo "$p### Dependency changes"; echo "$deps"; echo; }
     [[ -n "$removed" ]] && { echo "$p### Test files deleted"; echo "$removed"; echo; }
     [[ -n "$unt" ]] && { printf '%s\n' "$unt"; echo; }
     [[ -n "$hooks" ]] && { printf '%s\n' "$hooks"; echo; }
+    [[ -z "${slots:-}" ]] || { echo "$p### Capability slots"; diff_slot_md; echo; }
   fi
   if (( applied )); then
     echo "$p## Affected packages"; echo; printf '%s' "$pkgs"; echo
@@ -174,7 +175,16 @@ diff_summary_lines() {  # the lines printed under the CHANGE REPORT line
   [[ -z "$deps" ]] || { echo "dependency changes:"; sed 's/\*\*//g; s/`//g' <<<"$deps" | head -n 10; }
   [[ -z "$removed" ]] || { echo "test files deleted:"; printf '%s\n' "${removed//\`/}"; }
   [[ -z "$hooks" ]] || printf '%s\n' "$hooks"
+  [[ -z "${slots:-}" ]] || printf '%s\n' "$slots"
   return 0
+}
+
+diff_slot_md() {  # the slot lines as a markdown list: the part before " — " in bold
+  local l
+  while IFS= read -r l; do
+    [[ -n "$l" ]] || continue
+    if [[ "$l" == *" — "* ]]; then printf -- '- **%s** — %s\n' "${l%% — *}" "${l#* — }"; else printf -- '- **%s**\n' "$l"; fi
+  done <<<"$slots"
 }
 
 # In a workspace, per repo (diff_ws_one, through av_ws_each): a section for each repo with changes goes to $DW_BODY and
@@ -195,6 +205,7 @@ diff_ws_one() {
 
 mode_diff() {
   local base mb files="" n_files=0 n_risk=0 attn="" deps="" removed="" unt="" hooks="" level pkgs="" applied=0 rep rel
+  local slots="" all_slots n_bad
   local DW_BODY="$LOGDIR/diff-sections.md" DW_SUM="$LOGDIR/diff-summary.txt" DW_LEVEL=NONE DW_FILES=0 DW_RISK=0
   # kit_protected_test needs the rule lists
   # shellcheck source=../kit-rules.sh disable=SC1091
@@ -203,15 +214,23 @@ mode_diff() {
   REPORT_REL=$rel
   rep="$ROOT/$rel"
   mkdir -p "$(dirname "$rep")" || fail_now 'at "write the report"'
+  all_slots=$(av_slot_lines); n_bad=$(av_slot_invalid | grep -c . || true)
   if av_ws_active; then
     : > "$DW_BODY"; : > "$DW_SUM"
     ALL=1 av_ws_each diff_ws_one
-    { echo "# Change report: $DW_LEVEL"; echo; cat "$DW_BODY"; } > "$rep" || fail_now 'at "write the report"'
+    slots=$all_slots
+    DW_RISK=$((DW_RISK + n_bad)); (( n_bad )) && DW_LEVEL=RISK
+    { echo "# Change report: $DW_LEVEL"; echo
+      if [[ -n "$slots" ]]; then echo "## Needs attention (put these first in the hand-off)"; echo; echo "### Capability slots"; diff_slot_md; echo; fi
+      cat "$DW_BODY"; } > "$rep" || fail_now 'at "write the report"'
     printf 'CHANGE REPORT: %s  (%d files, %d needing attention)\n' "$DW_LEVEL" "$DW_FILES" "$DW_RISK"
     cat "$DW_SUM"
+    [[ -z "$slots" ]] || printf '%s\n' "$slots"
     return 0
   fi
   diff_collect
+  slots=$all_slots
+  n_risk=$((n_risk + n_bad)); (( n_bad )) && level=RISK
   { echo "# Change report: $level"; echo; diff_render ""; } > "$rep" || fail_now 'at "write the report"'
   printf 'CHANGE REPORT: %s  (%d files, %d needing attention)\n' "$level" "$n_files" "$n_risk"
   diff_summary_lines
