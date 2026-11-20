@@ -95,7 +95,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: one short fix task (about 45 min with fast) in the next stage or a check-in. B: a new spec. C: none now.
 
 ### D-6: D-5's fix breaks 9 locked assertions. Which adapter-only keys stop reading the environment and repo config?   [blocks: capability-slots T9 (a)]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19
+**Status:** decided · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19 · **Decided:** 2026-11-20
+**Answer (user):** B, confirmed by the user at the 2026-11-20 check-in (Hawthorne decided it overnight in S3c). Only VERIFY_STACKS, GUARD_* and PROTECTED_TEST_GLOBS read kit then core. Moving VERIFY_GRAPHS, FORMATTERS, SCAN_RULE_PACKS and CLIENT_EXPOSED_PREFIXES too (option A) needs the user's OK for 9 locked cases and is filed as a follow-up for after the campaign: docs/proposals/capability-slots-followups.md item 1.
+**Unblocked:** capability-slots, T9, (a)
 **Answer (Hawthorne, review in the morning):** Option B. matches the user's D-5 answer (VERIFY_STACKS, GUARD_*) and keeps every locked test unchanged, as D-1 and T9 require.
   To reverse: add VERIFY_GRAPHS, FORMATTERS, SCAN_RULE_PACKS and CLIENT_EXPOSED_PREFIXES to the adapter-only list in lib/slots.sh and amend the 9 locked cases (needs the user's OK for the locked files). (cost: about 30 minutes plus a fast verify run.)
 **Unblocked:** capability-slots, T9, (a)
@@ -114,7 +116,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** B: none. A: about 30 min more, and it needs the user.
 
 ### D-7: Does an empty `E2E_FRAMEWORK=` in a repo-config file also beat the kit's value?   [blocks: capability-slots T9 (b), unpinned]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19
+**Status:** decided · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19 · **Decided:** 2026-11-20
+**Answer (user):** A, confirmed by the user at the 2026-11-20 check-in (Hawthorne decided it overnight in S3c). An empty E2E_FRAMEWORK= in a repo-config file is a repo choice and beats the kit's value, so the slot is unfilled (R37).
+**Unblocked:** capability-slots, T9, (b), unpinned
 **Answer (Hawthorne, review in the morning):** Option A. an explicit KEY= line is a repo choice and a kit default never overrides one (R37); matches cfg_get's highest-file rule.
   To reverse: in lib/slots.sh ks_value, let an empty file value for E2E_FRAMEWORK fall through to ka_val. (cost: one condition and a new test case, about 20 minutes with verify.)
 **Unblocked:** capability-slots, T9, (b), unpinned
