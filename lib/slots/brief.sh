@@ -99,6 +99,9 @@ ksb_brief() {
   if (( ${#KSB_DET[@]} )); then
     for x in "${KSB_DET[@]:0:4}"; do printf -- '- Detected: %s.\n' "$x"; done
     if (( ${#KSB_DET[@]} > 4 )); then printf -- '- Detected: and %d more signals.\n' "$(( ${#KSB_DET[@]} - 4 ))"; fi
+  elif (( ${#KSB_MAN[@]} > 3 )); then  # many manifests: the count, three paths, and how many more (R28's word cap)
+    printf -- '- Detected: a library (%d manifests, e.g. %s and %d more, no other signal).\n' "${#KSB_MAN[@]}" \
+      "${KSB_MAN[0]}, ${KSB_MAN[1]}, ${KSB_MAN[2]}" "$(( ${#KSB_MAN[@]} - 3 ))"
   elif (( ${#KSB_MAN[@]} )); then printf -- '- Detected: a library (%s, no other signal).\n' "${KSB_MAN[*]}"
   else printf -- '- Detected: no surface.\n'; fi
   if [[ -n "$ex" ]]; then printf -- '- Existing e2e tests: %s.\n' "$ex"

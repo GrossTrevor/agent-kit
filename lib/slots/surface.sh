@@ -11,7 +11,7 @@ KSF_API_DEPS=(express fastify koa hono @nestjs/core)
 # stay inside a path segment, `**/` is any number of directories (none included), `**` is anything. Regexes are cached.
 declare -gA KSF_REC=()
 ksf_glob_match() {
-  local g=$2 re="" c i
+  local g=$2 re="" c i j neg body rest pre cc
   if [[ -z "${KSF_REC[$g]+x}" ]]; then
     for ((i = 0; i < ${#g}; i++)); do
       c=${g:i:1}
@@ -21,6 +21,27 @@ ksf_glob_match() {
           elif [[ "${g:i:2}" == '**' ]]; then re+='.*'; i=$((i + 1))
           else re+='[^/]*'; fi ;;
         '?') re+='[^/]' ;;
+        '[')  # a bracket class, as globstar reads it: passed through; a leading `!` or `^` negates; it never matches `/`
+          j=$((i + 1)); neg=""; body=""
+          if [[ "${g:j:1}" == '!' || "${g:j:1}" == '^' ]]; then neg='^'; j=$((j + 1)); fi
+          if [[ "${g:j:1}" == ']' ]]; then body=']'; j=$((j + 1)); fi
+          while ((j < ${#g})); do
+            rest=${g:j+2}
+            if [[ "${g:j:2}" == '[:' && "$rest" == *':]'* ]]; then
+              pre=${rest%%:]*}; body+="[:${pre}:]"; j=$((j + ${#pre} + 4)); continue
+            fi
+            cc=${g:j:1}
+            [[ "$cc" == ']' ]] && break
+            [[ "$cc" == $'\\' ]] && cc=$'\\\\'
+            body+=$cc; j=$((j + 1))
+          done
+          if ((j >= ${#g})); then re+='\['  # no closing bracket: a literal `[`
+          else
+            if [[ -n "$neg" ]]; then
+              if [[ "$body" == *- && "$body" != - ]]; then body="${body%-}/-"; elif [[ "$body" == - ]]; then body='/-'; else body+='/'; fi
+            fi
+            re+="[${neg}${body}]"; i=$j
+          fi ;;
         [a-zA-Z0-9_/-]) re+=$c ;;
         *) re+="\\$c" ;;
       esac

@@ -47,16 +47,17 @@ ks__files() {
 }
 
 # ks__file_get <file> <KEY>: sets KS_FV to the value on the file's last KEY= line, read as cfg_get reads it (an optional
-# leading `export `, "..." or '...' kept whole, else a trailing " # comment" and trailing space dropped). Returns 1
-# when the key isn't there or is empty.
+# leading `export `, "..." or '...' kept whole, else a trailing " # comment" and trailing space dropped). Returns 0
+# when the file has a KEY= line (KS_FV may be empty: an empty line is a value), 1 when it has none.
 ks__file_get() {
-  local f=$1 key=$2 line v="" re dq sq
+  local f=$1 key=$2 line v="" re dq sq found=1
   re="^[[:space:]]*(export[[:space:]]+)?${key}=(.*)\$"
   dq='^"(.*)"[[:space:]]*(#.*)?$'; sq="^'(.*)'[[:space:]]*(#.*)?\$"
   KS_FV=""
   while IFS= read -r line || [[ -n "$line" ]]; do
     line=${line%$'\r'}
     [[ "$line" =~ $re ]] || continue
+    found=0
     v=${BASH_REMATCH[2]}
     v=${v#"${v%%[![:space:]]*}"}
     if [[ "$v" =~ $dq ]]; then v=${BASH_REMATCH[1]}
@@ -64,24 +65,42 @@ ks__file_get() {
     else v=${v%%[[:space:]]#*}; v=${v%"${v##*[![:space:]]}"}; fi
   done < "$f"
   KS_FV=$v
-  [[ -n "$v" ]]
+  return "$found"
+}
+
+# Keys that consumers read only from the adapter (kit, then core), so a repo file or the environment can't set them
+# (D-5, D-6). VERIFY_GRAPHS, FORMATTERS, SCAN_RULE_PACKS and CLIENT_EXPOSED_PREFIXES stay layered for now: locked
+# tests pin that, and a follow-up will move them here.
+KS_ADAPTER_ONLY=(VERIFY_STACKS GUARD_PROD_RULES GUARD_DESTRUCTIVE_DB GUARD_LOCAL_DB_HOSTS GUARD_SNAPSHOT_RULES PROTECTED_TEST_GLOBS)
+
+# ks__layered <KEY>: 0 when the environment and repo config files can set the key; 1 for an adapter-only key.
+ks__layered() {
+  local k
+  for k in "${KS_ADAPTER_ONLY[@]}"; do [[ "$k" == "$1" ]] && return 1; done
+  return 0
 }
 
 # ks_value <root> <KEY>: sets KS_V and KS_SRC and prints the value. The highest layer with a non-empty value wins: the
 # environment (source `environment`), the repo-config files last first (`repo:<file>` for the first REPO_CONFIG entry,
-# `local:<file>` for any other), the adapter (`kit`), then the key's default (`core`).
+# `local:<file>` for any other), the adapter (`kit`), then the key's default (`core`). A KEY= line on the highest file
+# that has one wins even when empty (D-7): KS_V is "" and nothing prints, except for an additive key, where an
+# empty line adds nothing and the walk goes on. An adapter-only key reads the adapter alone.
 ks_value() {
   local root=$1 key=$2 i
   KS_V=""; KS_SRC=core
   [[ "$key" =~ ^[A-Z][A-Z0-9_]*$ ]] || { printf 'slots: bad key name %s\n' "$key" >&2; return 2; }
-  if [[ -n "${!key:-}" ]]; then KS_V=${!key}; KS_SRC=environment; printf '%s\n' "$KS_V"; return 0; fi
-  ks__files "$root"
-  for (( i = ${#KS_FP[@]} - 1; i >= 0; i-- )); do
-    if ks__file_get "${KS_FP[i]}" "$key"; then
-      KS_V=$KS_FV; KS_SRC="${KS_FL[i]}:${KS_FN[i]}"
-      printf '%s\n' "$KS_V"; return 0
-    fi
-  done
+  if ks__layered "$key"; then
+    if [[ -n "${!key:-}" ]]; then KS_V=${!key}; KS_SRC=environment; printf '%s\n' "$KS_V"; return 0; fi
+    ks__files "$root"
+    for (( i = ${#KS_FP[@]} - 1; i >= 0; i-- )); do
+      # an empty line stops the walk (D-7) unless the key is additive: a higher layer adds and never removes
+      if ks__file_get "${KS_FP[i]}" "$key" && { [[ -n "$KS_FV" ]] || [[ "${KA_KIND[$key]:-}" != a ]]; }; then
+        KS_V=$KS_FV; KS_SRC="${KS_FL[i]}:${KS_FN[i]}"
+        [[ -z "$KS_V" ]] || printf '%s\n' "$KS_V"
+        return 0
+      fi
+    done
+  fi
   if [[ -n "${KA_KIND[$key]:-}" ]]; then
     ka_val KS_V "$key" || return 2
     [[ -n "${KA_FROM[$key]:-}" && -n "$KS_V" ]] && KS_SRC=kit
@@ -97,15 +116,18 @@ ks__repo_cfg() {
 }
 
 # ks__merged <root> <KEY>: sets KS_V to an additive key's merged list: the adapter's lines (default then kit), then each
-# repo-config file's value in load order, then the environment's. A higher layer adds; it never removes.
+# repo-config file's value in load order, then the environment's, skipping empty values. A higher layer adds; it never
+# removes. An adapter-only key has only the adapter's lines.
 ks__merged() {
   local root=$1 key=$2 i v
   ka_val v "$key" || return 2
-  ks__files "$root"
-  for (( i = 0; i < ${#KS_FP[@]}; i++ )); do
-    if ks__file_get "${KS_FP[i]}" "$key"; then v+="${v:+$'\n'}$KS_FV"; fi
-  done
-  [[ -z "${!key:-}" ]] || v+="${v:+$'\n'}${!key}"
+  if ks__layered "$key"; then
+    ks__files "$root"
+    for (( i = 0; i < ${#KS_FP[@]}; i++ )); do
+      if ks__file_get "${KS_FP[i]}" "$key" && [[ -n "$KS_FV" ]]; then v+="${v:+$'\n'}$KS_FV"; fi
+    done
+    [[ -z "${!key:-}" ]] || v+="${v:+$'\n'}${!key}"
+  fi
   KS_V=$v
 }
 

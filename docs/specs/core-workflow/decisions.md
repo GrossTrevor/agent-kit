@@ -501,3 +501,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it worked twice before and the plans already say it. Confidence: medium.
   What would change it: wanting the script, not the lead, to own the stacking tonight. If it turns out wrong: core-pipeline's tasks park and the morning report shows it; nothing to undo.
 **Timeline impact:** A: none. B: about 20 minutes now, unknown risk at start. C: core-pipeline likely moves to S3b, and S3b spills.
+
+### D-30: S3b's review is NOT READY (F1/F2 wait on D-5; F3-F5 fixed once, not re-reviewed). Add a stage S3c tonight for those fixes and one capped re-review, before S4a?   [blocks: tonight's, prep, campaign, re-approval]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-19 by moab-checkin · **Decided:** 2026-11-19
+**Answer (user):** A (the user's, at the S3b check-in 2026-11-19): add stage S3c, stacked on S3b, for the capability-slots D-5 fixes (F1, F2) and one capped re-review of F1-F5. The user merges S3b and S3c together; S4a then depends on S3c, and S4b follows.
+**Unblocked:** tonight's, prep, campaign, re-approval
+**Why it matters now:** S4a depends on S3b, and S3b's own evidence says NOT READY. Whatever runs tonight has to be chosen and, if campaign.md changes, re-approved before prep.
+**Context:**
+- Evidence `.agent/evidence/ship/core-workflow-s3b-capability-slots.md`: exit criteria 1-3 pass; F1 medium and F2 low open behind capability-slots D-5; F3, F4, F5 fixed once (ee4617b, 5aead0d), not re-reviewed. None loosens a guard; all are wrong reports or a silent e2e skip.
+- Precedent: S1b and S2b-S2g were review-fix and capped re-review stages (campaign.md Stages).
+- S4a is 12 tasks; S1's lesson is about 12 tasks a night with no room for review (campaign.md Risks), so the fixes can't ride along with S4a.
+- core-install's plan names no S3b file, so stacking is mechanically safe.
+- Course: 11/13 stages, day 6 of 10, $264.96 of $360, about $24 a stage (moab checkin).
+**Options:**
+  A. Add S3c (capability-slots D-5 fixes if D-5 is A, plus one capped re-review of F1-F5), stacked on S3b tonight; the user merges S3b+S3c together; S4a and S4b follow. About 1 day and $24 more.
+  B. Merge S3b now as it is and run S4a tonight; fold the fixes into S4b. S4b already ends in the 0.3.0 release, so it would be overloaded and could ship the defects.
+  C. Fix during this check-in in a worktree (about 1.5-2 h with fast, full and a re-review), merge, then S4a tonight.
+**Recommendation:** A because it follows the campaign's review-stage pattern, keeps defects out of 0.3.0, and still fits the budget. Confidence: medium.
+  What would change it: the user wanting S4a tonight and having the morning for C. If it turns out wrong: S3c parks; we notice at the next check-in, cost one night.
+**Timeline impact:** A: finish about 22 Nov (from 21 Nov), day 9 of 10, about $337 of $360. B: none on paper, risk to S4b. C: none, but costs the user's morning.

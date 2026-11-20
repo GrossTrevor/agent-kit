@@ -74,3 +74,56 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it matches design.md:399's fail-closed rule, and no kit ships framework files yet, so nothing breaks. Confidence: medium.
   What would change it: wanting kits to add their own keys to framework files. If it turns out wrong: a kit's health FAILs naming the key; undo is one check.
 **Timeline impact:** A: none (rides on S3b's review fix). B: none. C: none.
+
+### D-5: Should slot resolution read the environment and repo config only for keys a repo can set, and stop at an empty override, which means editing S3a's lib/slots.sh?   [blocks: capability-slots review fixes F1, F2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-19 by web-reviewer · **Decided:** 2026-11-19
+**Answer (user):** A (the user's, at the S3b check-in 2026-11-19): allow the edit to lib/slots.sh. Repo keys and E2E_FRAMEWORK read every layer; adapter-only keys (VERIFY_STACKS, GUARD_*) read the kit, then the core; an empty KEY= in the highest file that has the line wins, as cfg_get does. Reword ADAPTER.md's Layers sentence and R2's note. Cases go in new test files (tests/test-slots-adapter-layers.sh, tests/test-slots-empty-override.sh). Fix runs in stage S3c (core-workflow D-30: A), with one capped re-review of F1-F5.
+**Unblocked:** capability-slots, review, fixes, F1, F2
+**Why it matters now:** `kit-info slots` and `agent-verify diff` report a stack and guard rules that agent-verify and the guard never use (F1), and an empty `KEY=` in the local file switches e2e off with nothing in diff (F2). The fix is in `lib/slots.sh`, which plan.md freezes after T1 ("a later task sources them and doesn't edit them"), and F1's fix reads R2 more narrowly than it is written, so the overnight run parked it instead of deciding.
+**Context:**
+- Review report: `.agent/review/ship/core-workflow-s3b-capability-slots.md` (F1 medium, F2 low; repros `repro-adapter-key-layers.sh`, `repro-additive-repo-layer.sh`, `repro-empty-override.sh` in the directory next to it; each exits 1 on the branch tip).
+- R2 and ADAPTER.md's "Layers" sentence give every slot key the environment and repo layers. But `VERIFY_STACKS` and the `GUARD_*` keys are read only through `ka_val` (lib/verify/stacks.sh, lib/kit-rules.sh), and hooks can't change (R10, R38). F1: `VERIFY_STACKS=py` in the repo config shows `filled py (repo: …)` while fast runs no stack module; a repo-config `GUARD_PROD_RULES` rule shows in `prod-guards` but the guard lets the command through. That's a wrong report, not a weaker guard: the guard behaves as on main.
+- F2: `av_load_config` and `cfg_get` let an empty `KEY=` in a later file win; `ks__file_get` (lib/slots.sh:52-68) skips it.
+- Design §4.1: `E2E_FRAMEWORK` is both an adapter key and a repo key.
+- D-4 (decided by the user) granted one edit outside the stage's files, in lib/slots/e2e.sh. This would be a second, in lib/slots.sh.
+**Options:**
+  A. Allow the edit. Repo keys and `E2E_FRAMEWORK` read every layer; adapter-only keys read the kit, then the core; an empty `KEY=` in the highest file that has the line wins, as `cfg_get` does. Reword ADAPTER.md's Layers sentence and R2's note. About 40 lines, plus new test files `tests/test-slots-adapter-layers.sh` and `tests/test-slots-empty-override.sh`.
+  B. Keep R2 literal and have the consumers read the layers too. That changes the guards and the stack resolution that hooks run, which R10 and R38 forbid. It would need its own spec.
+  (C. defer: the reports stay wrong until a later stage fixes them. The default if nobody decides.)
+**Recommendation:** A, because it makes the report match what runs, and the guards stay as they are. Confidence: high.
+  What would change it: wanting repos to be able to set adapter-only keys. If it turns out wrong: revert one function in lib/slots.sh; the new tests show what moved.
+**Timeline impact:** A: one short fix task (about 45 min with fast) in the next stage or a check-in. B: a new spec. C: none now.
+
+### D-6: D-5's fix breaks 9 locked assertions. Which adapter-only keys stop reading the environment and repo config?   [blocks: capability-slots T9 (a)]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19
+**Answer (Hawthorne, review in the morning):** Option B. matches the user's D-5 answer (VERIFY_STACKS, GUARD_*) and keeps every locked test unchanged, as D-1 and T9 require.
+  To reverse: add VERIFY_GRAPHS, FORMATTERS, SCAN_RULE_PACKS and CLIENT_EXPOSED_PREFIXES to the adapter-only list in lib/slots.sh and amend the 9 locked cases (needs the user's OK for the locked files). (cost: about 30 minutes plus a fast verify run.)
+**Unblocked:** capability-slots, T9, (a)
+**Why it matters now:** plan T9 says both "every other registry key reads the kit, then the core" and "every existing test passes unchanged". Both can't hold, so the implementer can't satisfy T9 as written.
+**Context:**
+- tests/test-slots.sh:155-175 pins `VERIFY_GRAPHS` reading environment > local > repo > kit > core; :244-247 an environment `CLIENT_EXPOSED_PREFIXES` adding to the merged list; :256-268 `graph` from the environment, local or repo. tests/test-slots-kit-info.sh:250 pins repo and environment `SCAN_RULE_PACKS` (test-writer, T9).
+- Consumers read those keys only through `ka_val` (lib/verify/graph.sh:16, lib/verify/scan.sh:66, :217), so the locked cases pin the F1 misreport.
+- With every adapter-only key at kit-then-core: test-slots.sh 74/82, test-slots-kit-info.sh 153/154. With only `VERIFY_STACKS` and the guard keys: every locked slot suite passes. The new T9 tests pass either way.
+- D-1 locks both files. D-5's answer (the user's) names "adapter-only keys (VERIFY_STACKS, GUARD_*)"; R2's note says "and the other adapter-only keys".
+**Options:**
+  A. All adapter-only keys read kit-then-core. Needs the user to allow edits to 9 locked cases. F1 fixed for every slot.
+  B. Only `VERIFY_STACKS`, the `GUARD_*` keys and `PROTECTED_TEST_GLOBS` now. Every existing test passes; graph, formatter, scanner-rules and client-prefixes keep F1's misreport until a follow-up.
+  (C. defer: the default is B.)
+**Recommendation:** B tonight, as D-5's answer names it; A as a follow-up once the user allows the locked edit. Confidence: medium.
+  What would change it: the user grants the locked-test edit. If it turns out wrong: `kit-info slots graph` keeps reporting a repo `VERIFY_GRAPHS` that verify ignores; undo is a one-list change in lib/slots.sh plus the 9 test cases.
+**Timeline impact:** B: none. A: about 30 min more, and it needs the user.
+
+### D-7: Does an empty `E2E_FRAMEWORK=` in a repo-config file also beat the kit's value?   [blocks: capability-slots T9 (b), unpinned]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-19 by hawthorne · **Decided:** 2026-11-19
+**Answer (Hawthorne, review in the morning):** Option A. an explicit KEY= line is a repo choice and a kit default never overrides one (R37); matches cfg_get's highest-file rule.
+  To reverse: in lib/slots.sh ks_value, let an empty file value for E2E_FRAMEWORK fall through to ka_val. (cost: one condition and a new test case, about 20 minutes with verify.)
+**Unblocked:** capability-slots, T9, (b), unpinned
+**Why it matters now:** F2's rule (D-5: A) is "the highest file with the line wins". For the one key that is also an adapter key, it doesn't say whether that file wins over the kit too.
+**Context:** cfg_get (lib/common.sh) has no kit layer. R37: "a kit default never overrides a repo choice". The T9 tests don't pin this case (test-writer, T9).
+**Options:**
+  A. The empty file value wins, so the slot is unfilled (the test-writer's reference fix does this).
+  B. An empty value falls through to the kit's E2E_FRAMEWORK.
+  (C. defer: the default is A.)
+**Recommendation:** A, because an explicit line is a repo choice (R37). Confidence: medium.
+  What would change it: the user reads a blank line as "use the kit default". If it turns out wrong: a repo that blanks it sees "e2e: unfilled"; undo is one condition in ks_value.
+**Timeline impact:** none.

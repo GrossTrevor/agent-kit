@@ -135,7 +135,12 @@ A capability slot is a named place a repo needs filled: its e2e framework, its s
 `KS_SLOTS` in `lib/slots.sh`; each row names keys that already exist, and `kit-info slots` prints where each stands. A
 slot is `filled`, `declined` (e2e only: the repo chose `none`, with a reason), `unfilled` or `invalid`. Layers, highest
 first: the environment, the repo's config files (the last `REPO_CONFIG` entry first), the kit's `adapter.conf`, then
-the core's default. A list slot marked additive (scanner rules, the guards, client prefixes) shows the merged list, the
+the core's default. That holds for the repo keys and
+`E2E_FRAMEWORK`. `VERIFY_STACKS`, the `GUARD_*` keys and `PROTECTED_TEST_GLOBS` are adapter-only: the kit, then the
+core's default, and a repo file or the environment never sets them. The other list keys (`VERIFY_GRAPHS`, `FORMATTERS`,
+`SCAN_RULE_PACKS`, `CLIENT_EXPOSED_PREFIXES`) still read every layer; a follow-up makes them adapter-only. An empty
+`KEY=` line in the highest file that has the key wins, so `E2E_FRAMEWORK=` leaves the slot unfilled even when the kit
+sets one, except an additive key (`SCAN_RULE_PACKS`, `CLIENT_EXPOSED_PREFIXES`), where an empty line adds nothing. A list slot marked additive (scanner rules, the guards, client prefixes) shows the merged list, the
 lower layer first; a higher layer adds and never removes.
 
 ```
