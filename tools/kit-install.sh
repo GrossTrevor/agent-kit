@@ -12,9 +12,13 @@
 # kit-info health's adapter lines, INSTALL_HOME and INSTALL_BIN, every link path, INSTALL_RULES, a dry render of the
 # core's rules, agents and skills (and their destinations), the hooks, the kit's settings layer and the user's
 # ~/.claude/settings.json. Then it replaces INSTALL_HOME with a copy of the kit directory, staged in a sibling and
-# swapped in, and creates ~/.config/<KIT_NAME>/ with its deny-commands and allow-commands when they're missing.
-# Exit: 0 installed (or printed), 1 refused or failed, 2 usage.
-# Until T12 the script ends after write step 2 (links, rules, agents, skills, settings, blocks and the summary are T12's).
+# swapped in, and creates ~/.config/<KIT_NAME>/ with its deny-commands and allow-commands when they're missing. It links
+# every core bin/* and each INSTALL_LINKS item into INSTALL_BIN, renders the core's rules into INSTALL_HOME/rules/ with
+# the installed copy's kit-info, places the agents and skills (an edited one is kept, one no longer installed is pruned
+# when unedited; ~/.config/<KIT_NAME>/installed.sha256 records them), backs up and writes ~/.claude/settings.json,
+# writes the kit's block into ~/.claude/CLAUDE.md and INSTALL_CODEX_RULES, prints a summary (Installed, Kept, Pruned,
+# Skipped hooks, Warnings), then runs the installed copy's `kit-info tools` as a report.
+# Exit: 0 installed (or printed; the tools report never changes it), 1 refused or failed (the step named), 2 usage.
 set -uo pipefail
 
 usage_exit() { printf 'kit-install: %s (see --help)\n' "$*" >&2; exit 2; }
@@ -181,5 +185,142 @@ mkdir -p -- "$CFG" || ki_die "step $step: can't create $CFG"
   printf '# %s allow-commands: one pattern a line; the shell guard lets a matching command through\n' "$NAME" > "$CFG/allow-commands" ||
   ki_die "step $step: can't write $CFG/allow-commands"
 
-# Steps 3-9 (links, rules, agents and skills, settings, blocks, summary, tools report) are T12's.
-printf 'installed %s into %s (write steps 1-2; T12 adds the rest)\n' "$NAME" "$(ki_tilde "$IH")"
+# shellcheck source=../lib/install/place.sh
+. "$SRC_CORE/lib/install/place.sh"
+# shellcheck source=../lib/install/block.sh
+. "$SRC_CORE/lib/install/block.sh"
+declare -a S_INST=() S_KEPT=() S_PRUNED=() S_SKIP=()
+kinfo() { env -u CORE_HOME -u KIT_ADAPTER "$IH/core/bin/kit-info" "$@" </dev/null; }  # the installed copy's
+
+# 3. The links (R8): a symlink pointing outside INSTALL_HOME is replaced with a warning.
+step=3
+mkdir -p -- "$IB" || ki_die "step $step: can't create $IB"
+mapfile -t LNAMES < <(printf '%s\n' "${!LINK[@]}" | LC_ALL=C sort)
+for n in "${LNAMES[@]}"; do
+  p=$IB/$n target=$IH/${LINK[$n]}
+  if [[ -e $p && ! -L $p ]]; then ki_die "step $step: $p is in the way: it isn't a symlink"; fi
+  if [[ -L $p ]]; then
+    cur=$(readlink -- "$p") || cur=""
+    [[ $cur == "$target" ]] && continue
+    [[ $cur == "$IH"/* || $cur == "$IHR"/* ]] ||
+      ki_warn "$(ki_tilde "$p") pointed outside $(ki_tilde "$IH") (at $cur): replaced it"
+  fi
+  ln -sfn -- "$target" "$p" || ki_die "step $step: can't link $p"
+done
+S_INST+=("$(ki_tilde "$IB"): ${#LNAMES[@]} links (${LNAMES[*]})")
+case ":$PATH:" in
+  *":$IB:"* | *":$IB/:"*) ;;
+  *) ki_warn "$(ki_tilde "$IB") isn't on PATH: add it, so the kit's commands are found" ;;
+esac
+
+# 4. The core's rules, rendered with the installed copy's kit-info, so @KIT@ is the installed path (R9).
+step=4
+mkdir -p -- "$IH/rules" || ki_die "step $step: can't create $IH/rules"
+for f in "$IH"/core/rules/*.md; do
+  [[ -f $f ]] || continue
+  kinfo render "$f" "$IH/rules/${f##*/}" 2>"$SCRATCH/err" || ki_die "step $step: rendering $f failed: $(cat "$SCRATCH/err")"
+done
+S_INST+=("$(ki_tilde "$IH") (the kit, its rules rendered into rules/)")
+
+# 5. Agents and skills (R15, R16), placed through the manifest (R18, R19), then the prune (R20).
+step=5
+OUT=$SCRATCH/out PLACED=$SCRATCH/placed MAN=$CFG/installed.sha256
+: > "$PLACED" || ki_die "step $step: can't write the scratch directory"
+place() {  # place <src> <dest>
+  local r
+  r=$(ki_place "$MAN" "$PLACED" "$1" "$2") || ki_die "step $step: can't place $2"
+  case $r in
+    new\ * | updated\ *) S_INST+=("$(ki_tilde "${r#* }") (${r%% *})") ;;
+    kept\ *) S_KEPT+=("$(ki_tilde "${r#* }"): edited, so not overwritten") ;;
+  esac
+}
+for f in "$IH"/core/agents/*.md; do
+  [[ -f $f ]] || continue
+  n=$(dest_name AGENT "$(basename "$f" .md)") || exit 1
+  mkdir -p -- "$OUT/agents" || ki_die "step $step: can't write the scratch directory"
+  kinfo render "$f" "$OUT/agents/$n.md" 2>"$SCRATCH/err" || ki_die "step $step: rendering $f failed: $(cat "$SCRATCH/err")"
+  place "$OUT/agents/$n.md" "$HOME/.claude/agents/$n.md"
+done
+for d in "$IH"/core/skills/*/; do
+  d=${d%/}; [[ -d $d ]] || continue
+  n=$(dest_name SKILL "${d##*/}") || exit 1
+  while IFS= read -r -d '' f; do
+    rel=${f#"$d"/} o=$OUT/skills/$n/${f#"$d"/}
+    mkdir -p -- "$(dirname -- "$o")" || ki_die "step $step: can't write the scratch directory"
+    if [[ $f == *.md ]]; then
+      kinfo render "$f" "$o" 2>"$SCRATCH/err" || ki_die "step $step: rendering $f failed: $(cat "$SCRATCH/err")"
+    else cp -p -- "$f" "$o" || ki_die "step $step: can't read $f"; fi
+    place "$o" "$HOME/.claude/skills/$n/$rel"
+  done < <(find "$d" -type f -print0 | LC_ALL=C sort -z)
+done
+if [[ -n $CDIR ]]; then
+  for f in "$CDIR"/agents/*.md; do [[ -f $f ]] && place "$f" "$HOME/.claude/agents/${f##*/}"; done
+  for d in "$CDIR"/skills/*/; do
+    d=${d%/}; [[ -d $d ]] || continue
+    while IFS= read -r -d '' f; do place "$f" "$HOME/.claude/skills/${d##*/}/${f#"$d"/}"; done < <(find "$d" -type f -print0 | LC_ALL=C sort -z)
+  done
+fi
+pr=$(ki_prune "$MAN" "$PLACED") || ki_die "step $step: the prune or the manifest $MAN failed"
+while IFS= read -r l; do
+  case $l in
+    pruned\ *) S_PRUNED+=("$(ki_tilde "${l#* }")") ;;
+    kept\ *) S_KEPT+=("$(ki_tilde "${l#* }"): no longer installed, and edited: remove it yourself") ;;
+    bad\ *) ki_warn "$(ki_tilde "$MAN") has a line that isn't <sha256> <path>, kept as it is: ${l#* }" ;;
+  esac
+done <<<"$pr"
+
+# 6. The settings: a timestamped backup of the old file, then the new one through a temp file (R26).
+step=6
+mkdir -p -- "$HOME/.claude" || ki_die "step $step: can't create ~/.claude"
+SET=$USER_SETTINGS
+if [[ -L $SET ]]; then SET=$(readlink -f -- "$USER_SETTINGS") || ki_die "step $step: can't resolve $USER_SETTINGS"; fi
+bak=""
+if [[ -e $SET ]]; then
+  base=$SET.bak-$(date +%Y%m%d-%H%M%S) bak=$base i=1
+  while [[ -e $bak || -L $bak ]]; do bak=$base.$i; i=$((i + 1)); done
+  cp -p -- "$SET" "$bak" || ki_die "step $step: can't back up $SET"
+fi
+tmp=$(mktemp "$(dirname -- "$SET")/.settings.json.XXXXXX") || ki_die "step $step: can't write next to $SET"
+[[ -z $bak ]] || chmod --reference="$bak" "$tmp" 2>/dev/null || true
+if ! printf '%s\n' "$MERGED" > "$tmp" || ! mv -f -- "$tmp" "$SET"; then rm -f -- "$tmp"; ki_die "step $step: can't write $SET"; fi
+regs=$(jq '[.hooks[]?[]?] | length' <<<"$HOOKS")
+S_INST+=("$(ki_tilde "$USER_SETTINGS") ($regs hook groups registered${bak:+; the old one is $(ki_tilde "$bak")})")
+while IFS=$'\t' read -r id miss; do
+  [[ -n $id ]] && S_SKIP+=("$id: needs $miss")
+done < <(jq -r '.skipped[] | [.id, (.missing | join(" "))] | @tsv' <<<"$HOOKS")
+
+# 7. The shared-rules blocks (R11, R12): INSTALL_CODEX_RULES set empty leaves Codex alone.
+step=7
+ki_block_body claude "$IH/core" "$SRC_KIT" "$IH" ${RULES[@]+"${RULES[@]}"} > "$SCRATCH/claude-body" ||
+  ki_die "step $step: can't build the CLAUDE.md block"
+ki_put_block "$HOME/.claude/CLAUDE.md" "$NAME" "$SCRATCH/claude-body" || ki_die "step $step: can't write ~/.claude/CLAUDE.md"
+S_INST+=("$(ki_tilde "$HOME/.claude/CLAUDE.md") (the $NAME block)")
+CODEX=""
+ka_val CODEX INSTALL_CODEX_RULES
+if [[ -n $CODEX ]]; then
+  CODEX=$(ki_expand "$CODEX")
+  ki_block_body codex "$IH/core" "$SRC_KIT" "$IH" ${RULES[@]+"${RULES[@]}"} > "$SCRATCH/codex-body" ||
+    ki_die "step $step: can't build the Codex block"
+  ki_put_block "$CODEX" "$NAME" "$SCRATCH/codex-body" || ki_die "step $step: can't write $CODEX"
+  S_INST+=("$(ki_tilde "$CODEX") (the $NAME block)")
+fi
+
+# 8. The summary (R5).
+step=8
+section() {  # section <heading> [<item>...]
+  local h=$1; shift
+  printf '%s\n' "$h"
+  if (( $# )); then printf '  %s\n' "$@"; else printf '  none\n'; fi
+}
+mapfile -t WARN < <(ki_warnings)
+printf 'kit-install: installed %s into %s\n' "$NAME" "$(ki_tilde "$IH")"
+section "Installed:" ${S_INST[@]+"${S_INST[@]}"}
+section "Kept (edited files it didn't overwrite):" ${S_KEPT[@]+"${S_KEPT[@]}"}
+section "Pruned (no longer installed):" ${S_PRUNED[@]+"${S_PRUNED[@]}"}
+section "Skipped hooks (their needs aren't set):" ${S_SKIP[@]+"${S_SKIP[@]}"}
+section "Warnings:" ${WARN[@]+"${WARN[@]}"}
+echo
+
+# 9. The tools report (R36): its exit never changes the installer's.
+step=9
+kinfo tools || true
