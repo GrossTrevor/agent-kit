@@ -24,3 +24,10 @@ kit_probe_tool() {  # the mock's own tool only, so the core probes the rest (exi
   if [[ -n "${MOCK_TOOL_BROKEN:-}" ]]; then echo "mocktool: broken ($MOCK_TOOL_BROKEN)"; return 1; fi
   echo "mocktool: works"
 }
+
+kit_install_tool() {  # installs the synthetic mockinst into INSTALL_BIN; MOCK_INSTALL_FAIL makes it fail; exit 3 otherwise
+  [[ "${1:-}" == mockinst ]] || return 3
+  if [[ -n "${MOCK_INSTALL_FAIL:-}" ]]; then echo "mockinst: install failed ($MOCK_INSTALL_FAIL)"; return 1; fi
+  [[ -n "${INSTALL_BIN:-}" && -d "$INSTALL_BIN" ]] || { echo "mockinst: INSTALL_BIN isn't a directory"; return 1; }
+  printf '#!/bin/sh\necho "mockinst 1.0.0"\n' > "$INSTALL_BIN/mockinst" && chmod 755 "$INSTALL_BIN/mockinst"
+}
