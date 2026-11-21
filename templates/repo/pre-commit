@@ -9,7 +9,8 @@ read -r -a config_env <<<"__CONFIG_ENV_FILES__"
 envfiles=""
 while IFS= read -r f; do
   [[ -n "$f" ]] || continue
-  for c in "${config_env[@]}"; do [[ "$f" == "$c" ]] && continue 2; done
+  # ${arr[@]+...}: an empty list must not trip set -u on bash older than 4.4.
+  for c in ${config_env[@]+"${config_env[@]}"}; do [[ "$f" == "$c" ]] && continue 2; done
   envfiles+="$f"$'\n'
 done < <(grep -E '(^|/)(\.env($|\.)|[^/]+\.env$)' <<<"$staged" | grep -Ev '\.(example|sample|template)$' || true)
 if [[ -n "$envfiles" ]]; then
