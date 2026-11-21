@@ -3,7 +3,6 @@
 # The installer's rules files (core-install R10, R11's order, R12's contents): the INSTALL_RULES checks, the order of
 # the shared-rules block, and its Claude and Codex bodies. ki_put_block (block.sh) writes the block itself. Functions
 # only: sourcing this file runs nothing. The contract each function keeps is in tests/test-install-rules.sh's header.
-# (T8's test-writer's reference: the implementer may `git mv` it to lib/install/rules.sh, or write their own.)
 # shellcheck source=common.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
