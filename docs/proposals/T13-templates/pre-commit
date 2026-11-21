@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# Block commits that contain secrets or real .env files. Enabled with: git config core.hooksPath .githooks
+set -euo pipefail
+# R as well as ACM: a file renamed to .env is staged too.
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+# .env, .env.local, … and named env files (keys.env, prod.env). Fine: templates (.example/.sample/.template)
+# and the kit's own config files that end .env, listed here space-separated and compared as fixed strings.
+read -r -a config_env <<<"__CONFIG_ENV_FILES__"
+envfiles=""
+while IFS= read -r f; do
+  [[ -n "$f" ]] || continue
+  for c in "${config_env[@]}"; do [[ "$f" == "$c" ]] && continue 2; done
+  envfiles+="$f"$'\n'
+done < <(grep -E '(^|/)(\.env($|\.)|[^/]+\.env$)' <<<"$staged" | grep -Ev '\.(example|sample|template)$' || true)
+if [[ -n "$envfiles" ]]; then
+  echo "pre-commit: refusing to commit a real .env file:" >&2
+  printf '%s' "$envfiles" | sed 's/^/  /' >&2
+  exit 1
+fi
+if ! command -v gitleaks >/dev/null; then
+  echo "pre-commit: gitleaks not installed — skipping secret scan (install it!)" >&2
+  exit 0
+fi
+if ! gitleaks git --help >/dev/null 2>&1; then   # distro builds may not even print a version number
+  echo "pre-commit: $(command -v gitleaks) is too old — it has no 'gitleaks git' (needs 8.19+)." >&2
+  echo "  Install a current release into ~/.local/bin ({{KIT_NAME}}: kit-info tools --install) and put it first on PATH." >&2
+  exit 1
+fi
+gitleaks git --staged --no-banner --redact .
