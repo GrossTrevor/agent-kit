@@ -2,13 +2,14 @@
 # .[0] is the older settings (the user's, or the layers combined so far), .[1] the newer layer. Arguments:
 #   $own  the prefixes of INSTALL_HOME, absolute and $HOME/, each ending in "/" ([] when combining layers);
 #   $rm   [{path: [...], value: ...}] from INSTALL_SETTINGS_REMOVE ([] when combining layers).
-# Lists are unions; anything else takes the newer value; the older sandbox.enabled false is kept; hook groups are the
+# Every list under permissions and sandbox is a union; anything else takes the newer value; the older sandbox.enabled
+# false is kept; hook groups are the
 # newer layer's, then the older ones that aren't ours, de-duplicated with the first kept.
 
-def lists: [["permissions", "allow"], ["permissions", "deny"], ["permissions", "ask"],
-            ["sandbox", "filesystem", "allowWrite"], ["sandbox", "excludedCommands"],
-            ["sandbox", "network", "allowedDomains"]];
-def u(a; b): ((a // []) + (b // [])) | unique;
+# Every array under .permissions or .sandbox in either input, as a path (object keys only), so no list is replaced.
+def lists($o; $n): [($o, $n) | paths(type == "array") | select((.[0] == "permissions" or .[0] == "sandbox") and all(.[]; type == "string"))] | unique;
+def u(a; b): if b == null or (b | type) == "array"
+  then (((a | if type == "array" then . else [] end)) + (b // [])) | unique else b end;
 def firsts: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);   # dedupe, keep order
 def ours: [.hooks[]?.command] as $c
   | ($c | length) > 0
@@ -16,7 +17,7 @@ def ours: [.hooks[]?.command] as $c
 
 .[0] as $o | .[1] as $n
 | ($o * $n)
-| reduce lists[] as $p (.;
+| reduce lists($o; $n)[] as $p (.;
     if ($o | getpath($p)) == null and ($n | getpath($p)) == null then .
     else setpath($p; u($o | getpath($p); $n | getpath($p))) end)
 | reduce $rm[] as $r (.;

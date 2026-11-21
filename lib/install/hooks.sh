@@ -52,7 +52,7 @@ ki_hooks_json() {
   (( $# == 3 || $# == 4 )) || ki_die "ki_hooks_json: usage: <core_dir> <kit_dir> <install_home> [<kit_hooks_file>]"
   declare -F ka_val >/dev/null || ki_die "ki_hooks_json: the adapter isn't loaded (source lib/adapter.sh first)"
   local core=$1 kit=$2 ih kfile=${4:-} lines="" rows="" side base prefix l k v missing t
-  local id ev matcher script timeout needs
+  local id ev matcher script timeout needs real rcore rkit
   ih=$(ki_expand "$3"); ih=${ih%/}
   [[ $ih == /?* && $ih != *[[:cntrl:]]* ]] || ki_die "install directory $3 is not an absolute or ~/ path"
   lines=$(_ki_hooks_entries "$core/hooks/kit-hooks.json" core) || exit 1
@@ -72,6 +72,14 @@ ki_hooks_json() {
     if [[ $side == core ]]; then base=$core; prefix=$ih/core; else base=$kit; prefix=$ih; fi
     [[ -f $base/$script && -x $base/$script ]] ||
       ki_die "$id: $side script $script is not an executable file in $base"
+    # R23 on the resolved path: a link to a Hawthorne hook, or out of the core and kit directories, is refused.
+    real=$(readlink -f -- "$base/$script") || ki_die "$id: can't resolve $side script $script"
+    rcore=$(readlink -f -- "$core") || rcore=$core
+    rkit=$(readlink -f -- "$kit") || rkit=$kit
+    [[ ${real##*/} != hawthorne-* ]] ||
+      ki_die "$id: $script resolves to $real, a Hawthorne hook, which exists only in a run's overlay"
+    [[ $real == "$rcore"/* || $real == "$rkit"/* ]] ||
+      ki_die "$id: $script resolves to $real, outside the core and the kit"
     missing=""
     for k in $needs; do
       ka_val v "$k" 2>/dev/null || ki_die "$id: needs $k, which is not an adapter key"

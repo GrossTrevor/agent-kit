@@ -5,10 +5,6 @@
 # branch only, after lib/adapter.sh; defines functions only. The contract each function keeps is in
 # tests/test-tools-check.sh's header (T9) and tests/test-tools-install.sh's (T10). The gitleaks and semgrep probes are
 # lib/verify/scan.sh's, the generic hint lib/verify/tools.sh's: this file sources both and copies neither.
-#
-# T10 reference (docs/proposals/T10-tools-reference.sh): a complete replacement for lib/install/tools.sh, written by
-# the test-writer to prove tests/test-tools-install.sh passes, and catches its mutants. The implementer may write it
-# differently; the tests are the contract.
 _KI_LIB=$(cd "${BASH_SOURCE[0]%/*}/.." && pwd)
 # shellcheck source=../verify/tools.sh
 . "$_KI_LIB/verify/tools.sh"
@@ -52,7 +48,7 @@ _ki_core_probe() {
   case $1 in
     bwrap) _ki_linux || return 0; bwrap --ro-bind / / --dev /dev true ;;
     gitleaks) av_gitleaks_ok ;;
-    semgrep) av_semgrep_probe ;;
+    semgrep) SEMGREP_ENABLE_VERSION_CHECK=0 SEMGREP_SEND_METRICS=off av_semgrep_probe ;;
     *) "$1" --version ;;
   esac
 }
