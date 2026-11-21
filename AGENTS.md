@@ -28,7 +28,7 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
 - **New adapter keys** get a default, a row in ADAPTER.md, a case in `tests/test-kit-info.sh`, and a value in at least
   one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently.
 - Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,29`, `kit-status` `2,33`,
-  `kit-info` `3,23`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
+  `kit-info` `3,25`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
 
 ## Kit hooks (`hooks/kit-*.sh`, `hooks/kit-hooks.json`, `lib/kit-*.sh`)
 
