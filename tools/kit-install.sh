@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 # kit-install — install the kit whose kit/adapter.conf sits next to this core, for the current user (core-install).
 #
 #   <kit>/core/tools/kit-install.sh                    check everything, then install
@@ -20,7 +21,7 @@ usage_exit() { printf 'kit-install: %s (see --help)\n' "$*" >&2; exit 2; }
 print_settings=0
 while (( $# )); do
   case $1 in
-    --help) awk 'NR > 1 && /^#/ {print; next} NR > 1 {exit}' "${BASH_SOURCE[0]}"; exit 0 ;;
+    --help) awk 'NR > 1 && /^# shellcheck/ {next} NR > 1 && /^#/ {print; next} NR > 1 {exit}' "${BASH_SOURCE[0]}"; exit 0 ;;
     --print-settings) print_settings=1; shift ;;
     *) usage_exit "unknown argument: $1" ;;
   esac
