@@ -50,9 +50,21 @@ _ki_resolve() {
 }
 _ki_unsafe() { printf 'unsafe install directory %s: %s\n' "$1" "$2" >&2; return 1; }
 
-# ki_safe_dir <dir> [<install_bin>]: exit 0 if <dir> may be replaced by an install (R7); else 1 and the reason.
+# _ki_conf_name <adapter.conf>: the last KIT_NAME= value in the file, read as text and never sourced.
+_ki_conf_name() {
+  local l v=""
+  while IFS= read -r l || [[ -n $l ]]; do
+    [[ $l == KIT_NAME=* ]] && v=${l#KIT_NAME=}
+  done <"$1"
+  v=${v%"${v##*[![:space:]]}"}
+  v=${v#[\"\']}; v=${v%[\"\']}
+  printf '%s\n' "$v"
+}
+
+# ki_safe_dir <dir> [<install_bin> [<kit_name>]]: exit 0 if <dir> may be replaced by an install (R7); else 1 and the
+# reason. With a kit name, an earlier install is replaced only when its kit/adapter.conf names the same KIT_NAME.
 ki_safe_dir() {
-  local given=$1 p h r s rs first
+  local given=$1 p h r s rs first have
   local -a shared
   p=$(ki_expand "$given")
   [[ $HOME == /* ]] || { _ki_unsafe "'$given'" "HOME isn't an absolute path"; return 1; }
@@ -71,4 +83,10 @@ ki_safe_dir() {
   first=$(find "$r" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null) || { _ki_unsafe "'$given'" "can't read it"; return 1; }
   [[ -z $first || ( -f $r/core/VERSION && -f $r/kit/adapter.conf ) ]] ||
     { _ki_unsafe "'$given'" "not empty, and not an earlier install (no core/VERSION and kit/adapter.conf)"; return 1; }
+  if [[ -n $first && -n ${3:-} ]]; then
+    have=$(_ki_conf_name "$r/kit/adapter.conf") || have=""
+    [[ $have == "$3" ]] ||
+      { _ki_unsafe "'$given'" "it holds another kit's install (KIT_NAME '$have', not '$3')"; return 1; }
+  fi
+  return 0
 }

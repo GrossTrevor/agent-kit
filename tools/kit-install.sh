@@ -69,7 +69,7 @@ IH_RAW="" IB_RAW="" KHOOKS="" CDIR=""
 ka_val IH_RAW INSTALL_HOME; ka_val IB_RAW INSTALL_BIN
 IH=$(ki_expand "$IH_RAW"); IH=${IH%/}; IB=$(ki_expand "$IB_RAW"); IB=${IB%/}
 [[ -n $IH_RAW ]] || ki_die "INSTALL_HOME is empty"
-ki_safe_dir "$IH" "$IB" || ki_die "INSTALL_HOME $IH_RAW can't be installed into"
+ki_safe_dir "$IH" "$IB" "$NAME" || ki_die "INSTALL_HOME $IH_RAW can't be installed into"
 [[ $IB == /?* ]] || ki_die "INSTALL_BIN $IB_RAW isn't an absolute or ~/ path"
 [[ ! -e $IB || -d $IB ]] || ki_die "INSTALL_BIN $IB isn't a directory"
 IHR=$(_ki_resolve "$IH") || ki_die "can't resolve INSTALL_HOME $IH"
@@ -84,7 +84,11 @@ while IFS= read -r item; do
   ln_name=${item%%|*}; ln_path=${item#*|}
   [[ $item == *'|'* && $ln_name =~ ^[A-Za-z0-9._-]+$ && $ln_name != . && $ln_name != .. && $ln_path != /* && -n $ln_path ]] ||
     ki_die "INSTALL_LINKS item '$item' isn't a name, a bar, then a path in the kit"
+  [[ /$ln_path/ != *//* && /$ln_path/ != */./* && /$ln_path/ != */../* ]] ||
+    ki_die "INSTALL_LINKS: $ln_path has an empty, . or .. segment: it must be a plain path inside the kit"
   [[ -f $SRC_KIT/$ln_path ]] || ki_die "INSTALL_LINKS: $ln_path isn't a file in $SRC_KIT"
+  ln_real=$(_ki_resolve_file "$SRC_KIT/$ln_path") || ki_die "INSTALL_LINKS: can't resolve $ln_path"
+  [[ $ln_real == "$SRC_KIT"/* ]] || ki_die "INSTALL_LINKS: $ln_path resolves to $ln_real, outside the kit directory"
   [[ -z ${LINK[$ln_name]+set} ]] || ki_die "INSTALL_LINKS: $ln_name is linked twice (${LINK[$ln_name]} and $ln_path)"
   LINK[$ln_name]=$ln_path
 done < <(ka_get INSTALL_LINKS)
@@ -154,6 +158,29 @@ MERGED=$(ki_settings_merge "$USER_SETTINGS" "$SCRATCH/layers.json" "$IH") || exi
 if (( print_settings )); then printf '%s\n' "$MERGED"; exit 0; fi
 : "$HOOKS"
 
+# The destinations' shapes (R2): everything the write phase could only refuse late is refused here.
+# shellcheck source=../lib/install/place.sh
+. "$SRC_CORE/lib/install/place.sh"
+CFG=$HOME/.config/$NAME
+for d in "$CFG" "$HOME/.claude" "$HOME/.claude/agents" "$HOME/.claude/skills"; do
+  [[ ! -e $d || -d $d ]] || ki_die "$d isn't a directory: move it, then install again"
+done
+_ki_man_ok "$CFG/installed.sha256" || ki_die "the manifest $CFG/installed.sha256 isn't a readable file: move it, then install again"
+for f in "${!DEST[@]}"; do
+  [[ ! -e $f ]] || { [[ -d ${DEST[$f]} && -d $f ]] || [[ ! -d ${DEST[$f]} && -f $f && -r $f ]]; } ||
+    ki_die "$f is in the way (it isn't the kind of file ${DEST[$f]} is): move it, then install again"
+done
+CODEX=""
+ka_val CODEX INSTALL_CODEX_RULES
+[[ -z $CODEX ]] || CODEX=$(ki_expand "$CODEX")
+for f in "$HOME/.claude/CLAUDE.md" "$CODEX"; do
+  [[ -n $f ]] || continue
+  real=$f
+  if [[ -L $f ]]; then real=$(readlink -f -- "$f") || ki_die "can't resolve $f"; fi
+  [[ ! -e $real || ( -f $real && -r $real ) ]] || ki_die "$f isn't a readable regular file: move it, then install again"
+  [[ -d $(dirname -- "$real") || ! -e $(dirname -- "$real") ]] || ki_die "$f's directory isn't a directory"
+done
+
 # ---- write phase ------------------------------------------------------------------------------------------------------
 # 1. The staged copy, then the swap (R6). The old install goes only on ki_safe_dir's answer.
 step=1
@@ -163,7 +190,7 @@ STAGE=$(mktemp -d "$IH.new.XXXXXX") || ki_die "step $step: can't make a staging 
 chmod 755 -- "$STAGE"
 cp -R -- "$SRC_KIT/." "$STAGE/" || ki_die "step $step: copying $SRC_KIT failed; the earlier install is as it was"
 if [[ -e $IH || -L $IH ]]; then
-  ki_safe_dir "$IH" "$IB" || ki_die "step $step: $IH is no longer safe to replace"
+  ki_safe_dir "$IH" "$IB" "$NAME" || ki_die "step $step: $IH is no longer safe to replace"
   old="$STAGE.old"
   mv -- "$IH" "$old" || ki_die "step $step: can't move the earlier install aside"
   if ! mv -- "$STAGE" "$IH"; then mv -- "$old" "$IH"; ki_die "step $step: can't move the new install in"; fi
