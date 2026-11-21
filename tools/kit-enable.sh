@@ -85,6 +85,7 @@ while IFS= read -r line; do
   [[ -n $line ]] || continue
   [[ $line == *' '* ]] || ki_die "ENABLE_FILES entry '$line' has no destination"
   t=${line% *}; d=${line##* }
+  case /$d/ in /../*|*/../*|//*) ki_die "ENABLE_FILES destination '$d' must be a path inside the repo" ;; esac
   [[ -n ${tpl_of[$d]+x} ]] || dests+=("$d")
   tpl_of[$d]=$t
 done < <(ka_get ENABLE_FILES)
@@ -146,7 +147,7 @@ fi
 while IFS= read -r r; do
   [[ -n $r ]] || continue
   if (( multi )); then rel=$(kc_repo_name "$r" "$root")/; else rel=""; fi
-  if [[ -e $r/.githooks/pre-commit ]]; then kept+=("$rel.githooks/pre-commit")
+  if [[ -e $r/.githooks/pre-commit || -L $r/.githooks/pre-commit ]]; then kept+=("$rel.githooks/pre-commit")
   else
     { mkdir -p "$r/.githooks" && cp -- "$TMP/hook" "$r/.githooks/pre-commit" && chmod 755 "$r/.githooks/pre-commit"; } ||
       ki_die "can't write $rel.githooks/pre-commit"
