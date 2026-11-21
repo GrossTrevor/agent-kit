@@ -4,9 +4,6 @@
 # R24, R26-R29; design.md, "Settings layers" and "The merge"). Functions only: sourcing this file runs nothing. The
 # contract each function keeps is in tests/test-install-settings.sh's header. It merges the user's real settings, so
 # anything it can't parse refuses and writes nothing: a dropped deny would be a loosening.
-#
-# (Reference for T6, written by the test-writer: git mv it to lib/install/settings.sh, and its .jq to
-# lib/install/settings.jq.)
 
 # shellcheck source=hooks.sh
 . "$(dirname -- "${BASH_SOURCE[0]}")/hooks.sh"
