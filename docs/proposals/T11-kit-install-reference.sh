@@ -1,0 +1,182 @@
+#!/usr/bin/env bash
+# kit-install — install the kit whose kit/adapter.conf sits next to this core, for the current user (core-install).
+#
+#   <kit>/core/tools/kit-install.sh                    check everything, then install
+#   <kit>/core/tools/kit-install.sh --print-settings   print the merged ~/.claude/settings.json it would write, and
+#                                                      write nothing
+#   <kit>/core/tools/kit-install.sh --help             this text
+#
+# The kit directory is the one holding core/ and kit/; $KIT_ADAPTER is ignored. Every check runs before the first
+# write, so a refusal leaves the machine as it was: root, CLAUDECODE, REQUIRED_TOOLS on PATH, KIT_NAME's shape,
+# kit-info health's adapter lines, INSTALL_HOME and INSTALL_BIN, every link path, INSTALL_RULES, a dry render of the
+# core's rules, agents and skills (and their destinations), the hooks, the kit's settings layer and the user's
+# ~/.claude/settings.json. Then it replaces INSTALL_HOME with a copy of the kit directory, staged in a sibling and
+# swapped in, and creates ~/.config/<KIT_NAME>/ with its deny-commands and allow-commands when they're missing.
+# Exit: 0 installed (or printed), 1 refused or failed, 2 usage.
+set -uo pipefail
+
+usage_exit() { printf 'kit-install: %s (see --help)\n' "$*" >&2; exit 2; }
+print_settings=0
+while (( $# )); do
+  case $1 in
+    --help) awk 'NR > 1 && /^#/ {print; next} NR > 1 {exit}' "${BASH_SOURCE[0]}"; exit 0 ;;
+    --print-settings) print_settings=1; shift ;;
+    *) usage_exit "unknown argument: $1" ;;
+  esac
+done
+
+SELF=$(readlink -f -- "${BASH_SOURCE[0]}") || exit 1
+SRC_CORE=$(cd -P -- "$(dirname -- "$SELF")/.." && pwd -P) || exit 1
+SRC_KIT=$(cd -P -- "$SRC_CORE/.." && pwd -P) || exit 1
+# shellcheck source=../lib/install/common.sh
+. "$SRC_CORE/lib/install/common.sh"
+
+# ---- check phase: writes nothing ----------------------------------------------------------------------------------
+[[ $(id -u) != 0 ]] || ki_die "refusing to install as root: run it as the user whose setup it is"
+[[ -z ${CLAUDECODE:-} ]] || ki_die "CLAUDECODE is set: run the installer from your own shell, not from a Claude Code session"
+[[ -f $SRC_KIT/kit/adapter.conf ]] || ki_die "no kit/adapter.conf next to $SRC_CORE"
+unset KIT_ADAPTER
+# shellcheck disable=SC2034  # lib/adapter.sh reads it
+CORE_HOME=$SRC_CORE
+# shellcheck source=../lib/adapter.sh
+. "$SRC_CORE/lib/adapter.sh"
+ka_load
+[[ $KIT_DIR == "$SRC_KIT" ]] || ki_die "the adapter resolves to $KIT_DIR, not $SRC_KIT"
+# shellcheck source=../lib/install/settings.sh
+. "$SRC_CORE/lib/install/settings.sh"
+# shellcheck source=../lib/install/rules.sh
+. "$SRC_CORE/lib/install/rules.sh"
+
+for t in $(ka_get REQUIRED_TOOLS); do
+  command -v "$t" >/dev/null 2>&1 || ki_die "REQUIRED_TOOLS: $t isn't on PATH"
+done
+ka_val NAME KIT_NAME
+[[ $NAME =~ ^[a-z0-9][a-z0-9._-]*$ ]] ||
+  ki_die "KIT_NAME '$NAME' isn't a plain name (^[a-z0-9][a-z0-9._-]*$)"
+
+health=$(cd "$SRC_KIT" && "$SRC_CORE/bin/kit-info" health --no-verify 2>&1 </dev/null) || true
+fails=$(grep -E '^FAIL[[:space:]]+adapter([[:space:]]|$)' <<<"$health" || true)
+[[ -z $fails ]] || ki_die "kit-info health found problems in the adapter:"$'\n'"$fails"
+
+IH_RAW="" IB_RAW="" KHOOKS="" CDIR=""
+ka_val IH_RAW INSTALL_HOME; ka_val IB_RAW INSTALL_BIN
+IH=$(ki_expand "$IH_RAW"); IH=${IH%/}; IB=$(ki_expand "$IB_RAW"); IB=${IB%/}
+[[ -n $IH_RAW ]] || ki_die "INSTALL_HOME is empty"
+ki_safe_dir "$IH" "$IB" || ki_die "INSTALL_HOME $IH_RAW can't be installed into"
+[[ $IB == /?* ]] || ki_die "INSTALL_BIN $IB_RAW isn't an absolute or ~/ path"
+[[ ! -e $IB || -d $IB ]] || ki_die "INSTALL_BIN $IB isn't a directory"
+IHR=$(_ki_resolve "$IH") || ki_die "can't resolve INSTALL_HOME $IH"
+[[ $IHR != "$SRC_KIT" && $IHR != "$SRC_KIT"/* && $SRC_KIT != "$IHR"/* ]] ||
+  ki_die "INSTALL_HOME $IH overlaps the kit directory $SRC_KIT: run the installer from the kit's checkout"
+
+# The links (R8): every core bin/* and each INSTALL_LINKS item.
+declare -A LINK=()
+for f in "$SRC_CORE"/bin/*; do [[ -f $f ]] && LINK[${f##*/}]=core/bin/${f##*/}; done
+while IFS= read -r item; do
+  [[ -n $item ]] || continue
+  ln_name=${item%%|*}; ln_path=${item#*|}
+  [[ $item == *'|'* && $ln_name =~ ^[A-Za-z0-9._-]+$ && $ln_name != . && $ln_name != .. && $ln_path != /* && -n $ln_path ]] ||
+    ki_die "INSTALL_LINKS item '$item' isn't a name, a bar, then a path in the kit"
+  [[ -f $SRC_KIT/$ln_path ]] || ki_die "INSTALL_LINKS: $ln_path isn't a file in $SRC_KIT"
+  [[ -z ${LINK[$ln_name]+set} ]] || ki_die "INSTALL_LINKS: $ln_name is linked twice (${LINK[$ln_name]} and $ln_path)"
+  LINK[$ln_name]=$ln_path
+done < <(ka_get INSTALL_LINKS)
+for n in "${!LINK[@]}"; do
+  p=$IB/$n
+  if [[ -e $p && ! -L $p ]]; then ki_die "$p is in the way: it isn't a symlink (move it, then install again)"; fi
+done
+
+# INSTALL_RULES (R10).
+mapfile -t RULES < <(ka_get INSTALL_RULES)
+ki_rules_check "$SRC_CORE" "$SRC_KIT" ${RULES[@]+"${RULES[@]}"} || exit 1
+
+# The dry render (R15, R17): every core rules file, agent and skill, into a scratch directory, and the destinations.
+SCRATCH=$(mktemp -d) || ki_die "can't make a scratch directory"
+STAGE=""
+cleanup() { rm -rf -- "$SCRATCH"; [[ -z $STAGE ]] || rm -rf -- "$STAGE"; }
+trap cleanup EXIT
+render() {  # render <template> <out>
+  mkdir -p -- "$(dirname -- "$2")" || ki_die "can't write the scratch directory"
+  "$SRC_CORE/bin/kit-info" render "$1" "$2" </dev/null 2>"$SCRATCH/err" ||
+    ki_die "the template $1 doesn't render: $(cat "$SCRATCH/err")"
+}
+dest_name() {  # dest_name <AGENT|SKILL> <name>: R15's key rule
+  local key=$1_${2^^} v
+  key=${key//-/_}
+  if [[ -n ${KA_KIND[$key]:-} ]]; then ka_val v "$key"; else v=$2; fi
+  [[ $v =~ ^[A-Za-z0-9._-]+$ && $v != . && $v != .. ]] || ki_die "$key is '$v', not a plain name"
+  printf '%s\n' "$v"
+}
+declare -A DEST=()
+claim() {  # claim <destination> <source>
+  [[ -z ${DEST[$1]+set} ]] || ki_die "two sources install $1: ${DEST[$1]} and $2"
+  DEST[$1]=$2
+}
+for f in "$SRC_CORE"/rules/*.md; do [[ -f $f ]] && render "$f" "$SCRATCH/rules/${f##*/}"; done
+for f in "$SRC_CORE"/agents/*.md; do
+  [[ -f $f ]] || continue
+  n=$(dest_name AGENT "$(basename "$f" .md)") || exit 1
+  claim "$HOME/.claude/agents/$n.md" "$f"
+  render "$f" "$SCRATCH/agents/$n.md"
+done
+for d in "$SRC_CORE"/skills/*/; do
+  d=${d%/}; [[ -d $d ]] || continue
+  n=$(dest_name SKILL "${d##*/}") || exit 1
+  claim "$HOME/.claude/skills/$n" "$d"
+  while IFS= read -r -d '' f; do
+    rel=${f#"$d"/}
+    if [[ $f == *.md ]]; then render "$f" "$SCRATCH/skills/$n/$rel"
+    else mkdir -p -- "$(dirname -- "$SCRATCH/skills/$n/$rel")"; cp -p -- "$f" "$SCRATCH/skills/$n/$rel" || ki_die "can't read $f"; fi
+  done < <(find "$d" -type f -print0)
+done
+ka_val CDIR INSTALL_CLAUDE_DIR
+if [[ -n $CDIR ]]; then
+  [[ -d $CDIR ]] || ki_die "INSTALL_CLAUDE_DIR $CDIR isn't a directory"
+  for f in "$CDIR"/agents/*.md; do [[ -f $f ]] && claim "$HOME/.claude/agents/${f##*/}" "$f"; done
+  for d in "$CDIR"/skills/*/; do d=${d%/}; [[ -d $d ]] && claim "$HOME/.claude/skills/${d##*/}" "$d"; done
+fi
+
+# Hooks (R22, R23), the kit's settings layer (R24), the user's settings (R28), the merge (R3).
+ka_val KHOOKS INSTALL_HOOKS
+HOOKS=$(ki_hooks_json "$SRC_CORE" "$SRC_KIT" "$IH" "$KHOOKS") || exit 1
+FC=""
+ki_sandbox_fail_closed FC
+ki_settings_layers "$SRC_CORE" "$SRC_KIT" "$IH" "$FC" > "$SCRATCH/layers.json" || exit 1
+USER_SETTINGS=$HOME/.claude/settings.json
+MERGED=$(ki_settings_merge "$USER_SETTINGS" "$SCRATCH/layers.json" "$IH") || exit 1
+if (( print_settings )); then printf '%s\n' "$MERGED"; exit 0; fi
+: "$HOOKS"
+
+# ---- write phase ------------------------------------------------------------------------------------------------------
+# 1. The staged copy, then the swap (R6). The old install goes only on ki_safe_dir's answer.
+step=1
+parent=$(dirname -- "$IH")
+mkdir -p -- "$parent" || ki_die "step $step: can't create $parent"
+STAGE=$(mktemp -d "$IH.new.XXXXXX") || ki_die "step $step: can't make a staging directory next to $IH"
+chmod 755 -- "$STAGE"
+cp -R -- "$SRC_KIT/." "$STAGE/" || ki_die "step $step: copying $SRC_KIT failed; the earlier install is as it was"
+if [[ -e $IH || -L $IH ]]; then
+  ki_safe_dir "$IH" "$IB" || ki_die "step $step: $IH is no longer safe to replace"
+  old="$STAGE.old"
+  mv -- "$IH" "$old" || ki_die "step $step: can't move the earlier install aside"
+  if ! mv -- "$STAGE" "$IH"; then mv -- "$old" "$IH"; ki_die "step $step: can't move the new install in"; fi
+  STAGE=""
+  rm -rf -- "$old"
+else
+  mv -- "$STAGE" "$IH" || ki_die "step $step: can't move the new install in"
+  STAGE=""
+fi
+
+# 2. The config directory and its two policy files, only when missing.
+step=2
+CFG=$HOME/.config/$NAME
+mkdir -p -- "$CFG" || ki_die "step $step: can't create $CFG"
+[[ -e $CFG/deny-commands ]] ||
+  printf '# %s deny-commands: one pattern a line; the shell guard refuses a command that matches\n' "$NAME" > "$CFG/deny-commands" ||
+  ki_die "step $step: can't write $CFG/deny-commands"
+[[ -e $CFG/allow-commands ]] ||
+  printf '# %s allow-commands: one pattern a line; the shell guard lets a matching command through\n' "$NAME" > "$CFG/allow-commands" ||
+  ki_die "step $step: can't write $CFG/allow-commands"
+
+# Steps 3-9 (links, rules, agents and skills, settings, blocks, summary, tools report) are T12's.
+printf 'installed %s into %s (write steps 1-2; T12 adds the rest)\n' "$NAME" "$(ki_tilde "$IH")"
