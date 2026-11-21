@@ -65,6 +65,18 @@ SANDBOX_PROBE_CMD	demo probe
 NOTIFY_CMD	demo-notify
 FINGERPRINT_EXCLUDE	^(\.agent/|notes/)
 REQUIRED_TOOLS	git jq claude ;; git
+INSTALL_HOME	~/.local/share/demo-kit
+INSTALL_BIN	~/.local/bin
+INSTALL_LINKS
+INSTALL_RULES
+INSTALL_SETTINGS
+INSTALL_SETTINGS_REMOVE
+INSTALL_CLAUDE_DIR
+INSTALL_HOOKS
+INSTALL_CODEX_RULES	~/.codex/AGENTS.md
+CHECK_TOOLS	git required ;; jq required ;; claude required ;; bwrap required needed for Claude Code's sandbox (Linux only; skipped elsewhere) ;; gitleaks required secret scanning: agent-verify and the pre-commit hook ;; semgrep optional agent-verify's code scanner
+ENABLE_FILES	$CORE/templates/repo/AGENTS.md AGENTS.md ;; $CORE/templates/repo/CLAUDE.md CLAUDE.md
+ENABLE_EXCLUDES	.agent/ ;; /.claude/worktrees/
 METRICS_FILE	.agent/demo-metrics.csv
 PROPOSALS_DIR	notes/proposals
 ACTIONS_DIR	.agent/actions
