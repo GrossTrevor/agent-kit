@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": ["Bash(mock-verify *)"],
+    "deny": ["Read(~/.config/mock-cloud/**)"],
+    "ask": ["Bash(mockdeploy *)"]
+  },
+  "sandbox": {
+    "excludedCommands": ["mockcli"],
+    "network": { "allowedDomains": ["registry.mock.invalid"] }
+  }
+}

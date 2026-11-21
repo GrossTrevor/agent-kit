@@ -18,3 +18,9 @@ kit_tool_hint() {  # one line for the mock's own tool; exit 3 for anything else
   [[ "${1:-}" == mocktool ]] || return 3
   echo "mocktool: install it with the mock installer"
 }
+
+kit_probe_tool() {  # the mock's own tool only, so the core probes the rest (exit 3); MOCK_TOOL_BROKEN makes it fail
+  [[ "${1:-}" == mocktool ]] || return 3
+  if [[ -n "${MOCK_TOOL_BROKEN:-}" ]]; then echo "mocktool: broken ($MOCK_TOOL_BROKEN)"; return 1; fi
+  echo "mocktool: works"
+}

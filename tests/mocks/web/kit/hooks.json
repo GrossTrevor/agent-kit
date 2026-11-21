@@ -1,0 +1,6 @@
+{
+  "schema": 1,
+  "hooks": [
+    {"id": "mw-hook", "event": "PreToolUse", "matcher": "Bash", "script": "kit/hooks/mw-hook.sh", "timeout": null, "needs": []}
+  ]
+}
