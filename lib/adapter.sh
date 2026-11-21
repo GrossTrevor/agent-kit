@@ -81,12 +81,24 @@ KA_KEYS=(
   "NOTIFY_CMD|s||reads one JSON line {message} on stdin and pushes it; content-free"
   "FINGERPRINT_EXCLUDE|s|^(\\.agent/|docs/|\\.claude/worktrees/)|\\.md\$|an ERE: paths that aren't source"
   "REQUIRED_TOOLS|a|git jq claude|tools health checks for"
-  "METRICS_FILE|s|.agent/metrics.csv|one row per finished task, if the kit keeps metrics"
+  "INSTALL_HOME|s|~/.local/share/{{KIT_NAME}}|where the installer puts the kit; an earlier install of the same kit there is replaced"
+  "INSTALL_BIN|s|~/.local/bin|where the installer links the core's and the kit's commands"
+  "INSTALL_LINKS|l||the kit's own commands to link into INSTALL_BIN: a name, a bar, then a path in the kit"
+  "INSTALL_RULES|l||the kit's rules files, read between the core's workflow rules and CORE-RULES (empty: none)"
+  "INSTALL_SETTINGS|s||a JSON file: the kit's settings layer, over the core's base (empty: none)"
+  "INSTALL_SETTINGS_REMOVE|l||settings entries the installer removes: a dotted path, a bar, then the entry"
+  "INSTALL_CLAUDE_DIR|s||a directory whose agents/ and skills/ are installed as they are (empty: none)"
+  "INSTALL_HOOKS|s||a kit-hooks.json of the kit's own hooks, registered after the core's (empty: none)"
+  "INSTALL_CODEX_RULES|s|~/.codex/AGENTS.md|the Codex rules file the installer writes its block into (empty: leave Codex alone)"
+  "CHECK_TOOLS|a|git required|jq required|claude required|bwrap required needed for Claude Code's sandbox (Linux only; skipped elsewhere)|gitleaks required secret scanning: agent-verify and the pre-commit hook|semgrep optional agent-verify's code scanner|tools kit-info tools probes: a name, required or optional, then a note; a later line for a name replaces an earlier one"
+  "ENABLE_FILES|a|@CORE@/templates/repo/AGENTS.md AGENTS.md|@CORE@/templates/repo/CLAUDE.md CLAUDE.md|files kit-enable writes: a template, then its destination relative to the root"
+  "ENABLE_EXCLUDES|a|.agent/|/.claude/worktrees/|lines kit-enable adds to each repo's info/exclude"
+  "METRICS_FILE|s|.agent/metrics.csv|one row per shipped spec"
   "PROPOSALS_DIR|s|docs/proposals|where worktree agents leave unfiled proposals"
   "ACTIONS_DIR|s|.agent/actions|where agents write action scripts for the user to run"
   "MIN_DISK_MB|s|1024|health fails below this much free disk"
 )
-KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint)
+KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint kit_probe_tool kit_install_tool kit_project_name)
 
 declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=() KA_CACHE=() KA_HAS=() KA_FILLING=()
 KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_FILE=""; KA_SH=""; KIT_DIR=""

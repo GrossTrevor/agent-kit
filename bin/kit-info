@@ -20,6 +20,8 @@
 #                                    Exit 1 when a slot is invalid (ADAPTER.md, "Capability slots")
 #   kit-info slots suggest e2e       the e2e framework the repo's files suggest: <framework> <confidence> <surfaces>
 #   kit-info slots brief e2e         the onboarding decision brief for the e2e slot, for kit-status decision add
+#   kit-info tools [--install]       probe every CHECK_TOOLS tool by running it: a row each (ok, MISSING, BROKEN, or -
+#                                    for an optional one), then Needs attention (exit 1) or All required tools work
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -423,7 +425,7 @@ cmd_render() {
 
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,23p' "$0" ;;
+  -h|--help|help) sed -n '3,25p' "$0" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;
   get) [[ -n "${2:-}" ]] || die "usage: kit-info get <KEY>"; ka_get "$2" ;;
@@ -439,5 +441,10 @@ case "${1:-}" in
     (( ${#HW_FORBIDDEN_BAD[@]} == 0 )) || exit 1 ;;
   guards) cmd_guards ;;
   slots) shift; cmd_slots "$@" ;;
+  tools)
+    shift
+    # shellcheck source=../lib/install/tools.sh
+    . "$CORE_HOME/lib/install/tools.sh" || die "lib/install/tools.sh didn't load"
+    ki_tools_run "$@"; exit $? ;;
   *) die "unknown command: $1 (see kit-info --help)" ;;
 esac
