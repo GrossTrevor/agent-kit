@@ -13,6 +13,7 @@
 # ~/.claude/settings.json. Then it replaces INSTALL_HOME with a copy of the kit directory, staged in a sibling and
 # swapped in, and creates ~/.config/<KIT_NAME>/ with its deny-commands and allow-commands when they're missing.
 # Exit: 0 installed (or printed), 1 refused or failed, 2 usage.
+# Until T12 the script ends after write step 2 (links, rules, agents, skills, settings, blocks and the summary are T12's).
 set -uo pipefail
 
 usage_exit() { printf 'kit-install: %s (see --help)\n' "$*" >&2; exit 2; }
@@ -50,6 +51,7 @@ ka_load
 for t in $(ka_get REQUIRED_TOOLS); do
   command -v "$t" >/dev/null 2>&1 || ki_die "REQUIRED_TOOLS: $t isn't on PATH"
 done
+NAME=""
 ka_val NAME KIT_NAME
 [[ $NAME =~ ^[a-z0-9][a-z0-9._-]*$ ]] ||
   ki_die "KIT_NAME '$NAME' isn't a plain name (^[a-z0-9][a-z0-9._-]*$)"
