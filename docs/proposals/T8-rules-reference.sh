@@ -1,0 +1,90 @@
+# shellcheck shell=bash
+# shellcheck source-path=SCRIPTDIR
+# The installer's rules files (core-install R10, R11's order, R12's contents): the INSTALL_RULES checks, the order of
+# the shared-rules block, and its Claude and Codex bodies. ki_put_block (block.sh) writes the block itself. Functions
+# only: sourcing this file runs nothing. The contract each function keeps is in tests/test-install-rules.sh's header.
+# (T8's test-writer's reference: the implementer may `git mv` it to lib/install/rules.sh, or write their own.)
+# shellcheck source=common.sh
+. "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
+
+_ki_rules_refuse() { printf '%s\n' "$*" >&2; return 1; }
+
+# _ki_core_rules <core dir>: the names of the core's rules/*.md files, in C order, one a line.
+_ki_core_rules() {
+  local f
+  for f in "$1"/rules/*.md; do
+    if [[ -f $f ]]; then printf '%s\n' "${f##*/}"; fi
+  done | LC_ALL=C sort
+}
+
+# _ki_resolve_file <absolute path>: the physical path of a file, its directories' and its own symlinks followed.
+_ki_resolve_file() {
+  local p=$1 d t i=0
+  while :; do
+    d=${p%/*}; d=$(_ki_resolve "${d:-/}") || return 1
+    p=${d%/}/${p##*/}
+    [[ -L $p ]] || break
+    (( ++i <= 40 )) || return 1
+    t=$(readlink -- "$p") || return 1
+    [[ $t == /* ]] || t=${p%/*}/$t
+    p=$t
+  done
+  printf '%s\n' "$p"
+}
+
+# ki_rules_check <core dir> <kit dir> [<rules path>...]: 0 if every path may be installed (R10); else 1, the path named.
+ki_rules_check() {
+  (( $# >= 2 )) || { _ki_rules_refuse "ki_rules_check: needs a core and a kit directory"; return 1; }
+  local core=$1 kit=$2 k p r n names
+  shift 2
+  [[ $kit == /* && -d $kit ]] || { _ki_rules_refuse "INSTALL_RULES: the kit directory $kit isn't a directory"; return 1; }
+  k=$(_ki_resolve "$kit") || { _ki_rules_refuse "INSTALL_RULES: can't resolve the kit directory $kit"; return 1; }
+  names=$(_ki_core_rules "$core")
+  for p in "$@"; do
+    [[ $p == /* ]] || { _ki_rules_refuse "INSTALL_RULES: $p isn't an absolute path"; return 1; }
+    [[ -f $p ]] || { _ki_rules_refuse "INSTALL_RULES: $p doesn't exist or isn't a file"; return 1; }
+    r=$(_ki_resolve_file "$p") || { _ki_rules_refuse "INSTALL_RULES: can't resolve $p"; return 1; }
+    [[ $r == "$k"/* ]] || { _ki_rules_refuse "INSTALL_RULES: $p is outside the kit directory $kit (it is $r)"; return 1; }
+    n=${p##*/}
+    if grep -qxF -- "$n" <<<"$names"; then
+      _ki_rules_refuse "INSTALL_RULES: $p has the name of a core rules file ($n)"; return 1
+    fi
+  done
+}
+
+# ki_rules_order <core dir> <kit dir> <install home> [<rules path>...]: the installed copies, in the block's order.
+ki_rules_order() {
+  (( $# >= 3 )) || { _ki_rules_refuse "ki_rules_order: needs a core, a kit and an install directory"; return 1; }
+  local core=$1 kit=${2%/} home n p list=""
+  home=$(ki_expand "$3"); home=${home%/}
+  shift 3
+  while IFS= read -r n; do
+    [[ -z $n || $n == CORE-RULES.md ]] || list+="$home/rules/$n"$'\n'
+  done <<<"$(_ki_core_rules "$core")"
+  for p in "$@"; do
+    [[ $p == "$kit"/* ]] || { _ki_rules_refuse "INSTALL_RULES: $p isn't under the kit directory $kit"; return 1; }
+    list+="$home/${p#"$kit"/}"$'\n'
+  done
+  printf '%s%s/rules/CORE-RULES.md\n' "$list" "$home"
+}
+
+# ki_block_body <claude|codex> <core dir> <kit dir> <install home> [<rules path>...]: the block's body, in that order.
+ki_block_body() {
+  local mode=${1:-} list f body="" c first=1
+  case $mode in claude|codex) ;; *) _ki_rules_refuse "ki_block_body: the mode is claude or codex, not '$mode'"; return 1 ;; esac
+  shift
+  list=$(ki_rules_order "$@") || return 1
+  if [[ $mode == claude ]]; then
+    while IFS= read -r f; do body+="@$(ki_tilde "$f")"$'\n'; done <<<"$list"
+  else
+    while IFS= read -r f; do
+      [[ -f $f && -r $f ]] || { _ki_rules_refuse "ki_block_body: can't read the rules file $f"; return 1; }
+    done <<<"$list"
+    while IFS= read -r f; do
+      c=$(cat -- "$f") || { _ki_rules_refuse "ki_block_body: can't read the rules file $f"; return 1; }
+      (( first )) || body+=$'\n'
+      first=0; body+="$c"$'\n'
+    done <<<"$list"
+  fi
+  printf '%s' "$body"
+}
