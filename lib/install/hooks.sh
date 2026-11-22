@@ -52,9 +52,10 @@ ki_hooks_json() {
   (( $# == 3 || $# == 4 )) || ki_die "ki_hooks_json: usage: <core_dir> <kit_dir> <install_home> [<kit_hooks_file>]"
   declare -F ka_val >/dev/null || ki_die "ki_hooks_json: the adapter isn't loaded (source lib/adapter.sh first)"
   local core=$1 kit=$2 ih kfile=${4:-} lines="" rows="" side base prefix l k v missing t
-  local id ev matcher script timeout needs real rcore rkit
+  local id ev matcher script timeout needs real rcore rkit cmd
   ih=$(ki_expand "$3"); ih=${ih%/}
   [[ $ih == /?* && $ih != *[[:cntrl:]]* ]] || ki_die "install directory $3 is not an absolute or ~/ path"
+  [[ $ih != *"'"* ]] || ki_die "install directory $3 holds a single quote, which a hook command can't carry"
   lines=$(_ki_hooks_entries "$core/hooks/kit-hooks.json" core) || exit 1
   lines=${lines//$'\n'/$'\n'core$'\t'}; lines="core"$'\t'$lines
   if [[ -n $kfile ]]; then
@@ -86,7 +87,12 @@ ki_hooks_json() {
       [[ -n $v ]] || missing+=" $k"
     done
     if [[ -n $missing ]]; then rows+="S"$'\t'"$id"$'\t'"${missing# }"$'\n'
-    else rows+="R"$'\t'"$ev"$'\t'"$matcher"$'\t'"$prefix/$script"$'\t'"$timeout"$'\n'; fi
+    else
+      cmd=$prefix/$script
+      # Bare unless a shell would split or expand it; then single-quoted (core-install D-7: A).
+      [[ $cmd != *[!A-Za-z0-9._/+@-]* ]] || cmd="'$cmd'"
+      rows+="R"$'\t'"$ev"$'\t'"$matcher"$'\t'"$cmd"$'\t'"$timeout"$'\n'
+    fi
   done <<<"$lines"
   # shellcheck disable=SC2016  # $-names are jq's
   printf '%s' "$rows" | jq -cRn '[inputs | select(length > 0) | split("\t")] as $r
