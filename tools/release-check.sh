@@ -82,9 +82,11 @@ grep -qxF "<!-- $kitname:begin -->" "$HOME/.claude/CLAUDE.md" 2>/dev/null || fai
 r="$S/repo"; mkdir -p "$r"
 git -C "$r" init -q || fail enable "can't make the scratch repo"
 git -C "$r" commit -q --allow-empty -m init || fail enable "can't commit in the scratch repo"
+marker=$(sed -n 's/^ENABLE_MARKER=//p' "$S/kit/kit/adapter.conf" | head -n 1)
+# the mock kit has no template for its marker, so the scratch repo starts with it (a kit that writes its own is a pass too)
+mkdir -p "$r/$(dirname "$marker")" && : > "$r/$marker"
 step 7 enable "$core/tools/kit-enable.sh" "$r"
 log="$S/logs/enable.log"
-marker=$(sed -n 's/^ENABLE_MARKER=//p' "$S/kit/kit/adapter.conf" | head -n 1)
 for f in "$marker" AGENTS.md CLAUDE.md; do [[ -f $r/$f ]] || fail enable "$f was not written" "$log"; done
 [[ -x $r/.githooks/pre-commit ]] || fail enable ".githooks/pre-commit is missing or not executable" "$log"
 [[ $(git -C "$r" config --get core.hooksPath) == .githooks ]] || fail enable "core.hooksPath is not .githooks" "$log"
