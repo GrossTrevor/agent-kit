@@ -113,7 +113,7 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `VERIFY_BIN` (changed use) | (as before) | kit | `@CORE@/bin/agent-verify`, with `VERIFY_CMD=agent-verify` and `RISK_REPORT_CMD=agent-verify diff` |
 | `GUARD_HOOK` (changed use) | (as before) | kit | `@CORE@/hooks/kit-guard-bash.sh` |
 | `VERIFY_STAMP` (existing) | (none) | kit | set it (e.g. `.agent/verify-stamp`), or the Stop gate is off and health WARNs |
-| `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`, or health WARNs |
+| `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`; health WARNs when the Stop-gate variable or the allow-test-edits file is missing from the lists (it doesn't check `AGENT_VERIFY_SKIP`, but list it anyway) |
 
 ## New adapter.sh functions
 Each runs in a child bash through `ka_call`, and is optional. Exit 3 means "not the kit's tool": the core's own probe,
