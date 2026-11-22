@@ -1,0 +1,2 @@
+# Releases leave the specs out: they are for working on the core, and a kit has no use for them.
+docs/specs/ export-ignore
