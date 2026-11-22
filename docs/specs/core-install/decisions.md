@@ -188,3 +188,23 @@ If it turns out wrong: the first `## Unreleased` turns the test red; undoing it 
 **Recommendation:** A, because it fails loudly and leaves the machine as it was, and kits adopting 0.3.0 read MIGRATION.md. Confidence: high.
   What would change it: a known kit whose users' settings carry such a scalar. If it turns out wrong: an install refuses with the path named; loosening is one fix.
 **Timeline impact:** A: two doc lines today. B: none. C: one more fix round.
+
+### D-11: Are the five findings of the fix-round review (round 2) fixed before the S4c merge and the 0.3.0 release?            [blocks: the S4c merge; the 0.3.0 release]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-22 by lead · **Decided:** 2026-11-22
+**Answer (user):** A: fix all five today in one round on the stage branch, tests first, before the S4c merge. Chosen at the check-in on 2026-11-22.
+**Unblocked:** the, S4c, merge;, the, 0.3.0, release
+**Why it matters now:** 0.3.0 is what every kit syncs next, and one finding lets a kit's settings layer turn the sandbox off, which CHANGELOG 0.3.0 says can't happen.
+**Context:**
+- Review `.agent/review/ship/core-workflow-s4c-core-install-round2.md` (fix-needed, Codex ran). Repros r1, r4, r5 re-run by the lead: each exits 1.
+- 4 (Medium, predates the round): a kit layer `"sandbox": null` passes `_ki_settings_bad` (lib/install/settings.sh:24) and `$o * $n` drops `sandbox.enabled: true` (r5: merged `.sandbox` is `{"failIfUnavailable":true}`).
+- 1 (Low): pre-commit misses a named env file whose name isn't valid UTF-8; fix `export LC_ALL=C`. The new CHANGELOG/MIGRATION "catches C-quoted paths" overclaims until then.
+- 5 (Low, predates): pre-commit's `--diff-filter=ACMR` misses a type change (`T`); fix `ACMRT`.
+- 2, 3 (Trivial, fail closed or vacuous): `{{KEY}}` in KIT_NAME; release-check's hook loops pass vacuously on a missing hooks file.
+- No campaign stage is left (15/15); day 9 of 10.
+**Options:**
+  A. One fix round today in this session, on the stage branch: a new test file first, then the five fixes, then agent-verify full. About 1-2 hours; cost a guess.
+  B. Fix 4, 1 and 5 today; 2 and 3 go to the next release's spec.
+  C. Merge as is; all five go to the next release's spec, and 0.3.0 isn't tagged until then.
+**Recommendation:** A, because every fix is a few lines with a known repro, and 4 is a sandbox hole in the release every kit syncs. Confidence: high.
+  What would change it: no time today. If it turns out wrong: a fix that breaks the installer shows in tests/run.sh and release-check.
+**Timeline impact:** A: the merge waits 1-2 hours, inside day 9. B: a little less. C: none now; 0.3.0 waits for the next spec.
