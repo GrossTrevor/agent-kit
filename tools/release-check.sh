@@ -74,6 +74,11 @@ jq -e . "$settings" > /dev/null 2>&1 || fail install "$settings is missing or no
 # Registered per entry: the event, the matcher group (none when null) and the command, which is <install>/core/<script>
 # bare or single-quoted (D-7). Or the install log says the entry was skipped for a key the kit leaves unset.
 ih="$HOME/.local/share/$kitname/core"
+# The ids are read first, not through a process substitution, so a hooks file that's missing or isn't JSON fails here
+# instead of checking nothing.
+if ! ids=$(jq -r '.hooks[].id' "$core/hooks/kit-hooks.json" 2>&1) || [[ -z $ids ]]; then
+  fail install "no hook ids in $core/hooks/kit-hooks.json: $ids"
+fi
 while IFS= read -r id; do
   script=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .script' "$core/hooks/kit-hooks.json")
   ev=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .event' "$core/hooks/kit-hooks.json")
@@ -82,8 +87,11 @@ while IFS= read -r id; do
     '[.hooks[$ev][]? | select((.matcher // "") == $m) | .hooks[]?.command | select(. == $c or . == "\u0027" + $c + "\u0027")] | length > 0' \
     "$settings" > /dev/null 2>&1 ||
     grep -q "^ *$id: needs " "$log" || fail install "hook $id ($ev ${m:-no matcher}, $ih/$script) is neither registered in settings.json nor reported skipped" "$log"
-done < <(jq -r '.hooks[].id' "$core/hooks/kit-hooks.json")
+done <<<"$ids"
 # The kit's own INSTALL_HOOKS entries (its script is relative to the kit directory, installed under <install>/).
+if ! ids=$(jq -r '.hooks[].id' "$S/kit/kit/hooks.json" 2>&1) || [[ -z $ids ]]; then
+  fail install "no hook ids in $S/kit/kit/hooks.json: $ids"
+fi
 while IFS= read -r id; do
   script=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .script' "$S/kit/kit/hooks.json")
   ev=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .event' "$S/kit/kit/hooks.json")
@@ -92,7 +100,7 @@ while IFS= read -r id; do
     '[.hooks[$ev][]? | select((.matcher // "") == $m) | .hooks[]?.command | select(. == $c or . == "\u0027" + $c + "\u0027")] | length > 0' \
     "$settings" > /dev/null 2>&1 ||
     grep -q "^ *$id: needs " "$log" || fail install "kit hook $id ($ev ${m:-no matcher}, ${ih%/core}/$script) is neither registered in settings.json nor reported skipped" "$log"
-done < <(jq -r '.hooks[].id' "$S/kit/kit/hooks.json")
+done <<<"$ids"
 grep -qxF "<!-- $kitname:begin -->" "$HOME/.claude/CLAUDE.md" 2>/dev/null || fail install "the $kitname block is not in ~/.claude/CLAUDE.md" "$log"
 [[ -L $HOME/.local/bin/kit-status ]] || fail install "kit-status is not linked in $HOME/.local/bin" "$log"
 

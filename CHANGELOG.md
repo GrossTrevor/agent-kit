@@ -46,14 +46,15 @@ kit on 0.2.3 changes, in order, and which of its own files it can then delete.
   `~/.claude/skills`; a hook command's path is written bare and single-quoted only when it holds a character outside
   `[A-Za-z0-9._/+@-]`, and an install directory or a kit hook's script path holding a single quote is refused; a
   settings path that is a list on one side and not a list on the other (a scalar in the user's own settings.json where
-  a layer has a list, say) is refused before any write, with the path named; re-installing no longer adds a blank line
+  a layer has a list, say) is refused before any write, with the path named, and so are a kit layer's null
+  permissions or sandbox section and a `KIT_NAME` built from another key; re-installing no longer adds a blank line
   before the rules block.
 - **`kit-info tools` checks the tools by running them** (`CHECK_TOOLS`, plus a kit's `kit_probe_tool`,
   `kit_install_tool` and `kit_tool_hint`), and `--install` installs what it can.
 - **`tools/kit-enable.sh` turns a kit on in a repo or a workspace**: the starting files (`templates/repo/`, plus a
   kit's `ENABLE_FILES`), git excludes (`ENABLE_EXCLUDES`) and the secret-scanning pre-commit hook. It writes only what's
-  missing and never commits. The pre-commit hook catches C-quoted paths, and refuses the commit when git can't list the
-  staged files.
+  missing and never commits. The pre-commit hook catches C-quoted paths, names that aren't valid UTF-8 and a `.env`
+  symlink replaced by a real file, and refuses the commit when git can't list the staged files.
 - **`kit-metrics` is in the core** (`bin/kit-metrics`): a row per shipped spec, in one repo or a workspace.
 - **Releases leave `docs/specs/` out** (`.gitattributes`), and `tools/release-check.sh` builds a release from a scratch
   clone, syncs it into a scratch kit, installs it under a scratch `HOME` and enables a scratch repo, writing nothing

@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # Block commits that contain secrets or real .env files. Enabled with: git config core.hooksPath .githooks
 set -euo pipefail
+# Bytes, not characters: under a UTF-8 locale a name that isn't valid UTF-8 would match no rule.
+export LC_ALL=C
 # .env, .env.local, … and named env files (keys.env, prod.env). Fine: templates (.example/.sample/.template)
 # and the kit's own config files that end .env, listed here space-separated and compared as fixed strings.
-# R as well as ACM: a file renamed to .env is staged too. NUL-separated (-z): without it git C-quotes a path
+# R and T as well as ACM: a file renamed to .env, or a .env symlink replaced by a real file, is staged too. NUL-separated (-z): without it git C-quotes a path
 # holding a non-ASCII byte, a quote, a backslash or a control character, and the match would miss it.
 read -r -a config_env <<<"__CONFIG_ENV_FILES__"
 env_re='(^|/)(\.env($|\.)|[^/]+\.env$)'
@@ -13,7 +15,7 @@ envfiles=""
 # hook would go on as if nothing were staged.
 staged_list=$(mktemp)
 trap 'rm -f "$staged_list"' EXIT
-git diff --cached --name-only -z --diff-filter=ACMR >"$staged_list" || {
+git diff --cached --name-only -z --diff-filter=ACMRT >"$staged_list" || {
   echo "pre-commit: can't list the staged files (git diff failed)" >&2
   exit 1
 }

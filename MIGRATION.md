@@ -173,8 +173,10 @@ edited. Those it lists on every install until you remove them.
   An `INSTALL_HOME` or a kit hook's script path holding a single quote is refused.
 - A settings path that is a list on one side and not a list on the other (say a scalar in the user's own
   settings.json where the core's or the kit's layer has a list) is refused in the check phase, before any write, with
-  the path named.
-- The pre-commit hook refuses the commit when git can't list the staged files, and catches C-quoted paths.
+  the path named. So is a kit's settings layer that sets a permissions or sandbox section to null.
+- `KIT_NAME` is written in kit/adapter.conf as the plain name itself; one built from another key (`{{KEY}}`) is refused.
+- The pre-commit hook refuses the commit when git can't list the staged files, and catches C-quoted paths, names that
+  aren't valid UTF-8, and a `.env` symlink replaced by a real file.
 - Re-installing no longer adds a blank line before the rules block.
 - `kit-info tools --install` installs gitleaks on Linux only, and prints the hint elsewhere.
 - `kit-metrics show` no longer creates the file. Bad arguments are refused, and a missing branch is warned about.

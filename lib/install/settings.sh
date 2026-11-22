@@ -23,6 +23,9 @@ _ki_settings_bad() {
       | if ($s | type) != "object" then "is not a JSON object"
         elif any(objs[]; . as $p | ($s | getpath($p)) | . != null and type != "object")
           then "has a permissions or sandbox section that is not an object"
+        elif $kind != "user" and any(objs[]; . as $p | ($s | getpath($p[:-1])) | type == "object" and has($p[-1])
+                                       and .[$p[-1]] == null)
+          then "has a permissions or sandbox section set to null, which would drop the settings of the layers under it"
         elif any(lists[]; . as $p | ($s | getpath($p)) | . != null and type != "array")
           then "has a permission or sandbox list that is not a list"
         elif $kind == "kit" and ($s | has("hooks")) then "has a hooks key: a kit adds hooks only through INSTALL_HOOKS"
