@@ -170,7 +170,11 @@ edited. Those it lists on every install until you remove them.
   removes entries from the user's own settings file only, never the core's or the kit's.
 - `INSTALL_HOME` may not be, hold or sit inside `~/.config/{{KIT_NAME}}`, `~/.claude/agents` or `~/.claude/skills`.
 - A hook command's path is written bare, and single-quoted only when it holds a character outside `[A-Za-z0-9._/+@-]`.
-  An `INSTALL_HOME` holding a single quote is refused.
+  An `INSTALL_HOME` or a kit hook's script path holding a single quote is refused.
+- A settings path that is a list on one side and not a list on the other (say a scalar in the user's own
+  settings.json where the core's or the kit's layer has a list) is refused in the check phase, before any write, with
+  the path named.
+- The pre-commit hook refuses the commit when git can't list the staged files, and catches C-quoted paths.
 - Re-installing no longer adds a blank line before the rules block.
 - `kit-info tools --install` installs gitleaks on Linux only, and prints the hint elsewhere.
 - `kit-metrics show` no longer creates the file. Bad arguments are refused, and a missing branch is warned about.

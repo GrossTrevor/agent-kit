@@ -129,7 +129,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A none beyond D-6's one task. B a manual test edit today. C none.
 
 ### D-8: When the next release starts, what happens to `tests/test-release-files.sh`'s 0.3.0 pins?            [blocks: none in S4; the first post-0.3.0 change]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-22 by hawthorne · **Decided:** 2026-11-22
+**Status:** decided · **Raised:** 2026-11-22 by hawthorne · **Decided:** 2026-11-22 · **Decided:** 2026-11-22
+**Answer (user):** Confirmed A at the check-in on 2026-11-22: keep the 0.3.0 pins; relax them in the next release spec.
+**Unblocked:** in, S4;, the, first, post-0.3.0, change
 **Answer (Hawthorne, review in the morning):** Option A. R54 is a check for the end of S4; relaxing it now would let a leftover Unreleased heading pass, and nothing in S4 is blocked.
   To reverse: at the next release's spec, the user approves one edit to tests/test-release-files.sh (or its retirement) that relaxes the 0.3.0 pins. (cost: one approved test edit when 0.3.1 or the next Unreleased section starts; until then the test is red on such a change.)
 **Unblocked:** in, S4;, the, first, post-0.3.0, change
@@ -152,3 +154,37 @@ After 0.3.0 the file is locked like every test (plan.md "Tests first"; AGENTS.md
 catch. Confidence: medium. What would change it: a 0.3.x release planned before the next spec cycle.
 If it turns out wrong: the first `## Unreleased` turns the test red; undoing it is one approved edit.
 **Timeline impact:** none for S4 under either option. Under A, the next release takes one approved test edit.
+
+### D-9: Is the S4c review fix round (3458a0e, fad120b) reviewed again before the user merges S4c?            [blocks: the S4c merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-22 by lead · **Decided:** 2026-11-22
+**Answer (user):** A: review first. Chosen at the check-in on 2026-11-22.
+**Unblocked:** nothing else
+**Why it matters now:** the six C1-C6 fixes and the C3 follow-up touch the installer's settings merge, hook registration, pre-commit and release-check, which every kit's install goes through, and nobody has re-read them with a second opinion.
+**Context:**
+- Evidence file `.agent/evidence/ship/core-workflow-s4c-core-install.md`: "The six review fixes are unreviewed."
+- The one fix that was re-read (C3) had loosened pre-commit to fail open when `git diff` fails; fixed in fad120b (journal 2026-11-22T06:58).
+- Each fix is pinned by tests/test-install-review-s4c-round2.sh (32/32) or tests/test-precommit-git-fails.sh.
+**Options:**
+  A. A focused web-reviewer pass with Codex on 3458a0e and fad120b before the merge: about $5-10 and 20-30 minutes.
+  B. Merge as is; the next release's review covers it.
+  C. Defer, which means B.
+**Recommendation:** A, because last night showed a fix in this round can loosen a guard. Confidence: medium.
+  What would change it: a budget too tight for one more review. If it turns out wrong: a loosened guard reaches every kit at its next sync.
+**Timeline impact:** A: the S4c merge waits about half an hour. B: none.
+
+### D-10: Does the installer keep refusing a settings path that is a list on one side and not a list on the other (review fix C5)?            [blocks: the S4c merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-22 by lead · **Decided:** 2026-11-22
+**Answer (user):** A: keep the refusal and document it (with the single-quote refusal) in CHANGELOG 0.3.0 and MIGRATION.md before the merge. Chosen at the check-in on 2026-11-22.
+**Unblocked:** the, S4c, merge
+**Why it matters now:** 3458a0e made it stricter than before for users, and neither CHANGELOG 0.3.0 nor MIGRATION.md says so.
+**Context:**
+- lib/install/settings.jq (3458a0e): `error("<path> is a list on one side and not a list on the other")`, raised in the check phase before any write (evidence file, "What could go wrong after merge").
+- Journal 2026-11-22T06:10 quirk: this includes a scalar in the user's own settings.json where a layer has a list.
+- The same round added a refusal of a single quote in a kit hook's script path, also undocumented (evidence addendum).
+**Options:**
+  A. Keep the refusal; add one line for each new refusal to CHANGELOG 0.3.0 and MIGRATION.md "Behaviour changes" on the stage branch before the merge.
+  B. Keep it with no doc change.
+  C. Loosen it back to the scalar replacing the list: a fix, a test change and a superseding decision.
+**Recommendation:** A, because it fails loudly and leaves the machine as it was, and kits adopting 0.3.0 read MIGRATION.md. Confidence: high.
+  What would change it: a known kit whose users' settings carry such a scalar. If it turns out wrong: an install refuses with the path named; loosening is one fix.
+**Timeline impact:** A: two doc lines today. B: none. C: one more fix round.
