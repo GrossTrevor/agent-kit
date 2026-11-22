@@ -50,14 +50,20 @@ _ki_resolve() {
 }
 _ki_unsafe() { printf 'unsafe install directory %s: %s\n' "$1" "$2" >&2; return 1; }
 
-# _ki_conf_name <adapter.conf>: the last KIT_NAME= value in the file, read as text and never sourced.
+# _ki_conf_name <adapter.conf>: the KIT_NAME the adapter would read from the file, as text and never sourced.
+# The same rules as lib/adapter.sh (ka_load, ka_unquote_to): blanks before KEY allowed, the last line wins, "..." or
+# '...' kept whole, else a trailing " # comment" dropped. No such line is the adapter's default, agent-kit.
 _ki_conf_name() {
-  local l v=""
+  local l v="" found=0 re='^[[:space:]]*KIT_NAME=(.*)$'
   while IFS= read -r l || [[ -n $l ]]; do
-    [[ $l == KIT_NAME=* ]] && v=${l#KIT_NAME=}
+    [[ $l =~ $re ]] || continue
+    found=1; v=${BASH_REMATCH[1]}
   done <"$1"
-  v=${v%"${v##*[![:space:]]}"}
-  v=${v#[\"\']}; v=${v%[\"\']}
+  (( found )) || { printf 'agent-kit\n'; return 0; }
+  v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
+  if [[ $v == \"*\" && ${#v} -ge 2 ]]; then v=${v:1:${#v}-2}; v=${v//\\\"/\"}
+  elif [[ $v == \'*\' && ${#v} -ge 2 ]]; then v=${v:1:${#v}-2}
+  else v=${v%%[[:space:]]#*}; v=${v%"${v##*[![:space:]]}"}; fi
   printf '%s\n' "$v"
 }
 

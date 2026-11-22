@@ -16,6 +16,7 @@ S=$(mktemp -d "${TMPDIR:-/tmp}/release-check.XXXXXX") || { echo "release-check: 
 ok=0
 cleanup() { if (( ok )) && [[ ${KEEP:-} != 1 ]]; then rm -rf -- "$S"; fi; }
 trap cleanup EXIT
+unset KIT_ADAPTER KIT_DIR   # a caller's adapter must not redirect kit-info, kit-install or kit-enable
 mkdir -p "$S/logs" "$S/home" "$S/xdg" "$S/stubs" "$S/tmp"
 export HOME="$S/home" XDG_CONFIG_HOME="$S/xdg" XDG_DATA_HOME="$S/xdg-data" XDG_CACHE_HOME="$S/xdg-cache" TMPDIR="$S/tmp"
 export GIT_CONFIG_GLOBAL="$S/gitconfig" GIT_CONFIG_SYSTEM=/dev/null GIT_CONFIG_NOSYSTEM=1
@@ -70,11 +71,28 @@ step 6 install env -u CLAUDECODE PATH="$S/stubs:$PATH" KI_TOOL_TIMEOUT=5 "$core/
 log="$S/logs/install.log"; settings="$HOME/.claude/settings.json"
 [[ -f $settings ]] || fail install "$settings is missing" "$log"
 jq -e . "$settings" > /dev/null 2>&1 || fail install "$settings is missing or not JSON" "$log"
+# Registered per entry: the event, the matcher group (none when null) and the command, which is <install>/core/<script>
+# bare or single-quoted (D-7). Or the install log says the entry was skipped for a key the kit leaves unset.
+ih="$HOME/.local/share/$kitname/core"
 while IFS= read -r id; do
-  script=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .script | split("/") | last' "$core/hooks/kit-hooks.json")
-  jq -e --arg s "$script" '[.hooks[]?[]?.hooks[]?.command // empty | select(contains($s))] | length > 0' "$settings" > /dev/null 2>&1 ||
-    grep -q "^ *$id: needs " "$log" || fail install "hook $id ($script) is neither registered in settings.json nor reported skipped" "$log"
+  script=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .script' "$core/hooks/kit-hooks.json")
+  ev=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .event' "$core/hooks/kit-hooks.json")
+  m=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .matcher // ""' "$core/hooks/kit-hooks.json")
+  jq -e --arg ev "$ev" --arg m "$m" --arg c "$ih/$script" \
+    '[.hooks[$ev][]? | select((.matcher // "") == $m) | .hooks[]?.command | select(. == $c or . == "\u0027" + $c + "\u0027")] | length > 0' \
+    "$settings" > /dev/null 2>&1 ||
+    grep -q "^ *$id: needs " "$log" || fail install "hook $id ($ev ${m:-no matcher}, $ih/$script) is neither registered in settings.json nor reported skipped" "$log"
 done < <(jq -r '.hooks[].id' "$core/hooks/kit-hooks.json")
+# The kit's own INSTALL_HOOKS entries (its script is relative to the kit directory, installed under <install>/).
+while IFS= read -r id; do
+  script=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .script' "$S/kit/kit/hooks.json")
+  ev=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .event' "$S/kit/kit/hooks.json")
+  m=$(jq -r --arg id "$id" '.hooks[] | select(.id == $id) | .matcher // ""' "$S/kit/kit/hooks.json")
+  jq -e --arg ev "$ev" --arg m "$m" --arg c "${ih%/core}/$script" \
+    '[.hooks[$ev][]? | select((.matcher // "") == $m) | .hooks[]?.command | select(. == $c or . == "\u0027" + $c + "\u0027")] | length > 0' \
+    "$settings" > /dev/null 2>&1 ||
+    grep -q "^ *$id: needs " "$log" || fail install "kit hook $id ($ev ${m:-no matcher}, ${ih%/core}/$script) is neither registered in settings.json nor reported skipped" "$log"
+done < <(jq -r '.hooks[].id' "$S/kit/kit/hooks.json")
 grep -qxF "<!-- $kitname:begin -->" "$HOME/.claude/CLAUDE.md" 2>/dev/null || fail install "the $kitname block is not in ~/.claude/CLAUDE.md" "$log"
 [[ -L $HOME/.local/bin/kit-status ]] || fail install "kit-status is not linked in $HOME/.local/bin" "$log"
 
@@ -83,8 +101,10 @@ r="$S/repo"; mkdir -p "$r"
 git -C "$r" init -q || fail enable "can't make the scratch repo"
 git -C "$r" commit -q --allow-empty -m init || fail enable "can't commit in the scratch repo"
 marker=$(sed -n 's/^ENABLE_MARKER=//p' "$S/kit/kit/adapter.conf" | head -n 1)
-# the mock kit has no template for its marker, so the scratch repo starts with it (a kit that writes its own is a pass too)
-mkdir -p "$r/$(dirname "$marker")" && : > "$r/$marker"
+# the mock kit has no template for its marker, so the scratch copy of its adapter gets one: kit-enable writes it (R38)
+mkdir -p "$S/kit/kit/templates"
+printf '# scratch kit marker (release-check)\n' > "$S/kit/kit/templates/marker.conf"
+printf 'ENABLE_FILES=@KIT@/kit/templates/marker.conf %s\n' "$marker" >> "$S/kit/kit/adapter.conf"
 step 7 enable "$core/tools/kit-enable.sh" "$r"
 log="$S/logs/enable.log"
 for f in "$marker" AGENTS.md CLAUDE.md; do [[ -f $r/$f ]] || fail enable "$f was not written" "$log"; done

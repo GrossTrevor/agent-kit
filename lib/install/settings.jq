@@ -25,6 +25,9 @@ def ours: [.hooks[]?.command] as $c
 | ($o * $n)
 | reduce lists($o; $n)[] as $p (.;
     if ($o | getpath($p)) == null and ($n | getpath($p)) == null then .
+    elif (($o | getpath($p)) as $a | ($n | getpath($p)) as $b
+          | ($a != null and ($a | type) != "array") or ($b != null and ($b | type) != "array"))
+      then error("\($p | join(".")) is a list on one side and not a list on the other")
     else setpath($p; u($o | getpath($p); $n | getpath($p))) end)
 | (if $o.sandbox.enabled == false then .sandbox.enabled = false else . end)
 | if $o.hooks == null and $n.hooks == null then .

@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
 # Block commits that contain secrets or real .env files. Enabled with: git config core.hooksPath .githooks
 set -euo pipefail
-# R as well as ACM: a file renamed to .env is staged too.
-staged=$(git diff --cached --name-only --diff-filter=ACMR)
 # .env, .env.local, … and named env files (keys.env, prod.env). Fine: templates (.example/.sample/.template)
 # and the kit's own config files that end .env, listed here space-separated and compared as fixed strings.
+# R as well as ACM: a file renamed to .env is staged too. NUL-separated (-z): without it git C-quotes a path
+# holding a non-ASCII byte, a quote, a backslash or a control character, and the match would miss it.
 read -r -a config_env <<<"__CONFIG_ENV_FILES__"
+env_re='(^|/)(\.env($|\.)|[^/]+\.env$)'
+tmpl_re='\.(example|sample|template)$'
 envfiles=""
-while IFS= read -r f; do
+while IFS= read -r -d '' f; do
   [[ -n "$f" ]] || continue
+  [[ "$f" =~ $env_re ]] || continue
+  [[ "$f" =~ $tmpl_re ]] && continue
   # ${arr[@]+...}: an empty list must not trip set -u on bash older than 4.4.
   for c in ${config_env[@]+"${config_env[@]}"}; do [[ "$f" == "$c" ]] && continue 2; done
   envfiles+="$f"$'\n'
-done < <(grep -E '(^|/)(\.env($|\.)|[^/]+\.env$)' <<<"$staged" | grep -Ev '\.(example|sample|template)$' || true)
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
 if [[ -n "$envfiles" ]]; then
   echo "pre-commit: refusing to commit a real .env file:" >&2
   printf '%s' "$envfiles" | sed 's/^/  /' >&2

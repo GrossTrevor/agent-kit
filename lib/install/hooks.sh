@@ -89,6 +89,7 @@ ki_hooks_json() {
     if [[ -n $missing ]]; then rows+="S"$'\t'"$id"$'\t'"${missing# }"$'\n'
     else
       cmd=$prefix/$script
+      [[ $cmd != *"'"* ]] || ki_die "$id: script path $cmd holds a single quote, which a hook command can't carry"
       # Bare unless a shell would split or expand it; then single-quoted (core-install D-7: A).
       [[ $cmd != *[!A-Za-z0-9._/+@-]* ]] || cmd="'$cmd'"
       rows+="R"$'\t'"$ev"$'\t'"$matcher"$'\t'"$cmd"$'\t'"$timeout"$'\n'
