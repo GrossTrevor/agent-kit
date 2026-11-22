@@ -9,6 +9,14 @@ read -r -a config_env <<<"__CONFIG_ENV_FILES__"
 env_re='(^|/)(\.env($|\.)|[^/]+\.env$)'
 tmpl_re='\.(example|sample|template)$'
 envfiles=""
+# Written to a file first: a failing git in a process substitution wouldn't stop the script (set -e), and the
+# hook would go on as if nothing were staged.
+staged_list=$(mktemp)
+trap 'rm -f "$staged_list"' EXIT
+git diff --cached --name-only -z --diff-filter=ACMR >"$staged_list" || {
+  echo "pre-commit: can't list the staged files (git diff failed)" >&2
+  exit 1
+}
 while IFS= read -r -d '' f; do
   [[ -n "$f" ]] || continue
   [[ "$f" =~ $env_re ]] || continue
@@ -16,7 +24,7 @@ while IFS= read -r -d '' f; do
   # ${arr[@]+...}: an empty list must not trip set -u on bash older than 4.4.
   for c in ${config_env[@]+"${config_env[@]}"}; do [[ "$f" == "$c" ]] && continue 2; done
   envfiles+="$f"$'\n'
-done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+done <"$staged_list"
 if [[ -n "$envfiles" ]]; then
   echo "pre-commit: refusing to commit a real .env file:" >&2
   printf '%s' "$envfiles" | sed 's/^/  /' >&2
