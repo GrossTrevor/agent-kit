@@ -26,7 +26,8 @@ _ki_settings_bad() {
         elif any(lists[]; . as $p | ($s | getpath($p)) | . != null and type != "array")
           then "has a permission or sandbox list that is not a list"
         elif $kind == "kit" and ($s | has("hooks")) then "has a hooks key: a kit adds hooks only through INSTALL_HOOKS"
-        elif $kind == "kit" and $s.sandbox.enabled == false then "sets sandbox.enabled to false"
+        elif $kind == "kit" and ($s.sandbox // {} | has("enabled")) and $s.sandbox.enabled != true
+          then "sets sandbox.enabled to something other than true"
         elif ($s | has("hooks")) and ($s.hooks | type != "object" or any(.[]; type != "array"))
           then "has hooks that are not an object of lists"
         else empty end

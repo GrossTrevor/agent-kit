@@ -74,15 +74,26 @@ ki_place() {
   printf '%s %s\n' "$word" "$dest"
 }
 
-# _ki_prunable <path>: strictly under $HOME/.claude/agents/ or $HOME/.claude/skills/, with no empty, . or .. segment.
+# _ki_prunable <path>: strictly under $HOME/.claude/agents/ or $HOME/.claude/skills/, with no empty, . or .. segment
+# and no symlink in any component below that directory (a link could lead outside ~/.claude, R20).
 _ki_prunable() {
-  local rest
+  local rest base cur seg
   case $1 in
     "$HOME/.claude/agents/"?* | "$HOME/.claude/skills/"?*) ;;
     *) return 1 ;;
   esac
   rest=/${1#"$HOME/.claude/"}/
-  [[ $rest != *//* && $rest != */./* && $rest != */../* ]]
+  [[ $rest != *//* && $rest != */./* && $rest != */../* ]] || return 1
+  case $1 in "$HOME/.claude/agents/"*) base=$HOME/.claude/agents ;; *) base=$HOME/.claude/skills ;; esac
+  cur=$base
+  rest=${1#"$base/"}
+  while [[ -n $rest ]]; do
+    seg=${rest%%/*}
+    cur=$cur/$seg
+    [[ -L $cur ]] && return 1
+    [[ $rest == */* ]] && rest=${rest#*/} || rest=""
+  done
+  return 0
 }
 
 # ki_prune <manifest> <placed>: design's three prune rows, then the new manifest. See the test's header.
