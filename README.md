@@ -23,21 +23,24 @@ What it holds:
 ## Layout
 
 ```
-VERSION  ADAPTER.md  CHANGELOG.md  AGENTS.md (for agents changing the core)
-bin/        kit-info  hawthorne  kit-status  moab  agent-verify
+VERSION  ADAPTER.md  CHANGELOG.md  MIGRATION.md (moving a kit to this release)  AGENTS.md (for agents changing the core)
+bin/        kit-info  hawthorne  kit-status  moab  agent-verify  kit-metrics
 hooks/      the run's two hooks: the gate (PermissionRequest) and the guard (PreToolUse)
             kit-*.sh  the kit's four hooks (Bash guard, test guard, verify-stamp Stop gate, format-and-lint)
             kit-format-and-lint.sh  formats and lints a file after an edit
             kit-hooks.json  their registry
 lib/        adapter.sh  common.sh  steps.sh  kit-common.sh  kit-rules.sh  slots.sh  slots/  hawthorne/  status/  moab/
             verify/  the agent-verify modes   stacks/  one module per language stack
+            install/  the installer's steps (place, hooks, settings, rules block, tools)
 agents/     planner.md  test-writer.md  implementer.md  reviewer.md  verifier.md  (templates)
 skills/     hawthorne/  moab/  decide/  status/  spec/  ship/  verify/  onboard/  formal-model/
             (templates, rendered by the kit's installer)
 rules/      CORE-RULES.md  WORKFLOW-RULES.md      (templates)
 templates/  morning-actions.txt (the default)  campaign.md (what /moab plan starts from)
+            settings.json  the core's settings layer   repo/  what kit-enable writes (AGENTS.md, CLAUDE.md, pre-commit)
 tests/      run.sh, the contract tests, two mock kits (mocks/web, mocks/workspace) and a stub lead
-tools/      make-release.sh  sync-core.sh  core-check.sh
+tools/      make-release.sh  release-check.sh  sync-core.sh  core-check.sh
+            kit-install.sh  puts a kit on this machine   kit-enable.sh  turns it on in a repo or workspace
 ```
 
 ## Working on it
@@ -46,8 +49,10 @@ tools/      make-release.sh  sync-core.sh  core-check.sh
 (`UV_TOOL_DIR=$TMPDIR/uv-tools uvx --from shellcheck-py shellcheck -x -S style <files>` works without installing it).
 Scripts are Bash with `set -uo pipefail`, and shellcheck-clean.
 
-A release: bump `VERSION`, add a `CHANGELOG.md` entry, commit, then `tools/make-release.sh`. It builds from the
-committed tree only, reproducibly. Copy `dist/agent-kit-core-<ver>.tar.gz` and its `.sha256` to the kit, then:
+A release: bump `VERSION`, add a `CHANGELOG.md` entry, commit, then `tools/release-check.sh`. It builds the release
+from a scratch clone, syncs it into a scratch copy of the web mock kit (running the release's own tests), installs it
+under a scratch `HOME` and enables a scratch repo, and writes nothing else. Then `tools/make-release.sh`. It builds from
+the committed tree only, reproducibly, and leaves `docs/specs/` out (`.gitattributes`). Copy `dist/agent-kit-core-<ver>.tar.gz` and its `.sha256` to the kit, then:
 
 ```bash
 core/tools/sync-core.sh agent-kit-core-<ver>.tar.gz --into <kit>/<dir>/core   # the first time, from an extracted copy
