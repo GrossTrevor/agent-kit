@@ -1,0 +1,61 @@
+# agent-kit-core 0.2.3's adapter keys and functions: lib/adapter.sh's KA_KEYS and KA_FUNCTIONS at the 0.2.3 release,
+# captured once (sourced in a child bash, so each default is the value bash gives it, escapes resolved), so that
+# tests/test-migration.sh needs no git history. Lines starting with # are comments. Fields are tab-separated:
+#   key<TAB><name><TAB><kind: s, l or a><TAB><the default as KA_KEYS holds it, items joined by |; empty: none>
+#   function<TAB><name>
+# Never edit it: it describes a release that's already out.
+key	KIT_NAME	s	agent-kit
+key	KIT_VERSION	s	0.0.0
+key	MOAB_STATUS	s	experimental
+key	MOAB_MAX_UNATTENDED_NIGHTS	s	2
+key	KIT_CREDENTIALS	s	
+key	ENABLE_MARKER	s	.kit/kit.env
+key	ENABLE_HINT	s	create {{ENABLE_MARKER}}
+key	REPO_CONFIG	l	{{ENABLE_MARKER}}|.agent/kit.local.env
+key	SPECS_DIR	s	docs/specs
+key	BRANCH_PREFIX	s	ship/
+key	AGENT_PLANNER	s	planner
+key	AGENT_TEST_WRITER	s	test-writer
+key	AGENT_IMPLEMENTER	s	implementer
+key	AGENT_REVIEWER	s	reviewer
+key	AGENT_VERIFIER	s	verifier
+key	SKILL_SPEC	s	spec
+key	SKILL_SHIP	s	ship
+key	SKILL_VERIFY	s	verify
+key	SKILL_ONBOARD	s	onboard
+key	SKILL_STATUS	s	status
+key	WORKSPACE_MODE	s	repo
+key	WORKSPACE_REPOS	l	src/*
+key	VERIFY_CMD	s	
+key	VERIFY_BIN	s	{{VERIFY_CMD}}
+key	VERIFY_FAST_MODE	s	fast
+key	VERIFY_FULL_MODE	s	full
+key	VERIFY_PASS_REGEX	s	VERIFY [a-z0-9]+: PASS
+key	VERIFY_LINE_REGEX	s	VERIFY [a-z0-9]+: (PASS|FAIL)
+key	VERIFY_STAMP	s	
+key	RISK_REPORT_CMD	s	
+key	RISK_REPORT_FILE	s	.agent/change-report.md
+key	RISK_LEVEL_REGEX	s	^# Change report: ([A-Z]+)
+key	REVIEW_UNIT	s	PR
+key	MORNING_ACTIONS_TEMPLATE	s	@CORE@/templates/morning-actions.txt
+key	REVIEW_PATHS	l	.agent/review/{branch}.md
+key	EVIDENCE_PATHS	l	.agent/evidence/{branch}.md
+key	EVIDENCE_DOCUMENTED	s	
+key	OVERLAY_ALLOW_CANDIDATES	l	
+key	OVERLAY_FORBIDDEN	l	
+key	OVERLAY_FORBIDDEN_SUMMARY	s	
+key	PROTECTED_PATHS	l	
+key	WEAKENED_ENV	l	
+key	WEAKENED_FILES	l	
+key	GUARD_HOOK	s	
+key	SANDBOX_PROBE_CMD	s	
+key	NOTIFY_CMD	s	
+key	FINGERPRINT_EXCLUDE	s	^(\.agent/|docs/|\.claude/worktrees/)|\.md$
+key	REQUIRED_TOOLS	a	git jq claude
+key	METRICS_FILE	s	.agent/metrics.csv
+key	PROPOSALS_DIR	s	docs/proposals
+key	MIN_DISK_MB	s	1024
+function	kit_health
+function	kit_credentials_ok_for
+function	kit_list_repos
+function	kit_overlay_candidates
