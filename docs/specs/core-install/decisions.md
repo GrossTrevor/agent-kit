@@ -127,3 +127,84 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because it fixes r7 with no locked-test change and no lockout. Confidence: medium-high.
   What would change it: wanting one uniform format across all installs. If it turns out wrong: two command forms in settings, seen in `--print-settings`; moving to always-quoted later is B's test edit.
 **Timeline impact:** A none beyond D-6's one task. B a manual test edit today. C none.
+
+### D-8: When the next release starts, what happens to `tests/test-release-files.sh`'s 0.3.0 pins?            [blocks: none in S4; the first post-0.3.0 change]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-22 by hawthorne · **Decided:** 2026-11-22 · **Decided:** 2026-11-22
+**Answer (user):** Confirmed A at the check-in on 2026-11-22: keep the 0.3.0 pins; relax them in the next release spec.
+**Unblocked:** in, S4;, the, first, post-0.3.0, change
+**Answer (Hawthorne, review in the morning):** Option A. R54 is a check for the end of S4; relaxing it now would let a leftover Unreleased heading pass, and nothing in S4 is blocked.
+  To reverse: at the next release's spec, the user approves one edit to tests/test-release-files.sh (or its retirement) that relaxes the 0.3.0 pins. (cost: one approved test edit when 0.3.1 or the next Unreleased section starts; until then the test is red on such a change.)
+**Unblocked:** in, S4;, the, first, post-0.3.0, change
+**Why it matters now:** nothing in S4. The test pins `VERSION` to exactly `0.3.0`, wants `## 0.3.0 (<date>)` as
+CHANGELOG.md's first `## ` heading, and wants no `## Unreleased`, as the plan says (plan.md T18; R54 "WHEN S4 ends").
+After 0.3.0 the file is locked like every test (plan.md "Tests first"; AGENTS.md "Tests (D-1, R45)").
+**Context:**
+- design.md "From S1 to S3": each stage adds its bullets under `## Unreleased`. The first later stage that does that,
+  or a 0.3.1 bump, turns this test red.
+- `sync-core.sh` runs the release's own `tests/run.sh`, so a 0.3.1 release that still has this file fails its own
+  sync into a kit (README "Working on it").
+- Nobody can edit the file without the user's say-so.
+**Options:**
+  A. Keep it as written. The next release's spec retires it or relaxes it, as a test change the user approves.
+  B. Change it now (still in T18): VERSION is at least 0.3.0, the CHANGELOG has a dated `## <VERSION>` entry and a
+     dated `## 0.3.0` one, and `## Unreleased` is allowed above it. That's weaker for S4: a `## Unreleased` left in
+     by mistake would pass.
+  C. Defer, which means A.
+**Recommendation:** A, because R54 is a check for the end of S4 and B would let through the mistake it's there to
+catch. Confidence: medium. What would change it: a 0.3.x release planned before the next spec cycle.
+If it turns out wrong: the first `## Unreleased` turns the test red; undoing it is one approved edit.
+**Timeline impact:** none for S4 under either option. Under A, the next release takes one approved test edit.
+
+### D-9: Is the S4c review fix round (3458a0e, fad120b) reviewed again before the user merges S4c?            [blocks: the S4c merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-22 by lead · **Decided:** 2026-11-22
+**Answer (user):** A: review first. Chosen at the check-in on 2026-11-22.
+**Unblocked:** nothing else
+**Why it matters now:** the six C1-C6 fixes and the C3 follow-up touch the installer's settings merge, hook registration, pre-commit and release-check, which every kit's install goes through, and nobody has re-read them with a second opinion.
+**Context:**
+- Evidence file `.agent/evidence/ship/core-workflow-s4c-core-install.md`: "The six review fixes are unreviewed."
+- The one fix that was re-read (C3) had loosened pre-commit to fail open when `git diff` fails; fixed in fad120b (journal 2026-11-22T06:58).
+- Each fix is pinned by tests/test-install-review-s4c-round2.sh (32/32) or tests/test-precommit-git-fails.sh.
+**Options:**
+  A. A focused web-reviewer pass with Codex on 3458a0e and fad120b before the merge: about $5-10 and 20-30 minutes.
+  B. Merge as is; the next release's review covers it.
+  C. Defer, which means B.
+**Recommendation:** A, because last night showed a fix in this round can loosen a guard. Confidence: medium.
+  What would change it: a budget too tight for one more review. If it turns out wrong: a loosened guard reaches every kit at its next sync.
+**Timeline impact:** A: the S4c merge waits about half an hour. B: none.
+
+### D-10: Does the installer keep refusing a settings path that is a list on one side and not a list on the other (review fix C5)?            [blocks: the S4c merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-22 by lead · **Decided:** 2026-11-22
+**Answer (user):** A: keep the refusal and document it (with the single-quote refusal) in CHANGELOG 0.3.0 and MIGRATION.md before the merge. Chosen at the check-in on 2026-11-22.
+**Unblocked:** the, S4c, merge
+**Why it matters now:** 3458a0e made it stricter than before for users, and neither CHANGELOG 0.3.0 nor MIGRATION.md says so.
+**Context:**
+- lib/install/settings.jq (3458a0e): `error("<path> is a list on one side and not a list on the other")`, raised in the check phase before any write (evidence file, "What could go wrong after merge").
+- Journal 2026-11-22T06:10 quirk: this includes a scalar in the user's own settings.json where a layer has a list.
+- The same round added a refusal of a single quote in a kit hook's script path, also undocumented (evidence addendum).
+**Options:**
+  A. Keep the refusal; add one line for each new refusal to CHANGELOG 0.3.0 and MIGRATION.md "Behaviour changes" on the stage branch before the merge.
+  B. Keep it with no doc change.
+  C. Loosen it back to the scalar replacing the list: a fix, a test change and a superseding decision.
+**Recommendation:** A, because it fails loudly and leaves the machine as it was, and kits adopting 0.3.0 read MIGRATION.md. Confidence: high.
+  What would change it: a known kit whose users' settings carry such a scalar. If it turns out wrong: an install refuses with the path named; loosening is one fix.
+**Timeline impact:** A: two doc lines today. B: none. C: one more fix round.
+
+### D-11: Are the five findings of the fix-round review (round 2) fixed before the S4c merge and the 0.3.0 release?            [blocks: the S4c merge; the 0.3.0 release]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-22 by lead · **Decided:** 2026-11-22
+**Answer (user):** A: fix all five today in one round on the stage branch, tests first, before the S4c merge. Chosen at the check-in on 2026-11-22.
+**Unblocked:** the, S4c, merge;, the, 0.3.0, release
+**Why it matters now:** 0.3.0 is what every kit syncs next, and one finding lets a kit's settings layer turn the sandbox off, which CHANGELOG 0.3.0 says can't happen.
+**Context:**
+- Review `.agent/review/ship/core-workflow-s4c-core-install-round2.md` (fix-needed, Codex ran). Repros r1, r4, r5 re-run by the lead: each exits 1.
+- 4 (Medium, predates the round): a kit layer `"sandbox": null` passes `_ki_settings_bad` (lib/install/settings.sh:24) and `$o * $n` drops `sandbox.enabled: true` (r5: merged `.sandbox` is `{"failIfUnavailable":true}`).
+- 1 (Low): pre-commit misses a named env file whose name isn't valid UTF-8; fix `export LC_ALL=C`. The new CHANGELOG/MIGRATION "catches C-quoted paths" overclaims until then.
+- 5 (Low, predates): pre-commit's `--diff-filter=ACMR` misses a type change (`T`); fix `ACMRT`.
+- 2, 3 (Trivial, fail closed or vacuous): `{{KEY}}` in KIT_NAME; release-check's hook loops pass vacuously on a missing hooks file.
+- No campaign stage is left (15/15); day 9 of 10.
+**Options:**
+  A. One fix round today in this session, on the stage branch: a new test file first, then the five fixes, then agent-verify full. About 1-2 hours; cost a guess.
+  B. Fix 4, 1 and 5 today; 2 and 3 go to the next release's spec.
+  C. Merge as is; all five go to the next release's spec, and 0.3.0 isn't tagged until then.
+**Recommendation:** A, because every fix is a few lines with a known repro, and 4 is a sandbox hole in the release every kit syncs. Confidence: high.
+  What would change it: no time today. If it turns out wrong: a fix that breaks the installer shows in tests/run.sh and release-check.
+**Timeline impact:** A: the merge waits 1-2 hours, inside day 9. B: a little less. C: none now; 0.3.0 waits for the next spec.

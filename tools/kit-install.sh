@@ -60,6 +60,10 @@ NAME=""
 ka_val NAME KIT_NAME
 [[ $NAME =~ ^[a-z0-9][a-z0-9._-]*$ ]] ||
   ki_die "KIT_NAME '$NAME' isn't a plain name (^[a-z0-9][a-z0-9._-]*$)"
+# The identity check on an earlier install reads the file as text (_ki_conf_name), so the name must be written there
+# as itself, not built from another key: else the same kit's reinstall would look like another kit's.
+[[ $(_ki_conf_name "$SRC_KIT/kit/adapter.conf") == "$NAME" ]] ||
+  ki_die "KIT_NAME must be written in kit/adapter.conf as the plain name itself ('$NAME'), not built from another key"
 
 health=$(cd "$SRC_KIT" && "$SRC_CORE/bin/kit-info" health --no-verify 2>&1 </dev/null) || true
 fails=$(grep -E '^FAIL[[:space:]]+adapter([[:space:]]|$)' <<<"$health" || true)

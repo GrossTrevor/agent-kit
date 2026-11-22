@@ -1,0 +1,195 @@
+# Moving a kit to agent-kit-core 0.3.0
+
+What a kit on 0.2.3 changes to adopt 0.3.0. The keys and functions below are additive: a kit that sets none of them
+keeps working, with the defaults shown. ADAPTER.md describes every key in full.
+
+## Adopting it
+Do these in the kit's checkout, in order. Write `<the kit's checkout>` as its absolute path.
+
+---
+
+**Step 1 — Sync the release into the kit** (expect: `checksum ok: ...`, then the core's test totals with `# fail 0`).
+Copy the tarball and its `.sha256` side by side first: sync-core.sh checks one against the other before it starts.
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.3.0.tar.gz --into <the kit's checkout>/core
+```
+
+---
+
+**Step 2 — Edit the adapter.** By hand: in `kit/adapter.conf`, set the keys in "New adapter keys" that the kit needs,
+and delete each override "Renamed commands" lists, to take the 0.3.0 default.
+
+---
+
+**Step 3 — Move tool and enable logic into the adapter.** By hand: the kit's own tool probes, installs and hints become
+`kit_probe_tool`, `kit_install_tool` and `kit_tool_hint` in `kit/adapter.sh`, and its project name `kit_project_name`
+(see "New adapter.sh functions").
+
+---
+
+**Step 4 — Delete the files the core now has.** By hand: each one in "Files a kit deletes after syncing".
+
+---
+
+**Step 5 — Run the core's tests against the kit** (expect: `# fail 0`)
+```bash
+bash <the kit's checkout>/core/tests/run.sh
+```
+
+---
+
+**Step 6 — Run the kit's own checks.** By hand: whatever the kit's checks are; they must pass as before.
+
+---
+
+**Step 7 — Preview the merged settings** (optional: to see what the installer will write; it writes nothing)
+```bash
+bash <the kit's checkout>/core/tools/kit-install.sh --print-settings
+```
+
+---
+
+**Step 8 — Re-run the installer** (in your own terminal) (expect: a summary ending without `refused`)
+```bash
+bash <the kit's checkout>/core/tools/kit-install.sh
+```
+
+---
+
+**Step 9 — Check the install** (expect: no `FAIL` line)
+```bash
+kit-info health
+```
+
+---
+
+**Step 10 — Check the tools** (expect: `All required tools work.`)
+```bash
+kit-info tools
+```
+
+---
+
+## New adapter keys
+Each default is written exactly as `lib/adapter.sh`'s `KA_KEYS` holds it: list items are joined by `\|`, `{{KEY}}`
+and `@CORE@` are filled in when the value is read, and `(none)` means empty. A kit sets a key in `kit/adapter.conf`; a
+list key (`l`) replaces the default, and an added key (`a`) adds to it.
+
+| key | default | layer | what a kit does |
+|---|---|---|---|
+| `INSTALL_HOME` | `~/.local/share/{{KIT_NAME}}` | core | nothing, unless it installs elsewhere |
+| `INSTALL_BIN` | `~/.local/bin` | core | nothing |
+| `INSTALL_LINKS` | (none) | kit | one `name\|path` a line, for the kit's own commands |
+| `INSTALL_RULES` | (none) | kit | its own rules files, read between the core's workflow rules and CORE-RULES |
+| `INSTALL_SETTINGS` | (none) | kit | its settings layer: its old template minus the core's base |
+| `INSTALL_SETTINGS_REMOVE` | (none) | kit | entries its old installer cleaned up by hand, from the user's own settings file |
+| `INSTALL_CLAUDE_DIR` | (none) | kit | a directory of `agents/` and `skills/` it still installs as they are |
+| `INSTALL_HOOKS` | (none) | kit | a kit-hooks.json of its own hooks |
+| `INSTALL_CODEX_RULES` | `~/.codex/AGENTS.md` | core | set it empty to leave Codex alone |
+| `CHECK_TOOLS` | `git required\|jq required\|claude required\|bwrap required needed for Claude Code's sandbox (Linux only; skipped elsewhere)\|gitleaks required secret scanning: agent-verify and the pre-commit hook\|semgrep optional agent-verify's code scanner` | core; kits add | a line per tool of its own |
+| `ENABLE_FILES` | `@CORE@/templates/repo/AGENTS.md AGENTS.md\|@CORE@/templates/repo/CLAUDE.md CLAUDE.md` | core; kits add | its config and REVIEW.md templates |
+| `ENABLE_EXCLUDES` | `.agent/\|/.claude/worktrees/` | core; kits add | its own tool output directories |
+| `SKILL_STATUS` (changed) | `kit-status` | core | delete its override (see "Renamed commands") |
+| `ACTIONS_DIR` | `.agent/actions` | core | nothing; set it to keep the user's action scripts elsewhere |
+| `GUARD_PROD_RULES` | (none; the core's built-in rules always apply) | core; kits add | its own hosting or deploy CLIs, as `label\|re:<ERE>` or `label\|cmd:<words>` lines (a kit that moved from its own guard copies its provider rules here) |
+| `GUARD_DESTRUCTIVE_DB` | (none; built-in ORM entries) | core; kits add | nothing, unless its stack has another destructive tool |
+| `GUARD_LOCAL_DB_HOSTS` | (none; built-in local names) | core; kits add | nothing, unless it names a local host differently |
+| `GUARD_SNAPSHOT_RULES` | (none; built-in snapshot-rewrite rule) | core; kits add | nothing, unless its test runner has another rewrite flag |
+| `PROTECTED_TEST_GLOBS` | (none; built-in test globs) | core; kits add | its stack's test-file globs the built-ins miss |
+| `VERIFY_STACKS` | (none) | kit | `js` and/or `py`, or a path to its own module |
+| `VERIFY_GRAPHS` | (none) | kit | `<stack>\|<command>` when it has a better package graph |
+| `FORMATTERS` | (none) | kit | the modules that format edited files (`js`, `py`, or its own) |
+| `SCAN_RULE_PACKS` | (none) | kits add | its own semgrep rule pack paths |
+| `CLIENT_EXPOSED_PREFIXES` | (none) | kits add | its framework's client-exposed variable prefixes, without the trailing `_` |
+| `VALUE_RULES` | (none) | kits add | `<label>\|<ERE>` for identifiers it must never commit |
+| `VALUE_ALLOW` | (none) | kits add | documented fake values those rules would match |
+| `TEST_STACK_HINTS` | (none) | kit | one line naming its test frameworks, for the test-writer |
+| `WORKTREE_DEPS_NOTE` | (none) | kit | one line on dependencies in a worktree, for the implementer |
+| `REVIEW_CHECKS` | `authorization gaps (client and server side)\|data loss in migrations\|injection\|secrets in output or logs\|cross-package breakage\|races\|tests that assert implementation details` | core; kits add | its stack's checks (no commas in an item) |
+| `ONBOARD_STEPS_FILE` | (none) | kit | a file of extra onboarding steps |
+| `TOOLS_CHECK_CMD` | (none) | core | set `TOOLS_CHECK_CMD=kit-info tools`, so the onboard skill checks the tools; delete any line of its own |
+| `E2E_FRAMEWORK` | (none: a required choice, reported when unset) | kit default; repo wins | its default framework, if any |
+| `E2E_FRAMEWORK_DIRS` | `@CORE@/lib/slots/e2e` | core; kits add | a directory of its own framework files |
+| `VERIFY_BIN` (changed use) | (as before) | kit | `@CORE@/bin/agent-verify`, with `VERIFY_CMD=agent-verify` and `RISK_REPORT_CMD=agent-verify diff` |
+| `GUARD_HOOK` (changed use) | (as before) | kit | `@CORE@/hooks/kit-guard-bash.sh` |
+| `VERIFY_STAMP` (existing) | (none) | kit | set it (e.g. `.agent/verify-stamp`), or the Stop gate is off and health WARNs |
+| `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`; health WARNs when the Stop-gate variable or the allow-test-edits file is missing from the lists (it doesn't check `AGENT_VERIFY_SKIP`, but list it anyway) |
+
+## New adapter.sh functions
+Each runs in a child bash through `ka_call`, and is optional. Exit 3 means "not the kit's tool": the core's own probe,
+install or hint applies.
+- `kit_probe_tool <name>`: exit 0 when the tool works, 1 when it doesn't (the one line it prints says why), 3 when it
+  isn't the kit's tool.
+- `kit_install_tool <name>`: exit 0 installed, 1 failed, 3 not the kit's tool. `kit-info tools --install` calls it.
+- `kit_tool_hint <name>`: prints one line on how to fix the tool; exit 3 when it isn't the kit's tool.
+- `kit_project_name`: prints the name kit-enable writes for `__PROJECT__` (else the root's basename).
+
+## Renamed commands
+The core's agents and skills now install under generic names. A kit that set one of these keys to keep its old,
+kit-prefixed name deletes its override (the line in `kit/adapter.conf`) to take the 0.3.0 default.
+
+| key | 0.3.0 default | before |
+|---|---|---|
+| `SKILL_SPEC` | `spec` | often kit-prefixed, e.g. `/<prefix>-spec` |
+| `SKILL_SHIP` | `ship` | often kit-prefixed, e.g. `/<prefix>-ship` |
+| `SKILL_VERIFY` | `verify` | often kit-prefixed, e.g. `/<prefix>-verify` |
+| `SKILL_ONBOARD` | `onboard` | often kit-prefixed, e.g. `/<prefix>-onboard` |
+| `SKILL_STATUS` | `kit-status` | each kit's own name (0.2.3's default was `status`) |
+| `AGENT_PLANNER` | `planner` | often kit-prefixed, e.g. `<prefix>-planner` |
+| `AGENT_TEST_WRITER` | `test-writer` | often kit-prefixed |
+| `AGENT_IMPLEMENTER` | `implementer` | often kit-prefixed |
+| `AGENT_REVIEWER` | `reviewer` | often kit-prefixed |
+| `AGENT_VERIFIER` | `verifier` | often kit-prefixed |
+
+`agent-verify` keeps its name. The installer prunes the files it installed under the old names, unless they were
+edited. Those it lists on every install until you remove them.
+
+## Files a kit deletes after syncing
+| what | the kit's copy, typically | now in the core as |
+|---|---|---|
+| the metrics command | `metrics` (installed as kit-metrics) | `bin/kit-metrics` |
+| the installer's copy, link, render, place, settings and rules-block steps | all of its install script but a call to `core/tools/kit-install.sh` | `tools/kit-install.sh`, `lib/install/` |
+| its settings template | `settings.template.json` | `templates/settings.json` plus its `INSTALL_SETTINGS` |
+| its tool checker | `check-tools.sh` | `kit-info tools`, with its tools in `CHECK_TOOLS` and adapter.sh |
+| its enable script's generic steps | all of it but its own flags and a call to `core/tools/kit-enable.sh` | `tools/kit-enable.sh` |
+| its AGENTS.md, CLAUDE.md and pre-commit templates | `templates/` | `templates/repo/` |
+| its Stop gate, test guard and shell guard | `lib/hooks/require-verify.sh`, `guard-tests.sh`, `guard-bash.sh` and their test script | `hooks/kit-*.sh`, `lib/kit-common.sh`, `lib/kit-rules.sh` |
+| its hook helpers | `lib/hooks/lib-common.sh`, once nothing of its own sources it | `lib/kit-common.sh`, `lib/verify/tools.sh` |
+| its verify driver and stack code | `lib/verify`, `lib/vlib/`, its workspace graph script, `lib/semgrep/lang/` | `bin/agent-verify`, `lib/verify/`, `lib/stacks/` |
+| its formatter hook | `lib/hooks/format-and-lint.sh` | `hooks/kit-format-and-lint.sh` |
+| its e2e mode | its own `mode_e2e` | `lib/verify/e2e.sh` and `lib/slots/` |
+| its pipeline agents and skills | `claude/agents/<prefix>-*.md`, its spec, ship, verify, onboard and formal-model skills | `agents/`, `skills/` (rendered) |
+| its workflow rules | all of its rules file but its own stack sections | `rules/WORKFLOW-RULES.md` |
+
+## Behaviour changes
+- The installer refuses to run as root, inside Claude Code, or without every REQUIRED_TOOLS item (git, jq and
+  claude included) on PATH.
+- Hook registrations under the install directory are replaced, not added to, and are written with absolute paths.
+- Files the kit no longer installs are removed when unedited.
+- A kit's settings layer can't carry hooks (use INSTALL_HOOKS) or turn the sandbox off, and INSTALL_SETTINGS_REMOVE
+  removes entries from the user's own settings file only, never the core's or the kit's.
+- `INSTALL_HOME` may not be, hold or sit inside `~/.config/{{KIT_NAME}}`, `~/.claude/agents` or `~/.claude/skills`.
+- A hook command's path is written bare, and single-quoted only when it holds a character outside `[A-Za-z0-9._/+@-]`.
+  An `INSTALL_HOME` or a kit hook's script path holding a single quote is refused.
+- A settings path that is a list on one side and not a list on the other (say a scalar in the user's own
+  settings.json where the core's or the kit's layer has a list) is refused in the check phase, before any write, with
+  the path named. So is a kit's settings layer that sets a permissions or sandbox section to null.
+- `KIT_NAME` is written in kit/adapter.conf as the plain name itself; one built from another key (`{{KEY}}`) is refused.
+- The pre-commit hook refuses the commit when git can't list the staged files, and catches C-quoted paths, names that
+  aren't valid UTF-8, and a `.env` symlink replaced by a real file.
+- Re-installing no longer adds a blank line before the rules block.
+- `kit-info tools --install` installs gitleaks on Linux only, and prints the hint elsewhere.
+- `kit-metrics show` no longer creates the file. Bad arguments are refused, and a missing branch is warned about.
+- The shell guard and the test guard refuse everything when they can't run (no `jq` or `git`, no adapter, a bad
+  adapter line, a payload that isn't JSON), and the shell guard does when a guard rule or a deny or allow line isn't
+  a valid pattern. `kit-info health` FAILs on each.
+- An agent can't run a file under `ACTIONS_DIR`, under the shell guard or a Hawthorne run's guard; reading one is
+  allowed.
+- With no `VERIFY_STAMP`, the Stop gate isn't registered, agent-verify writes no stamp, and health WARNs.
+- A repo's verify config is parsed, never sourced; the environment wins over it, and reserved names (`PATH`, `BASH_*`,
+  …) are ignored with a warning. The js module's dependency stamp moves to `.agent/verify/js/`.
+- An unset e2e framework shows under Needs attention in `diff` and before `full`'s summary, and never fails. An
+  invalid e2e config fails `e2e` and `full`, and health FAILs.
+- The planner puts "e2e: no framework chosen" under plan.md's `## Needs attention`, not its open questions.
+- The status skill is `/kit-status`.
+- The morning report's actions, and every command an agent gives the user, are numbered copy-ready steps.

@@ -1,5 +1,67 @@
 # Changelog
 
+## 0.3.0 (2026-11-22)
+
+The workflow moves into the core: the kit hooks, `agent-verify`, the pipeline's agents, skills and rules, the
+capability slots, and the installer, tool checker and enable script. A kit keeps only what makes it different, in its
+adapter. Every new key has a default, so a kit that sets none keeps working; [MIGRATION.md](MIGRATION.md) lists what a
+kit on 0.2.3 changes, in order, and which of its own files it can then delete.
+
+- **Every command an agent gives the user is a numbered, copy-ready step** (`lib/steps.sh`): one command a step, each
+  in its own fenced block with what to expect, in hand-offs, `/decide` follow-ups, status answers, the morning report
+  and the Moab check-in. Scripts the user runs from a step live under `ACTIONS_DIR` (default `.agent/actions`), and
+  no agent may run one; reading one is fine.
+- **The kit hooks are in the core** (`hooks/kit-guard-bash.sh`, `hooks/kit-guard-tests.sh`,
+  `hooks/kit-require-verify.sh`, registered in `hooks/kit-hooks.json`). The shell guard blocks publishing,
+  production migrations, non-local databases, destructive ORM commands, `.env` reads and snapshot rewrites; the test
+  guard locks existing test files; the Stop gate wants a fresh verify stamp. They're fail-closed: no `jq` or `git`, a
+  bad adapter or rule line, or a payload that isn't JSON refuses everything, and `kit-info health` FAILs on each. A
+  kit adds its own hosting and deploy CLIs with `GUARD_PROD_RULES`, and adds to every other list with a `GUARD_*` or
+  `PROTECTED_TEST_GLOBS` key; nothing it sets removes a built-in rule. With no `VERIFY_STAMP`, the Stop gate is off and
+  health WARNs.
+- **`agent-verify` is in the core** (`bin/agent-verify`, `lib/verify/`), with its stacks as modules (`lib/stacks/`:
+  `js` and `py`, or a kit's own) that run as child processes and speak a line protocol (ADAPTER.md). It covers `fast`,
+  `full`, `e2e`, `formal`, `diff`, `audit` and `paths`, in a repo or a workspace of repos, with one stamp at the
+  workspace root. A repo's verify config is read as data, never run, and the environment wins over it. The scanners
+  take a kit's rule packs, client-exposed prefixes and value rules (`SCAN_RULE_PACKS`, `CLIENT_EXPOSED_PREFIXES`,
+  `VALUE_RULES`), and `hooks/kit-format-and-lint.sh` formats and lints a file after an edit (`FORMATTERS`).
+- **Capability slots.** A part of the workflow that depends on the stack is a slot: a contract, a default where a
+  generic one exists, and a required choice where none does. An unfilled slot is never skipped silently. e2e is the
+  first (`E2E_FRAMEWORK`, `lib/slots/e2e/`): unset, it shows under Needs attention in `diff` and `full` and never fails;
+  invalid, it fails `e2e` and `full` and health FAILs. `kit-info slots` shows each slot, `kit-info slots suggest e2e`
+  reads the repo's files, and `kit-info slots brief e2e` writes onboarding's decision brief.
+- **The pipeline is in the core as templates** (`agents/`, `skills/{spec,ship,verify,onboard,formal-model}/`,
+  `rules/WORKFLOW-RULES.md`), rendered with the kit's keys. The agents and skills install under generic names
+  (`planner`, `test-writer`, `implementer`, `reviewer`, `verifier`; `/spec`, `/ship`, `/verify`, `/onboard`), and the
+  status skill is `/kit-status`. A kit describes its stack with keys such as `TEST_STACK_HINTS`, `REVIEW_CHECKS` and
+  `ONBOARD_STEPS_FILE` instead of editing prompts.
+- **The installer is in the core** (`tools/kit-install.sh`, `lib/install/`). It checks everything before the first
+  write, so a refusal leaves the machine as it was, and refuses root, a run inside Claude Code and a missing required
+  tool. It places the agents and skills without overwriting an edited one and prunes the ones it no longer installs,
+  merges `~/.claude/settings.json` from the core's layer (`templates/settings.json`), the kit's and the user's, writes
+  the hooks with absolute paths, and writes the kit's block into `~/.claude/CLAUDE.md` and Codex's rules.
+  `--print-settings` shows the merge and writes nothing. The `INSTALL_*` keys say where everything goes. Review
+  fixes: `INSTALL_SETTINGS_REMOVE` removes entries only from the user's own settings file, never the core's or the
+  kit's layer; `INSTALL_HOME` may not be, hold or sit inside `~/.config/<kit name>`, `~/.claude/agents` or
+  `~/.claude/skills`; a hook command's path is written bare and single-quoted only when it holds a character outside
+  `[A-Za-z0-9._/+@-]`, and an install directory or a kit hook's script path holding a single quote is refused; a
+  settings path that is a list on one side and not a list on the other (a scalar in the user's own settings.json where
+  a layer has a list, say) is refused before any write, with the path named, and so are a kit layer's null
+  permissions or sandbox section and a `KIT_NAME` built from another key; re-installing no longer adds a blank line
+  before the rules block.
+- **`kit-info tools` checks the tools by running them** (`CHECK_TOOLS`, plus a kit's `kit_probe_tool`,
+  `kit_install_tool` and `kit_tool_hint`), and `--install` installs what it can.
+- **`tools/kit-enable.sh` turns a kit on in a repo or a workspace**: the starting files (`templates/repo/`, plus a
+  kit's `ENABLE_FILES`), git excludes (`ENABLE_EXCLUDES`) and the secret-scanning pre-commit hook. It writes only what's
+  missing and never commits. The pre-commit hook catches C-quoted paths, names that aren't valid UTF-8 and a `.env`
+  symlink replaced by a real file, and refuses the commit when git can't list the staged files.
+- **`kit-metrics` is in the core** (`bin/kit-metrics`): a row per shipped spec, in one repo or a workspace.
+- **Releases leave `docs/specs/` out** (`.gitattributes`), and `tools/release-check.sh` builds a release from a scratch
+  clone, syncs it into a scratch kit, installs it under a scratch `HOME` and enables a scratch repo, writing nothing
+  else.
+- Tests: a contract test per change, against both mock kits; existing test files are locked, so later cases go in new
+  files.
+
 ## 0.2.3 (2026-11-13)
 
 Found by the first live Moab trial's two nights and check-ins. No adapter key changes, so a kit syncs it as it is.

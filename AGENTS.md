@@ -5,8 +5,8 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
 
 ## Where you are
 
-- **In this repo** (the source): change things here, add tests, release with `tools/make-release.sh`. Never push, tag
-  or publish; the user does.
+- **In this repo** (the source): change things here, add tests, check a release with `tools/release-check.sh` and build
+  it with `tools/make-release.sh`. Never push, tag or publish; the user does.
 - **In a kit's `core/` directory** (a vendored release): never edit it. `core-check.sh` fails the kit's checks if you do,
   and the next sync throws the edit away. Make the change in this repo, release it, and sync the release into the kit.
   A fix the kit needs today goes in the kit's adapter if the contract allows it; otherwise say so and stop.
@@ -99,6 +99,18 @@ lives in ADAPTER.md, so read it before adding one.
 - **Nothing kit-specific.** A kit changes what runs through config and adapter keys, never by editing the driver.
 - **Tests call the core's copy by path** (`$CORE/bin/agent-verify`), never one found on PATH, so they hold in a kit's
   vendored `core/` too.
+
+## Install, enable and release (`tools/`, `lib/install/`, `templates/`)
+
+- **`tools/kit-install.sh`** puts the kit next to this core on the user's machine. Every check runs before the first
+  write, so a refusal changes nothing. Never run it for real: tests run it under `tests/lib.sh`'s throwaway `HOME`, with
+  stubs first on PATH.
+- **`tools/kit-enable.sh`** turns the kit on in a repo or a workspace. It writes only what's missing, never overwrites
+  or deletes a file, and never commits. Tests run it on scratch repos in `$WORK`.
+- **`tools/release-check.sh`** builds the release from a scratch clone of `HEAD`, syncs it into a scratch copy of
+  `tests/mocks/web`, installs it under a scratch `HOME` and enables a scratch repo. It writes nothing outside its
+  scratch directory. Its sync runs the release's whole `tests/run.sh`, so start it in the background; `tests/run.sh`
+  never runs it.
 
 ## Traps
 

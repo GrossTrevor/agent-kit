@@ -50,22 +50,29 @@ _ki_resolve() {
 }
 _ki_unsafe() { printf 'unsafe install directory %s: %s\n' "$1" "$2" >&2; return 1; }
 
-# _ki_conf_name <adapter.conf>: the last KIT_NAME= value in the file, read as text and never sourced.
+# _ki_conf_name <adapter.conf>: the KIT_NAME the adapter would read from the file, as text and never sourced.
+# The same rules as lib/adapter.sh (ka_load, ka_unquote_to): blanks before KEY allowed, the last line wins, "..." or
+# '...' kept whole, else a trailing " # comment" dropped. No such line is the adapter's default, agent-kit.
 _ki_conf_name() {
-  local l v=""
+  local l v="" found=0 re='^[[:space:]]*KIT_NAME=(.*)$'
   while IFS= read -r l || [[ -n $l ]]; do
-    [[ $l == KIT_NAME=* ]] && v=${l#KIT_NAME=}
+    [[ $l =~ $re ]] || continue
+    found=1; v=${BASH_REMATCH[1]}
   done <"$1"
-  v=${v%"${v##*[![:space:]]}"}
-  v=${v#[\"\']}; v=${v%[\"\']}
+  (( found )) || { printf 'agent-kit\n'; return 0; }
+  v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
+  if [[ $v == \"*\" && ${#v} -ge 2 ]]; then v=${v:1:${#v}-2}; v=${v//\\\"/\"}
+  elif [[ $v == \'*\' && ${#v} -ge 2 ]]; then v=${v:1:${#v}-2}
+  else v=${v%%[[:space:]]#*}; v=${v%"${v##*[![:space:]]}"}; fi
   printf '%s\n' "$v"
 }
 
 # ki_safe_dir <dir> [<install_bin> [<kit_name>]]: exit 0 if <dir> may be replaced by an install (R7); else 1 and the
 # reason. With a kit name, an earlier install is replaced only when its kit/adapter.conf names the same KIT_NAME.
+# It also refuses a directory that is, holds or is inside ~/.claude/agents, ~/.claude/skills or ~/.config/<kit name>.
 ki_safe_dir() {
   local given=$1 p h r s rs first have
-  local -a shared
+  local -a shared own
   p=$(ki_expand "$given")
   [[ $HOME == /* ]] || { _ki_unsafe "'$given'" "HOME isn't an absolute path"; return 1; }
   [[ $p == /* ]] || { _ki_unsafe "'$given'" "not an absolute or ~/ path"; return 1; }
@@ -77,6 +84,14 @@ ki_safe_dir() {
   for s in "${shared[@]}"; do
     rs=$(_ki_resolve "$s") || { _ki_unsafe "'$given'" "can't resolve the shared directory $s"; return 1; }
     [[ $r == "$rs" || $rs == "$r"/* ]] && { _ki_unsafe "'$given'" "it is, or holds, the shared directory $s"; return 1; }
+  done
+  # The installer's own directories (core-install D-5: A): is, holds or is inside any of them.
+  own=("$HOME/.claude/agents" "$HOME/.claude/skills")
+  [[ -n ${3:-} ]] && own+=("$HOME/.config/$3")
+  for s in "${own[@]}"; do
+    rs=$(_ki_resolve "$s") || { _ki_unsafe "'$given'" "can't resolve $s"; return 1; }
+    [[ $r == "$rs" || $rs == "$r"/* || $r == "$rs"/* ]] &&
+      { _ki_unsafe "'$given'" "it is, holds or is inside $s, which the installer writes"; return 1; }
   done
   [[ -e $r ]] || return 0
   [[ -d $r ]] || { _ki_unsafe "'$given'" "not a directory"; return 1; }
