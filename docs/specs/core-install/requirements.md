@@ -65,8 +65,10 @@ without copying the web kit's scripts.
   policy files `deny-commands` and `allow-commands`. Each gets a one-line header, and only when missing.
 - **R7. [PROPERTY]** THE installer SHALL never remove a directory other than an earlier install of the same kit. IF
   `INSTALL_HOME` is not under `$HOME` at least two levels down, or is one of the shared directories (`~/.claude`,
-  `~/.codex`, `~/.config`, `~/.local`, `~/.local/share`, `~/.local/bin`, `INSTALL_BIN`), or exists, isn't empty, and
-  doesn't hold `core/VERSION` and `kit/adapter.conf`, THEN it SHALL exit 1 and remove nothing.
+  `~/.codex`, `~/.config`, `~/.local`, `~/.local/share`, `~/.local/bin`, `INSTALL_BIN`), or is, holds or is inside
+  `~/.config/<KIT_NAME>`, `~/.claude/agents` or `~/.claude/skills`, or exists, isn't empty, and doesn't hold
+  `core/VERSION` and `kit/adapter.conf`, or holds a `kit/adapter.conf` whose `KIT_NAME` isn't this kit's, THEN it SHALL
+  exit 1 and remove nothing. (core-install D-5: A.)
 - **R8.** WHEN installing THE installer SHALL link, in `INSTALL_BIN`, every file in the installed core's `bin/` and each
   `INSTALL_LINKS` item. IF a link's path holds something that isn't a symlink, THEN it SHALL exit 1 and name it. IF
   the symlink points outside `INSTALL_HOME`, THEN it SHALL replace it and warn. IF `INSTALL_BIN` isn't on PATH, THEN it
@@ -119,7 +121,9 @@ without copying the web kit's scripts.
   `hooks/kit-hooks.json` (core-hooks' schema 1), then each entry of the kit's `INSTALL_HOOKS` file (the same schema,
   with scripts relative to the kit directory).
   - Each group gets the entry's event, its matcher (no `matcher` key when it's null), an absolute command path into
-    `INSTALL_HOME`, and its timeout when it isn't null.
+    `INSTALL_HOME`, and its timeout when it isn't null. The path is bare, and single-quoted only when it holds a
+    character outside `[A-Za-z0-9._/+@-]`. IF `INSTALL_HOME` holds a single quote, THEN it SHALL exit 1 in the check
+    phase (core-install D-7: A).
   - An entry whose `needs` keys aren't all set is skipped, and the summary says so.
   - IF the file has another schema, an entry names a script the kit directory doesn't hold as an executable file, an
     event outside the set design.md lists, or a timeout that isn't a positive whole number, THEN it SHALL exit 1.
@@ -132,10 +136,12 @@ without copying the web kit's scripts.
 - **R26.** WHEN `~/.claude/settings.json` exists THE installer SHALL keep a timestamped backup, then merge:
   - the permission lists and sandbox lists are unions;
   - the user's `sandbox.enabled: false` is kept;
-  - for each event, the hook groups whose every command is under `INSTALL_HOME` (absolute or `$HOME/` form) are
+  - for each event, the hook groups whose every command is under `INSTALL_HOME` (absolute or `$HOME/` form, bare or
+    single-quoted) are
     dropped. The result is the core's groups, then the kit's, then the user's other groups, in that order, with
     duplicates removed (the first is kept);
-  - each `INSTALL_SETTINGS_REMOVE` entry is removed from its list;
+  - each `INSTALL_SETTINGS_REMOVE` entry is removed from its list in the user's file, before the merge, so no entry
+    of the core's base, the kit's `INSTALL_SETTINGS` or the generated layer can be removed (core-install D-4: A);
   - any other key takes the new value (as today).
 - **R27. [PROPERTY]** After a merge, every permission rule, sandbox list entry and hook group the user had is still
   there. The only exceptions are `INSTALL_SETTINGS_REMOVE` entries and hook groups under `INSTALL_HOME`.

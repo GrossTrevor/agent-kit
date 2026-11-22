@@ -213,13 +213,13 @@ D-18 to D-22 are in the web kit's repo decision log and stay decided here.
   - core-install T1 to T12 have one review with the Codex second opinion; every confirmed finding is fixed in the round with a test, or filed as a brief
 
 ### S4c: Migration note and the release, and core-install's wrap-up
-- Covers: core-install: T17 T18 T19
+- Covers: core-install: T17 T18 T19 T20
 - Depends on: S4b
 - Exit criteria:
-  - core-install T17 to T19 are done, and `tests/run.sh` passes on the stage branch
+  - core-install T17 to T20 are done, and `tests/run.sh` passes on the stage branch
   - `MIGRATION.md`, `VERSION` 0.3.0 and its `CHANGELOG.md` entry are committed
   - `tools/make-release.sh` builds from the stage branch, and `tools/sync-core.sh` of it into a scratch copy of `tests/mocks/web` passes
-  - core-install has `agent-verify full` passing, a change report, a review with the Codex second opinion covering T13 to T19 and S4b's review fixes, and a verifier's evidence file, with no confirmed finding left open
+  - core-install has `agent-verify full` passing, a change report, a review with the Codex second opinion covering T13 to T20 and S4b's review fixes, and a verifier's evidence file, with no confirmed finding left open
 
 ## Risks
 | risk | likelihood | impact | mitigation |

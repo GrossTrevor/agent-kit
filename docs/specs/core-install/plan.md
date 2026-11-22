@@ -622,7 +622,7 @@ safely take the default tonight; the plan is written to the defaults.
       kit-install, kit-enable and release-check;
     - in a vendored copy (a `MANIFEST`, no git), the checks on unshipped files are skipped with a note.
   - code (implementer): `VERSION`, `CHANGELOG.md`, `.gitattributes` (new), `README.md`, `AGENTS.md` (the three lines).
-- `deps` (must merge first): T12, T14, T16, T17.
+- `deps` (must merge first): T12, T14, T16, T17, T20.
 - `risk`: medium. `VERSION` and the CHANGELOG entry gate `make-release.sh`, and `.gitattributes` changes what ships.
   The locked tests that read `docs/specs` build their own in `$WORK`, so a release without it still passes; T19 proves
   that.
@@ -641,6 +641,42 @@ safely take the default tonight; the plan is written to the defaults.
   the release's own `tests/run.sh` through `sync-core.sh`, so the verify is about 50 minutes: run it in the background
   (journal, 2026-11-15 08:37). It installs into a scratch `HOME` only.
 
+### T20: S4b review findings F3, F4 and F5 (core-install D-4, D-5, D-7)
+Added at the 2026-11-22 check-in. The S4b review of T1-T12 (`.agent/review/ship/core-workflow-s4b-core-install.md`)
+confirmed these three with repros; the user decided each, and requirements.md and design.md now say so. S4c runs it
+first, so T18's CHANGELOG and S4c's review include it.
+- `goal`:
+  - F3 (D-4: A): `INSTALL_SETTINGS_REMOVE` items apply to the user's file (`$o`) only, before the union, so no entry of
+    the core's base, the kit's `INSTALL_SETTINGS` or the generated layer can be removed (R26);
+  - F5 (D-5: A): `ki_safe_dir` refuses an `INSTALL_HOME` that is, holds or is inside `~/.config/<KIT_NAME>`,
+    `~/.claude/agents` or `~/.claude/skills` (R7). The `KIT_NAME` match is already in S4b's F8 fix (cac3d19,
+    `lib/install/common.sh` `ki_safe_dir`'s third argument); keep it, and test it here as R7;
+  - F4 (D-7: A): a hook command's path is bare, and single-quoted only when it holds a character outside
+    `[A-Za-z0-9._/+@-]`; the check phase refuses an `INSTALL_HOME` holding a single quote; `ours` matches both forms
+    (R22, R26).
+- `requirements`: R7, R22, R26, R27
+- `size`: M (about 160 lines: code about 30, a test of about 130)
+- `milestones`: none
+- `verify`: `bash tests/test-install-review-s4c.sh && agent-verify fast`
+- `owns`:
+  - tests (test-writer): `tests/test-install-review-s4c.sh` (new), under a throwaway `HOME` like
+    `tests/test-install-review-s4b.sh`, on both mocks where it applies. The cases, from the review's repros:
+    - r5: a remove item naming `Read(~/.ssh/**)` or the generated `Edit(<INSTALL_HOME>/**)` deny leaves both in
+      `--print-settings`; a remove item naming an entry only in the user's file still removes it;
+    - r9: `INSTALL_HOME=~/.config/<KIT_NAME>`, `~/.claude/agents/x` and `~/.claude/skills` each exit 1 and write
+      nothing, and a second install leaves `deny-commands`, `allow-commands` and the manifest as they were;
+    - r8: an `INSTALL_HOME` holding another kit's install (another `KIT_NAME`) exits 1 and removes nothing;
+    - r7: with a space in `HOME`, every registered command is single-quoted, and running it from `bash -c` reaches the
+      script (not 127); without one, every command is the bare path, byte for byte as before; a second install leaves
+      one group per hook, not two (`ours` matched the quoted form); a `HOME` holding a `'` exits 1 and writes nothing.
+  - code (implementer): `lib/install/settings.jq` and `lib/install/settings.sh` (T6's), `lib/install/common.sh`
+    (T3's), `lib/install/hooks.sh` (T5's), and `tools/kit-install.sh` (T11-T12's) only if the check phase needs a call.
+    No existing `tests/test-*.sh` is edited (D-1); the locked bare-form assertions in `tests/test-install-hooks.sh`
+    must keep passing unchanged.
+- `deps` (must merge first): T12.
+- `risk`: medium. It changes the merge and the guard registration, both on every install. A wrong `ours` doubles the
+  hook groups or drops the user's own; the r7 and second-install cases are there for that.
+
 ## Files more than one task edits
 
 Each of these is edited by one task at a time, in this order, and each later task adds to what the earlier one left.
@@ -658,7 +694,8 @@ Under D-3 B only, T10 also edits `lib/adapter.sh` (after T1), `tests/fixtures/ki
 Every other file has one owner. `lib/adapter.sh` and the D-5 fixtures are T1's; the mocks and ADAPTER.md are T2's;
 `lib/install/common.sh` (T3), `place.sh` (T4), `hooks.sh` (T5), `settings.sh` and `settings.jq` (T6), `block.sh`
 (T7), `rules.sh` (T8), `tests/install-fixtures.sh` (T11), `templates/settings.json` (T6) and `templates/repo/` (T13)
-have one owner each, and later tasks source them without editing them. Parallel-capable tasks (T3 with T1-T2; T7 and
+have one owner each, and later tasks source them without editing them, except T20 (added 2026-11-22), which edits `common.sh`, `hooks.sh`, `settings.sh` and
+`settings.jq` after their owners merged. Parallel-capable tasks (T3 with T1-T2; T7 and
 T8 with T4-T6; T9-T10 with T3-T8; T13 and T15 with each other) share no file. No task edits `lib/hawthorne/`,
 `lib/moab/`, `lib/status/`, `hooks/`, `lib/kit-*.sh`, `lib/common.sh`, `lib/slots*`, `lib/verify/`, the three release
 tools, or any existing `tests/test-*.sh`, `tests/lib.sh`, `tests/run.sh` or `tests/stub-claude.sh` (D-1). Each task's
@@ -706,8 +743,9 @@ way S4 needs a third night (about $60 more); D-31 asks whether to cut it now.
 | T15 | M | - | - | bin/kit-metrics for one repo: log, show, refusals, help range (R46-R50) |
 | T16 | S | T15 | - | kit-metrics in workspaces and linked worktrees (R46, R47) |
 | T17 | L | T2,T10 | - | MIGRATION.md checked against KA_KEYS and 0.2.3's keys (R51-R53) |
-| T18 | M | T12,T14,T16,T17 | - | VERSION 0.3.0, CHANGELOG entry, .gitattributes, README layout, AGENTS.md lines (R54, R55, R57) |
+| T18 | M | T12,T14,T16,T17,T20 | - | VERSION 0.3.0, CHANGELOG entry, .gitattributes, README layout, AGENTS.md lines (R54, R55, R57) |
 | T19 | S | T18 | - | tools/release-check.sh, and the release check run as the evidence (R56) |
+| T20 | M | T12 | - | S4b review F3-F5 (D-4, D-5, D-7): remove items on the user's file only, R7's three directories, hook paths quoted only when needed |
 
 ```mermaid
 graph LR
@@ -744,6 +782,8 @@ graph LR
   T16 --> T18
   T17 --> T18
   T18 --> T19
+  T12 --> T20
+  T20 --> T18
   subgraph S4a
     T1
     T2

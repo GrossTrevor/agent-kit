@@ -98,6 +98,11 @@ For `INSTALL_HOME=~/.local/share/<kit>`, the shell guard's entry becomes:
 The paths are absolute, which is what core-hooks expects (its design.md:373). The web kit's old `$HOME/…/hooks/…`
 entries are dropped by the merge (R26), so the change of form leaves no duplicates.
 
+The path stays bare unless it holds a character outside `[A-Za-z0-9._/+@-]`; then it is single-quoted
+(`'/home/a b/.local/share/<kit>/core/hooks/kit-guard-bash.sh'`), so a shell doesn't split it and the guard can run
+(S4b review F4, repro r7: unquoted, every guard exits 127, which doesn't block). An `INSTALL_HOME` holding a single
+quote is refused in the check phase. `ours` matches both forms (core-install D-7: A; it supersedes D-6).
+
 ### The manifest
 `~/.config/<KIT_NAME>/installed.sha256`, unchanged in format: `<64 hex> <absolute path>`. The path is everything after
 the first space, and that's the fix for paths with spaces (R19). The old reader used awk `$2`. It is rewritten on
@@ -157,7 +162,9 @@ This is `install.sh:80-95`, plus three changes:
 - **The `ours` filter** removes the web kit's old registrations, once its hooks move. Otherwise those entries would
   point at scripts the swap removed. A hook that can't run doesn't block, so the Stop gate would silently stop.
 - **`firsts`** keeps core-hooks' order (the core's groups, then the kit's) where `unique` would sort.
-- **`$rm`** applies `INSTALL_SETTINGS_REMOVE`.
+- **`$rm`** applies `INSTALL_SETTINGS_REMOVE`, to `$o` only, before the union (core-install D-4: A). The sketch above
+  applies it after the union, which let a kit's remove item delete the core's own denies (S4b review F3, repro r5);
+  T20 moves it.
 
 ### The shared-rules block
 ```

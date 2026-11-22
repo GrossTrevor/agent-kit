@@ -157,3 +157,7 @@ criteria (MIGRATION.md, VERSION, CHANGELOG, the release check) belong to S4b; S4
 - [ ] T19: `tools/release-check.sh` (R56), then the whole suite and the release check. It has no test of its own:
   running it is the evidence, quoted in the hand-off.
   Files: `tools/release-check.sh`. Verify: `tests/run.sh && tools/release-check.sh`.
+- [ ] T20: the S4b review's findings F3-F5, as core-install D-4, D-5 and D-7 decided (added at the 2026-11-22
+  check-in; R7, R22, R26). Runs before T18.
+  Files: `lib/install/settings.jq`, `lib/install/settings.sh`, `lib/install/common.sh`, `lib/install/hooks.sh`,
+  `tests/test-install-review-s4c.sh`. Verify: `bash tests/test-install-review-s4c.sh`.
