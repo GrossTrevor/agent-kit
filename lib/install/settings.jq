@@ -11,17 +11,21 @@ def lists($o; $n): [($o, $n) | paths(type == "array") | select((.[0] == "permiss
 def u(a; b): if b == null or (b | type) == "array"
   then (((a | if type == "array" then . else [] end)) + (b // [])) | unique else b end;
 def firsts: reduce .[] as $x ([]; if index([$x]) then . else . + [$x] end);   # dedupe, keep order
+def unq: if startswith("'") and endswith("'") and length > 1 then .[1:-1] else . end;  # bare or single-quoted
 def ours: [.hooks[]?.command] as $c
   | ($c | length) > 0
-    and all($c[]; . as $x | ($x | type) == "string" and any($own[]; . as $p | $x | startswith($p)));
+    and all($c[]; . as $x | ($x | type) == "string" and any($own[]; . as $p | $x | unq | startswith($p)));
 
-.[0] as $o | .[1] as $n
+# INSTALL_SETTINGS_REMOVE applies to the older side only, before the union (core-install D-4: A), so nothing the
+# newer layers add can be removed. settings.sh passes the user's own file as .[0] when it merges with remove items
+# (ki_settings_merge); the layer folds there pass an empty remove list.
+(.[0] | reduce $rm[] as $r (.;
+    if (getpath($r.path) | type) == "array" then setpath($r.path; getpath($r.path) - [$r.value]) else . end)) as $o
+| .[1] as $n
 | ($o * $n)
 | reduce lists($o; $n)[] as $p (.;
     if ($o | getpath($p)) == null and ($n | getpath($p)) == null then .
     else setpath($p; u($o | getpath($p); $n | getpath($p))) end)
-| reduce $rm[] as $r (.;
-    if (getpath($r.path) | type) == "array" then setpath($r.path; getpath($r.path) - [$r.value]) else . end)
 | (if $o.sandbox.enabled == false then .sandbox.enabled = false else . end)
 | if $o.hooks == null and $n.hooks == null then .
   else ([$o.hooks, $n.hooks] | map(select(. != null) | keys) | add // [] | unique) as $ks

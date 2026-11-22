@@ -63,9 +63,10 @@ _ki_conf_name() {
 
 # ki_safe_dir <dir> [<install_bin> [<kit_name>]]: exit 0 if <dir> may be replaced by an install (R7); else 1 and the
 # reason. With a kit name, an earlier install is replaced only when its kit/adapter.conf names the same KIT_NAME.
+# It also refuses a directory that is, holds or is inside ~/.claude/agents, ~/.claude/skills or ~/.config/<kit name>.
 ki_safe_dir() {
   local given=$1 p h r s rs first have
-  local -a shared
+  local -a shared own
   p=$(ki_expand "$given")
   [[ $HOME == /* ]] || { _ki_unsafe "'$given'" "HOME isn't an absolute path"; return 1; }
   [[ $p == /* ]] || { _ki_unsafe "'$given'" "not an absolute or ~/ path"; return 1; }
@@ -77,6 +78,14 @@ ki_safe_dir() {
   for s in "${shared[@]}"; do
     rs=$(_ki_resolve "$s") || { _ki_unsafe "'$given'" "can't resolve the shared directory $s"; return 1; }
     [[ $r == "$rs" || $rs == "$r"/* ]] && { _ki_unsafe "'$given'" "it is, or holds, the shared directory $s"; return 1; }
+  done
+  # The installer's own directories (core-install D-5: A): is, holds or is inside any of them.
+  own=("$HOME/.claude/agents" "$HOME/.claude/skills")
+  [[ -n ${3:-} ]] && own+=("$HOME/.config/$3")
+  for s in "${own[@]}"; do
+    rs=$(_ki_resolve "$s") || { _ki_unsafe "'$given'" "can't resolve $s"; return 1; }
+    [[ $r == "$rs" || $rs == "$r"/* || $r == "$rs"/* ]] &&
+      { _ki_unsafe "'$given'" "it is, holds or is inside $s, which the installer writes"; return 1; }
   done
   [[ -e $r ]] || return 0
   [[ -d $r ]] || { _ki_unsafe "'$given'" "not a directory"; return 1; }
