@@ -29,6 +29,9 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently.
 - Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,29`, `kit-status` `2,33`,
   `kit-info` `3,25`, `kit-metrics` `3,13`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
+- **A review's fix round gets its own review** before the merge when it touches a guard, a hook or the installer.
+  Fix rounds there have loosened what they fixed more than once (a pre-commit fix that failed open, a glob bound copied
+  into e2e discovery, guard rounds that each found new spellings), so budget one more round per review.
 
 ## Kit hooks (`hooks/kit-*.sh`, `hooks/kit-hooks.json`, `lib/kit-*.sh`)
 
@@ -41,7 +44,9 @@ built-in rule lists and the matching.
 - **Kits only add.** The built-in lists always apply; adapter keys and policy files append to them and nothing
   removes, narrows or switches one off.
 - **Tests (D-1, R45).** Existing test-suite files are locked: new cases go in new test files. Mocks take
-  additions only.
+  additions only. The lock covers every test file on the branch's HEAD, not only main's, so a fix to a test written
+  earlier the same night goes in another new file. An approved edit to a locked test is the user's, made at the
+  check-in before the night that needs it.
 
 ## kit-status (`bin/kit-status` → `lib/status/`)
 
@@ -116,5 +121,11 @@ lives in ADAPTER.md, so read it before adding one.
 
 - Under `pipefail`, `cmd | grep -q` fails when grep exits early (SIGPIPE). Capture first, then grep. And
   `x=$(fn_that_dies)` doesn't stop the script: write `|| exit 2`.
+- `while …; done < <(cmd)` hides `cmd`'s failure, even under `set -e`: the loop just runs zero times. In a guard, hook
+  or check, capture first (`x=$(cmd) || fail`, or a temp file) and refuse when it's empty but shouldn't be.
+  Diagnostics go to stderr: a warning printed to stdout inside a redirected block ends up in the file.
+- Before a new test file's first commit (the test guard locks it after): mode 100755 (`git ls-files -s`),
+  `shellcheck -x -S style` clean from the repo root, and no run of twelve digits, which `tests/test-clean.sh` refuses
+  (write `touch -d @<epoch>`, not `touch -t`).
 - `tests/run.sh` also runs inside a kit, on the vendored copy, where the core is a plain directory in someone else's
   repo. Tests must not need this repo's git history.
