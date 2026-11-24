@@ -19,6 +19,7 @@ dec_parse() {  # stdin: decisions.md → JSON array of entries (metadata only)
       | {num: ($c.n | tonumber), id: "D-\($c.n)",
          question: ($c.rest | gsub("\\[(blocks|reversible):[^\\]]*\\]"; "") | gsub("\\s+$"; "") | gsub("[[:cntrl:]]"; " ")),
          blocks: (($c.rest | capture("\\[blocks:\\s*(?<b>[^\\]]*)\\]").b // "") | [splits("[,/\\s]+")] | map(select(. != "" and . != "none" and . != "-"))),
+         blocks_text: (($c.rest | capture("\\[blocks:\\s*(?<b>[^\\]]*)\\]").b // "") | [splits("[,;]")] | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "" and . != "none" and . != "-"))),
          reversible: (($c.rest | capture("\\[reversible:\\s*(?<r>[^\\]]*)\\]").r // "") | gsub("\\s"; "")),
          status: (($m | capture("^\\*\\*Status:\\*\\*\\s*(?<s>[a-z-]+)").s) // ""),
          raised: (($m | capture("\\*\\*Raised:\\*\\*\\s*(?<d>[0-9-]+)").d) // null),
@@ -114,14 +115,22 @@ dec_set_status() {  # dec_set_status <path> <D-id> <status> <extra meta> <answer
   local path=$1 id=$2 tmp="$CTX/status.md" before after
   before=$(grep -cE '^### D-[0-9]+:' "$path")
   ST="$3" EXTRA="$4" BLOCK="$5" awk -v h="### $id:" '
-    index($0, h) == 1 { inside = 1; print; next }
-    /^### D-[0-9]+:/ { inside = 0 }
+    index($0, h) == 1 { inside = 1; fix = 0; print; next }
+    /^### D-[0-9]+:/ { inside = 0; fix = 0 }
     inside && /^\*\*Status:\*\*/ {
       line = $0; sub(/^\*\*Status:\*\* *[a-z-]+/, "**Status:** " ENVIRON["ST"], line)
-      print line (ENVIRON["EXTRA"] != "" ? " · " ENVIRON["EXTRA"] : "")
+      extra = ENVIRON["EXTRA"]
+      # Confirming a Hawthorne answer: the status line already has **Decided:**, so its date is replaced, not added to,
+      # the user answer goes above Hawthorne answer, and Hawthorne **Unblocked:** goes (the new block has the one).
+      if (extra ~ /^\*\*Decided:\*\*/ && line ~ /\*\*Decided:\*\* *[0-9-]+/) {
+        sub(/\*\*Decided:\*\* *[0-9-]+/, extra, line); extra = ""; fix = 1
+      }
+      print line (extra != "" ? " · " extra : "")
       if (ENVIRON["BLOCK"] != "") print ENVIRON["BLOCK"]
       inside = 0; next
     }
+    fix && /^\*\*Unblocked:\*\*/ { fix = 0; next }
+    fix && !/^\*\*Answer \(Hawthorne/ && !/^  / { fix = 0 }
     { print }' "$path" > "$tmp"
   after=$(grep -cE '^### D-[0-9]+:' "$tmp")
   [[ "$before" == "$after" ]] || die "refusing to rewrite $path: the entry count changed (kit bug). Nothing was written."
@@ -162,22 +171,27 @@ cmd_dec_answer() {
   # An overnight run's answer, inside the rules the user set. It stays visibly not theirs until the user confirms or changes it.
   [[ "$status" == decided-by-hawthorne ]] && label="Answer (Hawthorne, review in the morning)"
   block="**$label:** $(printf '%s\n' "$answer" | sed '1!s/^/  /')"
-  # What this unblocked: everything it named that no other open decision still holds.
-  local others tasks; others=$(jq -c --arg id "$id" 'map(select(.status == "open" and .id != $id))' <<<"$entries")
+  # What this unblocked: every item it named (as written) that no other open decision still holds. An item is held when
+  # any of its words is in another open decision's tokens; tasks are still matched on tokens, below.
+  local others tasks res; others=$(jq -c --arg id "$id" 'map(select(.status == "open" and .id != $id))' <<<"$entries")
   tasks=$(if [[ "$log" != repo ]] && store_exists "$log"; then store_load "$log" | jq -c .tasks; else echo '[]'; fi)
-  unblocked=$(jq -r --arg id "$id" --argjson o "$others" 'map(select(.id == $id))[0].blocks | map(. as $b | select([$o[] | .blocks | index($b)] | map(select(. != null)) | length == 0)) | join(", ")' <<<"$entries")
+  res=$(jq -c --arg id "$id" --argjson o "$others" '
+    (map(select(.id == $id))[0].blocks_text // [])
+    | map({item: ., toks: ([splits("[,/\\s]+")] | map(select(. != "")))}
+        | . as $i | . + {by: [$o[] | select(.blocks as $b | any($i.toks[]; . as $t | $b | index($t) != null)) | .id]})
+    | {free: map(select(.by | length == 0)), held: map(select(.by | length > 0))}
+    | {free: (.free | map(.item)), tokens: (.free | map(.toks) | add // []), held: .held}' <<<"$entries")
+  unblocked=$(jq -r '.free | join(", ")' <<<"$res")
   if [[ "$status" != superseded ]]; then block+=$'\n'"**Unblocked:** ${unblocked:-nothing else}"; fi
   dec_set_status "$path" "$id" "$status" "$meta" "$block"
   refresh_decision_links "$log"
   echo "$id $status (recorded in $(dec_rel "$log"))"
-  jq -r --arg id "$id" --argjson o "$others" --argjson tasks "$tasks" '
-    map(select(.id == $id))[0].blocks as $bl
-    | ($bl | map(. as $b | {b: $b, by: [$o[] | select(.blocks | index($b)) | .id]})) as $r
-    | ($r | map(select(.by | length == 0) | .b)) as $free
-    | "Unblocked: " + (if ($free | length) > 0 then ($free | join(", ")) else "nothing yet" end),
-      ($r | map(select(.by | length > 0) | "\(.b) (still waiting on \(.by | join(", ")))") | select(length > 0) | "Still waiting: " + join("; ")),
+  jq -r --argjson tasks "$tasks" '
+    . as $r | $r.tokens as $free
+    | "Unblocked: " + (if ($r.free | length) > 0 then ($r.free | join(", ")) else "nothing yet" end),
+      ($r.held | map("\(.item) (still waiting on \(.by | join(", ")))") | select(length > 0) | "Still waiting: " + join("; ")),
       ($tasks | map(select(.status == "blocked" and (.id as $t | $free | index($t)))) | select(length > 0)
-        | "Marked blocked by hand, so still blocked until the lead clears them: " + (map("\(.id) (\(.reason))") | join("; ")))' <<<"$entries"
+        | "Marked blocked by hand, so still blocked until the lead clears them: " + (map("\(.id) (\(.reason))") | join("; ")))' <<<"$res"
   if [[ "$log" != repo ]] && store_exists "$log"; then
     view_json "$log" | jq -r '"Open decisions left: \(.open_decisions | length)", "Next: \(.next.owner) — \(.next.action)"'
   else
