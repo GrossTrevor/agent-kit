@@ -66,6 +66,10 @@ ksb_brief() {
   else
     ksb__scan "$root" ""
   fi
+  if (( ${#KSB_MAN[@]} )); then  # C-17: manifests print in byte order, whatever the scan order or locale
+    s=$(printf '%s\n' "${KSB_MAN[@]}" | LC_ALL=C sort -u) || return 2
+    mapfile -t KSB_MAN <<<"$s"
+  fi
   if [[ -n "${KS_FW_LABEL[$fw]:-}" ]]; then
     if [[ "$fw" == hurl && -n "${KS_FW_LABEL[playwright]:-}" ]]; then alt=playwright
     else
