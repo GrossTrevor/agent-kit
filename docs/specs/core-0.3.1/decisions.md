@@ -54,7 +54,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A none. B adds a locked-test edit. C blocks every task.
 
 ### D-4: tasks.md's seven test-only tasks leave a red test on ship/core-0.3.1 until their pair lands. Should each pair merge together, from one branch?   [blocks: T2 to T15 merges]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-24 by web-planner
+**Status:** decided · **Raised:** 2026-11-24 by web-planner · **Decided:** 2026-11-24
+**Answer (user):** Option A: pair branches. Each test task and its implementation (T2+T3, T4+T5, T6+T7, T8+T9, T10+T11, T12+T13, T14+T15) land on one branch, test(Tn) then feat(Tn+1), merged into ship/core-0.3.1 once, after the implementation's verify passes. Answered by the user through the question tool on 2026-11-24.
+**Unblocked:** T2, to, T15, merges
 **Why it matters now:** T2, T4, T6, T8, T10, T12 and T14 each commit a test that "fails until" the next id (tasks.md). `agent-verify fast` runs every tests/test-*.sh (tests/run.sh:7). So one red test merged on its own makes every other task's fast fail on the integration branch. Under Hawthorne the task parks, because `hawthorne task done` refuses a verify that didn't pass (lib/hawthorne/run.sh:408; skills/hawthorne/SKILL.md:116-118).
 **Context:**
 - core-verify D-2 (A) and core-pipeline's plan solved the same problem by making each id tests-then-code.
@@ -70,7 +72,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** none for A or B. C adds a re-verify of every implementation task.
 
 ### D-5: May T1 also add `--disallowedTools` to the locked tests/stub-claude.sh's `--help` line, so preflight's new check doesn't fail four locked tests?   [blocks: T11]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-24 by web-planner
+**Status:** decided · **Raised:** 2026-11-24 by web-planner · **Decided:** 2026-11-24
+**Answer (user):** Option A: T1 also adds --disallowedTools to the --help line of the locked tests/stub-claude.sh, under the same .agent/allow-test-edits window. R2 now names two locked files: tests/test-release-files.sh and tests/stub-claude.sh. Answered by the user through the question tool on 2026-11-24.
+**Unblocked:** T11
 **Why it matters now:** design §5 makes preflight FAIL when `claude --help` lacks `--disallowedTools` (T10's last bullet, T11). The shared stub's `--help` prints only `--settings --permission-prompts --permission-mode` (tests/stub-claude.sh:5). Four locked tests copy that stub in as `claude` and expect preflight to pass, so T11 would turn tests/run.sh red.
 **Context:**
 - tests/stub-claude.sh is locked: `.kit/verify.env:38` (PROTECTED_TESTS) names it.
@@ -85,3 +89,36 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because the check moves a 3am failure to prep time, and the edit only adds a word. Confidence: medium.
   What would change it: wanting R2's one-edit rule kept strictly; then B. If it turns out wrong: the stub claims a flag the tests never use; reverting one line undoes it.
 **Timeline impact:** none for A, B or C now. B adds a 0.4.0 item.
+
+### D-6: May 0.3.1 update the locked tests/test-verify-js-verbs.sh's pinned sha256 of lib/stacks/js/rules.yml, so C-25's narrowed ts-eval rule can land?   [blocks: T5, T16]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-24 by web-ship · **Decided:** 2026-11-24
+**Answer (user):** Option A: update the locked tests/test-verify-js-verbs.sh's pinned RULES_SHA (and its comments) to the new sha256 of lib/stacks/js/rules.yml after C-25's ts-eval pattern-not, under .agent/allow-test-edits, as a third locked-test edit in 0.3.1. The web kit's typescript.yml needs the same one-line rule change later. Answered by the user through the question tool on 2026-11-24.
+**Unblocked:** T5, T16
+**Why it matters now:** T5 (b24d6ca) adds one `pattern-not` to ts-eval and passes its own test 19/19 with semgrep really running, but any byte change to rules.yml fails the locked tests/test-verify-js-verbs.sh:198 (136/137), so tests/run.sh is red and T5 can't merge. The file is locked, so only you can allow the edit.
+**Context:**
+- tests/test-verify-js-verbs.sh:59 pins `RULES_SHA=0e5052fc…`; :198 checks "rules.yml is the web kit's typescript.yml, byte for byte" (core-verify T8, b90aef7). Its header line 38 says the same.
+- repo D-2 (A) approved narrowing ts-eval; neither D-2 nor the core-0.3.1 spec noticed the pin (spec R2 and D-5 name only test-release-files.sh and stub-claude.sh as locked edits).
+- After the change the web kit's own typescript.yml differs from the core's rules.yml until the kit makes the same edit.
+**Options:**
+  A. Edit the locked test: RULES_SHA becomes `b38f56ad5e015d54a4efff1d61fc7d801ce8959bc4aad1e26b01b2be572cc134`, and the comments (lines 38, 198 label) say "the web kit's typescript.yml as of core 0.3.1 (C-25)". One task (T5b), under .agent/allow-test-edits. The web kit's typescript.yml gets the same one-line change when you next work there.
+  B. Drop C-25 (T4 and T5) from 0.3.1 and move it to 0.4.0. No locked edit; the false positive stays.
+  (C. defer: B is the default.)
+**Recommendation:** A, because D-2 already approved the rule change and the pin only records the copy; the edit is one constant. Confidence: medium.
+  What would change it: wanting the core's rules.yml to stay identical to the kit's until both move together; then B. If it turns out wrong: revert one commit.
+**Timeline impact:** A: one small task, minutes. B: none now; C-25 moves to 0.4.0.
+
+### D-7: When the user changes a Hawthorne answer to deferred or superseded, should K-2's one-Decided, one-Unblocked rule apply too?   [blocks: T15 follow-up, T16]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-24 by web-reviewer
+**Why it matters now:** R23 says "confirms or changes", but design §8 limits K-2 to the decided edge, and T15 built that. A deferred change still leaves K-2's damage.
+**Context:**
+- R23: "WHEN the user confirms or changes a decided-by-hawthorne entry, THE entry SHALL keep one **Decided:** date (the user's) and one **Unblocked:** line."
+- design.md §8: "K-2 changes only what the decided-by-hawthorne → decided edge writes."
+- lib/status/decisions.sh:125 fixes the line only when the new meta is `**Decided:**`.
+- `.agent/review/repro-k2-change-to-deferred.sh`: after deferred-with-default, Hawthorne's **Decided:** and the user's **Deferred:** share the status line, two **Unblocked:** lines remain, and `decision list` reports Hawthorne's date. After superseded, Hawthorne's **Unblocked:** stays.
+**Options:**
+  A. Widen K-2 to every user answer on a decided-by-hawthorne entry: drop Hawthorne's date and Unblocked line, keep its answer as history. About 5 awk lines and a new test file.
+  B. Keep the narrow fix and reword R23 to "confirms (decided)". No code; the other two edges wait for 0.4.0 piece e.
+  C. defer: B ships.
+**Recommendation:** B, because 0.3.1 is fixes-only and the decided edge is the common one. Confidence: medium.
+  What would change it: you often defer or supersede Hawthorne's answers. If it turns out wrong: a deferred entry shows two dates; a 0.4.0 fix tidies new entries.
+**Timeline impact:** A about 30 minutes plus a review round. B none.
