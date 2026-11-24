@@ -155,8 +155,13 @@ cmd_preflight() {
   local bad=0 slug j phase dirty help cur r b lab onbase=1
   check() { if [[ "$1" == ok ]]; then say "ok    $2"; else say "FAIL  $2"; bad=1; fi; }
   help=$(claude --help 2>&1 || true)
-  if grep -q -- '--settings' <<<"$help" && grep -q -- '--permission-prompts' <<<"$help"; then check ok "claude has --settings and --permission-prompts"
-  else check bad "this claude lacks --settings or --permission-prompts: a run depends on both. Update Claude Code."; fi
+  if grep -q -- '--settings' <<<"$help" && grep -q -- '--permission-prompts' <<<"$help" && grep -q -- '--disallowedTools' <<<"$help"; then check ok "claude has --settings, --permission-prompts and --disallowedTools"
+  else check bad "this claude lacks --settings, --permission-prompts or --disallowedTools: a run depends on all three. Update Claude Code."; fi
+  local sb sf
+  if sb=$(hw_settings_bad); then
+    if [[ -z "$sb" ]]; then check ok "settings files parse"
+    else while IFS= read -r sf; do check bad "${sf/#"$HOME"/\~} isn't valid JSON: fix it, or a run goes without its rules"; done <<<"$sb"; fi
+  else check bad "can't list the settings files: a run needs to know which rules apply"; fi
   if kc_multi; then
     [[ -n "$(hw_repos | head -n1)" ]] && check ok "workspace is kit-enabled, with $(hw_repos | wc -l | tr -d ' ') repos" || check bad "workspace has no repos: see WORKSPACE_REPOS in the kit's adapter"
   else check ok "repo is kit-enabled"; fi
