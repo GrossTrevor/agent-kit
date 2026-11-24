@@ -28,7 +28,7 @@ so a kit syncs it as it is: [MIGRATION.md](MIGRATION.md) has the short section. 
 - **The decision log's Unblocked list shows items as written** (K-1), not cut down. **Confirming a Hawthorne answer
   keeps one Decided entry and one Unblocked entry** (K-2), where it used to leave two of one.
 - Tests: a contract test per change, in new files. Locked tests changed at the user's approval:
-  `tests/test-release-files.sh`'s pins are relaxed, `tests/stub-claude.sh` answers `--help`, and
+  `tests/test-release-files.sh`'s pins are relaxed, `tests/stub-claude.sh`'s `--help` also lists `--disallowedTools`, and
   `tests/test-verify-js-verbs.sh`'s `rules.yml` checksum is re-pinned.
 
 ## 0.3.0 (2026-11-22)

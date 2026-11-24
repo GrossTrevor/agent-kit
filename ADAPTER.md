@@ -366,7 +366,7 @@ and `KA_KEYS` doesn't list them.
   over a setting it can't read.
 - `HAWTHORNE_RUN`: set by the core to the run's id in each session a Hawthorne run starts. Read it to tell a run's
   session from a person's; don't set it by hand.
-- `HW_EXTRA_MANAGED_DIR`: test-only. A directory of settings drop-ins that the dry run reads after the managed ones.
+- `HW_EXTRA_MANAGED_DIR`: test-only; it only adds a managed-settings location after the real ones, never replaces one.
 
 ## Versions
 
