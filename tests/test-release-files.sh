@@ -3,8 +3,8 @@
 # shellcheck disable=SC2015  # "A && ok || bad": ok and bad never fail
 # The release files (core-install T18; R54, R55, R57): VERSION, CHANGELOG.md, .gitattributes, and what README.md and
 # AGENTS.md say about the layout, the tools and the --help ranges.
-#   - VERSION is exactly 0.3.0. CHANGELOG.md's first "## " heading is "## 0.3.0 (YYYY-MM-DD)", a real date, and no
-#     "## Unreleased" heading is left (R54).
+#   - VERSION is MAJOR.MINOR.PATCH. CHANGELOG.md's first "## " heading is "## <VERSION> (YYYY-MM-DD)", a real date,
+#     and no "## Unreleased" heading is left (R54; core-0.3.1 D-1).
 #   - .gitattributes has "docs/specs/ export-ignore", and git archive of a scratch repo built in $WORK from that file
 #     leaves docs/specs/ out and keeps the rest. In the core's own checkout, git archive HEAD leaves the real
 #     docs/specs/ out too, and keeps VERSION, MIGRATION.md and bin/ (R55).
@@ -32,16 +32,17 @@ if [[ -f "$R/MANIFEST" || "$top" != "$R" ]]; then VENDORED=1; else VENDORED=0; f
 
 # ---- VERSION and CHANGELOG.md (R54) -------------------------------------------------------------------------------
 ver=$(cat "$R/VERSION" 2>/dev/null)
-eq "VERSION is exactly 0.3.0" "$ver" "0.3.0"
+out="VERSION: $ver"; [[ "$ver" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] && ok || bad "VERSION is MAJOR.MINOR.PATCH"
 first=$(grep -m1 -E '^## ' "$R/CHANGELOG.md" 2>/dev/null)
-out="first ## heading: $first"
-if [[ "$first" =~ ^'## 0.3.0 ('([0-9]{4}-[0-9]{2}-[0-9]{2})')'$ ]]; then
+out="first ## heading: $first"$'\n'"VERSION: $ver"
+heading_re="^## ${ver//./\\.} \\(([0-9]{4}-[0-9]{2}-[0-9]{2})\\)$"
+if [[ "$first" =~ $heading_re ]]; then
   ok; d=${BASH_REMATCH[1]}
   real=$(date -u -d "$d" +%F 2>/dev/null)
-  eq "the 0.3.0 heading's date is a real date" "$real" "$d"
+  eq "the $ver heading's date is a real date" "$real" "$d"
 else
-  bad "CHANGELOG.md's first ## heading is '## 0.3.0 (YYYY-MM-DD)'"
-  bad "the 0.3.0 heading's date is a real date"
+  bad "CHANGELOG.md's first ## heading is '## $ver (YYYY-MM-DD)'"
+  bad "the $ver heading's date is a real date"
 fi
 unrel=$(grep -niE '^##[[:space:]]+\[?unreleased' "$R/CHANGELOG.md" 2>/dev/null)
 out=$unrel; [[ -z "$unrel" ]] && ok || bad "CHANGELOG.md has no '## Unreleased' heading left"

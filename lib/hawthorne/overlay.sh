@@ -6,19 +6,55 @@
 GATE_CMD() { echo "$CORE_HOME/hooks/hawthorne-gate.sh"; }
 GUARD_CMD() { echo "$CORE_HOME/hooks/hawthorne-guard.sh"; }
 
-hw_settings_files() {  # the files Claude Code merges, lowest to highest; only what can be read
-  local f
-  for f in "$HOME/.claude/settings.json" "$MAIN/.claude/settings.json" "$MAIN/.claude/settings.local.json" /etc/claude-code/managed-settings.json; do
-    [[ -f "$f" && -s "$f" ]] && jq -e . "$f" >/dev/null 2>&1 && echo "$f"
+# Every settings file Claude Code could merge that exists, lowest to highest: user, project, local, the managed file,
+# then the managed drop-ins in LC_ALL=C order. HW_EXTRA_MANAGED_DIR (test-only, not an adapter key) adds a second
+# managed file and drop-in set AFTER the real ones; /etc/claude-code is always first in `dirs`, unconditionally.
+hw_settings_candidates() {
+  local f d sorted; local -a dirs=(/etc/claude-code)
+  [[ -n "${HW_EXTRA_MANAGED_DIR:-}" ]] && dirs+=("$HW_EXTRA_MANAGED_DIR")
+  for f in "$HOME/.claude/settings.json" "$MAIN/.claude/settings.json" "$MAIN/.claude/settings.local.json"; do
+    [[ -f "$f" ]] && printf '%s\n' "$f"
   done
+  for d in "${dirs[@]}"; do
+    [[ -f "$d/managed-settings.json" ]] && printf '%s\n' "$d/managed-settings.json"
+    # A dangling symlinked directory is listed itself, so hw_settings_bad reports it rather than skipping it.
+    [[ -L "$d/managed-settings.d" && ! -e "$d/managed-settings.d" ]] && printf '%s\n' "$d/managed-settings.d"
+    if [[ -d "$d/managed-settings.d" ]]; then
+      # -L follows symlinked drop-ins and a symlinked directory; with -L, -type l is only a dangling or looping link,
+      # which is listed too so that hw_settings_bad reports it.
+      sorted=$(find -L "$d/managed-settings.d/" -maxdepth 1 -name '*.json' \( -type f -o -type l \) | LC_ALL=C sort; exit "${PIPESTATUS[0]}") || return 1
+      [[ -z "$sorted" ]] || printf '%s\n' "$sorted"
+    fi
+  done
+  return 0
+}
+hw_settings_files() {  # the files Claude Code merges, lowest to highest; only what can be read
+  local f all
+  all=$(hw_settings_candidates) || return 1
+  while IFS= read -r f; do
+    [[ -n "$f" && -s "$f" ]] && jq -se 'length == 1 and (.[0] | type) == "object"' "$f" >/dev/null 2>&1 && echo "$f"
+  done <<<"$all"
+  return 0
+}
+hw_settings_bad() {  # files that exist, aren't empty and aren't exactly one JSON object (null, false, numbers, strings and arrays count as bad, as in the installer), and dangling links: ignored
+  local f all
+  all=$(hw_settings_candidates) || return 1
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    if [[ -L "$f" && ! -e "$f" ]]; then echo "$f"
+    elif [[ -s "$f" ]] && ! jq -se 'length == 1 and (.[0] | type) == "object"' "$f" >/dev/null 2>&1; then echo "$f"; fi
+  done <<<"$all"
+  return 0
 }
 # Read once per command: the dry run and the checks ask about every rule against every setting.
 HW_LOADED=0; HW_SANDBOX=false; HW_SANDBOX_JSON="{}"; HW_DENY=(); HW_ASK=(); HW_ALLOW=(); HW_EXCLUDED=()
 hw_load_settings() {
   (( HW_LOADED )) && return 0
   HW_LOADED=1
-  local f kind src rule
+  local f kind src rule files
+  files=$(hw_settings_files) || { echo "hawthorne: can't list the settings files" >&2; exit 2; }
   while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
     while IFS=$'\t' read -r kind src rule; do
       case "$kind" in
         deny) HW_DENY+=("$src"$'\t'"$rule") ;;
@@ -31,7 +67,7 @@ hw_load_settings() {
       ((.permissions.ask // [])[] | ["ask", $f, .]),
       ((.permissions.allow // [])[] | ["allow", $f, .]),
       ((.sandbox.excludedCommands // [])[] | ["excluded", $f, .]) | @tsv' "$f")
-  done < <(hw_settings_files)
+  done <<<"$files"
   # The sandbox as the overlay will carry it, so the dry run claims "outside the sandbox" only for what the run gets.
   HW_SANDBOX_JSON=$(hw_merged_sandbox)
   [[ "$(jq -r '.enabled == true' <<<"$HW_SANDBOX_JSON")" == true ]] && HW_SANDBOX=true
@@ -42,7 +78,8 @@ hw_load_settings() {
 # So the overlay carries every settings file's sandbox block, deep-merged with arrays unioned, and forces the escape
 # hatch off. Nothing here can add to what the files already allow: the merge only copies their values.
 hw_merged_sandbox() {
-  local -a files; mapfile -t files < <(hw_settings_files)
+  local -a files; local fl; fl=$(hw_settings_files) || return 1
+  mapfile -t files <<<"$fl"; [[ -n "$fl" ]] || files=()
   (( ${#files[@]} )) || { echo '{"allowUnsandboxedCommands":false}'; return 0; }
   jq -cs 'def m($a; $b): if ($a|type) == "object" and ($b|type) == "object" then reduce (($a + $b) | keys_unsorted[]) as $k ({}; .[$k] = m($a[$k]; $b[$k]))
       elif ($a|type) == "array" and ($b|type) == "array" then ($a + $b | unique)
@@ -250,6 +287,13 @@ cmd_dry_run() {
   done < "$HW_DIR/.needed"
   rm -f "$HW_DIR/.needed"
   say ""
+  local bad_files bf msg
+  bad_files=$(hw_settings_bad) || die "can't list the settings files"
+  while IFS= read -r bf; do
+    [[ -n "$bf" ]] || continue
+    msg="warning  ${bf/#"$HOME"/\~} isn't valid JSON: Claude Code ignores it, deny and ask rules included"
+    say "$msg"; printf '%s\n' "$msg" >&2
+  done <<<"$bad_files"
   why=$(hw_sandbox_problem); [[ -z "$why" ]] || say "hawthorne overlay will refuse: $why"
   say "would prompt: $n_prompt  ·  no rule, sandboxed: $n_sand  ·  already allowed: $n_ok  ·  refused or denied: $n_no"
   say "'sandboxed' means no rule matches; auto mode's classifier can still review it, and that can't be predicted here."

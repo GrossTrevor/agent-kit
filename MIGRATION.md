@@ -193,3 +193,22 @@ edited. Those it lists on every install until you remove them.
 - The planner puts "e2e: no framework chosen" under plan.md's `## Needs attention`, not its open questions.
 - The status skill is `/kit-status`.
 - The morning report's actions, and every command an agent gives the user, are numbered copy-ready steps.
+
+## 0.3.0 to 0.3.1
+Nothing in the kit changes: no key or function is added, renamed or removed. Sync the release the same way as step 1
+above, with the new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.3.1.tar.gz --into <the kit's checkout>/core
+```
+What behaves differently, in brief (CHANGELOG.md has each in full):
+- The e2e slot brief lists manifests in `LC_ALL=C` order.
+- The installer retries its sandbox probe and keeps `sandbox.failIfUnavailable` true over a true or an unreadable
+  setting, unless `KI_ALLOW_SANDBOX_FAIL_OPEN=1`.
+- Adjacent ids are redacted, the morning report is redacted like the status report, and a redaction failure is warned
+  about at the top of it.
+- The js `ts-eval` rule no longer flags `new Function(this, <id>, {...})`.
+- A run's sessions get `HAWTHORNE_RUN` and `--disallowedTools=AskUserQuestion`, and preflight requires the flag.
+- Settings files that aren't one JSON object are warned about in the dry run and FAIL preflight; `managed-settings.d` drop-ins
+  are read.
+- The decision log's Unblocked list shows items as written, and confirming a Hawthorne answer keeps one Decided and
+  one Unblocked entry.

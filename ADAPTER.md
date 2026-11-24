@@ -356,6 +356,18 @@ unknown key): `REVIEW_PATH` and `EVIDENCE_PATH` are the first line of `REVIEW_PA
 `DENY_COMMANDS_FILE` and `ALLOW_COMMANDS_FILE` are `deny-commands` and `allow-commands` in the directory of
 `ENABLE_MARKER` (the bare name when the marker has no `/`). A template's rendered `name:` is the name it's installed under.
 
+## Environment variables
+
+These are read from the environment, not from `adapter.conf`. They are not adapter keys: a kit can't set them there,
+and `KA_KEYS` doesn't list them.
+
+- `KI_ALLOW_SANDBOX_FAIL_OPEN`: when it is `1`, the installer may write `sandbox.failIfUnavailable: false` over a
+  `true` in the user's settings after every probe try fails. Unset (the default), it never does, and it keeps `true`
+  over a setting it can't read.
+- `HAWTHORNE_RUN`: set by the core to the run's id in each session a Hawthorne run starts. Read it to tell a run's
+  session from a person's; don't set it by hand.
+- `HW_EXTRA_MANAGED_DIR`: test-only; it only adds a managed-settings location after the real ones, never replaces one.
+
 ## Versions
 
 `VERSION` is the core's version. `tools/make-release.sh` builds `dist/agent-kit-core-<ver>.tar.gz`, its `.sha256` and

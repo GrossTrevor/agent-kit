@@ -118,3 +118,40 @@ ki_sandbox_fail_closed() {
     ki_warn "bwrap is missing or can't run here, so Claude Code's sandbox may be unavailable: sandbox.failIfUnavailable is false"
   fi
 }
+
+# ki_sandbox_setting <var> <existing settings file>: see tests/test-install-sandbox-retry.sh's header. Sets <var> to
+# sandbox.failIfUnavailable: true unless every probe try failed and nothing says true was wanted. One failed probe is
+# a weak signal (a busy box can fail once), so it retries, and it never writes false over a user's true or over
+# anything it can't read: unknown keeps true. Only KI_ALLOW_SANDBOX_FAIL_OPEN=1 lets false win over a user's true.
+ki_sandbox_setting() {
+  [[ $# == 2 && $1 =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] ||
+    { printf 'error: ki_sandbox_setting: usage: <var> <existing settings file>\n' >&2; return 2; }
+  local _ki_var=$1 _ki_file=$2 _ki_os="" _ki_tries=${KI_PROBE_TRIES:-3} _ki_slp=${KI_PROBE_SLEEP:-1} _ki_i _ki_cur=""
+  [[ $_ki_tries =~ ^[0-9]+$ && $_ki_tries -ge 1 ]] || _ki_tries=3
+  _ki_os=$(uname -s 2>/dev/null) || _ki_os=""
+  if [[ $_ki_os != Linux ]]; then printf -v "$_ki_var" '%s' true; return 0; fi
+  for (( _ki_i = 1; _ki_i <= _ki_tries; _ki_i++ )); do
+    if command -v bwrap >/dev/null 2>&1 && bwrap --ro-bind / / --dev /dev --proc /proc true >/dev/null 2>&1; then
+      printf -v "$_ki_var" '%s' true
+      return 0
+    fi
+    if (( _ki_i < _ki_tries )); then sleep "$_ki_slp" >/dev/null 2>&1 || true; fi
+  done
+  # Every try failed. A file that exists but can't be read or parsed, or says true, keeps true.
+  if [[ ${KI_ALLOW_SANDBOX_FAIL_OPEN:-} != 1 && ( -e $_ki_file || -L $_ki_file ) ]]; then
+    # Only a readable file with exactly one JSON document, an object, whose .sandbox is absent or an object, can say
+    # anything but true: an empty file, several documents, another top-level type or a jq failure is unknown.
+    if [[ -r $_ki_file ]] && _ki_cur=$(jq -rs 'if length == 1 and (.[0] | type) == "object"
+        and ((.[0].sandbox | type) == "null" or (.[0].sandbox | type) == "object")
+        then (.[0].sandbox.failIfUnavailable | tojson) else error("not one settings object") end' "$_ki_file" 2>/dev/null) &&
+      [[ $_ki_cur != true ]]; then
+      :
+    else
+      printf -v "$_ki_var" '%s' true
+      ki_warn "bwrap is missing or can't run here after ${_ki_tries} tries, so Claude Code's sandbox may be unavailable: kept sandbox.failIfUnavailable true (set KI_ALLOW_SANDBOX_FAIL_OPEN=1 to install false)"
+      return 0
+    fi
+  fi
+  printf -v "$_ki_var" '%s' false
+  ki_warn "bwrap is missing or can't run here, so Claude Code's sandbox may be unavailable: sandbox.failIfUnavailable is false"
+}

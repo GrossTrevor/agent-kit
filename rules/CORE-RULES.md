@@ -77,7 +77,7 @@ git push -u origin ship/x
 Started by `hawthorne start` after the user approves an overlay at `/hawthorne prep`. These rules change only this: nobody is
 there to answer, so a question never waits. Inside the run's delegation rules, take the recommended option with `hawthorne decide`;
 otherwise park the task with its brief. A blocked command parks the task too. Commits stay local. Every other rule, here and in the kit's own,
-stands, including never pushing, opening PRs, deploying, or loosening a test. The rest of the night's rules are in the `hawthorne` skill.
+stands, including never pushing, opening PRs, deploying, or loosening a test. The rest of the night's rules are in the `hawthorne` skill. A run's sessions have `HAWTHORNE_RUN` set, and can't ask: `AskUserQuestion` is off.
 
 ## Campaigns (/moab, experimental)
 A campaign is one Hawthorne stage a night with a check-in every morning, planned in `campaign.md`. The user approves the

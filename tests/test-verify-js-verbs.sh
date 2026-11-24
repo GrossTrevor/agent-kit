@@ -35,8 +35,8 @@
 #     doesn't apply. None has it: exit 0 and nothing about e2e (the driver warns).
 #   - deps-diff <merge-base>: ws-graph.mjs deps-diff's rows, verbatim
 #     ("<dir>\t<added|removed|changed|new-package>\t<dep>\t<from>\t<to>"); exit 0.
-#   - rules: one line, the absolute path of lib/stacks/js/rules.yml, which is the web kit's typescript.yml byte for
-#     byte (sha256 below); exit 0.
+#   - rules: one line, the absolute path of lib/stacks/js/rules.yml, which is the web kit's typescript.yml as of core
+#     0.3.1 plus C-25's construct-call pattern-not (core-0.3.1 D-6), byte for byte (sha256 below); exit 0.
 #   - paths: "package manager: <pm>" (any run of spaces after the colon), "JS/TS packages:", then per package "<dir>  <name>  scripts: <the package's
 #     scripts among typecheck|type-check|lint|test|test:unit|test:property|test:mutation|test:e2e|build, in
 #     package.json order, comma-joined>" plus "  uses: <workspace deps, comma-joined>" when it has any (compared with
@@ -56,7 +56,7 @@ TAB=$'\t'
 W=$(cd -P "$WORK" && pwd)
 JS="$CORE/lib/stacks/js.sh"
 RULES="$CORE/lib/stacks/js/rules.yml"
-RULES_SHA=0e5052fc8817f2f9fe862e0b971d83765227c63344789b68939a26c3c51ca658
+RULES_SHA=b38f56ad5e015d54a4efff1d61fc7d801ce8959bc4aad1e26b01b2be572cc134
 AV="$CORE/bin/agent-verify"
 CALLS="$W/calls.log"; : > "$CALLS"
 FCALLS="$W/fcalls.log"; : > "$FCALLS"
@@ -195,7 +195,7 @@ trimmed() { printf '%s\n' "$JO" | sed -E 's/^[[:space:]]+//; s/[[:space:]]+$//';
 # =================================================================================================================
 # Static: the moved rule pack, the web mock, health
 if [[ -f "$RULES" ]]; then
-  eq "lib/stacks/js/rules.yml is the web kit's typescript.yml, byte for byte" "$(sha256sum "$RULES" | cut -d' ' -f1)" "$RULES_SHA"
+  eq "lib/stacks/js/rules.yml is the web kit's typescript.yml as of core 0.3.1 plus C-25's construct-call pattern-not (core-0.3.1 D-6), byte for byte" "$(sha256sum "$RULES" | cut -d' ' -f1)" "$RULES_SHA"
 else out=""; bad "lib/stacks/js/rules.yml exists"; fi
 conf=$(cat "$CORE/tests/mocks/web/kit/adapter.conf")
 eq "the web mock's first FORMATTERS line is FORMATTERS=js" "$(grep -E '^FORMATTERS=' <<<"$conf" | head -n1)" "FORMATTERS=js"
