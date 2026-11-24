@@ -155,7 +155,7 @@ fi
 ka_val KHOOKS INSTALL_HOOKS
 HOOKS=$(ki_hooks_json "$SRC_CORE" "$SRC_KIT" "$IH" "$KHOOKS") || exit 1
 FC=""
-ki_sandbox_fail_closed FC
+ki_sandbox_setting FC "$HOME/.claude/settings.json"
 ki_settings_layers "$SRC_CORE" "$SRC_KIT" "$IH" "$FC" > "$SCRATCH/layers.json" || exit 1
 USER_SETTINGS=$HOME/.claude/settings.json
 MERGED=$(ki_settings_merge "$USER_SETTINGS" "$SCRATCH/layers.json" "$IH") || exit 1
