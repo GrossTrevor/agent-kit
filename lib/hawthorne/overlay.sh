@@ -17,8 +17,12 @@ hw_settings_candidates() {
   done
   for d in "${dirs[@]}"; do
     [[ -f "$d/managed-settings.json" ]] && printf '%s\n' "$d/managed-settings.json"
+    # A dangling symlinked directory is listed itself, so hw_settings_bad reports it rather than skipping it.
+    [[ -L "$d/managed-settings.d" && ! -e "$d/managed-settings.d" ]] && printf '%s\n' "$d/managed-settings.d"
     if [[ -d "$d/managed-settings.d" ]]; then
-      sorted=$(find "$d/managed-settings.d" -maxdepth 1 -name '*.json' -type f | LC_ALL=C sort; exit "${PIPESTATUS[0]}") || return 1
+      # -L follows symlinked drop-ins and a symlinked directory; with -L, -type l is only a dangling or looping link,
+      # which is listed too so that hw_settings_bad reports it.
+      sorted=$(find -L "$d/managed-settings.d/" -maxdepth 1 -name '*.json' \( -type f -o -type l \) | LC_ALL=C sort; exit "${PIPESTATUS[0]}") || return 1
       [[ -z "$sorted" ]] || printf '%s\n' "$sorted"
     fi
   done
@@ -28,15 +32,17 @@ hw_settings_files() {  # the files Claude Code merges, lowest to highest; only w
   local f all
   all=$(hw_settings_candidates) || return 1
   while IFS= read -r f; do
-    [[ -n "$f" && -s "$f" ]] && jq -e . "$f" >/dev/null 2>&1 && echo "$f"
+    [[ -n "$f" && -s "$f" ]] && jq -se 'length == 1' "$f" >/dev/null 2>&1 && echo "$f"
   done <<<"$all"
   return 0
 }
-hw_settings_bad() {  # files that exist, aren't empty and aren't JSON: Claude Code ignores them, deny rules included
+hw_settings_bad() {  # files that exist, aren't empty and aren't exactly one JSON document, and dangling links: ignored
   local f all
   all=$(hw_settings_candidates) || return 1
   while IFS= read -r f; do
-    [[ -n "$f" && -s "$f" ]] && ! jq -e . "$f" >/dev/null 2>&1 && echo "$f"
+    [[ -n "$f" ]] || continue
+    if [[ -L "$f" && ! -e "$f" ]]; then echo "$f"
+    elif [[ -s "$f" ]] && ! jq -se 'length == 1' "$f" >/dev/null 2>&1; then echo "$f"; fi
   done <<<"$all"
   return 0
 }
