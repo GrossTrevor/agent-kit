@@ -208,7 +208,7 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
   about at the top of it.
 - The js `ts-eval` rule no longer flags `new Function(this, <id>, {...})`.
 - A run's sessions get `HAWTHORNE_RUN` and `--disallowedTools=AskUserQuestion`, and preflight requires the flag.
-- Settings files that aren't JSON are warned about in the dry run and FAIL preflight; `managed-settings.d` drop-ins
+- Settings files that aren't one JSON object are warned about in the dry run and FAIL preflight; `managed-settings.d` drop-ins
   are read.
 - The decision log's Unblocked list shows items as written, and confirming a Hawthorne answer keeps one Decided and
   one Unblocked entry.

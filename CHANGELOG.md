@@ -23,7 +23,7 @@ so a kit syncs it as it is: [MIGRATION.md](MIGRATION.md) has the short section. 
 - **A run's sessions know they're in a run** (C-29). Each session starts with `HAWTHORNE_RUN` set and
   `--disallowedTools=AskUserQuestion`, so a night's lead can't wait on a question nobody is there to answer.
   Preflight requires `--disallowedTools` in the installed `claude`'s help and FAILs without it.
-- **Settings files that aren't JSON are caught** (C-30). The dry run warns about each, and preflight FAILs on one,
+- **Settings files that aren't one JSON object are caught** (broken JSON, several documents, `null`, `false` and other non-objects, dangling symlinks) (C-30). The dry run warns about each, and preflight FAILs on one,
   instead of reading it as empty. Drop-ins under `managed-settings.d` are read along with `managed-settings.json`.
 - **The decision log's Unblocked list shows items as written** (K-1), not cut down. **Confirming a Hawthorne answer
   keeps one Decided entry and one Unblocked entry** (K-2), where it used to leave two of one.
