@@ -15,13 +15,16 @@ redact_ids() {
   local cfgroot=$1 extra built res
   extra=$(cfg_get "$cfgroot" IDENTIFIER_PATTERNS) || extra=""
   # The trailing x keeps the final newlines through the substitution.
-  built=$(sed -E -e "$REDACT_ARN_SED" -e "$REDACT_ID12_SED"; printf x) || return 2
+  # The x is only printed when the command succeeded, so a missing x means failure.
+  built=$(sed -E -e "$REDACT_ARN_SED" -e "$REDACT_ID12_SED" && printf x) || return 2
+  [[ $built == *x ]] || return 2
   built=${built%x}
   if [[ -z "$extra" ]]; then printf '%s' "$built"; return 0; fi
   if ! PAT="$extra" awk 'BEGIN { if ("" ~ ENVIRON["PAT"]) {} }' 2>/dev/null; then
     printf '%s' "$built"; return 3
   fi
-  if res=$(printf '%s' "$built" | PAT="$extra" awk '{ gsub(ENVIRON["PAT"], "[id]"); print }' 2>/dev/null; printf x); then
+  res=$(printf '%s' "$built" | PAT="$extra" awk '{ gsub(ENVIRON["PAT"], "[id]"); print }' 2>/dev/null && printf x) || res=""
+  if [[ $res == *x ]]; then
     printf '%s' "${res%x}"
   else
     printf '%s' "$built"; return 3
