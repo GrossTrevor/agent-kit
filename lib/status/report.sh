@@ -22,6 +22,8 @@ report_scrub() {
     -e 's#([a-z0-9-]+\.)+(com|net|org|io|dev|app|internal|local|cloud|co)([^a-z0-9.-]|$)#[host]\3#g' \
     -e 's#[A-Za-z0-9_.-]+\.(tsx?|jsx?|mjs|cjs|md|json|ya?ml|toml|sh|py|sql|css|html|lock|env)([^A-Za-z0-9]|$)#[file]\2#g' \
     -e 's#`##g' \
+    -e "$REDACT_ARN_SED" \
+    -e "$REDACT_ID12_SED" \
   | if [[ -n "$extra" ]]; then PAT="$extra" awk '{ gsub(ENVIRON["PAT"], "[id]"); print }'; else cat; fi
 }
 cmd_report() {

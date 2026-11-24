@@ -322,24 +322,24 @@ hw_write_report() {
     hw_section_timeline
     hw_section_next
   } > "$tmp"
-  local red="$tmp.red" rc=0 warn
+  local red="$tmp.red" wf="$tmp.warn" src rc=0 warn
   redact_ids "$MAIN" < "$tmp" > "$red" || rc=$?
-  warn=""
+  src=$red; warn=""
   if (( rc == 3 )); then
     warn="**Warning:** the kit's IDENTIFIER_PATTERNS couldn't be applied, so only the built-in id rules ran. Check that value in $(kc_config_name)."
   elif (( rc != 0 )); then  # a night's report is never lost, but it says so when it couldn't be redacted
-    cp "$tmp" "$red" || : > "$red"
+    src=$tmp  # $red is partial or empty: the unredacted report is the only full copy, and nothing below overwrites it
     warn="**Warning:** id redaction failed, so this report may still hold account ids and ARNs. Don't forward it as it is."
   fi
   if [[ -n "$warn" ]]; then
-    # Before the first section; if that can't be done, the warning goes on top of the file instead.
-    if awk -v w="$warn" '!d && /^## / { print w; print ""; d=1 } { print } END { if (!d) { print ""; print w } }' "$red" > "$tmp"; then
-      mv "$tmp" "$red"
-    else
-      { printf '%s\n\n' "$warn"; cat "$red"; } > "$tmp" && mv "$tmp" "$red"
+    # Before the first section; if that can't be done, the warning goes on top of the file instead; if that can't
+    # be done either, the report goes out without it. The warning goes into its own file: $src is never rewritten.
+    if awk -v w="$warn" '!d && /^## / { print w; print ""; d=1 } { print } END { if (!d) { print ""; print w } }' "$src" > "$wf" \
+      || { printf '%s\n\n' "$warn"; cat "$src"; } > "$wf"; then
+      src=$wf
     fi
   fi
-  mv "$red" "$out"; rm -f "$tmp"
+  mv "$src" "$out"; rm -f "$tmp" "$red" "$wf"
 }
 cmd_report() {
   hw_run "${1:-}"
