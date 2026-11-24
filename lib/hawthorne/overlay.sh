@@ -32,17 +32,17 @@ hw_settings_files() {  # the files Claude Code merges, lowest to highest; only w
   local f all
   all=$(hw_settings_candidates) || return 1
   while IFS= read -r f; do
-    [[ -n "$f" && -s "$f" ]] && jq -se 'length == 1' "$f" >/dev/null 2>&1 && echo "$f"
+    [[ -n "$f" && -s "$f" ]] && jq -se 'length == 1 and (.[0] | type) == "object"' "$f" >/dev/null 2>&1 && echo "$f"
   done <<<"$all"
   return 0
 }
-hw_settings_bad() {  # files that exist, aren't empty and aren't exactly one JSON document, and dangling links: ignored
+hw_settings_bad() {  # files that exist, aren't empty and aren't exactly one JSON object (null, false, numbers, strings and arrays count as bad, as in the installer), and dangling links: ignored
   local f all
   all=$(hw_settings_candidates) || return 1
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
     if [[ -L "$f" && ! -e "$f" ]]; then echo "$f"
-    elif [[ -s "$f" ]] && ! jq -se 'length == 1' "$f" >/dev/null 2>&1; then echo "$f"; fi
+    elif [[ -s "$f" ]] && ! jq -se 'length == 1 and (.[0] | type) == "object"' "$f" >/dev/null 2>&1; then echo "$f"; fi
   done <<<"$all"
   return 0
 }
