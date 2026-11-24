@@ -172,7 +172,8 @@ cmd_dec_answer() {
   [[ "$status" == decided-by-hawthorne ]] && label="Answer (Hawthorne, review in the morning)"
   block="**$label:** $(printf '%s\n' "$answer" | sed '1!s/^/  /')"
   # What this unblocked: every item it named (as written) that no other open decision still holds. An item is held when
-  # any of its words is in another open decision's tokens; tasks are still matched on tokens, below.
+  # any of its words is in another open decision's tokens. Tasks are matched as in 0.3.0, on the answered decision's
+  # tokens that no other open decision holds.
   local others tasks res; others=$(jq -c --arg id "$id" 'map(select(.status == "open" and .id != $id))' <<<"$entries")
   tasks=$(if [[ "$log" != repo ]] && store_exists "$log"; then store_load "$log" | jq -c .tasks; else echo '[]'; fi)
   res=$(jq -c --arg id "$id" --argjson o "$others" '
@@ -180,7 +181,8 @@ cmd_dec_answer() {
     | map({item: ., toks: ([splits("[,/\\s]+")] | map(select(. != "")))}
         | . as $i | . + {by: [$o[] | select(.blocks as $b | any($i.toks[]; . as $t | $b | index($t) != null)) | .id]})
     | {free: map(select(.by | length == 0)), held: map(select(.by | length > 0))}
-    | {free: (.free | map(.item)), tokens: (.free | map(.toks) | add // []), held: .held}' <<<"$entries")
+    | {free: (.free | map(.item)), held: .held}
+    | . + {tokens: ((($entries | map(select(.id == $id))[0].blocks) // []) | map(select(. as $t | $o | all(.blocks | index($t) == null))))}' --argjson entries "$entries" <<<"$entries")
   unblocked=$(jq -r '.free | join(", ")' <<<"$res")
   if [[ "$status" != superseded ]]; then block+=$'\n'"**Unblocked:** ${unblocked:-nothing else}"; fi
   dec_set_status "$path" "$id" "$status" "$meta" "$block"
