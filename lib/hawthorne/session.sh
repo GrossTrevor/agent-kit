@@ -206,6 +206,7 @@ hw_classify_end() {  # hw_classify_end <lines to skip> <exit code>: sets .stop_r
 hw_segment() {  # one lead session; returns when it ends. A fresh session each time: the state is in files.
   local prompt=$1 now off cpid rc killed=0 term_at=0 grace left max_left
   local -a args=(-p --permission-mode auto --permission-prompts none --settings "$OVERLAY" --output-format stream-json --verbose)
+  args+=(--disallowedTools=AskUserQuestion)  # one word: the flag is variadic and would swallow the prompt
   max_left=$(st -r 'if .max_usd then (.max_usd - .spent_usd) else "" end')
   if [[ -n "$max_left" ]]; then
     (( $(jq -n --argjson m "$max_left" 'if $m > 0 then 1 else 0 end') )) || { st_update '.stop_reason = (.stop_reason // "spend-cap") | note("the spend cap was reached")'; return 0; }
@@ -213,7 +214,7 @@ hw_segment() {  # one lead session; returns when it ends. A fresh session each t
   fi
   now=$(hw_now); st_update '.segment_started = ($n | tonumber)' --arg n "$now"
   off=$(wc -l < "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null || echo 0)
-  claude "${args[@]}" "$prompt" > >(tee -a "$HW_DIR/stream-$RUN.jsonl" | hw_fmt) 2>>"$HW_DIR/stream-$RUN.err" </dev/null &
+  HAWTHORNE_RUN="$RUN" claude "${args[@]}" "$prompt" > >(tee -a "$HW_DIR/stream-$RUN.jsonl" | hw_fmt) 2>>"$HW_DIR/stream-$RUN.err" </dev/null &
   cpid=$!
   while kill -0 "$cpid" 2>/dev/null; do
     sleep "${HAWTHORNE_TICK:-15}" & wait $! 2>/dev/null
