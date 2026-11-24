@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.3.1 (2026-11-24)
+
+Fixes from the first week on 0.3.0. No adapter key or function changes (`KA_KEYS` and `KA_FUNCTIONS` are as they were),
+so a kit syncs it as it is: [MIGRATION.md](MIGRATION.md) has the short section. These change behaviour:
+
+- **The e2e slot brief prints manifests in `LC_ALL=C` order** (C-17), whatever order the scan found them in and
+  whatever the locale, so the same repo gives the same brief on every box.
+- **The installer's sandbox probe retries up to 3 times and never opens the sandbox on one bad probe** (C-14). One failed
+  `bwrap` try on a busy box used to write `sandbox.failIfUnavailable: false`. It now writes false only when every try
+  fails and nothing says true was wanted: it never writes false over a `true` or over a settings file it can't read or
+  parse, and warns that it kept true. `KI_ALLOW_SANDBOX_FAIL_OPEN=1` allows the downgrade (ADAPTER.md, "Environment
+  variables").
+- **Reports redact adjacent ids and say when they couldn't** (C-16). Two 12-digit ids one character apart are both
+  redacted (the first match used to eat the separator the second needed). The error when `IDENTIFIER_PATTERNS` can't be
+  applied names the kit's own config file, not a fixed one. The Hawthorne morning report is redacted too, with the same
+  built-in rules and `IDENTIFIER_PATTERNS` as `kit-status --report` (`lib/redact.sh`); when the patterns fail, or the
+  redaction itself fails, the report is still written, with a warning before its first section.
+- **The `ts-eval` rule no longer flags `new Function(this, <id>, {...})`** (C-25), a call that builds an object and
+  isn't dynamic code. A narrowing: nothing it flagged before is newly flagged, and `new Function(<string>)` is still
+  flagged. The js stack's `rules.yml` checksum changed with it.
+- **A run's sessions know they're in a run** (C-29). Each session starts with `HAWTHORNE_RUN` set and
+  `--disallowedTools=AskUserQuestion`, so a night's lead can't wait on a question nobody is there to answer.
+  Preflight requires `--disallowedTools` in the installed `claude`'s help and FAILs without it.
+- **Settings files that aren't JSON are caught** (C-30). The dry run warns about each, and preflight FAILs on one,
+  instead of reading it as empty. Drop-ins under `managed-settings.d` are read along with `managed-settings.json`.
+- **The decision log's Unblocked list shows items as written** (K-1), not cut down. **Confirming a Hawthorne answer
+  keeps one Decided entry and one Unblocked entry** (K-2), where it used to leave two of one.
+- Tests: a contract test per change, in new files. Locked tests changed at the user's approval:
+  `tests/test-release-files.sh`'s pins are relaxed, `tests/stub-claude.sh` answers `--help`, and
+  `tests/test-verify-js-verbs.sh`'s `rules.yml` checksum is re-pinned.
+
 ## 0.3.0 (2026-11-22)
 
 The workflow moves into the core: the kit hooks, `agent-verify`, the pipeline's agents, skills and rules, the

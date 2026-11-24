@@ -29,7 +29,7 @@ hooks/      the run's two hooks: the gate (PermissionRequest) and the guard (Pre
             kit-*.sh  the kit's four hooks (Bash guard, test guard, verify-stamp Stop gate, format-and-lint)
             kit-format-and-lint.sh  formats and lints a file after an edit
             kit-hooks.json  their registry
-lib/        adapter.sh  common.sh  steps.sh  kit-common.sh  kit-rules.sh  slots.sh  slots/  hawthorne/  status/  moab/
+lib/        adapter.sh  common.sh  steps.sh  redact.sh  kit-common.sh  kit-rules.sh  slots.sh  slots/  hawthorne/  status/  moab/
             verify/  the agent-verify modes   stacks/  one module per language stack
             install/  the installer's steps (place, hooks, settings, rules block, tools)
 agents/     planner.md  test-writer.md  implementer.md  reviewer.md  verifier.md  (templates)
