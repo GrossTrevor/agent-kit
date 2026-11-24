@@ -52,3 +52,36 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it keeps the check as strict as it is and changes only wording you wrote. Confidence: high.
   What would change it: wanting decision logs to be immutable history; then supersede D-2 with a reworded entry instead. If it turns out wrong: nothing breaks; `git revert` restores the line.
 **Timeline impact:** A none. B adds a locked-test edit. C blocks every task.
+
+### D-4: tasks.md's seven test-only tasks leave a red test on ship/core-0.3.1 until their pair lands. Should each pair merge together, from one branch?   [blocks: T2 to T15 merges]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-24 by web-planner
+**Why it matters now:** T2, T4, T6, T8, T10, T12 and T14 each commit a test that "fails until" the next id (tasks.md). `agent-verify fast` runs every tests/test-*.sh (tests/run.sh:7). So one red test merged on its own makes every other task's fast fail on the integration branch. Under Hawthorne the task parks, because `hawthorne task done` refuses a verify that didn't pass (lib/hawthorne/run.sh:408; skills/hawthorne/SKILL.md:116-118).
+**Context:**
+- core-verify D-2 (A) and core-pipeline's plan solved the same problem by making each id tests-then-code.
+- Here the ids are already paired, so they can stay as they are.
+- kit-status --check matches `test(Tn)` and `feat(Tn)` subjects (AGENTS.md), and both shapes keep them.
+**Options:**
+  A. Pair branches. The test-writer commits `test(T2)` on a pair branch, the implementer adds `feat(T3)` on the same branch, and the lead merges once, after T3's verify. Ids, order and the agent split stay the same. This needs an interactive lead.
+  B. Fold each pair into one id, as core-verify D-2 did. It works under /hawthorne, but tasks.md and the index shrink to nine ids.
+  C. Merge the red tests and accept a red fast until the implementations land. Every implementation's verify then fails on the other pairs' tests.
+  (Default if nobody decides: A, the plan as written.)
+**Recommendation:** A, because it keeps tasks.md's ids and subjects, and this spec is being run by an interactive lead in parallel worktrees. Confidence: medium.
+  What would change it: running it under /hawthorne; then B. If it turns out wrong: a pair merged red shows in fast at once, and reverting that merge undoes it.
+**Timeline impact:** none for A or B. C adds a re-verify of every implementation task.
+
+### D-5: May T1 also add `--disallowedTools` to the locked tests/stub-claude.sh's `--help` line, so preflight's new check doesn't fail four locked tests?   [blocks: T11]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-24 by web-planner
+**Why it matters now:** design §5 makes preflight FAIL when `claude --help` lacks `--disallowedTools` (T10's last bullet, T11). The shared stub's `--help` prints only `--settings --permission-prompts --permission-mode` (tests/stub-claude.sh:5). Four locked tests copy that stub in as `claude` and expect preflight to pass, so T11 would turn tests/run.sh red.
+**Context:**
+- tests/stub-claude.sh is locked: `.kit/verify.env:38` (PROTECTED_TESTS) names it.
+- The stub's users: tests/test-contract.sh:15 (preflight must exit 0 at :102, :177 and :234), test-steps-report.sh:23 and :55, test-steps-report-edges.sh:50 and :81, test-moab.sh:18.
+- R2 says T1's edit is the release's only edit to an existing test file, so option A amends R2.
+- R11 (the launcher) doesn't need the check. Only design §5's last paragraph adds it.
+**Options:**
+  A. A one-word edit to stub-claude.sh:5, made in T1 under the same allow-test-edits window. The check stays, and R2 names two files.
+  B. Drop the preflight check from 0.3.1 and move it to 0.4.0. Guess: an old CLI then rejects the flag when a segment launches, at night, not at prep.
+  C. Make the check a `note`, not a FAIL. The locked tests pass, but an old CLI only gets a warning.
+  (Default if nobody decides: B, so nothing locked is edited.)
+**Recommendation:** A, because the check moves a 3am failure to prep time, and the edit only adds a word. Confidence: medium.
+  What would change it: wanting R2's one-edit rule kept strictly; then B. If it turns out wrong: the stub claims a flag the tests never use; reverting one line undoes it.
+**Timeline impact:** none for A, B or C now. B adds a 0.4.0 item.
