@@ -2,7 +2,7 @@
 # A stand-in for `claude` that plays a Hawthorne lead with the commands a real one runs. Each task's goal names its
 # scenario, and in a workspace the repo it works in ("... in pkga"). It proves the machinery, not a model.
 # In a Moab stage it also reads the journal first, records lessons and exit criteria, and can wait mid-task.
-if [[ "${1:-}" == --help ]]; then echo "--settings --permission-prompts --permission-mode"; exit 0; fi
+if [[ "${1:-}" == --help ]]; then echo "--settings --permission-prompts --permission-mode --disallowedTools"; exit 0; fi
 if [[ "${1:-}" == auth && "${2:-}" == status ]]; then  # the login: STUB_LOGIN_EXPIRES (epoch), or no expiry known
   # The real CLI, run under timeout from a terminal, stops on SIGTTIN and gives no answer. Callers must give it no stdin.
   if [[ -e /proc/self/fd/0 && "$(readlink /proc/self/fd/0)" != /dev/null ]]; then
