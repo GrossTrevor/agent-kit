@@ -324,10 +324,20 @@ hw_write_report() {
   } > "$tmp"
   local red="$tmp.red" rc=0 warn
   redact_ids "$MAIN" < "$tmp" > "$red" || rc=$?
-  if (( rc != 0 && rc != 3 )); then cp "$tmp" "$red"; rc=0; fi  # a night's report is never lost
+  warn=""
   if (( rc == 3 )); then
     warn="**Warning:** the kit's IDENTIFIER_PATTERNS couldn't be applied, so only the built-in id rules ran. Check that value in $(kc_config_name)."
-    awk -v w="$warn" '!d && /^## / { print w; print ""; d=1 } { print }' "$red" > "$tmp" && mv "$tmp" "$red"
+  elif (( rc != 0 )); then  # a night's report is never lost, but it says so when it couldn't be redacted
+    cp "$tmp" "$red" || : > "$red"
+    warn="**Warning:** id redaction failed, so this report may still hold account ids and ARNs. Don't forward it as it is."
+  fi
+  if [[ -n "$warn" ]]; then
+    # Before the first section; if that can't be done, the warning goes on top of the file instead.
+    if awk -v w="$warn" '!d && /^## / { print w; print ""; d=1 } { print } END { if (!d) { print ""; print w } }' "$red" > "$tmp"; then
+      mv "$tmp" "$red"
+    else
+      { printf '%s\n\n' "$warn"; cat "$red"; } > "$tmp" && mv "$tmp" "$red"
+    fi
   fi
   mv "$red" "$out"; rm -f "$tmp"
 }
