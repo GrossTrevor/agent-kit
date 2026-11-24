@@ -157,8 +157,8 @@ cmd_dec_answer() {
   require_writable; dec_write_guard "$log"
   local path entries cur; path="$MAIN/$(dec_rel "$log")"
   [[ -f "$path" ]] || die "no $(dec_rel "$log") in this checkout"
-  entries=$(dec_json "$log")
-  cur=$(jq -r --arg id "$id" 'map(select(.id == $id))[0].status // "missing"' <<<"$entries")
+  entries=$(dec_json "$log") || die "can't read $(dec_rel "$log")"
+  cur=$(jq -r --arg id "$id" 'map(select(.id == $id))[0].status // "missing"' <<<"$entries") || die "can't read the statuses in $(dec_rel "$log")"
   case "$cur" in
     missing) die "no $id in $(dec_rel "$log")" ;;
     decided|superseded) die "$id is already $cur. Decided questions stay decided; if new facts contradict it, raise a new entry with --supersedes $id and say what changed." ;;
@@ -174,16 +174,19 @@ cmd_dec_answer() {
   # What this unblocked: every item it named (as written) that no other open decision still holds. An item is held when
   # any of its words is in another open decision's tokens. Tasks are matched as in 0.3.0, on the answered decision's
   # tokens that no other open decision holds.
-  local others tasks res; others=$(jq -c --arg id "$id" 'map(select(.status == "open" and .id != $id))' <<<"$entries")
-  tasks=$(if [[ "$log" != repo ]] && store_exists "$log"; then store_load "$log" | jq -c .tasks; else echo '[]'; fi)
+  # The log is jq's stdin and never goes on its command line: one argument is capped at 128 KiB, which a long log passes.
+  # A jq that fails stops the command before anything is written; an empty result must never read as "nothing else".
+  local others tasks res; others=$(jq -c --arg id "$id" 'map(select(.status == "open" and .id != $id))' <<<"$entries") || die "can't list the other open decisions in $(dec_rel "$log")"
+  tasks=$(if [[ "$log" != repo ]] && store_exists "$log"; then store_load "$log" | jq -c .tasks; else echo '[]'; fi) || die "can't read the tasks of $log"
   res=$(jq -c --arg id "$id" --argjson o "$others" '
-    (map(select(.id == $id))[0].blocks_text // [])
+    . as $all | ($all | map(select(.id == $id))[0].blocks_text // [])
     | map({item: ., toks: ([splits("[,/\\s]+")] | map(select(. != "")))}
         | . as $i | . + {by: [$o[] | select(.blocks as $b | any($i.toks[]; . as $t | $b | index($t) != null)) | .id]})
     | {free: map(select(.by | length == 0)), held: map(select(.by | length > 0))}
     | {free: (.free | map(.item)), held: .held}
-    | . + {tokens: ((($entries | map(select(.id == $id))[0].blocks) // []) | map(select(. as $t | $o | all(.blocks | index($t) == null))))}' --argjson entries "$entries" <<<"$entries")
-  unblocked=$(jq -r '.free | join(", ")' <<<"$res")
+    | . + {tokens: ((($all | map(select(.id == $id))[0].blocks) // []) | map(select(. as $t | $o | all(.blocks | index($t) == null))))}' <<<"$entries") || die "can't work out what $id unblocked in $(dec_rel "$log")"
+  [[ -n "$res" ]] || die "can't work out what $id unblocked in $(dec_rel "$log")"
+  unblocked=$(jq -r '.free | join(", ")' <<<"$res") || die "can't read what $id unblocked"
   if [[ "$status" != superseded ]]; then block+=$'\n'"**Unblocked:** ${unblocked:-nothing else}"; fi
   dec_set_status "$path" "$id" "$status" "$meta" "$block"
   refresh_decision_links "$log"
