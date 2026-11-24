@@ -173,7 +173,7 @@ cmd_dec_answer() {
   block="**$label:** $(printf '%s\n' "$answer" | sed '1!s/^/  /')"
   # What this unblocked: every item it named (as written) that no other open decision still holds. An item is held when
   # any of its words is in another open decision's tokens. Tasks are matched as in 0.3.0, on the answered decision's
-  tokens that no other open decision holds.
+  # tokens that no other open decision holds.
   local others tasks res; others=$(jq -c --arg id "$id" 'map(select(.status == "open" and .id != $id))' <<<"$entries")
   tasks=$(if [[ "$log" != repo ]] && store_exists "$log"; then store_load "$log" | jq -c .tasks; else echo '[]'; fi)
   res=$(jq -c --arg id "$id" --argjson o "$others" '
