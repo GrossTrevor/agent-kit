@@ -139,7 +139,11 @@ ki_sandbox_setting() {
   done
   # Every try failed. A file that exists but can't be read or parsed, or says true, keeps true.
   if [[ ${KI_ALLOW_SANDBOX_FAIL_OPEN:-} != 1 && ( -e $_ki_file || -L $_ki_file ) ]]; then
-    if [[ -r $_ki_file ]] && _ki_cur=$(jq -r '.sandbox.failIfUnavailable | tojson' "$_ki_file" 2>/dev/null) &&
+    # Only a readable file with exactly one JSON document, an object, whose .sandbox is absent or an object, can say
+    # anything but true: an empty file, several documents, another top-level type or a jq failure is unknown.
+    if [[ -r $_ki_file ]] && _ki_cur=$(jq -rs 'if length == 1 and (.[0] | type) == "object"
+        and ((.[0].sandbox | type) == "null" or (.[0].sandbox | type) == "object")
+        then (.[0].sandbox.failIfUnavailable | tojson) else error("not one settings object") end' "$_ki_file" 2>/dev/null) &&
       [[ $_ki_cur != true ]]; then
       :
     else
