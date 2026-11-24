@@ -21,7 +21,7 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 
 ### D-2: Should 0.3.1 narrow the core `ts-eval` semgrep rule for the `new Function(this, $ID, {...})` construct (core-0.4.0 plan C-25, F-7)?   [blocks: core 0.3.1]  [reversible: yes]
 **Status:** decided · **Raised:** 2026-11-23 by claude · **Decided:** 2026-11-23
-**Answer (user):** Option A: narrow `ts-eval` in 0.3.1 with one `pattern-not` for `new Function(this, $ID, {...})` (the AWS CDK `lambda.Function` construct), plus a test that `new Function('a','return a')` still fires.
+**Answer (user):** Option A: narrow `ts-eval` in 0.3.1 with one `pattern-not` for `new Function(this, $ID, {...})` (a construct call), plus a test that `new Function('a','return a')` still fires.
 **Unblocked:** core, 0.3.1
 **Why it matters now:** C-25 is in 0.3.1, the next release. It narrows a core scanner rule, and the rules say never to loosen a scanner rule without the user.
 **Context:**
