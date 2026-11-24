@@ -2,14 +2,18 @@
 # shellcheck disable=SC2154  # MAIN, STATUS_DIR, SLIB, CTX, ... come from store.sh and lib/status
 # kit-status --report: an update to paste for a manager. Only the last-report record is written.
 
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=../redact.sh
+. "$CORE_HOME/lib/redact.sh"
+
 # Goals and reasons are free text, so anything path- or identifier-shaped comes out here. Uses the same
 # IDENTIFIER_PATTERNS as the kit's own risky-values scan, if it has one.
 report_scrub() {
   local extra; extra=$(cfg_get "$MAIN" IDENTIFIER_PATTERNS)
   sed -E \
     -e 's#https?://[^ )|]+#[link]#g' \
-    -e 's#(^|[^A-Za-z0-9])arn:[a-z][a-z-]*:[^ )|]+#\1[id]#g' \
-    -e 's#(^|[^0-9])[0-9]{12}([^0-9]|$)#\1[id]\2#g' \
+    -e "$REDACT_ARN_SED" \
+    -e "$REDACT_ID12_SED" \
     -e 's#(^|[^0-9.])[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}([^0-9.]|$)#\1[ip]\2#g' \
     -e 's#[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+#[id]#g' \
     -e 's#(^|[ (`"'"'"'])(\.{0,2}/|~/)[A-Za-z0-9._/*-]+#\1[path]#g' \
@@ -37,7 +41,7 @@ cmd_report() {
   jq -r -L "$SLIB" --arg since "$since" --arg today "$(today)" --argjson seen "$seen" \
     'include "report"; report($since; $today; $seen)' "$views" > "$out.raw" || die "couldn't build the report (kit bug)"
   campaign_report >> "$out.raw" || die "couldn't add the campaigns to the report (kit bug)"
-  report_scrub < "$out.raw" > "$out" || die "couldn't apply IDENTIFIER_PATTERNS, so no report was printed. Check that value in .kit/verify.env."
+  report_scrub < "$out.raw" > "$out" || die "couldn't apply IDENTIFIER_PATTERNS, so no report was printed. Check that value in $(kc_config_name)."
   cat "$out"
   n=$(( $(grep -oE '\[(link|id|ip|host|path|file)\]' "$out" | wc -l) - $(grep -oE '\[(link|id|ip|host|path|file)\]' "$out.raw" | wc -l) ))
   (( n > 0 )) && say_err "note: $n path- or identifier-shaped values were removed from this report"

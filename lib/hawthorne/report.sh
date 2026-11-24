@@ -6,6 +6,8 @@
 # shellcheck source-path=SCRIPTDIR
 # shellcheck source=../steps.sh
 . "$CORE_HOME/lib/steps.sh"
+# shellcheck source=../redact.sh
+. "$CORE_HOME/lib/redact.sh"
 
 hw_clean() { LC_ALL=C sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | LC_ALL=C tr -d '\000-\010\013-\037\177'; }
 hw_blocks_of() {  # hw_blocks_of <slug> <id>: everything in this run that can't start until this task finishes
@@ -320,7 +322,14 @@ hw_write_report() {
     hw_section_timeline
     hw_section_next
   } > "$tmp"
-  mv "$tmp" "$out"
+  local red="$tmp.red" rc=0 warn
+  redact_ids "$MAIN" < "$tmp" > "$red" || rc=$?
+  if (( rc != 0 && rc != 3 )); then cp "$tmp" "$red"; rc=0; fi  # a night's report is never lost
+  if (( rc == 3 )); then
+    warn="**Warning:** the kit's IDENTIFIER_PATTERNS couldn't be applied, so only the built-in id rules ran. Check that value in $(kc_config_name)."
+    awk -v w="$warn" '!d && /^## / { print w; print ""; d=1 } { print }' "$red" > "$tmp" && mv "$tmp" "$red"
+  fi
+  mv "$red" "$out"; rm -f "$tmp"
 }
 cmd_report() {
   hw_run "${1:-}"
