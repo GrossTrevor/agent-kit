@@ -19,6 +19,8 @@ rules:
           - pattern: eval($X)
           - pattern: new Function(...)
       - pattern-not: eval("...")
+      # A construct call (this, an id, a props object literal) is not dynamic code.
+      - pattern-not: new Function(this, $ID, {...})
 
   - id: ts-tls-disabled
     message: TLS certificate verification disabled.
