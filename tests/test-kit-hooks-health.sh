@@ -73,7 +73,7 @@ for n in "${called[@]}"; do
 done
 out=$( { cat "$CORE"/hooks/kit-*.sh "$CORE/lib/kit-common.sh" "$CORE/lib/kit-rules.sh"; for n in "${called[@]}"; do fn_body "$n"; done; } \
   | grep -vE '^[[:space:]]*#' | grep -oE 'ka_call[[:space:]]+[A-Za-z0-9_]+' | sed -E 's/[[:space:]]+/ /' | sort -u)
-eq "R41: no adapter.sh function but kit_list_repos" "$(grep -vx 'ka_call kit_list_repos' <<<"$out")" ""
+eq "R41: no adapter.sh function but kit_list_repos, kit_config_file and kit_test_globs (core-config-trust D-2 A)" "$(grep -vxE 'ka_call (kit_list_repos|kit_config_file|kit_test_globs)' <<<"$out")" ""
 
 # ---- --help ------------------------------------------------------------------------------------------------------
 run kit-info --help; code "--help exits 0" 0

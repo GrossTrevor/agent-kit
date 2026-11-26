@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck source-path=SCRIPTDIR
 # shellcheck disable=SC2016  # single quotes hold regexes and stub scripts
-# shellcheck disable=SC2317,SC2030,SC2031,SC2034,SC2269  # the stand-ins are called by hw_write_report; subshells are the point
+# shellcheck disable=SC2317,SC2329,SC2030,SC2031,SC2034,SC2269  # the stand-ins are called by hw_write_report; subshells are the point
 # Redaction edge cases from the core-0.3.1 review (C-16: R7, R10). On both mocks (the adapter is read for the
 # warning's config name):
 #   - report_scrub (kit-status --report) strips backticks, which can join two halves of an id or an ARN prefix:

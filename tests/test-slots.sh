@@ -279,7 +279,7 @@ out=$errs; [[ -z "$errs" && -n "$ids" ]] && ok || bad "every registered slot's s
 
 # ks_state dispatches to ks_state_<id> when it's defined.
 use_kit "$K_PLAIN"
-# shellcheck disable=SC2034,SC2317  # the stub is called by ks_state, and sets what ks_state reads
+# shellcheck disable=SC2034,SC2317,SC2329  # the stub is called by ks_state, and sets what ks_state reads
 got=$( ks_state_formatter() { KS_STATE=declined; KS_VALUE=stub; KS_SRC=core; KS_MSG=stub; KS_FIX=""; }
   state "$S" formatter; printf '%s %s' "$KS_STATE" "$KS_VALUE" )
 eq "ks_state uses ks_state_<id> when it's defined" "$got" "declined stub"

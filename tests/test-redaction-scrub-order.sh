@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # shellcheck source-path=SCRIPTDIR
 # shellcheck disable=SC2016  # single quotes hold regexes and stub scripts
-# shellcheck disable=SC2317,SC2034,SC2030,SC2031  # the stand-ins are called by hw_write_report; subshells are the point
+# shellcheck disable=SC2317,SC2329,SC2034,SC2030,SC2031  # the stand-ins are called by hw_write_report; subshells are the point
 # Review round 2 for core-0.3.1 (C-16). On both mocks:
 #   - report_scrub runs every rule on a line that holds a link, an ARN or an id: the email, IP, path, host, file
 #     name and a backtick-split id on the same line all go (a second `:a` label in the one sed script made GNU sed
