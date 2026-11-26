@@ -33,7 +33,8 @@ its stage is merged.
 - Never run `tools/kit-install.sh` for real. `tools/release-check.sh` runs in the background.
 - Every new key's default is 0.3.2's behaviour. Guards stay fail-closed, kits only add to what's forbidden, and anything a hook reads stays parse-once and subshell-free (AGENTS.md).
 - Test-suite files under `tests/` stay locked (`PROTECTED_TESTS`): new cases go in new test files, and mocks take additions only. A locked-test edit is the user's, made at the check-in before the stage that needs it.
-- No `## Unreleased` heading in CHANGELOG.md (`tests/test-release-files.sh`, R54). Each spec keeps its CHANGELOG and MIGRATION lines in its own `release-notes.md`, and the release stage writes them in.
+- No `## Unreleased` heading in CHANGELOG.md (`tests/test-release-files.sh`, R54). Each spec keeps its CHANGELOG lines in its own `release-notes.md`, and the release stage writes them in.
+- The stage that adds an adapter key or function adds its row to MIGRATION.md's `## New adapter keys` table or `## New adapter.sh functions` list the same night, marked "(0.4.0)" or the release it ships in: the locked `tests/test-migration.sh` fails `tests/run.sh` on any key or function without one. The release stage writes the `## 0.3.2 to 0.4.0` (and later) sections.
 - Out of scope unless a check-in re-plans it: tier 2 and 3 (C-21, C-23, C-24, C-26 to C-28, C-31 to C-47), repo D-1 (`- Stack:` bullets for `moab prep`), and every proposal the plan lists as "Not proposed".
 
 ## Budget

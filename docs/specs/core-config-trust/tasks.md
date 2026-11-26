@@ -1,0 +1,80 @@
+# core-config-trust: tasks
+
+Order: the interface first (key, function names, docs, fixtures, mocks), because every later task reads it. Then a
+test task and its implementation for each item. C-1's reads come before its hooks, and C-20 and C-22 follow, because
+they edit the same two libraries. The review and its extra round are the stage's, after T10.
+
+- Test files are new: existing ones are locked (AGENTS.md, "Tests (D-1, R45)"). A fix to a test written earlier the
+  same night goes in another new file.
+- Each new test file is mode 100755, `shellcheck -x -S style` clean from the repo root, and holds no run of twelve
+  digits (R27).
+- Tests call the core by path (`$CORE/...`), run under `tests/lib.sh`'s throwaway `HOME`, and cover both mocks (R28).
+- `agent-verify fast` runs `tests/run.sh`, about 30 minutes now: run the next test task while it runs.
+
+- [ ] T1: Tests for the interface (R21-R25). Cases:
+  - `kit-info` lists `BASE_BRANCH_FALLBACKS` with the default `main master`, and the web mock's value;
+  - `kit_config_file` and `kit_test_globs` are listed: defined on the workspace mock, not defined on the web mock;
+  - with no `MOCK_*` variable set, both mock functions exit 3;
+  - MIGRATION.md names both functions and has the key's row, each marked `(0.4.0)`.
+
+  Files: `tests/test-kit-info-config-trust.sh` (new). Verify: it fails until T2.
+- [ ] T2: The interface (design §4). `KA_KEYS` and `KA_FUNCTIONS` rows, ADAPTER.md, MIGRATION.md, both kit-info
+  fixtures, the mocks' additions (workspace `adapter.sh` functions inert by default, web `adapter.conf` value), and
+  `docs/specs/core-config-trust/release-notes.md` with the CHANGELOG lines so far (R26). Before committing, run
+  `tests/test-kit-info.sh`, `tests/test-migration.sh`, `tests/test-slots.sh` and `tests/test-install-keys.sh`: all are
+  locked and must pass unchanged. R21-R26. Files: `lib/adapter.sh`, `ADAPTER.md`, `MIGRATION.md`,
+  `tests/fixtures/kit-info-defaults.tsv`, `tests/fixtures/kit-info-full.tsv`, `tests/mocks/workspace/kit/adapter.sh`,
+  `tests/mocks/web/kit/adapter.conf`, `docs/specs/core-config-trust/release-notes.md`. Verify:
+  `bash tests/test-kit-info-config-trust.sh && bash tests/test-migration.sh && agent-verify fast`.
+- [ ] T3: Tests for C-1's config reads (R1-R7, R9, R11). With the workspace mock's `MOCK_CONFIG_TRUST` set to an
+  answer for each exit code:
+  - `cfg_get` and agent-verify read the approved copy on 0, nothing on 1, and the file on 3;
+  - on 2, `agent-verify fast` prints the kit's line, exits 1, runs no step and writes no stamp, while `cfg_get`
+    reads nothing;
+  - a crash, exit 5 and exit 0 with a missing path make agent-verify and kit-status exit nonzero naming the file;
+  - an environment variable still wins;
+  - the call log shows one call per (path, role) per process, and two workspace roots' files never share an answer;
+  - with the function undefined, the call log stays empty and reads are 0.3.2's.
+
+  Files: `tests/test-config-trusted.sh` (new). Verify: it fails until T4.
+- [ ] T4: The resolver and config reads (design §1, "One resolver"): `kc_trust`, `kc_trust_prime`, `config_files`,
+  `cfg_get`, priming in `bin/agent-verify`, `bin/kit-status`, `bin/hawthorne`, `bin/moab`, and agent-verify's refusal
+  before `av_load_config`. Adjust a `bin/` script's `--help` range if its header changes length (AGENTS.md). R1-R7,
+  R9, R11. Files: `lib/common.sh`, `lib/verify/config.sh`, `bin/agent-verify`, `bin/kit-status`, `bin/hawthorne`,
+  `bin/moab`. Verify: `bash tests/test-config-trusted.sh && agent-verify fast`.
+- [ ] T5: Tests for C-1 in the hooks, policy files and health (R6, R8, R10). On both mocks:
+  - the test guard uses the approved copy's `PROTECTED_TESTS`, and the vendored-path ask uses the approved
+    `VENDORED_PATHS`;
+  - a deny line in the live file refuses at once, and one only in the approved copy refuses too;
+  - an allow file's approved copy replaces the live one;
+  - a crash refuses the edit, refuses every Bash command, and blocks Stop, each naming `kit-info health`;
+  - `kit-info health` has PASS, WARN and FAIL lines as R10 says.
+
+  Files: `tests/test-config-trusted-hooks.sh` (new). Verify: it fails until T6.
+- [ ] T6: Policy files, the hooks' priming and health (design §1, "Policy files" and "kit-info"). R6, R8, R10. Files:
+  `lib/kit-common.sh`, `lib/kit-rules.sh`, `hooks/kit-guard-tests.sh`, `hooks/kit-guard-bash.sh`,
+  `hooks/kit-require-verify.sh`, `bin/kit-info`. Verify: `bash tests/test-config-trusted-hooks.sh && bash
+  tests/test-config-trusted.sh && agent-verify fast`.
+- [ ] T7: Tests for C-20 (R12-R15), in scratch repos with no `origin/HEAD`:
+  - only `trunk` exists: found with `main trunk master`, and `main` comes back with the default;
+  - `main` and `trunk` both exist: `main` wins under the web mock's order;
+  - `BASE_BRANCH` and `origin/HEAD` still win;
+  - an invalid entry is skipped and WARNed in health;
+  - an empty value is the default;
+  - the test guard and the Stop gate use the fallback.
+
+  Files: `tests/test-base-branch-fallbacks.sh` (new). Verify: it fails until T8.
+- [ ] T8: `base_branch` and its health line (design §2). R12-R15. Files: `lib/common.sh`, `bin/kit-info`. Verify:
+  `bash tests/test-base-branch-fallbacks.sh && agent-verify fast`.
+- [ ] T9: Tests for C-22 (R16-R20). With `MOCK_TEST_GLOBS`:
+  - a printed glob protects a file the built-in globs don't, both with and without a repo `PROTECTED_TESTS`;
+  - no file protected before is unprotected (a property over generated paths);
+  - exit 3 adds nothing;
+  - a crash protects every file under the root and FAILs health;
+  - one call per root per process, from the call log;
+  - with the function undefined, the call log stays empty.
+
+  Files: `tests/test-kit-guard-tests-repo-globs.sh` (new). Verify: it fails until T10.
+- [ ] T10: `kit_protected_test` and its health line (design §3), and the release notes' C-20 and C-22 lines. R16-R20,
+  R26. Files: `lib/kit-common.sh`, `bin/kit-info`, `docs/specs/core-config-trust/release-notes.md`. Verify:
+  `bash tests/test-kit-guard-tests-repo-globs.sh && bash tests/test-config-trusted-hooks.sh && agent-verify fast`.
