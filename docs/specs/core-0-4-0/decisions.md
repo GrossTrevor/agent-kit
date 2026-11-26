@@ -128,3 +128,19 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** C: unblocks S1 now and fixes the cause in 0.4.0. Confidence: high.
   What would change it: another exported key breaking tests. If it turns out wrong: revert one line.
 **Timeline impact:** A, C: none today. B: about 15 min before S1.
+
+### D-8: S1's preflight refuses to start while main has commits origin doesn't. Push main as it is, or put today's commits through a PR first?   [blocks: S1 start]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-11-26 by claude · **Decided:** 2026-11-26
+**Answer (user):** Option A: the user pushes main to origin now, as it is, so S1 can start; the two code commits (fd8a132, 2e49571) go without a PR review.
+**Unblocked:** S1 start
+**Why it matters now:** `moab start` failed at 2026-11-26T23:46Z: "main has commits origin doesn't: push or drop them first". It is about 15:50 PT and S1 needs about 6-7 h.
+**Context:**
+- main is 16 commits ahead of origin/main and 0 behind (as of the last fetch): 14 docs-only (specs, plans, decision logs, the campaign re-cut) and 2 with code, `fd8a132` (parallel tests/run.sh, SC2329 directives, R41's line: D-5 A, D-6 A, core-config-trust D-2 A) and `2e49571` (one SC2154 comment in policy.sh, D-6 A).
+- Measured on that tree: `agent-verify fast` PASS, tests/run.sh 128 of 128 in 241 s.
+- Pushing is the user's (WORKFLOW-RULES); the sandbox can't reach the remote.
+**Options:**
+  A. The user pushes main now. S1 starts within minutes; the two code commits get no PR review.
+  B. A PR of the 16 commits, merged on GitHub, then local main reset to origin: about 15-30 min more.
+**Recommendation:** A, because each commit is docs or an edit the user approved as a decision today, and the deadline is tight. Confidence: medium.
+  What would change it: wanting a PR record for the tests/run.sh change. If it turns out wrong: a revert commit on main, then a PR.
+**Timeline impact:** A: none. B: S1 starts 15-30 min later and ends later in the evening.
