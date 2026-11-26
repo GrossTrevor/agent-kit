@@ -110,3 +110,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it is the narrowest change that passes on both machines. Confidence: medium.
   What would change it: a newer shellcheck flagging more locked files. Then B. If it turns out wrong: remove four comment lines.
 **Timeline impact:** none for any option; about 10 minutes today, in the same worktree as D-5.
+
+### D-7: agent-verify 0.3.2 exports this repo's PROTECTED_TESTS into tests/run.sh, and 17 core test files fail under it. How do we stop the leak?   [blocks: S1 preflight, every stage's verify]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-26 by claude · **Decided:** 2026-11-26
+**Answer (user):** Option C: the user's local edit now, EXTRA_FAST_CMD="env -u PROTECTED_TESTS tests/run.sh" in .kit/verify.env; and a release-0-4-0 task that adds PROTECTED_TESTS to tests/lib.sh's unset list (a locked edit, at that check-in) and fixes agent-verify so config keys don't leak into the suite.
+**Unblocked:** S1 preflight, every stage's verify
+**Why it matters now:** Hawthorne's preflight runs `agent-verify fast` on main, and it fails there today, so S1 can't start.
+**Context:**
+- The vendored 0.3.2 loader exports every `.kit/verify.env` key to the commands it runs (`lib/verify/config.sh`), and `run_in` runs EXTRA_FAST_CMD through `bash -c` (`lib/verify/run.sh:75`).
+- The tests' scratch kits then inherit `PROTECTED_TESTS="tests/test-*.sh …"`, so `tests/a.test.js` is no longer protected and the test-guard health probe FAILs (46 FAIL lines, all that probe).
+- Measured 2026-11-26: the suite with agent-verify's other exports and no PROTECTED_TESTS passes 128 of 128 in 241 s; `tests/test-kit-info.sh` alone fails with the key exported, on main's copy too.
+- `tests/lib.sh` already unsets BASE_BRANCH and SPECS_DIR for this reason, not PROTECTED_TESTS, and it is locked. `.kit/verify.env` is local and untracked (`.git/info/exclude`).
+**Options:**
+  A. The user's local edit: `EXTRA_FAST_CMD="env -u PROTECTED_TESTS tests/run.sh"`. The guard still reads PROTECTED_TESTS from the file.
+  B. Add PROTECTED_TESTS to `tests/lib.sh`'s unset list: a locked edit, fixes it for any kit.
+  C. A now, and B plus an agent-verify fix (config keys don't leak into the suite) as a release-0-4-0 task.
+**Recommendation:** C: unblocks S1 now and fixes the cause in 0.4.0. Confidence: high.
+  What would change it: another exported key breaking tests. If it turns out wrong: revert one line.
+**Timeline impact:** A, C: none today. B: about 15 min before S1.
