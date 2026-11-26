@@ -41,7 +41,7 @@ kit_stamp_ok <dir>             # with the key set, reads only the trusted file (
   is under `~/.config/<KIT_NAME>/`.
 - `lib/hawthorne/policy.sh` (`hw_protected_globs`): prints the directory as one more glob when the key is set.
 - `hooks/kit-hooks.json`: `{"id": "record-verify", "event": "PostToolUse", "matcher": "Bash", "script":
-  "hooks/kit-record-verify.sh", "timeout": null, "needs": ["VERIFY_STAMP_TRUSTED"]}`.
+  "hooks/kit-record-verify.sh", "timeout": null, "needs": ["VERIFY_STAMP"]}` (R2, as amended by brief 1 A).
 
 ## 3. Preflight from the stamp (C-10; R16-R22)
 `lib/hawthorne/run.sh`, the verify check (`:196-203`):

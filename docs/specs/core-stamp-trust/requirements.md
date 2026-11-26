@@ -33,7 +33,8 @@ wait on these. C-10 needs C-15, because a preflight that trusted the in-checkout
 - R1. THE core SHALL have an adapter key `VERIFY_STAMP_TRUSTED`: an absolute or `~/` directory outside every repo,
   default empty. With it empty, every behaviour in this spec is off, and the core behaves as 0.3.2.
 - R2. THE core SHALL ship a PostToolUse hook for Bash, `hooks/kit-record-verify.sh`, registered in
-  `hooks/kit-hooks.json` with `needs: ["VERIFY_STAMP_TRUSTED"]`.
+  `hooks/kit-hooks.json` with `needs: ["VERIFY_STAMP"]` (amended 2026-11-26 by the user's answer to the S2 plan's
+  brief 1, A: the web mock leaves `VERIFY_STAMP_TRUSTED` empty, and R13 has the hook exit at once then).
 - R3. WHEN a Bash tool call finishes in a kit-enabled checkout AND its command is bare THE hook SHALL record the
   trusted stamp. Bare means: after leading and trailing blanks, exactly `<VERIFY_CMD> <VERIFY_FAST_MODE|VERIFY_FULL_MODE>`
   followed only by `--all` or `-v` words. No `cd … &&`, `;`, `&`, `|`, `||`, redirection, environment assignment,
@@ -57,7 +58,9 @@ wait on these. C-10 needs C-15, because a preflight that trusted the in-checkout
   `VERIFY_STAMP_TRUSTED`.
 - R10. THE bash guard (`hooks/kit-guard-bash.sh`) SHALL refuse a command that names the trusted directory together
   with a write (`>`, `tee`, `rm`, `mv`, `cp`, `touch`, `ln`, `chmod`, `truncate`, `sed -i`), as Hawthorne's run guard does
-  for protected paths.
+  for protected paths. It SHALL also refuse `kit-record-verify.sh` in command position and `kit_trusted_stamp_write`
+  anywhere in a command (added 2026-11-26 by the user's answer to the S2 plan's brief 2, A); a renamed copy of the hook
+  still forges with the sandbox off, so the sandbox stays the boundary (ADAPTER.md says so).
 - R11. WHEN `VERIFY_STAMP_TRUSTED` is set THE installer's generated settings layer SHALL deny `Edit(<dir>/**)` unless
   `<dir>` is already under `~/.config/<KIT_NAME>/`, which it denies today. THE directory SHALL join a run's protected
   paths (`hw_protected_globs`).
