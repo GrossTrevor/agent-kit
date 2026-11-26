@@ -5,6 +5,8 @@ Piece b of campaign core-0-4-0 (stage S2), shipping in 0.4.0. Plan items C-15 an
 what the work needs. It builds on core-config-trust (S1), which must be merged first: C-15 trusts verify's own
 result, and C-1 is what stops an agent from bending the config verify reads.
 
+**Approved** by the user on 2026-11-26, as written, with its four assumptions and no dates.
+
 **Open decisions:** none. The assumptions a reviewer should check are listed under "Assumptions" at the end.
 
 **Already decided:** campaign D-1 (A): C-15 and C-10 are piece b of 0.4.0, and ship together (plan F-15).
