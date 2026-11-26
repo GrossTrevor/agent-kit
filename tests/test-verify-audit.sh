@@ -397,7 +397,7 @@ export KIT_ADAPTER="$K/kit/adapter.conf"
 R=$(mkbase r-nokeys) || exit 2
 {
   printf 'const s = process.env.MOCKPUB_DB_SECRET;\n'
-  printf 'const p = process.env.PUBLIC_DB_SECRET;\n'
+  printf 'const p = process.env.%s;\n' "PUBLIC_DB_""SECRET"  # built at runtime: a kit flagging PUBLIC must not flag this file
   printf 'export const a = "acct-482913";\n'
 } > "$R/src/nokeys.js"
 commit_all "$R" 'no keys' || exit 2

@@ -146,6 +146,14 @@ kc_approved_runs() {  # kc_approved_runs <main> <campaign.json>: the prepared st
   done | jq -Rsc 'split("\n") | map(select(. != ""))'
 }
 kc_now() { echo "${MOAB_NOW:-${HAWTHORNE_NOW:-$(date +%s)}}"; }  # epoch seconds; the tests fake it
+
+# kc_lock_try <path>: take the lock at <path> if nobody holds it; 0 when taken. The lock is a file created with
+# O_EXCL (bash's noclobber redirect), so exactly one of any number of racing callers gets it, and it needs no flock,
+# which macOS lacks. Not `mkdir`: some builds (uutils coreutils 0.10, Ubuntu 26.04's default) tell more than one racing
+# caller it made the directory. The file holds the taker's pid. A directory at <path> (a 0.3.1 lock) is held.
+kc_lock_try() { ( set -C; printf '%s\n' "$$" > "$1" ) 2>/dev/null; }
+kc_lock_release() { rm -f -- "$1" 2>/dev/null; return 0; }  # only by the holder
+kc_lock_remove_cmd() { if [[ -d "$1" ]]; then printf "rmdir '%s'" "$1"; else printf "rm -f '%s'" "$1"; fi; }
 # Claude's own login, which every kit's runs need: "OK|EXPIRED|UNKNOWN <why>", exit 0, 1 or 3. Never a guess.
 kc_claude_login() {  # kc_claude_login <hours>
   local hours=$1 j exp left need

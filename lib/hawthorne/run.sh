@@ -6,7 +6,7 @@
 die() { printf 'hawthorne: %s\n' "$*" >&2; exit 2; }
 say() { printf '%s\n' "$*"; }
 LOCKED=""
-hw_unlock() { if [[ -n "$LOCKED" ]]; then rmdir "$LOCKED" 2>/dev/null; LOCKED=""; fi; return 0; }
+hw_unlock() { if [[ -n "$LOCKED" ]]; then kc_lock_release "$LOCKED"; LOCKED=""; fi; return 0; }
 trap hw_unlock EXIT
 
 hw_env() {  # sets ROOT, MAIN, HW_DIR, OVERLAY, BASE, SPECS, PREFIX, VC and the verify command
@@ -68,13 +68,13 @@ hw_duration() {  # seconds → 1h 05m
 hw_kit() { ( cd "$MAIN" && "$CORE_HOME/bin/kit-status" "$@" ); }
 hw_verify() { ( cd "$MAIN" && "${HW_VERIFY[@]}" "$@" ); }
 
-hw_lock() {  # mkdir is atomic; the run has one lead, but the supervisor and `hawthorne stop` write too
+hw_lock() {  # kc_lock_try (lib/common.sh); the run has one lead, but the supervisor and `hawthorne stop` write too
   local l="$HW_DIR/.lock" i
   for (( i = 0; i < 100; i++ )); do
-    if mkdir "$l" 2>/dev/null; then LOCKED=$l; return 0; fi
+    if kc_lock_try "$l"; then LOCKED=$l; return 0; fi
     sleep 0.1
   done
-  die "another hawthorne holds $l. If none is running, remove it: rmdir '$l'"
+  die "another hawthorne holds $l. If none is running, remove it: $(kc_lock_remove_cmd "$l")"
 }
 
 # ---- Which run --------------------------------------------------------------------------------------

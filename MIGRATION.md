@@ -212,3 +212,17 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
   are read.
 - The decision log's Unblocked list shows items as written, and confirming a Hawthorne answer keeps one Decided and
   one Unblocked entry.
+
+## 0.3.1 to 0.3.2
+Nothing in the kit changes: no key or function is added, renamed or removed. Sync the release the same way, with the
+new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.3.2.tar.gz --into <the kit's checkout>/core
+```
+What behaves differently, in brief (CHANGELOG.md has each in full):
+- The kit-status, Hawthorne and Moab locks are files (`.lock`, created with `O_EXCL`), not directories, so parallel
+  writes no longer lose updates where `mkdir` isn't atomic. A kit test that checks `[[ ! -d …/.lock ]]` still passes
+  but no longer checks anything: make it `[[ ! -e …/.lock ]]`.
+- The core's own files no longer trip a client-exposed value check, so a kit that vendors the core needn't list it in
+  `VENDORED_PATHS` for that reason.
+- `sync-core.sh` names a missing tarball instead of printing its usage line.

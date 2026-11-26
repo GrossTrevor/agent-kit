@@ -15,7 +15,8 @@ main() {
       *) tgz=$1; shift ;;
     esac
   done
-  [[ -f "$tgz" && -n "$into" ]] || die "usage: sync-core.sh <agent-kit-core-X.Y.Z.tar.gz> --into <core dir>"
+  [[ -n "$tgz" && -n "$into" ]] || die "usage: sync-core.sh <agent-kit-core-X.Y.Z.tar.gz> --into <core dir>"
+  [[ -f "$tgz" ]] || die "no such tarball: $tgz (tools/make-release.sh builds one into the core's dist/)"
   sum="$tgz.sha256"; [[ -f "$sum" ]] || die "no $sum next to the tarball: copy both"
   [[ "$(sha256sum "$tgz" | cut -d' ' -f1)" == "$(cut -d' ' -f1 "$sum")" ]] || die "$tgz doesn't match $sum: don't use it"
   echo "checksum ok: $(cut -d' ' -f1 "$sum")"

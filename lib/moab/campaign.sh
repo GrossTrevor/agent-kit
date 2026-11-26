@@ -7,7 +7,7 @@
 die() { printf 'moab: %s\n' "$*" >&2; exit 2; }
 say() { printf '%s\n' "$*"; }
 MB_LOCKED=""
-mb_unlock() { if [[ -n "$MB_LOCKED" ]]; then rmdir "$MB_LOCKED" 2>/dev/null; MB_LOCKED=""; fi; return 0; }
+mb_unlock() { if [[ -n "$MB_LOCKED" ]]; then kc_lock_release "$MB_LOCKED"; MB_LOCKED=""; fi; return 0; }
 trap mb_unlock EXIT
 
 mb_env() {  # sets ROOT, MAIN, SPECS, PREFIX, MB_DIR
@@ -39,8 +39,8 @@ mb_sha() { if [[ -f "$MDFILE" ]]; then sha256sum "$MDFILE" | cut -d' ' -f1; else
 st() { jq "$@" "$STATE"; }
 mb_lock() {
   local i; mkdir -p "$CD"
-  for (( i = 0; i < 100; i++ )); do mkdir "$CD/.lock" 2>/dev/null && { MB_LOCKED="$CD/.lock"; return 0; }; sleep 0.1; done
-  die "the campaign's state is locked ($CD/.lock): another moab command is running. If none is, remove that directory."
+  for (( i = 0; i < 100; i++ )); do kc_lock_try "$CD/.lock" && { MB_LOCKED="$CD/.lock"; return 0; }; sleep 0.1; done  # lib/common.sh
+  die "the campaign's state is locked ($CD/.lock): another moab command is running. If none is, remove it: $(kc_lock_remove_cmd "$CD/.lock")"
 }
 mb_update() {  # mb_update <jq filter> [jq args...]: under the lock. The filter sees $now (epoch) and note(text).
   local filter=$1 tmp; shift
