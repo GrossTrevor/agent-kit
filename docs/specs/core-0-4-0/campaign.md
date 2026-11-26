@@ -2,7 +2,7 @@
 
 <!-- Written with the user by /moab plan, then approved by them: moab approve core-0-4-0. Moab reads the headings and
      the bullet labels below, so keep them; everything else is prose for people. -->
-<!-- DRAFT 2026-11-26: written to campaign D-1 A, D-2 A and D-3 A, the recommendations. Re-cut if an answer differs. -->
+<!-- Planned 2026-11-26 to campaign D-1 A, D-2 A and D-3 C, the user's answers. -->
 
 ## Goal
 Every capability the work kit needs to switch an area to the core without loss is a generic core capability: tier 1 of
@@ -37,10 +37,9 @@ its stage is merged.
 - Out of scope unless a check-in re-plans it: tier 2 and 3 (C-21, C-23, C-24, C-26 to C-28, C-31 to C-47), repo D-1 (`- Stack:` bullets for `moab prep`), and every proposal the plan lists as "Not proposed".
 
 ## Budget
+<!-- D-3 C: days and hours only, no dollar caps. Days and hours are D-3 A's: 10 stages and room for about 5 more. -->
 - Days: 16
 - Hours a night: 8
-- USD a night: 60
-- USD total: 400
 
 ## Options
 <!-- UNATTENDED_NIGHTS=2 lets one night in two run without a check-in, after a clean night. Delete this line to keep 1. -->
@@ -180,9 +179,9 @@ A run that used `hawthorne fold` recorded each branch's pre-fold sha, and a rese
 - An edit to a locked test or an existing mock line, new dependencies, anything outside this repo, and pulling in a tier 2 or 3 item.
 
 ## Decisions up front
-- Campaign D-1: what ships, and as how many releases (recommended: A, tier 1 plus C-20 and C-22 in three releases). Open.
-- Campaign D-2: which specs are written before S1 (recommended: A, cut 1's three now, the rest at the S4 and S7 check-ins). Open.
-- Campaign D-3: the budget (recommended: A, 16 days, 8 h, $60 a night, $400). Open.
+- Campaign D-1 (decided, A): tier 1 plus C-20 and C-22, in three releases, 0.4.0, 0.5.0 and 0.6.0.
+- Campaign D-2 (decided, A): cut 1's three specs are written before S1, cut 2's at the S4 check-in and cut 3's at S7's.
+- Campaign D-3 (decided, C): 16 days and 8 h a night, with no dollar caps.
 - Repo D-3 (decided, A): `hawthorne fold` overnight, opt-in by `RUN_FOLD_FIXUPS`, with the plan's checks and the audit's four additions. S8 follows it.
 - Repo D-2 (decided, A) shipped in 0.3.1 as C-25. Repo D-1 (decided, A: `- Stack:` bullets) is out of scope here.
 - Taken as the plan's defaults, and not asked again unless a spec finds a reason: C-18 and C-19 stay in tier 1, and F-9 stays a note.

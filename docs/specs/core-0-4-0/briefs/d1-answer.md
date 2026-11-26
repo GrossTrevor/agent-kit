@@ -1,0 +1,1 @@
+Option A: tier 1 of the 0.4.0 plan (C-1 to C-13, C-15, C-18, C-19) plus C-20 and C-22, in three releases cut at the audit's switch points: 0.4.0 (pieces a, b, c), 0.5.0 (d, e) and 0.6.0 (f, g). Tier 2 and 3 stay out unless a check-in re-plans them.
