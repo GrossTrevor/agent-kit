@@ -181,6 +181,7 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
 ## Tasks
 
 ### T2: The interface: both keys, the registry entry, a stub hook, docs and fixtures (tasks.md T1 + T2)
+- verify: `bash tests/test-kit-info-stamp-trust.sh && agent-verify fast`
 - goal: register `VERIFY_STAMP_TRUSTED` and `PREFLIGHT_VERIFY`, register `record-verify` with a stub that exits 0,
   and document both stamps
 - requirements: R1, R2, R16, R23, R24, R25, R26, R27
@@ -210,7 +211,6 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
     - `tests/mocks/web/kit/adapter.conf` (append `PREFLIGHT_VERIFY=run`);
     - `docs/specs/core-stamp-trust/release-notes.md` (new: a CHANGELOG line for each behaviour, C-15 and C-10).
 - deps: none (S1 merged)
-- verify: `bash tests/test-kit-info-stamp-trust.sh && agent-verify fast`
 - before committing, the locked suites that read these files:
   - `tests/test-kit-info.sh`, `test-migration.sh`, `test-kit-hooks-health.sh`, `test-install-hooks.sh`,
     `test-install-review-s4c.sh` and `test-install.sh`;
@@ -220,6 +220,7 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
   A misplaced row breaks the locked order checks. Brief 1 decides whether it can pass.
 
 ### T4: The record hook and its library functions (tasks.md T3 + T4)
+- verify: `bash tests/test-stamp-record.sh && agent-verify fast`
 - goal: `hooks/kit-record-verify.sh` writes `<dir>/<sha256 of the scope root>` only after a bare verify that passed
   on the tree it hashes
 - requirements: R3, R4, R5, R6, R13, R14 (the hook's side), R27
@@ -254,13 +255,13 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
     - `lib/kit-common.sh`: `kit_trusted_stamp_file` and `kit_trusted_stamp_write`, after `kit_stamp_ok`, as design
       §1 gives them. `kit_stamp_ok` is T6's.
 - deps: T2
-- verify: `bash tests/test-stamp-record.sh && agent-verify fast`
 - before committing: `tests/test-kit-hooks-health.sh` (R39, R41 and the registry), `tests/test-kit-common.sh` and
   `tests/test-verify-stamp.sh`.
 - risk: high. A new hook on every Bash call writes the record the gate trusts. The bare-command rule is what keeps
   forging hard. It gets the Codex second opinion and the extra review round.
 
 ### T6: The gate, the guards, settings and protected paths (tasks.md T5 + T6)
+- verify: `bash tests/test-kit-stamp-trusted.sh && bash tests/test-stamp-record.sh && agent-verify fast`
 - goal: with the key set, Stop passes only on the trusted stamp; the directory is refused to file tools, to shell
   writes, in the generated settings and in a run
 - requirements: R7, R8, R9, R10, R11, R12, R25, R27
@@ -299,7 +300,6 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
     - `lib/install/settings.sh` (`ki_settings_layers`);
     - `lib/hawthorne/policy.sh` (`hw_protected_globs` only).
 - deps: T4
-- verify: `bash tests/test-kit-stamp-trusted.sh && bash tests/test-stamp-record.sh && agent-verify fast`
 - before committing, the locked suites that read these files:
   - `tests/test-kit-stop-gate.sh`, `test-kit-common.sh`, every `test-kit-guard-*.sh`, `test-kit-fail-closed.sh`,
     `test-kit-rules.sh` and `test-kit-review-fixes.sh`;
@@ -310,6 +310,7 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
   round (S2 exit 5).
 
 ### T8: Preflight from the stamp, its health lines and the prep step (tasks.md T7 + T8)
+- verify: `bash tests/test-hawthorne-preflight-stamp.sh && agent-verify fast`
 - goal: `PREFLIGHT_VERIFY=stamp` inside Claude Code checks the trusted stamp of the main checkout instead of building;
   anything else runs verify as 0.3.2 does
 - requirements: R17, R18, R19, R20, R21, R22, R27
@@ -334,7 +335,6 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
     - `bin/kit-info` (the two health lines);
     - `skills/hawthorne/SKILL.md` (one sentence in the prep step, `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`).
 - deps: T6
-- verify: `bash tests/test-hawthorne-preflight-stamp.sh && agent-verify fast`
 - before committing: `tests/test-contract.sh`, `tests/test-pipeline-skills.sh`, `tests/test-pipeline.sh`,
   `tests/test-hawthorne-session-env.sh`, `tests/test-kit-info.sh` and `tests/test-moab.sh`. The last is slow; run it
   once, at the end.
@@ -342,6 +342,7 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
   nothing built. `CLAUDECODE` is the switch, so both sides need cases.
 
 ### T9: Health for the trusted stamp, and the release notes (tasks.md T9)
+- verify: `bash tests/test-kit-info-stamp-dir.sh && bash tests/test-kit-info-stamp-trust.sh && agent-verify fast`
 - goal: `kit-info health` FAILs on a bad `VERIFY_STAMP_TRUSTED`, on a record hook that can't run, and prints nothing
   for the hook while it's off
 - requirements: R14 (health), R15, R26, R27
@@ -362,7 +363,6 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
     `VERIFY_STAMP_TRUSTED` section), `docs/specs/core-stamp-trust/release-notes.md` (the health lines, and a final
     read against R1-R26).
 - deps: T8
-- verify: `bash tests/test-kit-info-stamp-dir.sh && bash tests/test-kit-info-stamp-trust.sh && agent-verify fast`
 - before committing: `tests/test-kit-hooks-health.sh`, `tests/test-verify-format.sh` (the Stop gate's line, byte for
   byte), `tests/test-install-mocks.sh` (both mocks health-clean), `tests/test-verify-health.sh` and
   `tests/test-kit-info.sh`.

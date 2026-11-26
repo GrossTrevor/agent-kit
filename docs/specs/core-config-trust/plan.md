@@ -126,6 +126,7 @@ answers them with `/decide core-config-trust` at S1 prep.
 ## Tasks
 
 ### T2: The interface: the key, both functions, docs, fixtures and inert mocks (tasks.md T1 + T2)
+- verify: `bash tests/test-kit-info-config-trust.sh && bash tests/test-migration.sh && agent-verify fast`
 - goal: register `BASE_BRANCH_FALLBACKS`, `kit_config_file` and `kit_test_globs`, document them, and give the mocks
   inert versions
 - requirements: R21, R22, R23, R24, R25, R26, R27, R28
@@ -152,7 +153,6 @@ answers them with `/decide core-config-trust` at S1 prep.
     `tests/mocks/workspace/kit/adapter.sh` (append only), `tests/mocks/web/kit/adapter.conf` (append one line),
     `docs/specs/core-config-trust/release-notes.md` (new: the C-1 lines and the interface lines).
 - deps: none
-- verify: `bash tests/test-kit-info-config-trust.sh && bash tests/test-migration.sh && agent-verify fast`
 - before committing: `tests/test-kit-info.sh`, `tests/test-install-keys.sh`, `tests/test-slots.sh`,
   `tests/test-kit-hooks-keys.sh`, `tests/test-steps-docs.sh`, `tests/test-install-mocks.sh` and
   `tests/test-pipeline-keys.sh`. They are locked, and they read KA_KEYS, the fixtures, ADAPTER.md's tables or the
@@ -162,6 +162,7 @@ answers them with `/decide core-config-trust` at S1 prep.
   test on the workspace mock.
 
 ### T8: Base-branch fallbacks (tasks.md T7 + T8)
+- verify: `bash tests/test-base-branch-fallbacks.sh && agent-verify fast`
 - goal: `base_branch` tries `BASE_BRANCH_FALLBACKS` in order after `BASE_BRANCH` and `origin/HEAD`, and health WARNs
   on a bad entry
 - requirements: R12, R13, R14, R15, R27, R28
@@ -184,13 +185,13 @@ answers them with `/decide core-config-trust` at S1 prep.
   - code (implementer): `lib/common.sh` (`base_branch` only), `bin/kit-info` (the WARN line in health's base section;
     `git check-ref-format` runs there only).
 - deps: T2
-- verify: `bash tests/test-base-branch-fallbacks.sh && agent-verify fast`
 - before committing: `tests/test-kit-guard-tests.sh`, `tests/test-kit-stop-gate.sh`, `tests/test-kit-common.sh`,
   `tests/test-kit-hooks-health.sh`, `tests/test-kit-info.sh` and `tests/test-verify-core.sh`.
 - risk: medium. The code is small, but `base_branch` is on the hook path: the test guard, the Stop gate and both
   Hawthorne hooks read it. A wrong base locks or unlocks tests, so this task gets the extra review round.
 
 ### T4: The resolver, config reads and the CLIs (tasks.md T3 + T4)
+- verify: `bash tests/test-config-trusted.sh && agent-verify fast`
 - goal: `kc_trust` and `kc_trust_prime`, with `config_files` and `cfg_get` reading what `kit_config_file` says, and
   agent-verify, kit-status, hawthorne and moab priming and refusing
 - requirements: R1, R2, R3, R4 (agent-verify and the CLIs), R5, R6 (the CLIs), R7, R9, R11, R27, R28
@@ -215,7 +216,6 @@ answers them with `/decide core-config-trust` at S1 prep.
     `lib/verify/config.sh`, `bin/agent-verify` (priming and the refusal, before `av_load_config`), `bin/kit-status`,
     `bin/hawthorne`, `bin/moab` (priming after the root is found).
 - deps: T2, T8
-- verify: `bash tests/test-config-trusted.sh && agent-verify fast`
 - before committing: `tests/test-kit-guard-round2.sh` (its CFG cases compare `cfg_get` with `av_load_config`),
   `tests/test-kit-common.sh`, `tests/test-kit-hooks-health.sh` (R39, and R41 after brief 2's edit),
   `tests/test-verify-core.sh`, `tests/test-status-*.sh` and `tests/test-moab.sh`. The last is slow; run it once,
@@ -225,6 +225,7 @@ answers them with `/decide core-config-trust` at S1 prep.
   Brief 2 decides whether it can pass at all. It gets the extra review round.
 
 ### T6: Policy files, the hooks' priming and kit-info health (tasks.md T5 + T6)
+- verify: `bash tests/test-config-trusted-hooks.sh && bash tests/test-config-trusted.sh && agent-verify fast`
 - goal: the deny union, allow replacement and refusals in `kit__policy_files`; the three kit hooks prime and refuse;
   and health has a line per config and policy file
 - requirements: R4 (the hooks read nothing), R6 (the hooks, the bash guard, health), R8, R10, R27, R28
@@ -248,7 +249,6 @@ answers them with `/decide core-config-trust` at S1 prep.
     `hooks/kit-guard-tests.sh`, `hooks/kit-guard-bash.sh`, `hooks/kit-require-verify.sh` (priming after
     `kit_scope`, and the refusal through `kh_refuse`), `bin/kit-info` (priming, and `health_config_trust`).
 - deps: T4, T8
-- verify: `bash tests/test-config-trusted-hooks.sh && bash tests/test-config-trusted.sh && agent-verify fast`
 - before committing: every `tests/test-kit-guard-*.sh`, `tests/test-kit-stop-gate.sh`, `tests/test-kit-fail-closed.sh`,
   `tests/test-kit-hooks-health.sh`, `tests/test-kit-rules.sh`, `tests/test-kit-review-fixes.sh`,
   `tests/test-kit-actions-forbidden.sh` and `tests/test-contract.sh`.
@@ -256,6 +256,7 @@ answers them with `/decide core-config-trust` at S1 prep.
   applying at once. Brief 2 applies here too. It gets the Codex second opinion and one more round (S1 exit 6).
 
 ### T10: Repo-derived protected-test globs (tasks.md T9 + T10)
+- verify: `bash tests/test-kit-guard-tests-repo-globs.sh && bash tests/test-config-trusted-hooks.sh && agent-verify fast`
 - goal: `kit_protected_test` adds the globs `kit_test_globs <root>` prints, only ever adding, and refuses on a crash
 - requirements: R16, R17, R18, R19, R20, R26, R27, R28
 - size: M (about 175 lines: a test of about 125, about 45 of code and 5 release-note lines)
@@ -275,7 +276,6 @@ answers them with `/decide core-config-trust` at S1 prep.
     line), `bin/kit-info` (the FAIL line), `docs/specs/core-config-trust/release-notes.md` (the C-20 and C-22
     lines).
 - deps: T6
-- verify: `bash tests/test-kit-guard-tests-repo-globs.sh && bash tests/test-config-trusted-hooks.sh && agent-verify fast`
 - before committing: `tests/test-kit-guard-tests.sh`, `tests/test-kit-guard-tighten.sh`, `tests/test-kit-common.sh`,
   `tests/test-kit-hooks-health.sh` and `tests/test-kit-fail-closed.sh`.
 - risk: high. It's the test guard, and the property is what keeps it add-only. Brief 2 applies (`ka_call
