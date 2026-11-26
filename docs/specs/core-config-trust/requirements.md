@@ -4,6 +4,8 @@ Piece a of campaign core-0-4-0 (stage S1), shipping in 0.4.0. Plan items C-1, C-
 `~/kits/core-0.4.0-plan.md`, checked by `~/kits/core-0.4.0-audit/audit.md`. Neither file ships; this spec carries
 what the work needs.
 
+**Approved** by the user on 2026-11-26, as written, with its three assumptions and no dates.
+
 **Open decisions:** none. The assumptions a reviewer should check are listed under "Assumptions" at the end.
 
 **Already decided:** campaign D-1 (A): this piece is in 0.4.0 with C-20 and C-22, because they sit in C-1's files.
