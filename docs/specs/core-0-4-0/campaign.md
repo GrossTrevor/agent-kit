@@ -84,6 +84,8 @@ Sunday night is the one spare run.
 
 ### S3: Kit verify modes, the workspace-root plan, evidence, and release 0.4.0 (piece c: C-2, C-3, C-4, C-5, C-18)
 <!-- The fullest run of cut 1. If the planner puts it over 8 h, the check-in moves C-18 to S4 and the release still lands. -->
+<!-- release-0-4-0 also carries campaign D-7 C: PROTECTED_TESTS joins tests/lib.sh's unset list (the user's locked edit at
+     the check-in), and agent-verify stops leaking .kit/verify.env keys into the suite; then EXTRA_FAST_CMD goes back. -->
 - Covers: core-verify-kit, release-0-4-0
 - Depends on: S2
 - Exit criteria:
