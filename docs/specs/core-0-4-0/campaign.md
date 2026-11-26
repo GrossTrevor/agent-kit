@@ -80,7 +80,7 @@ its stage is merged.
   - a kit mode named like a core mode is a `kit-info health` FAIL; a `user` mode refuses under `CLAUDECODE` and without a terminal; `before-config` without `user` is refused; a kit mode writes no stamp
   - on `tests/mocks/workspace`, `plan-root` runs once, before the per-repo steps, and its logs count as evidence; a module without the verb behaves as in 0.3.2
   - exit 127 on a lint step marked `may-be-missing` is SKIPPED with a summary warning, and every other exit, or the field on another kind, fails
-  - ANSI-coloured test output counts as evidence; `TEST_EVIDENCE_EXTRA` only adds; `VALUE_EXCLUDE` never exempts a path from the core's `.env` or client-prefix checks, and `audit` value rows are redacted
+  - ANSI-coloured test output counts as evidence; `TEST_EVIDENCE_EXTRA` only adds; `VALUE_EXCLUDE` never exempts a path from the core's `.env` or client-prefix checks; with `AUDIT_VALUES=on`, `audit` value rows are redacted, and with `off` audit is byte-identical to 0.3.2's
   - core-verify-kit has a review with the Codex second opinion, and C-2's user-only refusal one more round; every confirmed finding is fixed with a test, or filed as a brief
 
 ### S4: Cut 1's follow-ups, and release 0.4.0

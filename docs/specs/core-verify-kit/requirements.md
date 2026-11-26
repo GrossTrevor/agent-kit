@@ -4,6 +4,8 @@ Piece c of campaign core-0-4-0 (stage S3), shipping in 0.4.0. Plan items C-2, C-
 `~/kits/core-0.4.0-plan.md`, with the reshaping in its Flags (F-3, F-4, F-8, F-14). Neither file ships; this spec
 carries what the work needs. It builds on core-config-trust (S1) and core-stamp-trust (S2), which are merged first.
 
+**Approved** by the user on 2026-11-26, as written, with its assumptions (`AUDIT_VALUES` among them) and no dates.
+
 **Open decisions:** none. The assumptions a reviewer should check are listed under "Assumptions" at the end.
 
 **Already decided:** campaign D-1 (A): these five are piece c of 0.4.0. The plan's campaign note: if the planner puts
