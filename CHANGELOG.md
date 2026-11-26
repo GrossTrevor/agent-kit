@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.3.2 (2026-11-26)
+
+Two fixes from the first kit on 0.3.1 (web-agent-kit's core-0.3-adoption). No adapter key or function changes
+(`KA_KEYS` and `KA_FUNCTIONS` are as they were), so a kit syncs it as it is: [MIGRATION.md](MIGRATION.md) has the short
+section. These change behaviour:
+
+- **The state locks hold one writer at a time on every `mkdir`** (D-5). kit-status, Hawthorne and Moab each took their
+  lock with `mkdir`, and uutils coreutils 0.10 (Ubuntu 26.04's default `mkdir`) tells more than one racing caller it
+  made the directory. Parallel `kit-status set … task … start` calls lost updates on every run there: 4 to 7 of 8
+  landed. The three locks now share `kc_lock_try` (`lib/common.sh`), a file created with `O_EXCL` that holds the
+  taker's pid. `.lock` is a file, not a directory; a 0.3.1 lock directory left behind counts as held, and the message
+  names the command that removes either kind.
+- **The core's own files trip no client-exposed value check** (D-7 B). A kit that vendors the core without naming it in
+  `VENDORED_PATHS` scans the core's lines as its own added lines, and one audit fixture spelled a secret-looking name
+  behind `PUBLIC` in its source, so `agent-verify full` failed at "risky values in added lines". The fixture builds the
+  name at runtime; the file its test writes is unchanged.
+- `sync-core.sh` names a tarball that doesn't exist, instead of printing the usage line.
+- Tests: a contract test per change, in new files (`tests/test-locks.sh`, `tests/test-verify-core-self-values.sh`,
+  `tests/test-sync-core-args.sh`). `tests/test-locks.sh` puts a `mkdir` that always says yes first on PATH, so it fails
+  on a `mkdir` lock whatever the host's `mkdir` does. The locked `tests/test-verify-audit.sh` changed at the user's
+  approval (the fixture line).
+
 ## 0.3.1 (2026-11-24)
 
 Fixes from the first week on 0.3.0. No adapter key or function changes (`KA_KEYS` and `KA_FUNCTIONS` are as they were),

@@ -5,7 +5,7 @@
 
 PHASES=(drafting approved planned in-progress review verified handoff pr-open merged deployed closed)
 CTX=""; LOCKED=""
-cleanup() { [[ -n "$LOCKED" ]] && rmdir "$LOCKED" 2>/dev/null; [[ -n "$CTX" ]] && rm -rf "$CTX"; return 0; }
+cleanup() { [[ -n "$LOCKED" ]] && kc_lock_release "$LOCKED"; [[ -n "$CTX" ]] && rm -rf "$CTX"; return 0; }
 trap cleanup EXIT
 
 die() { printf 'kit-status: %s\n' "$*" >&2; exit 2; }
@@ -59,13 +59,13 @@ require_writable() {
   fi
   lock_acquire
 }
-lock_acquire() {  # mkdir is atomic and needs no flock, which macOS lacks. Parallel fan-out makes this real.
+lock_acquire() {  # kc_lock_try (lib/common.sh): one holder, even under parallel fan-out
   local l="$STATUS_DIR/.lock" i
   for (( i = 0; i < 100; i++ )); do
-    if mkdir "$l" 2>/dev/null; then LOCKED=$l; return 0; fi
+    if kc_lock_try "$l"; then LOCKED=$l; return 0; fi
     sleep 0.1
   done
-  die "another kit-status holds $l. If none is running, the user can remove it: rmdir '$l'"
+  die "another kit-status holds $l. If none is running, the user can remove it: $(kc_lock_remove_cmd "$l")"
 }
 
 status_file() { echo "$STATUS_DIR/$1.json"; }
