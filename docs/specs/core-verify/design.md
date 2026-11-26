@@ -209,7 +209,7 @@ The scanners are ported from `common.sh:116-248` with the same behaviour. The ch
   rule set can never silently not run.
 - The fallback is each module's `scan new`. The warning keeps today's meaning: semgrep isn't working, so only the
   fallback's rules ran.
-- Values: the web kit's `PUBLIC_ENV_SECRET_RE` is built from `CLIENT_EXPOSED_PREFIXES`, which must each match
+- Values: the web kit's public-env secret-name pattern is built from `CLIENT_EXPOSED_PREFIXES`, which must each match
   `^[A-Z][A-Z0-9_]*$`; a bad entry is a FAIL in health and a warning here. The web kit's account-id check becomes the
   generic (c). For each `VALUE_RULES` entry, the driver removes every `VALUE_ALLOW` string and every `FAKE_IDS` word
   from the line, then matches the entry's ERE; a match prints `<label> (value redacted)`. The check order is as today:
