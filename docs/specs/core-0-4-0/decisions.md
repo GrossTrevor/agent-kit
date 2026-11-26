@@ -21,7 +21,7 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A about 10 nights, B about 8, C about 16.
 
 ### D-2: Write all seven feature specs before S1, or each cut's specs at the check-in before it?   [blocks: S1 prep, S5 prep, S8 prep]  [reversible: yes]
-**Status:** decided · **Raised:** 2026-11-26 by claude · **Decided:** 2026-11-26
+**Status:** superseded · **Raised:** 2026-11-26 by claude · **Decided:** 2026-11-26 · **Superseded:** 2026-11-26 by D-4
 **Answer (user):** Option A: cut 1's three specs (core-config-trust, core-stamp-trust, core-verify-kit) are written before S1; cut 2's at the S4 check-in and cut 3's at the S7 check-in.
 **Unblocked:** S1 prep, S5 prep, S8 prep
 **Why it matters now:** a stage needs an approved spec and a plan at prep. Seven specs make one long sitting today, and three make a shorter one.
@@ -55,3 +55,58 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: days when you can't check in, such as a holiday, go on top of Days.
   If it turns out wrong: raising it is an edit to campaign.md and `moab approve` again.
 **Timeline impact:** none between the options until a stage spills. Then B costs a re-plan.
+
+### D-4: Re-cut the campaign into seven runs, day and night, to finish by Sunday 29 November, night, Pacific time?   [blocks: S1 prep, campaign.md, moab approve]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-26 by claude · **Supersedes:** D-2 · **Decided:** 2026-11-26
+**Answer (user):** Option A: seven runs, day and night, releases folded into each cut's last stage: Thu afternoon a; Thu night b; Fri day c + 0.4.0; Fri night d; Sat day e + 0.5.0; Sat night f; Sun day g + 0.6.0; Sunday night spare. Cut 2's specs written Friday morning, cut 3's Saturday morning, in a worktree while a run builds. Deadline: every area switched on the work machine by Sunday 29 November, night, Pacific time. The user can check in twice a day.
+**Unblocked:** campaign.md, moab approve
+**Why it matters now:** the user needs every area switched on the work machine by Sunday night PT (their answer, 2026-11-26). The approved campaign is 10 one-a-night stages, which ends about 6 December at the earliest.
+**Context:**
+- Moab needs a check-in and a merge between stages, not a night (lib/moab/stage.sh:126, 287). The user can check in twice a day (their answer).
+- With the parallel runner (D-5), fast measured 202-237 s for the tests, against ~1,795 s (journal, S4c). A task then costs ~20-30 min, not ~50 (a guess from the journal's agent times).
+- Cut 2's and 3's specs don't exist yet (core-pipeline-places, core-status-people, core-hawthorne-fold, core-enable-personal). Campaign D-2 A wrote them at the S4 and S7 check-ins.
+- Last campaign: stages took 1.5-2.5 times their plan, and every guard review needed one more round (journal).
+**Options:**
+  A. Seven runs, releases folded into each cut's last stage: Thu afternoon a; Thu night b; Fri day c + 0.4.0; Fri night d; Sat day e + 0.5.0; Sat night f; Sun day g + 0.6.0. Sunday night is the one spare. Cut 2's specs are written Friday morning, cut 3's Saturday morning, in a worktree while a run builds. Supersedes D-2.
+  B. Keep the 10 stages, twice a day: ends about Monday evening, after the deadline.
+  C. A, with one release (0.6.0) at the end: saves two release checks (~30 min each), but the work machine can't start switching cut 1 on Friday.
+**Recommendation:** A, because it fits with one spare run and lets the work machine switch cut 1 from Friday. Confidence: low-medium: one spill beyond the spare misses Sunday.
+  What would change it: S1 taking over 8 h even with D-5. Then C, and cut 3 moves to Sunday night. If it turns out wrong: a check-in merges two releases into one at no cost.
+**Timeline impact:** A: done Sunday day, one spare. B: Monday evening. C: same as A, minus about an hour.
+
+### D-5: May the locked tests/run.sh run the test files in parallel, so agent-verify fast takes about 5 minutes instead of 30?   [blocks: S1 prep, every stage's length]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-26 by claude · **Decided:** 2026-11-26
+**Answer (user):** Option A: tests/run.sh runs the test files in parallel (TEST_JOBS, default the core count, 1 for today's serial run); test-kit-rules.sh and test-tools-check.sh run alone after the batch; output in file order, totals unchanged. Written in a worktree today and committed on main before S1, as the user's approved locked-test edit.
+**Unblocked:** nothing else
+**Why it matters now:** fast runs after every task, one task at a time (AGENTS.md, Hawthorne), so it paces every night. D-4's seven-run schedule only fits with a short fast.
+**Context:**
+- tests/run.sh runs 127 files one after another, then shellcheck (tests/run.sh:7-17). Each file has its own mktemp WORK and HOME (tests/lib.sh:5-8).
+- Measured on this 8-core machine, three passes at 8 jobs: 202, 237 and 207 s wall, 1,522 s of work. Every file passed every pass except test-kit-rules.sh R40, which counts processes by the shared PID counter (tests/test-kit-rules.sh:329-378) and passes alone. test-tools-check.sh times a probe (lines 243, 251), so it runs alone too.
+- Shellcheck alone takes 87 s; split across jobs, a few seconds (a guess).
+- tests/run.sh is in PROTECTED_TESTS (.kit/verify.env), so the edit is the user's, under .agent/allow-test-edits. A kit runs it after every sync (tools/sync-core.sh:37-39), so the work machine gains too.
+**Options:**
+  A. Edit run.sh: TEST_JOBS (default: the core count; 1 gives today's serial run), the two machine-sensitive files run alone after the batch, output in file order, totals unchanged. Written in a worktree today, committed on main before S1.
+  B. Keep it serial: fast stays ~30 min, and D-4 A doesn't fit.
+  C. A new parallel runner for this repo only, through EXTRA_FAST_CMD: no locked edit, but two runners to keep in step, and kits stay serial.
+**Recommendation:** A, because it is the one change that halves every night, on both machines. Confidence: high.
+  What would change it: a parallel failure that won't reproduce alone, beyond R40. If it turns out wrong: TEST_JOBS=1 restores today's run.
+**Timeline impact:** A: about 45 min today, before S1. B: the campaign runs past Sunday. C: about the same as A.
+
+### D-6: shellcheck 0.11.0 on this machine finds 25 issues the old machine's didn't, so tests/run.sh fails on main. How do we get it green?   [blocks: S1 preflight, every stage's exit 1]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-26 by claude · **Decided:** 2026-11-26
+**Answer (user):** Option A: targeted directives: one file-level shellcheck disable=SC2329 in each of tests/test-redaction-scrub-order.sh, tests/test-redaction-edges.sh and tests/test-slots.sh (the user's approved locked-test edit), and shellcheck disable=SC2154 on lib/hawthorne/policy.sh:82. Every other check stays on.
+**Unblocked:** S1 preflight, every stage's exit 1
+**Why it matters now:** S1 exit 1 needs tests/run.sh to pass with shellcheck run, and preflight runs fast on main. Today it fails before any task starts.
+**Context:**
+- shellcheck 0.11.0 here; the old machine ran shellcheck clean (journal, S2e and S4b lessons).
+- 23 x SC2329 "function never invoked": tests/test-redaction-scrub-order.sh (11), tests/test-redaction-edges.sh (11), tests/test-slots.sh:283 (1). All three are locked test files. These are helpers the tests call indirectly.
+- 2 x SC2154 at lib/hawthorne/policy.sh:82: `unset ... hw_seg hw_segp`, variables that hw_mkseg assigns by name. Both are false positives.
+- The work machine runs tests/run.sh after every sync. With shellcheck 0.11 there, it fails too (a guess: its version is unknown).
+- CORE-RULES: a shellcheck directive needs the user.
+**Options:**
+  A. Targeted directives: one file-level `# shellcheck disable=SC2329` in each of the three locked tests (the user's edit), and `# shellcheck disable=SC2154` on policy.sh:82. Every other check stays on.
+  B. Exclude SC2329 suite-wide in run.sh (`-e SC2329`), in the same edit as D-5, plus the policy.sh directive. A one-line edit, but dead functions elsewhere go unflagged.
+  C. Install the old machine's shellcheck version here instead. Nothing in the repo changes, but the work machine keeps the problem if it has 0.11.
+**Recommendation:** A, because it is the narrowest change that passes on both machines. Confidence: medium.
+  What would change it: a newer shellcheck flagging more locked files. Then B. If it turns out wrong: remove four comment lines.
+**Timeline impact:** none for any option; about 10 minutes today, in the same worktree as D-5.
