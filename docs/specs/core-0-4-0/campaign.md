@@ -2,7 +2,8 @@
 
 <!-- Written with the user by /moab plan, then approved by them: moab approve core-0-4-0. Moab reads the headings and
      the bullet labels below, so keep them; everything else is prose for people. -->
-<!-- Planned 2026-11-26 to campaign D-1 A, D-2 A and D-3 C, the user's answers. -->
+<!-- Planned 2026-11-26 to campaign D-1 A, D-2 A and D-3 C, the user's answers. Re-cut the same day to D-4 A (seven
+     runs, day and night, by Sunday 2026-11-29 night PT; supersedes D-2), D-5 A (parallel tests/run.sh) and D-6 A. -->
 
 ## Goal
 Every capability the work kit needs to switch an area to the core without loss is a generic core capability: tier 1 of
@@ -17,13 +18,18 @@ three releases, each at a switch boundary from the audit (`~/kits/core-0.4.0-aud
 The plan's C-14, C-16, C-17, C-25, C-29 and C-30 shipped in 0.3.1. Syncing each release into a kit is the user's, after
 its stage is merged.
 
+Deadline (D-4 A): every area switched on the work machine by Sunday 2026-11-29, night, Pacific time. The campaign runs
+seven stages, by day and by night, with a check-in and a merge between each: Thursday afternoon S1, Thursday night S2,
+Friday day S3 (with 0.4.0), Friday night S4, Saturday day S5 (with 0.5.0), Saturday night S6, Sunday day S7 (with 0.6.0).
+Sunday night is the one spare run.
+
 ## Definition of done
 - `tests/run.sh` passes on main with every stage merged, and shellcheck ran (no "NOT RUN" line).
 - `tests/test-clean.sh` passes: nothing kit-specific or personal in the tracked files (no kit, build tool, review tool, host or person from the plan's "Unblocks" columns).
 - `kit-status <slug> --line` shows every task done for core-config-trust, core-stamp-trust, core-verify-kit, core-pipeline-places, core-status-people, core-hawthorne-fold, core-enable-personal, release-0-4-0, release-0-5-0 and release-0-6-0.
 - `kit-status --check` reports no mismatch for any of those specs, and each spec that touches a guard, a hook or the installer has a review with the Codex second opinion and one more round, with no confirmed finding left open.
 - Every new adapter key and function has a default, a row in `lib/adapter.sh` and ADAPTER.md, a line in `tests/fixtures/kit-info-*.tsv` and a value in at least one mock kit, and `tests/test-kit-info.sh` passes.
-- With every new key at its default, both mock kits behave as on 0.3.2: every test file that existed at 0.3.2 passes unchanged. The one stated exception is C-19's decide floor (it only tightens), named in CHANGELOG.
+- With every new key at its default, both mock kits behave as on 0.3.2: every test file that existed at 0.3.2 passes unchanged. The stated exceptions are C-19's decide floor (it only tightens), named in CHANGELOG, and the user's approved locked-test edits: `tests/run.sh` runs in parallel (D-5 A), three tests carry a shellcheck SC2329 directive (D-6 A), and R41's allowed list names the two new functions (core-config-trust D-2 A).
 - `tools/release-check.sh` passed on the release commit of 0.4.0, 0.5.0 and 0.6.0, and `tools/make-release.sh` built each one's tarball. `VERSION` on main is 0.6.0.
 - CHANGELOG.md has `## 0.4.0`, `## 0.5.0` and `## 0.6.0` entries naming every behaviour change, and MIGRATION.md has a section per release listing each new key and function with its default.
 
@@ -38,7 +44,8 @@ its stage is merged.
 - Out of scope unless a check-in re-plans it: tier 2 and 3 (C-21, C-23, C-24, C-26 to C-28, C-31 to C-47), repo D-1 (`- Stack:` bullets for `moab prep`), and every proposal the plan lists as "Not proposed".
 
 ## Budget
-<!-- D-3 C: days and hours only, no dollar caps. Days and hours are D-3 A's: 10 stages and room for about 5 more. -->
+<!-- D-3 C: days and hours only, no dollar caps. Days and hours are D-3 A's. Under D-4 A, "a night" is one run, by day
+     or by night, and the deadline (Goal) is the real limit; Days stays 16 so a spill past Sunday can still run. -->
 - Days: 16
 - Hours a night: 8
 
@@ -47,8 +54,12 @@ its stage is merged.
 - UNATTENDED_NIGHTS: 1
 
 ## Stages
-<!-- One night each. Every stage ends in a branch the user reviews and merges; the next starts from the base after that.
-     Every piece touches lib/adapter.sh, ADAPTER.md and the kit-info fixtures, so the stages run in order, each from main. -->
+<!-- One run each, by day or by night (D-4 A). Every stage ends in a branch the user reviews and merges; the next starts
+     from the base after that. Every piece touches lib/adapter.sh, ADAPTER.md and the kit-info fixtures, so the stages
+     run in order, each from main. A cut's last stage also releases it: its release spec's tasks run after the feature
+     tasks, and its exit criteria are the old release stage's. Specs still to write: cut 2's (core-pipeline-places,
+     core-status-people, release-0-5-0) and release-0-4-0 on Friday morning, cut 3's (core-hawthorne-fold,
+     core-enable-personal, release-0-6-0) on Saturday morning, each in a worktree while a run builds. -->
 
 ### S1: Approved config and base reads (piece a: C-1, C-20, C-22)
 - Covers: core-config-trust
@@ -58,7 +69,7 @@ its stage is merged.
   - on both mock kits, agent-verify, the hooks and `cfg_get` read the copy `kit_config_file` prints; exit 2 refuses with no stamp; exit 1 reads nothing; a crash or an unknown exit refuses the call and makes `kit-info health` FAIL
   - a deny list is the live file and the approved copy together, and the cached answer doesn't carry from one workspace root to another
   - `BASE_BRANCH_FALLBACKS` is tried after BASE_BRANCH and origin/HEAD; `kit_test_globs` only adds to the protected-test globs, and a crashing one refuses the edit
-  - with `kit_config_file` and `kit_test_globs` undefined and `BASE_BRANCH_FALLBACKS` unset, every 0.3.2 test passes unchanged
+  - with `kit_config_file` and `kit_test_globs` undefined and `BASE_BRANCH_FALLBACKS` unset, every 0.3.2 test passes unchanged, apart from the approved R41 line in `tests/test-kit-hooks-health.sh` (core-config-trust D-2 A)
   - core-config-trust has a review with the Codex second opinion and one more round; every confirmed finding is fixed with a test, or filed as a brief
 
 ### S2: A stamp agents can't forge, and preflight from it (piece b: C-15, C-10)
@@ -71,30 +82,23 @@ its stage is merged.
   - `PREFLIGHT_VERIFY=stamp` passes on a matching trusted stamp without running verify, FAILs on a stale or missing one with a numbered step, and is a `kit-info health` FAIL without `VERIFY_STAMP_TRUSTED`
   - core-stamp-trust has a review with the Codex second opinion and one more round; every confirmed finding is fixed with a test, or filed as a brief
 
-### S3: Kit verify modes, the workspace-root plan, and evidence (piece c: C-2, C-3, C-4, C-5, C-18)
-<!-- The fullest night of cut 1 (8 points). If the planner puts it over 8 h, the check-in splits it, C-18 first out. -->
-- Covers: core-verify-kit
+### S3: Kit verify modes, the workspace-root plan, evidence, and release 0.4.0 (piece c: C-2, C-3, C-4, C-5, C-18)
+<!-- The fullest run of cut 1. If the planner puts it over 8 h, the check-in moves C-18 to S4 and the release still lands. -->
+- Covers: core-verify-kit, release-0-4-0
 - Depends on: S2
 - Exit criteria:
-  - every core-verify-kit task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - every core-verify-kit and release-0-4-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - a kit mode named like a core mode is a `kit-info health` FAIL; a `user` mode refuses under `CLAUDECODE` and without a terminal; `before-config` without `user` is refused; a kit mode writes no stamp
   - on `tests/mocks/workspace`, `plan-root` runs once, before the per-repo steps, and its logs count as evidence; a module without the verb behaves as in 0.3.2
   - exit 127 on a lint step marked `may-be-missing` is SKIPPED with a summary warning, and every other exit, or the field on another kind, fails
   - ANSI-coloured test output counts as evidence; `TEST_EVIDENCE_EXTRA` only adds; `VALUE_EXCLUDE` never exempts a path from the core's `.env` or client-prefix checks; with `AUDIT_VALUES=on`, `audit` value rows are redacted, and with `off` audit is byte-identical to 0.3.2's
   - core-verify-kit has a review with the Codex second opinion, and C-2's user-only refusal one more round; every confirmed finding is fixed with a test, or filed as a brief
-
-### S4: Cut 1's follow-ups, and release 0.4.0
-<!-- Also cut 1's buffer: review follow-ups filed at the S4 check-in become release-0-4-0 tasks ahead of the release. -->
-- Covers: release-0-4-0
-- Depends on: S3
-- Exit criteria:
-  - every release-0-4-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - `VERSION` is 0.4.0, CHANGELOG.md's first heading is `## 0.4.0 (<date>)` and names every behaviour change, and MIGRATION.md's 0.4.0 section lists each key and function S1 to S3 added, with its default
   - `tools/release-check.sh` passes on the stage branch, and `tools/make-release.sh` builds the 0.4.0 tarball
 
-### S5: In-place agents, personal specs and hand-off templates (piece d: C-6, C-7, C-8)
+### S4: In-place agents, personal specs and hand-off templates (piece d: C-6, C-7, C-8)
 - Covers: core-pipeline-places
-- Depends on: S4
+- Depends on: S3
 - Exit criteria:
   - every core-pipeline-places task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - for both mock kits, `AGENT_ISOLATION=worktree`, `SPECS_TRACKED=yes` and an empty `HANDOFF_TEMPLATE` render byte-identical to 0.3.2, and `none` and `caller` render with no unknown `{{KEY}}`
@@ -102,28 +106,22 @@ its stage is merged.
   - `kit-status handoff <slug>` prints numbered, copy-ready steps from a template, per repo in a workspace
   - core-pipeline-places has a review with the Codex second opinion, and C-6 one more round; every confirmed finding is fixed with a test, or filed as a brief
 
-### S6: Decision labels, workspace checks and the decide floor (piece e: C-11, C-12, C-19)
+### S5: Decision labels, workspace checks, the decide floor, and release 0.5.0 (piece e: C-11, C-12, C-19)
 <!-- C-19's floor is on for every kit (a tightening). core-status-people's spec asks whether that's right. -->
-- Covers: core-status-people
-- Depends on: S5
+- Covers: core-status-people, release-0-5-0
+- Depends on: S4
 - Exit criteria:
-  - every core-status-people task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - every core-status-people and release-0-5-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - with `USER_LABEL` unset, decision output is byte-identical to 0.3.2, and legacy `**Answer (<name>, <date>):**` and `**Status:** decided <date> (<opt>)` entries pass `--check` and show in the report
   - with `CHECK_WORKSPACE_REPOS=on`, `--check` on `tests/mocks/workspace` finds task commits per repo and reports a branch missing in one repo as a MISMATCH; `off` is as in 0.3.2
   - `hawthorne decide` refuses low confidence, an option other than the recommendation, the deferral option and an `[ask: <someone else>]`, on both mock kits
   - core-status-people has a review with the Codex second opinion, and C-19 one more round; every confirmed finding is fixed with a test, or filed as a brief
-
-### S7: Cut 2's follow-ups, and release 0.5.0
-- Covers: release-0-5-0
-- Depends on: S6
-- Exit criteria:
-  - every release-0-5-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
-  - `VERSION` is 0.5.0, CHANGELOG.md's first heading is `## 0.5.0 (<date>)` and names every behaviour change (C-19's floor among them), and MIGRATION.md's 0.5.0 section lists each key and function S5 and S6 added, with its default
+  - `VERSION` is 0.5.0, CHANGELOG.md's first heading is `## 0.5.0 (<date>)` and names every behaviour change (C-19's floor among them), and MIGRATION.md's 0.5.0 section lists each key and function S4 and S5 added, with its default
   - `tools/release-check.sh` passes on the stage branch, and `tools/make-release.sh` builds the 0.5.0 tarball
 
-### S8: The overnight fixup fold (piece f: C-9, as repo D-3 A)
+### S6: The overnight fixup fold (piece f: C-9, as repo D-3 A)
 - Covers: core-hawthorne-fold
-- Depends on: S7
+- Depends on: S5
 - Exit criteria:
   - every core-hawthorne-fold task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - on both mock kits, `hawthorne fold` folds `fixup!` commits and the tree is byte-identical before and after; it refuses the base, a dirty tree, a commit on a remote-tracking ref or another local ref, and a commit older than the branch's recorded start; a conflict or a tree difference aborts and resets to the recorded pre-fold sha; it's off by default
@@ -131,40 +129,36 @@ its stage is merged.
   - the fold works on git 2.43 (`rebase -i` with a no-op sequence editor), and the before and after shas are in the run JSON and the morning report
   - core-hawthorne-fold has a review with the Codex second opinion and one more round; every confirmed finding is fixed with a test, or filed as a brief
 
-### S9: Personal enable mode (piece g: C-13)
-- Covers: core-enable-personal
-- Depends on: S8
+### S7: Personal enable mode, and release 0.6.0 (piece g: C-13)
+- Covers: core-enable-personal, release-0-6-0
+- Depends on: S6
 - Exit criteria:
-  - every core-enable-personal task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - every core-enable-personal and release-0-6-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - on scratch repos, `ENABLE_CORE_FILES=off` writes no root AGENTS.md or CLAUDE.md, and `ENABLE_PRECOMMIT=gitdir` writes no worktree file and leaves the git config unchanged
   - an existing pre-commit hook is never moved or overwritten, and `kit-info health` FAILs for that repo until the core's check is wired in
   - with the defaults, enable writes what 0.3.2 writes
   - core-enable-personal has a review with the Codex second opinion and one more round; every confirmed finding is fixed with a test, or filed as a brief
-
-### S10: Cut 3's follow-ups, and release 0.6.0
-- Covers: release-0-6-0
-- Depends on: S9
-- Exit criteria:
-  - every release-0-6-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
-  - `VERSION` is 0.6.0, CHANGELOG.md's first heading is `## 0.6.0 (<date>)` and names every behaviour change, and MIGRATION.md's 0.6.0 section lists each key and function S8 and S9 added, with its default
+  - `VERSION` is 0.6.0, CHANGELOG.md's first heading is `## 0.6.0 (<date>)` and names every behaviour change, and MIGRATION.md's 0.6.0 section lists each key and function S6 and S7 added, with its default
   - `tools/release-check.sh` passes on the stage branch, and `tools/make-release.sh` builds the 0.6.0 tarball
 
 ## Risks
 | risk | likelihood | impact | mitigation |
 |---|---|---|---|
-| A stage is too big for one night: `agent-verify fast` is ~30 min and grows with every test file | high | medium | One piece a night; the planner's estimate at prep; the check-in splits what's left into a new stage, never a longer night. Run the next task's test-writer while fast runs (S4a lesson) |
+| A stage is too big for one run: `agent-verify fast` grows with every test file | high | medium | Parallel `tests/run.sh` (D-5 A: ~4 min measured, not ~30); one piece a run; the planner's estimate at prep; the check-in splits what's left into a new stage, never a longer run. Run the next task's test-writer while fast runs (S4a lesson) |
+| A stage spills past its run, and the deadline slips (D-4 A has one spare run, Sunday night) | medium | high | The first spill takes Sunday night. A second one merges 0.5.0 into 0.6.0 (D-4 option C) and, if needed, moves C-18 out of S3; both are re-plans at a check-in |
+| R40 (`tests/test-kit-rules.sh`) or a timing test flakes under parallel load | medium | low | Both machine-sensitive files run alone after the parallel batch; `TEST_JOBS=1` restores the serial run |
 | Guard review rounds keep finding new spellings (core-workflow: every guard review needed another round) | high | medium | One more round is budgeted for a, b, C-2, C-6, C-19, f and g; once nothing loosens against main, spellings become recorded known limits; at most one capped round more, as S2g |
 | A new key's default changes 0.3.2 behaviour on a mock kit | medium | high | Each stage has a "behaves as 0.3.2" exit check; every 0.3.2 test file is locked and must pass unchanged |
 | A hook gets slower (C-1, C-15 and C-22 are read on every tool call) | medium | high | The function check runs once at adapter load, one answer is cached per file per process, and review checks for a subshell per key |
 | A guard stops being fail-closed (C-1's exit table, C-15's bare-command rule, C-22's function) | low | high | Crash and unknown-exit cases refuse and FAIL health, with cases on both mock kits |
 | The fold rewrites history wrongly (C-9) | low | high | Off by default; the identical-tree check; the pre-fold sha recorded, and a reset to it on any difference; refused when another ref holds a commit |
 | A locked test blocks a change a spec needs | medium | medium | Specs name every locked file they would touch; the user makes the edit at the check-in before the stage (S2d lesson) |
-| The work kit's needs moved since the 2026-11-23 plan | medium | medium | Cut 2's and 3's specs are written after the previous cut's switch, at the S4 and S7 check-ins |
+| The work kit's needs moved since the 2026-11-23 plan | medium | medium | Cut 2's specs are written Friday morning and cut 3's Saturday morning (D-4 A), with the user, after reading what the cut 1 switch needed |
 | Sandbox quirks: bwrap BROKEN, semgrep times out offline | high | low | Tests stub both (CLAUDE.local.md) |
 
 ## Rollback
 Every stage is additive and every new key defaults to 0.3.2's behaviour. To undo, revert the stage merges on main newest
-first (S10 back to S1) with `git revert -m 1 <merge>`, and delete the `dist/` tarballs built from them. A kit that
+first (S7 back to S1) with `git revert -m 1 <merge>`, and delete the `dist/` tarballs built from them. A kit that
 synced 0.4.0, 0.5.0 or 0.6.0 goes back by syncing the tarball its `core.lock` named before. There's no data to restore.
 A run that used `hawthorne fold` recorded each branch's pre-fold sha, and a reset to it undoes the fold.
 
@@ -181,9 +175,12 @@ A run that used `hawthorne fold` recorded each branch's pre-fold sha, and a rese
 
 ## Decisions up front
 - Campaign D-1 (decided, A): tier 1 plus C-20 and C-22, in three releases, 0.4.0, 0.5.0 and 0.6.0.
-- Campaign D-2 (decided, A): cut 1's three specs are written before S1, cut 2's at the S4 check-in and cut 3's at S7's.
+- Campaign D-2 (decided, A), superseded by D-4: cut 1's three specs were written before S1.
+- Campaign D-4 (decided, A): seven runs, day and night, releases folded into S3, S5 and S7, done by Sunday 2026-11-29 night PT; cut 2's specs on Friday morning, cut 3's on Saturday morning.
+- Campaign D-5 (decided, A): `tests/run.sh` runs test files in parallel (`TEST_JOBS`), the machine-sensitive ones alone.
+- Campaign D-6 (decided, A): shellcheck 0.11's SC2329 and SC2154 get targeted directives.
 - Campaign D-3 (decided, C): 16 days and 8 h a night, with no dollar caps.
-- Repo D-3 (decided, A): `hawthorne fold` overnight, opt-in by `RUN_FOLD_FIXUPS`, with the plan's checks and the audit's four additions. S8 follows it.
+- Repo D-3 (decided, A): `hawthorne fold` overnight, opt-in by `RUN_FOLD_FIXUPS`, with the plan's checks and the audit's four additions. S6 follows it.
 - Repo D-2 (decided, A) shipped in 0.3.1 as C-25. Repo D-1 (decided, A: `- Stack:` bullets) is out of scope here.
 - Taken as the plan's defaults, and not asked again unless a spec finds a reason: C-18 and C-19 stay in tier 1, and F-9 stays a note.
-  Whether C-19's floor applies to every kit is asked in core-status-people's spec, before S6.
+  Whether C-19's floor applies to every kit is asked in core-status-people's spec, before S5.

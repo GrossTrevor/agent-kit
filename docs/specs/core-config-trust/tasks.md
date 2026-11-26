@@ -10,8 +10,11 @@ they edit the same two libraries. The review and its extra round are the stage's
   digits (R27).
 - Tests call the core by path (`$CORE/...`), run under `tests/lib.sh`'s throwaway `HOME`, and cover both mocks (R28).
 - `agent-verify fast` runs `tests/run.sh`, about 30 minutes now: run the next test task while it runs.
+- **Folded (D-1 A):** each test-only id below is done inside the implementation id after it (T1 in T2, T3 in T4, T5 in T6,
+  T7 in T8, T9 in T10): the test-writer's `test(Tn)` commit, then the implementer's `feat(Tn)`. plan.md's Task index is
+  the five ids that run.
 
-- [ ] T1: Tests for the interface (R21-R25). Cases:
+- [ ] T1 (folded into T2, D-1 A): Tests for the interface (R21-R25). Cases:
   - `kit-info` lists `BASE_BRANCH_FALLBACKS` with the default `main master`, and the web mock's value;
   - `kit_config_file` and `kit_test_globs` are listed: defined on the workspace mock, not defined on the web mock;
   - with no `MOCK_*` variable set, both mock functions exit 3;
@@ -26,7 +29,7 @@ they edit the same two libraries. The review and its extra round are the stage's
   `tests/fixtures/kit-info-defaults.tsv`, `tests/fixtures/kit-info-full.tsv`, `tests/mocks/workspace/kit/adapter.sh`,
   `tests/mocks/web/kit/adapter.conf`, `docs/specs/core-config-trust/release-notes.md`. Verify:
   `bash tests/test-kit-info-config-trust.sh && bash tests/test-migration.sh && agent-verify fast`.
-- [ ] T3: Tests for C-1's config reads (R1-R7, R9, R11). With the workspace mock's `MOCK_CONFIG_TRUST` set to an
+- [ ] T3 (folded into T4, D-1 A): Tests for C-1's config reads (R1-R7, R9, R11). With the workspace mock's `MOCK_CONFIG_TRUST` set to an
   answer for each exit code:
   - `cfg_get` and agent-verify read the approved copy on 0, nothing on 1, and the file on 3;
   - on 2, `agent-verify fast` prints the kit's line, exits 1, runs no step and writes no stamp, while `cfg_get`
@@ -42,7 +45,7 @@ they edit the same two libraries. The review and its extra round are the stage's
   before `av_load_config`. Adjust a `bin/` script's `--help` range if its header changes length (AGENTS.md). R1-R7,
   R9, R11. Files: `lib/common.sh`, `lib/verify/config.sh`, `bin/agent-verify`, `bin/kit-status`, `bin/hawthorne`,
   `bin/moab`. Verify: `bash tests/test-config-trusted.sh && agent-verify fast`.
-- [ ] T5: Tests for C-1 in the hooks, policy files and health (R6, R8, R10). On both mocks:
+- [ ] T5 (folded into T6, D-1 A): Tests for C-1 in the hooks, policy files and health (R6, R8, R10). On both mocks:
   - the test guard uses the approved copy's `PROTECTED_TESTS`, and the vendored-path ask uses the approved
     `VENDORED_PATHS`;
   - a deny line in the live file refuses at once, and one only in the approved copy refuses too;
@@ -55,7 +58,7 @@ they edit the same two libraries. The review and its extra round are the stage's
   `lib/kit-common.sh`, `lib/kit-rules.sh`, `hooks/kit-guard-tests.sh`, `hooks/kit-guard-bash.sh`,
   `hooks/kit-require-verify.sh`, `bin/kit-info`. Verify: `bash tests/test-config-trusted-hooks.sh && bash
   tests/test-config-trusted.sh && agent-verify fast`.
-- [ ] T7: Tests for C-20 (R12-R15), in scratch repos with no `origin/HEAD`:
+- [ ] T7 (folded into T8, D-1 A): Tests for C-20 (R12-R15), in scratch repos with no `origin/HEAD`:
   - only `trunk` exists: found with `main trunk master`, and `main` comes back with the default;
   - `main` and `trunk` both exist: `main` wins under the web mock's order;
   - `BASE_BRANCH` and `origin/HEAD` still win;
@@ -66,7 +69,7 @@ they edit the same two libraries. The review and its extra round are the stage's
   Files: `tests/test-base-branch-fallbacks.sh` (new). Verify: it fails until T8.
 - [ ] T8: `base_branch` and its health line (design §2). R12-R15. Files: `lib/common.sh`, `bin/kit-info`. Verify:
   `bash tests/test-base-branch-fallbacks.sh && agent-verify fast`.
-- [ ] T9: Tests for C-22 (R16-R20). With `MOCK_TEST_GLOBS`:
+- [ ] T9 (folded into T10, D-1 A): Tests for C-22 (R16-R20). With `MOCK_TEST_GLOBS`:
   - a printed glob protects a file the built-in globs don't, both with and without a repo `PROTECTED_TESTS`;
   - no file protected before is unprotected (a property over generated paths);
   - exit 3 adds nothing;
