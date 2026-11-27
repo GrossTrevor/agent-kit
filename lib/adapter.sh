@@ -202,8 +202,8 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 # a clean source the core clears the EXIT trap only while it is still its own, so a kit's top-level trap still runs.
 KA_CHILD_PRE='set -uo pipefail; trap "builtin exit 99" EXIT; '
 KA_PROBE_PRE='set -uo pipefail; trap "builtin declare -F; builtin exit 99" EXIT; '
-KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { builtin declare -F; builtin exit 99; }; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'builtin declare -F; builtin exit 99' EXIT\" ]] || builtin trap - EXIT; builtin declare -F; builtin echo KA__LOADED"
-KA_CALL_BODY="source \"\$1\" || builtin exit 99; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'builtin exit 99' EXIT\" ]] || builtin trap - EXIT; builtin shift; \"\$@\""
+KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { unset -f builtin; builtin declare -F; builtin exit 99; }; unset -f builtin; builtin enable echo declare trap exit 2>/dev/null; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'builtin declare -F; builtin exit 99' EXIT\" ]] || builtin trap - EXIT; builtin declare -F; builtin echo KA__LOADED"
+KA_CALL_BODY="source \"\$1\" || { unset -f builtin; builtin exit 99; }; unset -f builtin; builtin enable echo declare trap exit 2>/dev/null; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'builtin exit 99' EXIT\" ]] || builtin trap - EXIT; \"\${@:2}\""
 ka__child() {  # ka__child <script> [args...]: bash -c <script> _ args, with ka_call's environment
   KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" bash -c "$@"
 }
