@@ -2,8 +2,25 @@
 
 CHANGELOG lines for 0.4.0.
 
-- New adapter key `VERIFY_STAMP_TRUSTED` (default empty: off): a directory outside every repo where a new
-  `record-verify` hook records a bare verify pass. With it set, the Stop gate trusts only that record, so a stamp
-  forged in the checkout no longer satisfies it. The sandbox is the boundary.
-- New adapter key `PREFLIGHT_VERIFY` (default `run`): `stamp` makes preflight, inside Claude Code, check the trusted
-  stamp instead of running verify. It needs `VERIFY_STAMP_TRUSTED`.
+- New adapter key `VERIFY_STAMP_TRUSTED` (default empty: off, and the core behaves as 0.3.2): an absolute or `~/`
+  directory outside every repo. A new PostToolUse hook, `hooks/kit-record-verify.sh` (registered when `VERIFY_STAMP`
+  is set), records a trusted stamp, `<dir>/<sha256 of the scope root's path>`, after a bare
+  `<VERIFY_CMD> <fast or full mode>` Bash call (only `--all` or `-v` may follow) that printed a passing line for that
+  mode, with no `SKIPPED BY` line, when the fingerprint it computes equals the one in the checkout's `VERIFY_STAMP`.
+  Piped, chained, backgrounded or env-prefixed commands, failing runs, `paths` and `diff` never record. With the key
+  set, the Stop gate trusts only that record, so a stamp forged in the checkout no longer satisfies it, and its block
+  message says the pass counts only from a bare `<VERIFY_CMD> <fast>` run as a Bash tool call. The sandbox is still
+  the boundary: with it off, a renamed copy of the hook can forge a record.
+- With `VERIFY_STAMP_TRUSTED` set, the test guard refuses edits under the directory, the bash guard refuses a write
+  that names it together with `kit-record-verify.sh` in command position or `kit_trusted_stamp_write` anywhere, the
+  installer's settings layer denies `Edit(<dir>/**)`, and the directory joins a run's protected paths.
+- New adapter key `PREFLIGHT_VERIFY` (default `run`): `stamp` makes preflight, inside Claude Code (`CLAUDECODE` set),
+  run no build and pass only when the trusted stamp holds the current fingerprint, saying when it was recorded. A
+  missing or stale stamp fails with a step to run the bare verify command, then preflight again. From the user's
+  shell (`moab preflight`, `moab start`, `hawthorne start`) preflight still runs verify. `stamp` needs
+  `VERIFY_STAMP_TRUSTED`; `/hawthorne prep` tells the user to run the bare verify first.
+- `kit-info health` has new FAILs: `VERIFY_STAMP_TRUSTED` not absolute or `~/`, or resolving inside the repo, a
+  workspace repo or the workspace root; the key set with `VERIFY_STAMP` empty; `PREFLIGHT_VERIFY=stamp` with the key
+  empty, or a value other than `run` or `stamp`; and a record hook that can't run (jq or git missing, its libraries
+  won't load, or not executable), as `hooks/kit-record-verify.sh: <why>`. A hook that can't run records nothing and
+  never lets a Stop through. With the key empty, health prints no line for the record hook.
