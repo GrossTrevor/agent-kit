@@ -307,6 +307,31 @@ answers them with `/decide core-config-trust` at S1 prep.
   per the S1 lesson, a guard review round of its own after any fix round. A finding that only tightens is fixed;
   anything else is filed as a brief.
 
+### T13: The S2 guard review's findings 1-3: the probe's own commands, a kit EXIT trap, and health outside the workspace (S2b, D-8 A)
+- verify: `bash tests/test-config-trusted-review-s2b.sh && bash tests/test-config-trusted-review-s2.sh && bash tests/test-config-trusted-review-r2.sh && agent-verify fast`
+- goal: a clean adapter.sh answers as on 0.3.2 whatever it names its functions; a kit's EXIT trap can't turn a failed
+  load into an answer; health FAILs wherever the bash guard refuses, in a workspace repo's worktree too
+- requirements: R6, R7, R19, and "Must not change" (no 0.3.2 change with both functions undefined). Decisions: D-8 A,
+  D-7 A (kept: a kit's own top-level EXIT trap still runs after a clean load), campaign D-10 A
+- size: M (about 150 lines: a test of about 110, about 15 in `lib/adapter.sh`, about 15 in `bin/kit-info`, 2
+  release-note lines)
+- milestones: none
+- owns:
+  - tests (test-writer): `tests/test-config-trusted-review-s2b.sh` (new). The cases are tasks.md T13's. Start from the
+    guard review's repros (`/tmp/claude-1000/review-s2b/` `r2.sh` K1, K2, B1; `r2b.sh` K3, G1; `r2d.sh` X3, if still
+    there) and its findings (`.agent/tmp/review-core-config-trust-s2-r2.md` in the main checkout). Write the repro
+    scripts with the file tools and run each by path. Name scratch repos' branch something other than `main`.
+  - code (implementer): `lib/adapter.sh` (`builtin` before the core's own `echo`, `declare`, `trap` and `exit` in
+    `ka_call`'s and `ka_has`' probe: the trap strings, the `trap -p` comparison and both bodies; finding 2's
+    `|| { builtin declare -F; builtin exit 99; }`), `bin/kit-info` (health's root for a linked worktree outside the
+    workspace, found as the guard finds it), `docs/specs/core-config-trust/release-notes.md`.
+- deps: T12 (merged in S2). Runs before core-stamp-trust's T10 in S2b; the two share no file.
+- before committing: `tests/test-kit-info.sh`, `tests/test-kit-hooks-health.sh`, `tests/test-kit-fail-closed.sh`,
+  `tests/test-config-trusted.sh`, `tests/test-config-trusted-hooks.sh`, `tests/test-config-trusted-review-r1.sh`,
+  `tests/test-config-trusted-review-r2.sh` and `tests/test-config-trusted-review-s2.sh`.
+- risk: high. `ka_call` and `ka_has` are on every hook's path. It gets a guard review with a Codex second opinion
+  (AGENTS.md). A finding that only tightens is fixed with a test; anything else is filed as a brief.
+
 ## S1 exit criteria, and what proves each
 
 | # | criterion (campaign.md, S1) | proved by |
@@ -348,6 +373,7 @@ night). Under brief 1's option B (ten ids), the tasks alone take about 7 h.
 | T6 | L | T4,T8 | - | Policy-file deny union and allow copy, hooks priming and refusal, kit-info health lines |
 | T10 | M | T6 | - | kit_protected_test adds kit_test_globs globs, add-only, refuses on a crash |
 | T12 | M | - | - | Review round 2: adapter.sh load failures refuse; health probes the worktree and main's config (S2, D-9 A) |
+| T13 | M | T12 | - | S2 guard review 1-3: the probe's own commands are builtins; a kit EXIT trap can't hide a failed load; health outside the workspace (S2b, D-8 A) |
 
 Critical path: T2 → T8 → T4 → T6 → T10, all of it, because every task shares a file with the one before.
 
@@ -361,4 +387,5 @@ graph TD
   T6 --> T10["T10 repo test globs (M)"]
   T10 --> R["wrap-up: full, review + Codex, one more round, verifier"]
   R --> T12["T12 review round 2 fixes (M), in S2"]
+  T12 --> T13["T13 S2 guard review fixes (M), in S2b"]
 ```

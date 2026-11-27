@@ -45,7 +45,9 @@ wait on these. C-10 needs C-15, because a preflight that trusted the in-checkout
   - the output has no `SKIPPED BY` line (`lib/verify/run.sh:46`): a skip from the config and one from the
     environment print the same line, so neither records;
   - the fingerprint the hook computes itself equals the one in the checkout's `VERIFY_STAMP`, which verify wrote on
-    that pass.
+    that pass, and the one verify printed on its own line just before the summary, in that call's output (the last
+    clause added 2026-11-27 by the user's answer to D-4, A: agents can write the in-checkout stamp, and a background
+    shell could rewrite it after verify, so the call's own output is what ties the record to the pass).
 - R5. [PROPERTY] No other command records: piped, `cd … &&`, `; true`, `|| true`, backgrounded, env-prefixed,
   failing, `paths` and `diff` runs, and any command that only prints a passing line, never write the trusted stamp.
 - R6. THE trusted stamp SHALL be `<VERIFY_STAMP_TRUSTED>/<sha256 of the scope root's absolute path>`, holding the

@@ -109,3 +109,20 @@ item 1 with item 4. D-6 A decides item 4. Each fix only tightens.
   when it differs. Also the release notes' line. R6, R7, R19. Files: `lib/adapter.sh`, `bin/kit-info`,
   `docs/specs/core-config-trust/release-notes.md`. Verify: `bash tests/test-config-trusted-review-r2.sh && bash
   tests/test-config-trusted-review-r1.sh && agent-verify fast`.
+- [ ] T13 (D-8 A, campaign D-10 A, stage S2b): The S2 guard review's findings 1-3
+  (`docs/proposals/core-config-trust-review-s2-r2.md`). Tests first, in this task, on both mocks unless a case says
+  otherwise:
+  - finding 1: an adapter.sh that loads cleanly and defines its own `echo` (one that adds a prefix), `declare` or
+    `trap` wrapper answers every `ka_call` as on 0.3.2, health doesn't FAIL "adapter.sh doesn't load", and with
+    `kit_config_file` defined the guards read its answer (requirements.md, "Must not change"). Fix: `builtin` before
+    each of the core's own commands in the probe's trap strings, the `trap -p` comparison text and both bodies;
+  - finding 2: a kit that sets its own EXIT trap and then fails by `return` or a falsy last line, after defining
+    `kit_config_file`, is refused as main refuses it. Fix (only tightens): `source "$1" >/dev/null 2>&1 || { builtin
+    declare -F; builtin exit 99; }`;
+  - finding 3, on the workspace mock: health run in a workspace repo's linked worktree outside the workspace directory
+    (`git worktree add ../x`) FAILs wherever the bash guard refuses there. Fix (only tightens): find the root as the
+    guard does (`kit_scope "$PWD"`), or fall back to the worktree's main checkout.
+
+  Also the release notes' line. R6, R7, R19. Files: `tests/test-config-trusted-review-s2b.sh` (new), `lib/adapter.sh`,
+  `bin/kit-info`, `docs/specs/core-config-trust/release-notes.md`. Verify: `bash tests/test-config-trusted-review-s2b.sh
+  && bash tests/test-config-trusted-review-s2.sh && bash tests/test-config-trusted-review-r2.sh && agent-verify fast`.

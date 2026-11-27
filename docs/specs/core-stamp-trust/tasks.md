@@ -63,3 +63,29 @@ preflight. Every task after T2 needs core-config-trust merged. The review and it
 - [ ] T9: Health for the trusted directory (R15), and the release notes' last lines (R26). Files: `bin/kit-info`,
   `docs/specs/core-stamp-trust/release-notes.md`. Tests in `tests/test-kit-info-stamp-dir.sh` (new), written first in
   this task. Verify: `bash tests/test-kit-info-stamp-dir.sh && agent-verify fast`.
+- [ ] T10 (D-4 A, campaign D-10 A, stage S2b): The S2 review's finding 1 and the guard review's G1-G4
+  (`docs/proposals/core-stamp-trust-review-s2.md`). Tests first, in this task, on both mocks unless a case says
+  otherwise:
+  - finding 1 (R4, amended by D-4 A; R12): with `VERIFY_STAMP_TRUSTED` set, agent-verify prints the fingerprint it
+    stamped on its own line, just before the summary line, and the record hook records only when the tree's
+    fingerprint equals that line's. The review's race (a background shell swaps the tree after verify and rewrites
+    the in-checkout stamp to match: `r1-race-swap.sh`) records nothing, and the Stop gate refuses. A missing
+    fingerprint line, two of them, or one anywhere but just before the summary records nothing. With the key unset,
+    agent-verify's output is byte-identical to 0.3.2's;
+  - G1 (R11): the installer refuses a relative `VERIFY_STAMP_TRUSTED` after `ki_expand`, as the runtime does;
+  - G2 (R10, R11): a value with `//` in it, or ending in `//`, is refused as `.` and `..` are, in the bash rule and in
+    `hw_protected_globs`;
+  - G3 (R10): the ancestor `rm` rule also refuses the quoted and `$HOME` spellings of the parent;
+  - G4 (R10): the record hook's pattern matches only in command position (like `HW_C`), so
+    `git commit -m 'Investigate if hooks/kit-record-verify.sh is executable'`, `cat /usr/bin/env <hook>` and
+    `ls hooks/{kit-record-verify.sh,…}` pass, and every spelling of running the hook by hand that S2's tests refuse is
+    still refused: a case on both sides. It loosens S2's own rules, never main's (D-4 A approves it), so it gets the
+    guard review.
+
+  Finding 6 stays as is (informational). ADAPTER.md names the window that stays open: a swap while verify runs (D-4's
+  option B, a later stage). Also design.md's "Failure modes" and the release notes' lines. R4, R10, R11, R12. Files:
+  `tests/test-stamp-trust-review-s2b.sh` (new), `lib/verify/modes.sh` (`write_stamp`) or `bin/agent-verify` (the
+  fingerprint line, only with the key set), `hooks/kit-record-verify.sh`, `lib/install/settings.sh`, `lib/kit-rules.sh`, `lib/hawthorne/policy.sh`
+  (`hw_protected_globs` only), ADAPTER.md, `docs/specs/core-stamp-trust/design.md`,
+  `docs/specs/core-stamp-trust/release-notes.md`. Verify: `bash tests/test-stamp-trust-review-s2b.sh && bash
+  tests/test-stamp-trust-review-s2.sh && bash tests/test-stamp-record.sh && agent-verify fast`.
