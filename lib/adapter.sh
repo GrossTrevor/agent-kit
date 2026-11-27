@@ -102,7 +102,8 @@ KA_KEYS=(
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint kit_probe_tool kit_install_tool kit_project_name)
 KA_FUNCTIONS+=(kit_config_file kit_test_globs)  # 0.4.0
 
-declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=() KA_CACHE=() KA_HAS=() KA_FILLING=()
+declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=() KA_CACHE=() KA_HAS=() KA_FILLING=() KA_FNS=()
+KA_PROBED=""; KA_SH_FAIL=0; KA_TEXT=""
 KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_FILE=""; KA_SH=""; KIT_DIR=""
 
 ka_unquote() { ka_unquote_to "$1"; printf '%s' "$KA_V"; }
@@ -118,7 +119,7 @@ ka_unquote_to() {  # sets KA_V to one value as written after KEY=: "..." or '...
 
 ka_load() {  # reads the defaults, then the adapter; safe to call more than once
   local e key kind def doc f line n=0 v
-  KA=(); KA_KIND=(); KA_DEFAULT=(); KA_DOC=(); KA_FROM=(); KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_CACHE=(); KA_HAS=()
+  KA=(); KA_KIND=(); KA_DEFAULT=(); KA_DOC=(); KA_FROM=(); KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_CACHE=(); KA_HAS=(); KA_FNS=(); KA_PROBED=""; KA_SH_FAIL=0; KA_TEXT=""
   for e in "${KA_KEYS[@]}"; do
     key=${e%%|*}; e=${e#*|}; kind=${e%%|*}; e=${e#*|}
     # The default may itself hold |, so the description is what follows the last |.
@@ -185,19 +186,46 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 # CORE_HOME and KIT_ROOT exported. Returns 127, without running anything, when the kit doesn't define it, and 99 when
 # adapter.sh itself fails to source (a code no kit function is documented to use), so that failure can't read as a
 # function's own answer.
+#
+# When adapter.sh doesn't load (a syntax error, a top-level return or exit, a set -u trip), the child can't say which
+# functions it would have defined, so ka_has reads adapter.sh's text: a name the text defines (`name() {`, `name ()`
+# then `{` on the next line, `function name`) counts as defined, and ka_call then returns 99 so the caller refuses; a
+# name the text doesn't define stays undefined (R7). ka_load_failed says whether adapter.sh failed to load.
+ka__probe() {  # one child bash, once a load: sources adapter.sh and lists the functions it defines
+  local out rc l
+  KA_PROBED=1; KA_SH_FAIL=0; KA_FNS=()
+  [[ -n "$KA_SH" ]] || return 0
+  out=$(bash -c 'set -uo pipefail; trap "exit 99" EXIT; source "$1" >/dev/null 2>&1 || exit 99; trap - EXIT; declare -F' _ "$KA_SH" 2>/dev/null); rc=$?
+  if (( rc == 0 )); then
+    while IFS= read -r l; do [[ "$l" == "declare -f "* ]] && KA_FNS[${l#declare -f }]=1; done <<<"$out"
+    return 0
+  fi
+  KA_SH_FAIL=1
+  KA_TEXT=$(cat "$KA_SH" 2>/dev/null) || KA_TEXT=""
+  return 0
+}
+ka__text_defines() {  # ka__text_defines <name>: adapter.sh's text defines it as a function, in either spelling
+  local n=$1 re
+  [[ "$n" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+  re=$'(^|\n)[[:space:]]*((function[[:space:]]+)?'"$n"$'[[:space:]]*\\([[:space:]]*\\)|function[[:space:]]+'"$n"$'([^[:alnum:]_]|$))'
+  [[ "$KA_TEXT" =~ $re ]]
+}
+ka_load_failed() {  # true when adapter.sh exists and failed to load (cached, like every other answer)
+  [[ -n "${KA_LOADED:-}" ]] || ka_load
+  [[ -n "${KA_PROBED:-}" ]] || ka__probe
+  [[ "$KA_SH_FAIL" == 1 ]]
+}
 ka_has() {
   [[ -n "${KA_LOADED:-}" ]] || ka_load
   [[ -n "$KA_SH" ]] || return 1
-  if [[ -z "${KA_HAS[$1]+set}" ]]; then
-    if bash -c 'source "$1" >/dev/null 2>&1; declare -F "$2" >/dev/null' _ "$KA_SH" "$1" 2>/dev/null; then KA_HAS[$1]=1; else KA_HAS[$1]=0; fi
-  fi
-  [[ "${KA_HAS[$1]}" == 1 ]]
+  [[ -n "${KA_PROBED:-}" ]] || ka__probe
+  if [[ "$KA_SH_FAIL" == 1 ]]; then ka__text_defines "$1"; else [[ -n "${KA_FNS[$1]+set}" ]]; fi
 }
 ka_call() {
   local fn=$1; shift
   ka_has "$fn" || return 127
   KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" \
-    bash -c 'set -uo pipefail; source "$1" || exit 99; shift; "$@"' _ "$KA_SH" "$fn" "$@"
+    bash -c 'set -uo pipefail; trap "exit 99" EXIT; source "$1" || exit 99; trap - EXIT; shift; "$@"' _ "$KA_SH" "$fn" "$@"
 }
 
 ka_kit_name() { ka_get KIT_NAME; }
