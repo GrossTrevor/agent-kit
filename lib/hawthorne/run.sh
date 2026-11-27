@@ -194,10 +194,26 @@ cmd_preflight() {
     if hw_repo_with_branch "$PREFIX$slug" >/dev/null; then say "note  $PREFIX$slug exists: the run continues on it"; fi
   done
   if (( onbase )) && [[ -z "$dirty" ]]; then
-    local vout vrc
-    vout=$(hw_verify "$FAST" 2>&1); vrc=$?
-    if (( vrc == 0 )); then check ok "$(grep -E "$(ka_get VERIFY_LINE_REGEX)" <<<"$vout" | tail -n1)"
-    else check bad "$VC $FAST fails on the base: $(tail -n1 <<<"$vout")"; fi
+    local vout vrc tf
+    if [[ "$(ka_get PREFLIGHT_VERIFY)" == stamp && -n "${CLAUDECODE:-}" ]]; then
+      # Inside Claude Code the check reads the trusted stamp and never builds. Any path that can't be read FAILs.
+      if [[ -z "$(ka_get VERIFY_STAMP_TRUSTED)" ]]; then check bad "PREFLIGHT_VERIFY=stamp needs VERIFY_STAMP_TRUSTED"
+      elif ! . "$CORE_HOME/lib/kit-common.sh" 2>/dev/null || ! declare -F kit_stamp_ok kit_trusted_stamp_file >/dev/null; then
+        check bad "PREFLIGHT_VERIFY=stamp: can't load lib/kit-common.sh to read the trusted stamp"
+      elif kit_stamp_ok "$MAIN"; then
+        tf=$(kit_trusted_stamp_file "$MAIN")
+        check ok "verify stamp matches the base (recorded $(hw_ts "$(hw_mtime "$tf")"))"
+      else
+        check bad "no trusted verify stamp matches the base"
+        say "  Step 1 — run this as a bare Bash tool call in this session, with nothing around it:"
+        say "    $VC $FAST"
+        say "  Step 2 — then rerun hawthorne preflight $*"
+      fi
+    else
+      vout=$(hw_verify "$FAST" 2>&1); vrc=$?
+      if (( vrc == 0 )); then check ok "$(grep -E "$(ka_get VERIFY_LINE_REGEX)" <<<"$vout" | tail -n1)"
+      else check bad "$VC $FAST fails on the base: $(tail -n1 <<<"$vout")"; fi
+    fi
   else
     check bad "$VC $FAST not run: the tree must be clean and on $(if kc_multi; then echo "each repo's base"; else echo "$BASE"; fi) first"
   fi
