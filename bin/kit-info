@@ -153,7 +153,9 @@ health_hooks() {
   local -a order=()
   while IFS='|' read -r script needs; do
     [[ -z "${seen[$script]:-}" ]] || continue
-    seen[$script]=1; order+=("$script"); off=""
+    seen[$script]=1; off=""
+    if [[ "$script" == hooks/kit-record-verify.sh ]]; then ka_val v VERIFY_STAMP_TRUSTED; [[ -n "$v" ]] || continue; fi
+    order+=("$script")
     for k in ${needs//,/ }; do ka_val v "$k"; [[ -n "$v" ]] || off=$k; done
     if [[ -n "$off" ]]; then
       gate_off[$script]=1
@@ -169,6 +171,9 @@ health_hooks() {
       hline FAIL hooks "$script: not an executable file under $CORE_HOME"; continue
     fi
     err=""
+    if [[ "$script" == hooks/kit-record-verify.sh ]] && ! env -u CORE_HOME KI_CH="$CORE_HOME" bash -c ". \"\$KI_CH/lib/adapter.sh\" && . \"\$KI_CH/lib/common.sh\" && . \"\$KI_CH/lib/kit-common.sh\" && declare -F kit_trusted_stamp_write" >/dev/null 2>&1; then
+      hline FAIL hooks "$script: its libraries don't load, so it can't record a verify pass"; continue
+    fi
     for p in "${KI_PROBES[@]}"; do
       IFS='|' read -r s name wants where payload <<<"$p"
       [[ "$s" == "$script" ]] || continue
@@ -266,6 +271,23 @@ cmd_slots() {
   if (( json )); then ksl_json "$root" "$id" || rc=$?; else ksl_table "$root" "$id" || rc=$?; fi
   exit "$rc"
 }
+health_stamp_trusted() {
+  local t p root main r
+  ka_val t VERIFY_STAMP_TRUSTED
+  [[ -n "$t" ]] || return 0
+  ka_val p VERIFY_STAMP
+  [[ -n "$p" ]] || hline FAIL adapter "VERIFY_STAMP_TRUSTED needs VERIFY_STAMP, which is empty"
+  if [[ "$t" == \~/* ]]; then p="$HOME${t#\~}"; elif [[ "$t" == /* ]]; then p=$t
+  else hline FAIL adapter "VERIFY_STAMP_TRUSTED must be absolute or ~/, not '$t'"; return 0; fi
+  p=$(realpath -m "$p")
+  root=$(kc_find_root "$PWD") || return 0
+  main=$(kc_main "$root")
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    r=$(realpath -m "$r")
+    if [[ "$p" == "$r" || "$p" == "$r"/* ]]; then hline FAIL adapter "VERIFY_STAMP_TRUSTED $t is inside $r"; return 0; fi
+  done <<<"$main"$'\n'"$(kc_repos "$main")"
+}
 cmd_health() {
   local hours="" verify=1 a root main r name tool out rc line b dirty mb min
   while (( $# )); do
@@ -291,6 +313,7 @@ cmd_health() {
     stamp) [[ -n "$(ka_get VERIFY_STAMP_TRUSTED)" ]] || hline FAIL adapter "PREFLIGHT_VERIFY=stamp needs VERIFY_STAMP_TRUSTED, which is empty: preflight has no trusted stamp to read" ;;
     *) hline FAIL adapter "PREFLIGHT_VERIFY must be run or stamp, not '$(ka_get PREFLIGHT_VERIFY)'" ;;
   esac
+  health_stamp_trusted
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   a=$(ka_get GUARD_HOOK); [[ -z "$a" || -x "$a" ]] || hline FAIL adapter "GUARD_HOOK $a isn't an executable file: a run's overlay can't be checked against it"
   while IFS= read -r line; do
@@ -307,7 +330,8 @@ cmd_health() {
   health_guards
   health_slots
   if command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then health_hooks
-  else hline WARN hooks "not probed: jq and git are both needed"; fi
+  else hline WARN hooks "not probed: jq and git are both needed"
+    [[ -z "$(ka_get VERIFY_STAMP_TRUSTED)" ]] || hline FAIL hooks "hooks/kit-record-verify.sh: needs jq and git, so it can't record a verify pass"; fi
   # Tools.
   for tool in $(ka_get REQUIRED_TOOLS); do
     if command -v "$tool" >/dev/null 2>&1; then hline PASS tool "$tool"; else hline FAIL tool "$tool isn't on PATH"; fi
