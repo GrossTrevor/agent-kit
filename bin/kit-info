@@ -342,7 +342,8 @@ cmd_health() {
     if command -v "$tool" >/dev/null 2>&1; then hline PASS tool "$tool"; else hline FAIL tool "$tool isn't on PATH"; fi
   done
   # The repo or workspace here.
-  if ! root=$(kc_find_root "$PWD"); then
+  # A workspace repo's linked worktree can sit outside the workspace dir: find the root through its main checkout, as the guard does.
+  if ! root=$(kc_find_root "$PWD") && ! { wr=$(repo_root "$PWD") && is_linked_worktree "$wr" && root=$(kc_find_root "$(main_root "$wr")"); }; then
     hline WARN root "not inside a kit-enabled $(if kc_multi; then echo workspace; else echo repo; fi) ($(ka_get ENABLE_MARKER) not found), so no repo checks"
   else
     main=$(kc_main "$root"); hline PASS root "$main"

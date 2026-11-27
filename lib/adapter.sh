@@ -200,10 +200,10 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 # CORE_HOME, KIT_ROOT) and the same shell options (set -uo pipefail, exit 99 on a failed source). A load counts as
 # clean only when the probe prints KA__LOADED after its listing, so a kit's own EXIT trap can't hide a failure. After
 # a clean source the core clears the EXIT trap only while it is still its own, so a kit's top-level trap still runs.
-KA_CHILD_PRE='set -uo pipefail; trap "exit 99" EXIT; '
-KA_PROBE_PRE='set -uo pipefail; trap "declare -F; exit 99" EXIT; '
-KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || exit 99; [[ \"\$(trap -p EXIT)\" != \"trap -- 'declare -F; exit 99' EXIT\" ]] || trap - EXIT; declare -F; echo KA__LOADED"
-KA_CALL_BODY="source \"\$1\" || exit 99; [[ \"\$(trap -p EXIT)\" != \"trap -- 'exit 99' EXIT\" ]] || trap - EXIT; shift; \"\$@\""
+KA_CHILD_PRE='set -uo pipefail; trap "builtin exit 99" EXIT; '
+KA_PROBE_PRE='set -uo pipefail; trap "builtin declare -F; builtin exit 99" EXIT; '
+KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { builtin declare -F; builtin exit 99; }; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'builtin declare -F; builtin exit 99' EXIT\" ]] || builtin trap - EXIT; builtin declare -F; builtin echo KA__LOADED"
+KA_CALL_BODY="source \"\$1\" || builtin exit 99; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'builtin exit 99' EXIT\" ]] || builtin trap - EXIT; builtin shift; \"\$@\""
 ka__child() {  # ka__child <script> [args...]: bash -c <script> _ args, with ka_call's environment
   KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" bash -c "$@"
 }
