@@ -72,5 +72,5 @@ fp=$(kit_scope_fingerprint "$cwd")
 sf=$(kit_stamp_file "$cwd") || exit 0
 { mapfile -t lines < "$sf"; } 2>/dev/null || exit 0
 (( ${#lines[@]} == 1 )) && [[ "${lines[0]}" == "$fp" ]] || exit 0
-kit_trusted_stamp_write "$cwd"
+kit_trusted_stamp_write "$cwd" "$fp"
 exit 0

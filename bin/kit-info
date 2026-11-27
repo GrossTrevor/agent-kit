@@ -279,6 +279,7 @@ health_stamp_trusted() {
   [[ -n "$p" ]] || hline FAIL adapter "VERIFY_STAMP_TRUSTED needs VERIFY_STAMP, which is empty"
   if [[ "$t" == \~/* ]]; then p="$HOME${t#\~}"; elif [[ "$t" == /* ]]; then p=$t
   else hline FAIL adapter "VERIFY_STAMP_TRUSTED must be absolute or ~/, not '$t'"; return 0; fi
+  if [[ "$p/" == */./* || "$p/" == */../* ]]; then hline FAIL adapter "VERIFY_STAMP_TRUSTED has a . or .. component: '$t'"; return 0; fi
   p=$(realpath -m "$p")
   root=$(kc_find_root "$PWD") || return 0
   main=$(kc_main "$root")

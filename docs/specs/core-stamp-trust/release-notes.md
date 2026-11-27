@@ -24,3 +24,9 @@ CHANGELOG lines for 0.4.0.
   empty, or a value other than `run` or `stamp`; and a record hook that can't run (jq or git missing, its libraries
   won't load, or not executable), as `hooks/kit-record-verify.sh: <why>`. A hook that can't run records nothing and
   never lets a Stop through. With the key empty, health prints no line for the record hook.
+- Tightened (S2 review fixes), all only when `VERIFY_STAMP_TRUSTED` is set: the record hook stores the fingerprint it
+  checked, not a fresh hash; a `VERIFY_STAMP_TRUSTED` that isn't absolute, or has a `.` or `..` component, is never
+  trusted (Stop blocks, stamp-mode preflight fails, health and the installer name the key); the bash guard also
+  refuses `install`, `dd of=`, `rsync`, `python`, `"$HOME"/` spellings, doubled slashes and `rm` of a parent directory
+  against the directory, and refuses running the record hook through `{`, `!`, `if`, `then`, `eval`, `xargs`, `env`,
+  a path-qualified shell or zsh, dash and ksh.
