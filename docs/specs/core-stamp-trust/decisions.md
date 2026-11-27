@@ -68,3 +68,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, then B in the next stage. Confidence: medium.
   What would change it: a locked test pinning verify's output line by line (then C for 0.4.0). If it turns out wrong: the hook silently stops recording (fail-safe), and a hook test shows it.
 **Timeline impact:** A: about 45 min on a later night. B: about 1.5 h. C: none now.
+
+### D-5: Two locked tests expect a record from pass output with no fingerprint line. Should the user add the line to them at a check-in, or should R4 accept output without it?   [blocks: T10, core-stamp-trust ready, S2b exit 2]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-27 by hawthorne
+**Why it matters now:** if the hook implements tasks.md T10 ("a missing fingerprint line ... records nothing", D-4 A), two locked suites in T10's own verify command fail. No implementation passes both, so T10 can't finish tonight. D-4's "what would change it" named exactly this: a locked test pinning the output with the key set.
+**Context:**
+- T10's tests are written: branch `worktree-agent-a2ab34bd12b84138b`, commit 5c18cb7, `tests/test-stamp-trust-review-s2b.sh` (956 cases, 358 fail on main as expected; not merged into the ship branch). A throwaway reference implementation (`/tmp/claude-1000/t10x/ref`) passes all of them.
+- That reference fails `tests/test-stamp-record.sh` (33 cases) and `tests/test-stamp-trust-review-s2.sh` (8). Both feed the hook pass output with no line and expect a record: test-stamp-record.sh:140-142 (`web_pass`, `ws_pass`) and test-stamp-trust-review-s2.sh:176-179 (`pass_out`). Read and confirmed by the lead. Every other locked suite T10 names passes against it.
+- AGENTS.md "Tests (D-1, R45)": only the user edits a locked test, at a check-in.
+**Options:**
+  A. At the check-in, the user puts `fingerprint: <tree fp>` before the pass line in those three helpers (about 20 min). T10 runs the next night as specced.
+  B. Amend R4: no line means S2's check, and a line that is present must match. agent-verify always prints the line, so the race closes for it; it stays open for a kit whose own verify doesn't print it. No locked edit; the new test's three "no line" cases flip.
+  C. Defer: T10 stays parked.
+**Recommendation:** A, because B leaves the race open for every kit with its own verify command. Confidence: medium.
+  What would change it: no kit sets VERIFY_STAMP_TRUSTED with a verify other than agent-verify (a guess; not checked); then B. If it turns out wrong: under A, a kit's own verify stops recording until it prints the line, and the gate fails closed.
+**Timeline impact:** A: T10 moves one night. B: none, plus a spec change. C: T10 and the 0.4.0 exit (R12) move one night.
