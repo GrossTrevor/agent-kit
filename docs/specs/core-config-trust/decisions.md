@@ -108,3 +108,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: if kits must never be grepped, then B. If it turns out wrong: c1.sh stays red.
 **Timeline impact:** A: about 1 h plus a guard review round (AGENTS.md). B: the same, plus a MIGRATION line. C: none.
 
+
+### D-7: Should ka_call keep an adapter.sh's own top-level EXIT trap after a clean load, as 0.3.2 did?            [blocks: T12 fix round]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Answer (Hawthorne, review in the morning):** Option A. restores 0.3.2's behaviour for a kit that loads cleanly (R7) at the cost of one line, with failed loads still caught by the completion line and ka_call's 99
+  To reverse: in lib/adapter.sh, put back the unconditional `trap - EXIT` after the source in ka_call's body, and drop the new test case for the kit's EXIT trap in a new test file (cost: one line plus a new test file; kits with a top-level EXIT trap would lose their cleanup again)
+**Unblocked:** T12 fix round
+**Why it matters now:** T12's `trap - EXIT` (lib/adapter.sh:201) clears the kit's cleanup trap, so a kit that loads fine behaves differently from 0.3.2. The plan fixes only tightening findings without asking, and this one restores behaviour instead.
+**Context:**
+- Repro: `bash /tmp/claude-1000/review-s2/s2.sh` T1. The base (ef65021) runs the kit's trap after the function; the branch drops it. Source: .agent/tmp/review-core-config-trust-s2.md, sixth confirmed finding.
+- The trap exists for round 2's C1 (D-5 B). The completion-line fix in the review's fourth finding catches a failed load without relying on owning the trap.
+- No mock kit sets an EXIT trap (read, not run).
+- R7: every 0.3.2 behaviour holds for a kit that loads fine.
+**Options:**
+  A. Clear the trap only while it is still the core's (`trap -p EXIT` check). Restores 0.3.2 for a clean load; a failed load is still caught by the completion line and ka_call's 99. Cost: one line.
+  B. Keep clearing it, and add a MIGRATION.md line that a top-level EXIT trap no longer runs.
+  C. Defer: ship as is. Kits with a top-level EXIT trap lose their cleanup silently.
+**Recommendation:** A, because it costs nothing and keeps a clean load identical to 0.3.2 (R7). Confidence: medium.
+  What would change it: a kit's EXIT trap that rewrites the function's exit code being judged a risk (then B). If it turns out wrong: the s2 review's T1 repro stays red; undo is one line.
+**Timeline impact:** A: minutes, inside the fix round. B: the same plus a doc line. C: none.

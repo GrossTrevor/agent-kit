@@ -118,8 +118,11 @@ health_guards() {
 
 # health_config_trust <root>: when the kit defines kit_config_file, one line for each config file of <root> and each
 # policy file for $PWD (R10): PASS on exits 0 and 3, WARN on 1 and 2 with the kit's line, FAIL on a refusal.
-ki__trust_line() {  # ki__trust_line <file> <role>
+declare -A KI_TRUST_SEEN=()
+ki__trust_line() {  # ki__trust_line <file> <role>: one line a file and role, however many passes list it
   local f=$1 role=$2 v rc p
+  [[ -z "${KI_TRUST_SEEN["$role:$f"]:-}" ]] || return 0
+  KI_TRUST_SEEN["$role:$f"]=1
   if ! kc_trust "$f" "$role"; then hline FAIL config "$KC_TRUST_WHY"; return 0; fi
   v=${KC_TRUST["$role:$f"]}; rc=${v%%$'\t'*}; p=${v#*$'\t'}
   case "$rc" in
@@ -267,7 +270,7 @@ cmd_slots() {
   exit "$rc"
 }
 cmd_health() {
-  local hours="" verify=1 a root main r name tool out rc line b dirty mb min
+  local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min
   while (( $# )); do
     case "$1" in
       --hours) hours=${2:-}; shift 2 || die "--hours needs a number" ;;
@@ -297,6 +300,7 @@ cmd_health() {
   done < <(
     # shellcheck source=../lib/hawthorne/policy.sh
     . "$CORE_HOME/lib/hawthorne/policy.sh"; for a in "${HW_FORBIDDEN_BAD[@]+"${HW_FORBIDDEN_BAD[@]}"}"; do echo "$a"; done )
+  if ka_load_failed; then hline FAIL adapter "adapter.sh doesn't load ($KA_SH): the guards refuse wherever the kit defines kit_config_file or kit_test_globs, until it's fixed"; fi
   health_verify_keys
   # The guards and hooks.
   health_guards
@@ -313,13 +317,18 @@ cmd_health() {
   else
     main=$(kc_main "$root"); hline PASS root "$main"
     health_config_trust "$root"
+    # Run in a linked worktree, the bash guard reads main's config too (R6): its files get the same lines.
+    [[ "$main" == "$root" ]] || health_config_trust "$main"
+    # In a workspace repo's linked worktree the bash guard primes its root with that worktree: its files too.
+    wr=$(repo_root "$PWD") || wr=""
+    if [[ -n "$wr" && "$wr" != "$root" ]] && is_linked_worktree "$wr"; then health_config_trust "$wr"; fi
     min=$(ka_get MIN_DISK_MB)
     mb=$(df -Pm "$main" 2>/dev/null | awk 'NR == 2 {print $4}')
     if [[ -z "$mb" ]]; then hline WARN disk "couldn't read free space"
     elif (( mb < min )); then hline FAIL disk "${mb} MB free, under ${min} MB"
     elif (( mb < 2 * min )); then hline WARN disk "${mb} MB free, close to ${min} MB"
     else hline PASS disk "${mb} MB free"; fi
-    local any=0 all_on_base=1 fb e seen_root=0
+    local any=0 all_on_base=1 fb e seen_root=0 seen_wr=0
     local -a fbs
     ka_val fb BASE_BRANCH_FALLBACKS; read -ra fbs <<<"$fb"
     for e in "${fbs[@]}"; do
@@ -335,10 +344,13 @@ cmd_health() {
       if [[ -z "$dirty" ]]; then hline PASS tree "$name: clean"; else hline FAIL tree "$name: not clean: $dirty"; fi
       [[ "$(git -C "$r" symbolic-ref --short -q HEAD)" == "$b" && -z "$dirty" ]] || all_on_base=0
       [[ "$r" != "$root" ]] || seen_root=1
+      [[ "$r" != "$wr" ]] || seen_wr=1
       if (( KI_LIBS )) && ! kit_test_globs_for "$r" </dev/null; then hline FAIL tests "$r: ${KC_TGLOBS_BAD[$r]}"; fi
     done < <(kc_repos "$main")
     # Run in a linked worktree, the test guard asks kit_test_globs about this root too, which kc_repos "$main" never lists.
     if (( KI_LIBS && ! seen_root )) && is_linked_worktree "$root" && ! kit_test_globs_for "$root" </dev/null; then hline FAIL tests "$root: ${KC_TGLOBS_BAD[$root]}"; fi
+    # In a workspace, $PWD may be in a linked worktree of one of its repos: neither $root nor kc_repos lists that either.
+    if (( KI_LIBS && ! seen_wr )) && [[ -n "$wr" && "$wr" != "$root" ]] && is_linked_worktree "$wr" && ! kit_test_globs_for "$wr" </dev/null; then hline FAIL tests "$wr: ${KC_TGLOBS_BAD[$wr]}"; fi
     (( any )) || hline FAIL repos "no git repos found (WORKSPACE_REPOS: $(ka_get WORKSPACE_REPOS | paste -sd' '))"
     if (( ! verify )); then hline WARN verify "not run (--no-verify)"
     elif [[ -z "$(ka_get VERIFY_BIN)" ]]; then :

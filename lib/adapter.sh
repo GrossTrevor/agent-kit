@@ -102,7 +102,8 @@ KA_KEYS=(
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint kit_probe_tool kit_install_tool kit_project_name)
 KA_FUNCTIONS+=(kit_config_file kit_test_globs)  # 0.4.0
 
-declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=() KA_CACHE=() KA_HAS=() KA_FILLING=()
+declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=() KA_CACHE=() KA_FILLING=() KA_FNS=()
+KA_PROBED=""; KA_SH_FAIL=0; KA_TEXT=""; KA_UNREAD=0
 KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_FILE=""; KA_SH=""; KIT_DIR=""
 
 ka_unquote() { ka_unquote_to "$1"; printf '%s' "$KA_V"; }
@@ -118,7 +119,7 @@ ka_unquote_to() {  # sets KA_V to one value as written after KEY=: "..." or '...
 
 ka_load() {  # reads the defaults, then the adapter; safe to call more than once
   local e key kind def doc f line n=0 v
-  KA=(); KA_KIND=(); KA_DEFAULT=(); KA_DOC=(); KA_FROM=(); KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_CACHE=(); KA_HAS=()
+  KA=(); KA_KIND=(); KA_DEFAULT=(); KA_DOC=(); KA_FROM=(); KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_CACHE=(); KA_FNS=(); KA_PROBED=""; KA_SH_FAIL=0; KA_TEXT=""; KA_UNREAD=0
   for e in "${KA_KEYS[@]}"; do
     key=${e%%|*}; e=${e#*|}; kind=${e%%|*}; e=${e#*|}
     # The default may itself hold |, so the description is what follows the last |.
@@ -185,19 +186,66 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 # CORE_HOME and KIT_ROOT exported. Returns 127, without running anything, when the kit doesn't define it, and 99 when
 # adapter.sh itself fails to source (a code no kit function is documented to use), so that failure can't read as a
 # function's own answer.
+#
+# When adapter.sh doesn't load (a syntax error, a top-level return or exit, a set -u trip, no KA__LOADED line), the
+# probe's EXIT trap still prints the functions defined before the failure, and ka_has reads those names plus
+# adapter.sh's text: a name the text defines (`name() {` after any non-identifier character, `function name`, also
+# inside eval '...') counts as defined. Text that can't be read counts every name in KA_FUNCTIONS as defined. ka_call
+# then returns 99 without sourcing again, so the caller refuses; a name nothing defines stays undefined (R7).
+# ka_load_failed says whether adapter.sh failed to load.
+#
+# The probe and ka_call run adapter.sh through one helper, ka__child, so both get the same environment (KIT_DIR,
+# CORE_HOME, KIT_ROOT) and the same shell options (set -uo pipefail, exit 99 on a failed source). A load counts as
+# clean only when the probe prints KA__LOADED after its listing, so a kit's own EXIT trap can't hide a failure. After
+# a clean source the core clears the EXIT trap only while it is still its own, so a kit's top-level trap still runs.
+KA_CHILD_PRE='set -uo pipefail; trap "exit 99" EXIT; '
+KA_PROBE_PRE='set -uo pipefail; trap "declare -F; exit 99" EXIT; '
+KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || exit 99; [[ \"\$(trap -p EXIT)\" != \"trap -- 'declare -F; exit 99' EXIT\" ]] || trap - EXIT; declare -F; echo KA__LOADED"
+KA_CALL_BODY="source \"\$1\" || exit 99; [[ \"\$(trap -p EXIT)\" != \"trap -- 'exit 99' EXIT\" ]] || trap - EXIT; shift; \"\$@\""
+ka__child() {  # ka__child <script> [args...]: bash -c <script> _ args, with ka_call's environment
+  KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" bash -c "$@"
+}
+ka__probe() {  # one child bash, once a load: sources adapter.sh and lists the functions it defines
+  local out rc l ok=0
+  KA_PROBED=1; KA_SH_FAIL=0; KA_FNS=(); KA_UNREAD=0
+  [[ -n "$KA_SH" ]] || return 0
+  out=$(ka__child "$KA_PROBE_PRE$KA_PROBE_BODY" _ "$KA_SH" 2>/dev/null); rc=$?
+  while IFS= read -r l; do
+    [[ "$l" == KA__LOADED ]] && ok=1
+    [[ "$l" =~ ^declare\ -f[a-z]*\ (.+)$ ]] && KA_FNS[${BASH_REMATCH[1]}]=1
+  done <<<"$out"
+  (( rc == 0 && ok )) && return 0
+  KA_SH_FAIL=1
+  if [[ -r "$KA_SH" ]]; then KA_TEXT=$(<"$KA_SH"); else KA_TEXT=""; KA_UNREAD=1; fi
+  return 0
+}
+ka__text_defines() {  # ka__text_defines <name>: adapter.sh's text defines it as a function, in either spelling
+  local n=$1 re
+  [[ "$n" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]] || return 1
+  re='(^|[^[:alnum:]_])'"$n"'[[:space:]]*\([[:space:]]*\)|function[[:space:]]+'"$n"'([^[:alnum:]_]|$)'
+  [[ "$KA_TEXT" =~ $re ]]
+}
+ka_load_failed() {  # true when adapter.sh exists and failed to load (cached, like every other answer)
+  [[ -n "${KA_LOADED:-}" ]] || ka_load
+  [[ -n "${KA_PROBED:-}" ]] || ka__probe
+  [[ "$KA_SH_FAIL" == 1 ]]
+}
 ka_has() {
+  local f
   [[ -n "${KA_LOADED:-}" ]] || ka_load
   [[ -n "$KA_SH" ]] || return 1
-  if [[ -z "${KA_HAS[$1]+set}" ]]; then
-    if bash -c 'source "$1" >/dev/null 2>&1; declare -F "$2" >/dev/null' _ "$KA_SH" "$1" 2>/dev/null; then KA_HAS[$1]=1; else KA_HAS[$1]=0; fi
-  fi
-  [[ "${KA_HAS[$1]}" == 1 ]]
+  [[ -n "${KA_PROBED:-}" ]] || ka__probe
+  [[ -n "${KA_FNS[$1]+set}" ]] && return 0
+  [[ "$KA_SH_FAIL" == 1 ]] || return 1
+  ka__text_defines "$1" && return 0
+  if (( KA_UNREAD )); then for f in "${KA_FUNCTIONS[@]}"; do [[ "$f" != "$1" ]] || return 0; done; fi
+  return 1
 }
 ka_call() {
   local fn=$1; shift
   ka_has "$fn" || return 127
-  KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" \
-    bash -c 'set -uo pipefail; source "$1" || exit 99; shift; "$@"' _ "$KA_SH" "$fn" "$@"
+  [[ "$KA_SH_FAIL" != 1 ]] || return 99
+  ka__child "$KA_CHILD_PRE$KA_CALL_BODY" _ "$KA_SH" "$fn" "$@"
 }
 
 ka_kit_name() { ka_get KIT_NAME; }
