@@ -108,12 +108,39 @@ kit_stamp_write() {  # kit_stamp_write <dir>
   { printf '%s\n' "$fp" > "$tmp" && mv -f "$tmp" "$stamp"; } 2>/dev/null || { rm -f "$tmp"; return 1; }
 }
 kit_stamp_ok() {  # kit_stamp_ok <dir>: the stamp holds exactly this checkout's fingerprint
-  local stamp fp lines=()
-  stamp=$(kit_stamp_file "$1") || return 1
+  local stamp fp lines=() t
+  ka_val t VERIFY_STAMP_TRUSTED
+  if [[ -n "$t" ]]; then stamp=$(kit_trusted_stamp_file "$1") || return 1
+  else stamp=$(kit_stamp_file "$1") || return 1; fi
   { mapfile -t lines < "$stamp"; } 2>/dev/null || return 1
   (( ${#lines[@]} == 1 )) && [[ "${lines[0]}" =~ $KIT_HEX64 ]] || return 1
   fp=$(kit_scope_fingerprint "$1")
   [[ "$fp" =~ $KIT_HEX64 && "$fp" == "${lines[0]}" ]]
+}
+
+# The trusted stamp: <VERIFY_STAMP_TRUSTED>/<sha256 of KS_ROOT's bytes, no newline>, holding the fingerprint and a
+# newline. Only hooks/kit-record-verify.sh writes it. With the key empty, or the kit off for <dir>, both return 1.
+kit_trusted_stamp_file() {  # kit_trusted_stamp_file <dir>: the path, ~ expanded
+  local t h
+  ka_val t VERIFY_STAMP_TRUSTED
+  [[ -n "$t" ]] || return 1
+  kit_scope "$1" || return 1
+  if [[ "$t" == \~ || "$t" == \~/* ]]; then t="$HOME${t#\~}"; fi
+  [[ "$t" == /* && "$t/" != */./* && "$t/" != */../* ]] || return 1
+  h=$(printf '%s' "$KS_ROOT" | sha256sum) || return 1
+  h=${h%% *}
+  [[ "$h" =~ $KIT_HEX64 ]] || return 1
+  echo "${t%/}/$h"
+}
+kit_trusted_stamp_write() {  # kit_trusted_stamp_write <dir>: as kit_stamp_write, into that file; the directory is 0700
+  local f fp tmp d
+  f=$(kit_trusted_stamp_file "$1") || return 1
+  if (( $# >= 2 )); then fp=$2; else fp=$(kit_scope_fingerprint "$1"); fi
+  [[ "$fp" =~ $KIT_HEX64 ]] || return 1
+  d=${f%/*}
+  [[ -d "$d" ]] || { mkdir -p "${d%/*}" && mkdir -m 700 "$d"; } 2>/dev/null || [[ -d "$d" ]] || return 1
+  tmp="$f.tmp.$$"
+  { printf '%s\n' "$fp" > "$tmp" && mv -f "$tmp" "$f"; } 2>/dev/null || { rm -f "$tmp"; return 1; }
 }
 
 # The files that apply to <dir>, in design.md's order, once each, only the ones that exist, into KIT_POLICY_FILES:

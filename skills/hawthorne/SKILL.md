@@ -14,7 +14,7 @@ be allowed) are enforced there and in hooks, so read what it prints and do what 
 ## /hawthorne prep <slug...>
 Interactive, about ten minutes, on the base branch. Goal: nothing is left to ask at 3am.
 
-1. **Preconditions.** `hawthorne preflight <slug...>`. A spec with no plan: run `{{AGENT_PLANNER}}` now, because its open
+1. **Preconditions.** When `kit-info get PREFLIGHT_VERIFY` is `stamp`, first run `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}` as a bare Bash tool call, so preflight finds its trusted stamp. `hawthorne preflight <slug...>`. A spec with no plan: run `{{AGENT_PLANNER}}` now, because its open
    questions belong here (commit `plan.md` on the base branch, or on `{{BRANCH_PREFIX}}<slug>` if that exists, with the user's OK; a
    commit prompts the user, and that's fine at this stage). Fix what failed, or give it to the user as a step (CORE-RULES, Copy-ready steps), and rerun until it
    passes. Stop if the user doesn't want to fix something. `init` refuses until preflight has passed on the code as it stands, and

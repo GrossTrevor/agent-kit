@@ -63,6 +63,8 @@ if [[ -n "$risk" ]]; then more="$vcmd $full and $risk"; else more="$vcmd $full";
   echo "Changed (first 5):"
   head -n 5 <<<"$changed" | sed 's/^/  - /'
   echo "Run: $vcmd $fast   ($more before review)."
+  tdir=""; ka_val tdir VERIFY_STAMP_TRUSTED
+  [[ -z "$tdir" ]] || echo "A pass counts only from a bare \`$vcmd $fast\` run as a Bash tool call, with nothing around it (VERIFY_STAMP_TRUSTED)."
   echo "Fix failures and paste the final summary. If verify itself is broken, say so instead of retrying."
 } >&2
 exit 2

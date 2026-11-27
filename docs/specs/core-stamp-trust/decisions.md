@@ -34,3 +34,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A: it closes the plain spellings now, so the review doesn't need an extra round for them. Confidence: medium.
   What would change it: no kit runs with the sandbox off; then B. If it turns out wrong: drop one rule.
 **Timeline impact:** A: about 10 min on T6. B, C: none.
+
+### D-3: Should `kit_trusted_stamp_write <dir>` with no fingerprint stay allowed, now that the hook passes the one it checked?   [blocks: S2 review fix round, finding 2]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Answer (Hawthorne, review in the morning):** Option A. the hook passing its checked fingerprint is what closes the review's finding 2, and refusing the one-argument call would break three locked tests only the user may edit
+  To reverse: make kit_trusted_stamp_write refuse a call with no fingerprint, after the user edits tests/test-stamp-record.sh:160-161, tests/test-kit-stamp-trusted.sh:179,224 and tests/test-hawthorne-preflight-stamp.sh:103 at a check-in, plus one new test pinning the refusal (cost: about 10 minutes at a check-in and one new test file)
+**Unblocked:** S2 review fix round, finding 2
+**Why it matters now:** finding 2's fix gives the writer the hook's checked fingerprint. Refusing the old one-argument call would break three locked tests, which only the user may edit (AGENTS.md, "Tests (D-1, R45)").
+**Context:**
+- Locked callers with one argument: `tests/test-stamp-record.sh:160-161`, `tests/test-kit-stamp-trusted.sh:179,224`, `tests/test-hawthorne-preflight-stamp.sh:103`.
+- The review suggests `kit_trusted_stamp_write <dir> [<fp>]`. The hook is the only product caller (`hooks/kit-record-verify.sh:75`), and `tests/test-stamp-trust-review-s2.sh` checks it end to end with a sha256sum shim.
+**Options:**
+  A. Keep the one-argument form (it writes the tree's fingerprint); pin the two-argument form and the hook. No locked edit.
+  B. Refuse the one-argument form; the user edits the three locked tests at a check-in, then a new test pins it.
+  C. Defer: A stands.
+**Recommendation:** A, because the hook's argument is what closes finding 2 and the shim case catches a regression. Confidence: medium.
+  What would change it: a second product caller. If it turns out wrong: that caller records an unchecked tree; the shim case covers only the hook.
+**Timeline impact:** A, C: none. B: about 10 minutes at a check-in, plus one test.

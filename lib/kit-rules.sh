@@ -128,4 +128,42 @@ kr_compile() {
   done <<<"$list"
   kr__policy KR_DENY deny-commands "$dir"
   kr__policy KR_ALLOW allow-commands "$dir"
+  kr__trust
+}
+
+kr__esc() {  # kr__esc <string> <var>
+  local s=$1 out="" i c
+  for (( i = 0; i < ${#s}; i++ )); do
+    c=${s:i:1}
+    case "$c" in .|^|\$|+|\{|\}|\(|\)|\||\[|\]|\\|\*|\?) out+="\\$c" ;; *) out+=$c ;; esac
+  done
+  printf -v "$2" '%s' "$out"
+}
+KR_TRUST=()
+kr__trust() {  # the trusted-stamp rule: built only when VERIFY_STAMP_TRUSTED is set
+  local t rel alt="" e why p
+  KR_TRUST=()
+  ka_val t VERIFY_STAMP_TRUSTED
+  [[ -n "$t" ]] || return 0
+  if [[ "$t" == \~ || "$t" == \~/* ]]; then t="$HOME${t#\~}"; fi
+  t=${t%/}
+  kr__esc "$t" e; e=${e//\//\/+}; alt=$e
+  local anc="" a2=$t ae
+  if [[ "$t" == "$HOME"/* ]]; then
+    rel=${t#"$HOME"/}
+    # shellcheck disable=SC2088  # the literal ~ is what the command line holds
+    for p in "~/$rel" "\$HOME/$rel" "\${HOME}/$rel" "\"\$HOME\"/$rel" "\"\${HOME}\"/$rel"; do kr__esc "$p" e; e=${e//\//\/+}; alt+="|$e"; done
+  fi
+  while [[ "$a2" == */* ]]; do  # a relative value has no ancestor to name; without the slash test this never ended
+    a2=${a2%/*}; [[ -n "$a2" ]] || break
+    kr__esc "$a2" ae; anc+="${anc:+|}${ae//\//\/+}"
+    # shellcheck disable=SC2088  # the literal ~ is what the command line holds
+    [[ "$a2" == "$HOME"/* ]] && { kr__esc "~/${a2#"$HOME"/}" ae; anc+="|${ae//\//\/+}"; }
+  done
+  why="this writes the trusted verify stamps (VERIFY_STAMP_TRUSTED, $t). Only the record hook writes them, after a bare verify run as a Bash tool call."
+  KR_TRUST+=("$why|(>|tee[[:space:]]|rm[[:space:]]|mv[[:space:]]|cp[[:space:]]|touch[[:space:]]|ln[[:space:]]|chmod[[:space:]]|truncate[[:space:]]|sed[[:space:]]+-i|install[[:space:]]|dd[^;&|]*of=|rsync[[:space:]]|python[0-9.]*[[:space:]])[^;&|]*(${alt})(/|[[:space:]\"';&|)]|\$)")
+  [[ -z "$anc" ]] || KR_TRUST+=("$why|rm[[:space:]][^;&|]*[[:space:]](${anc})/*([[:space:]\"';&|)]|\$)")
+  # The command-start prefix below is inline, not sourced: it is the twin of HW_C (lib/hawthorne/policy.sh), so keep them alike.
+  why="this runs the record hook or its write function by hand (VERIFY_STAMP_TRUSTED). Run the bare verify command instead."
+  KR_TRUST+=("$why|kit_trusted_stamp_write|(^|[;&|(\`{!]|(^|[[:space:]])(if|then|elif|else|do|while|until|eval|xargs|env|[^[:space:]]*/env)[[:space:]])[[:space:]]*((env|exec|nohup|sudo|command|time|timeout)([[:space:]]+-[^[:space:]]*|[[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*(([^[:space:]]*/)?((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?[\"']?[^[:space:];&|\"']*kit-record-verify\\.sh")
 }
