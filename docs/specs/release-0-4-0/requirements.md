@@ -12,6 +12,9 @@ S3's check-in):
   The spec is written to its recommendation, A: the four keys the kit hooks read from repo config.
 - `docs/proposals/release-0-4-0-2.md`: does the `EXTRA_FAST_CMD` workaround come out at S3's check-in, or after S3
   merges? (blocks S3 preflight's command line, not a task.) The spec is written to A: at the check-in.
+- `docs/proposals/release-0-4-0-3.md`: release-check fails on main today, because two locked S1/S2 tests read
+  `docs/specs/`, which a release doesn't ship. Does the user apply `docs/proposals/release-0-4-0-3.patch` at the
+  check-in? (blocks T4.) **There's no safe default:** without it, R15 can't pass. The spec is written to A.
 
 **Already decided:** campaign D-7 C (the user's `tests/lib.sh` edit, plus an agent-verify fix in this release), D-5 A
 (parallel `tests/run.sh`), D-6 A (shellcheck 0.11 directives), D-10 A (S2b before S3), core-config-trust D-2 A (R41's
@@ -56,6 +59,11 @@ cut 1's last stage.
   `unset KIT_ADAPTER CLAUDECODE HERDR_ENV SPECS_DIR BASE_BRANCH CLAUDE_CODE_ENTRYPOINT SANDBOX_RUNTIME HAWTHORNE_NOTIFY TMUX PROTECTED_TESTS`
   (today's line with ` PROTECTED_TESTS` appended). It is the user's edit, on main, before S3's preflight. No other line
   of `tests/lib.sh` changes, and no agent makes it.
+- R1b. `tests/test-kit-info-config-trust.sh` (its R26 block, lines 249-252) and `tests/test-kit-info-stamp-trust.sh`
+  (lines 202-208) SHALL check their spec's `release-notes.md` only when `$CORE/docs/specs` exists. Otherwise each
+  prints `# SKIP` with the reason. The CHANGELOG `## Unreleased` check stays unconditional. It is the user's edit at
+  the check-in, exactly `docs/proposals/release-0-4-0-3.patch` (brief 3), because a vendored copy has no
+  `docs/specs/` (export-ignore, R55).
 - R2. WHEN R1 is on main THE user SHALL take the workaround out of their local `.kit/verify.env`: `EXTRA_FAST_CMD`
   goes back to `tests/run.sh`. `agent-verify fast` on main SHALL then pass, still on the vendored 0.3.2 driver
   (brief 2 says when).
@@ -128,7 +136,8 @@ cut 1's last stage.
   root, no run of twelve digits, calling the core by path (`$CORE/bin/agent-verify`), on both mocks where the code
   reads the adapter.
 - R19. Locked files this spec touches, all listed here:
-  - **Edited, by the user only:** `tests/lib.sh` (R1).
+  - **Edited, by the user only:** `tests/lib.sh` (R1); `tests/test-kit-info-config-trust.sh` and
+    `tests/test-kit-info-stamp-trust.sh` (R1b, brief 3).
   - **Must pass unchanged:** `tests/test-release-files.sh`, `tests/test-migration.sh`, `tests/test-kit-info.sh`,
     `tests/test-clean.sh`, `tests/test-verify-core.sh` (its R6/R8 env block pins R5), `tests/test-verify-scan.sh` (its
     ENV_FALLBACK case), `tests/test-verify-stacks.sh`, `tests/test-verify-modes.sh`, `tests/test-verify-graph.sh`,
@@ -140,12 +149,12 @@ Changes:
 - `lib/verify/config.sh` and `lib/verify/run.sh` (`run_in`), after core-verify-kit T8 has changed `run.sh`;
 - `VERSION`, `CHANGELOG.md`, `MIGRATION.md`, ADAPTER.md's "Repo config keys";
 - one new test file;
-- `tests/lib.sh` line 10, by the user.
+- `tests/lib.sh` line 10, and the two release-notes blocks of R1b, by the user.
 
 Must not change:
 - the hooks and `lib/common.sh`'s `cfg_get`, so a hook's decision doesn't change (R6);
 - `lib/adapter.sh`'s `KA_KEYS` and `KA_FUNCTIONS`: this release adds no key or function;
-- any locked test other than `tests/lib.sh`, and the mocks;
+- any locked test other than R1's and R1b's, and the mocks;
 - every kit, and the vendored core in `~/.local/share/web-agent-kit` (R17).
 
 ## Out of scope
@@ -162,7 +171,7 @@ The dates are the campaign's own schedule (D-4 A, re-planned by D-10 A: S3 is Fr
 
 | id | milestone | target |
 |---|---|---|
-| M1 | Spec approved, briefs 1 and 2 answered, R1 on main, and release-0-4-0's plan.md written (S3's check-in) | 2026-11-27 |
+| M1 | Spec approved, briefs 1-3 answered, R1 and R1b on main, and release-0-4-0's plan.md written (S3's check-in) | 2026-11-27 |
 | M2 | Every release-0-4-0 task done on S3's stage branch; release-check PASS 0.4.0 and the tarball built (S3's morning report) | 2026-11-28 |
 | M3 | The user has merged S3, and 0.4.0's tarball is rebuilt or kept from the release commit | none |
 | M4 | The user has synced 0.4.0 into a kit (after the campaign closes) | none |

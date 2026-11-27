@@ -1,7 +1,9 @@
 # release-0-4-0: tasks
 
 These run last in S3, after core-verify-kit's T12 and its review rounds, because the release files describe what S3
-built. R1 (`tests/lib.sh`) is the user's edit at S3's check-in. It isn't a task, and no agent makes it.
+built. R1 (`tests/lib.sh`) and R1b (the two release-notes checks, `docs/proposals/release-0-4-0-3.patch`) are the
+user's edits at S3's check-in. They aren't tasks, and no agent makes them. A new test that reads `docs/specs/` skips
+when it is absent, as `tests/test-release-files.sh` does, or release-check fails in the vendored copy.
 
 - Test files are new, mode 100755, `shellcheck -x -S style` clean from the repo root, with no run of twelve digits
   (R18). They call the core by path and use `tests/lib.sh`'s `HOME` and both mocks.
