@@ -402,6 +402,24 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
   it gets a guard review with a Codex second opinion (AGENTS.md). A finding that only tightens is fixed with a test;
   anything else is filed as a brief.
 
+## S2c (campaign D-11 A, D-5 A)
+
+T10 parked in S2b on two locked tests that fed the hook pass output with no fingerprint line. Under D-5 A the user's
+locked edit is on main before S2c: the pass stubs in `tests/test-stamp-record.sh` (`web_pass`, `ws_pass`, their ANSI
+case, and `hook()` putting in the in-checkout stamp's fingerprint for `@FP@`) and `tests/test-stamp-trust-review-s2.sh`
+(`pass_out`) print `fingerprint: <hex>` just before the summary. Checked at the check-in: both pass on main and on
+S2b's reference implementation. T10 is as specced (no R4 change).
+- The test-writer's step is done: commit 5c18cb7 on branch `worktree-agent-a2ab34bd12b84138b` adds
+  `tests/test-stamp-trust-review-s2b.sh`. Cherry-pick it into T10's worktree first. Once it's committed there, the test
+  guard locks it, so any fix to it goes in another new file.
+- S2b's reference passes it, and every locked suite once the edit is in (`/tmp/claude-1000/t10x/ref`, scratch, so
+  it may be gone). Use it as a guide only; the implementer writes the change.
+
+| step | estimate |
+|---|---|
+| core-stamp-trust T10: cherry-pick the tests, implementer 25, locked suites 5, fast 5 | 40 min |
+| full in the background (10), guard review with Codex (45-85), a tightening fix with fast (30), verifier (15) | 1.7-2.3 h |
+
 ## S2b (campaign D-10 A)
 
 Same figures as "Night" below, with S2's measured run (5.7 h for six tasks and two review rounds) as the check.

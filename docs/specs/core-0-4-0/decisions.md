@@ -181,3 +181,38 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it is the campaign's own spill rule and keeps each run under 8 h. Confidence: medium.
   What would change it: the work kit not needing 0.4.0 before Saturday. If it turns out wrong: a second spill has no spare run, and D-4's option C (fold 0.5.0 into 0.6.0) is the re-plan.
 **Timeline impact:** A: S7 moves to Sunday night, no spare left. B: none on paper; S3 likely spills. C: none now.
+
+### D-11: S2b parked core-stamp-trust T10 and left core-config-trust NOT READY. Where do the fixes run: a day run S2c now, or tonight with S3 one run later?   [blocks: S3 prep, release-0-4-0]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-27 by moab-checkin · **Decided:** 2026-11-27
+**Answer (user):** A: new stage S2c now, by day: core-stamp-trust T10 (its D-5 A, after the user's locked-test edit) and core-config-trust T14 (its D-9 A), each with a guard review. S3 tonight as planned; no spare. Decided at the 2026-11-27 check-in.
+**Unblocked:** release-0-4-0
+**Why it matters now:** S3 cuts 0.4.0, which can't ship with the stamp race (R12) or config-trust's fail-open, and S3's plan already fills 7.3 h of 8 (docs/proposals/core-verify-kit-plan-2.md on worktree-s3-prep), so the fixes don't fit inside it.
+**Context:**
+- Left: core-stamp-trust T10 (tests written, 956 cases, branch worktree-agent-a2ab34bd12b84138b, a reference passes them; needs its D-5) and core-config-trust T14 if its D-9 is A (about 2 h with a guard review).
+- D-10 A spent Sunday night's spare: S3 tonight, S7 Sunday night, no spare (decisions.md D-10, D-4).
+- S2b was planned at about 3 h and stopped at 1.8 h, when everything left had parked.
+- Journal: each lib/adapter.sh round has found new spellings.
+**Options:**
+  A. S2c now, by day: T10 and T14, each with a guard review (a guess: 3 h). S3 tonight as planned. Needs D-5's locked edit and S3's briefs settled today.
+  B. S2c tonight, and S3 to Saturday day: S7 lands Monday day, after the deadline.
+  C. Defer both to 0.4.1: 0.4.0 ships the race and the fail-open as known gaps.
+**Recommendation:** A, because it is D-10 A's rule again and keeps Sunday. Confidence: medium.
+  What would change it: no time today for the locked edit and S3's prep (then B). If it turns out wrong: S2c runs into S3's night, so S3 starts late or C-18 moves to S4.
+**Timeline impact:** A: none, no spare. B: one run, past Sunday night. C: none now; a 0.4.1 later.
+
+### D-12: Merge S2b's core-config-trust branch into main now, though it's NOT READY, or stack S2c on S2b's unmerged branches?   [blocks: S2c prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-27 by moab-checkin · **Decided:** 2026-11-27
+**Answer (user):** A: the user merges both S2b ship branches into main now, NOT READY, as S2 did; S2c starts from main. Decided at the 2026-11-27 check-in.
+**Unblocked:** S2c prep
+**Why it matters now:** `moab prep` won't start S2c from main until S2b is merged, unless it stacks.
+**Context:**
+- ship/core-0-4-0-s2b-core-config-trust: full verify PASS, tests/run.sh 146/146. But open finding 1 fails open where main refuses, and findings 2-3 are new regressions (.agent/evidence/ship/core-0-4-0-s2b-core-config-trust.md).
+- ship/core-0-4-0-s2b-core-stamp-trust holds only D-5's brief (commit d926828).
+- Nothing ships from main until S3's release; installed kits run a release, not main (a guess for this machine; not checked).
+- S2 merged NOT READY the same way (D-10).
+**Options:**
+  A. Merge both now (PR, then merge); S2c starts from main. Main carries the fail-open for a few hours.
+  B. Stack: `moab prep core-0-4-0 --stack`; S2c's review includes S2b's diff, and main stays as it is.
+**Recommendation:** A, because it's the path S2 already took and keeps each review small. Confidence: medium.
+  What would change it: anything synced from main before S2c merges (then B). If it turns out wrong: revert the merge, about 5 min.
+**Timeline impact:** none for either; A needs about 10 min of your time now.

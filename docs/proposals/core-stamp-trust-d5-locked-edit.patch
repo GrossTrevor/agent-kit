@@ -1,0 +1,57 @@
+--- a/tests/test-stamp-record.sh
++++ b/tests/test-stamp-record.sh
+@@ -105,7 +105,11 @@
+ }
+ H=$HOOK hrc=0
+ hook() {  # hook <adapter> <dir> <raw stdin> [VAR=value...]: run $H by path from <dir>; stderr and stdout in out
+-  local a=$1 d=$2 in=$3; shift 3
++  local a=$1 d=$2 in=$3 sf fp=""; shift 3
++  if [[ "$in" == *@FP@* ]]; then
++    if sf=$(stamp_path "$a" "$d" 2>/dev/null) && [[ -f "$sf" ]]; then fp=$(<"$sf"); fi
++    in=${in//@FP@/$fp}
++  fi
+   ( cd "$d" && printf '%s' "$in" | env KIT_ADAPTER="$a" "$@" "$H" >"$WORK/hook.out" 2>"$WORK/hook.err" ); hrc=$?
+   out=$(<"$WORK/hook.err")$(<"$WORK/hook.out")
+   if (( SHOW )); then printf '\n$ hook <<< %s\nexit %s\n%s\n' "${in:0:300}" "$hrc" "$out"; fi
+@@ -137,9 +141,11 @@
+ }
+ 
+ # Stub verify output, as bin/agent-verify and the workspace mock's verify print it.
+-web_pass() { printf '▶ lint  ok\n▶ unit tests  ok\nVERIFY %s: PASS (2 steps)  logs: .agent/logs\n' "$1"; }
++# A pass prints the fingerprint it stamped directly before its summary (core-stamp-trust D-5 A). @FP@ stands for it:
++# hook() puts in what the in-checkout stamp of its directory holds, as agent-verify prints the one it wrote.
++web_pass() { printf '▶ lint  ok\n▶ unit tests  ok\nfingerprint: @FP@\nVERIFY %s: PASS (2 steps)  logs: .agent/logs\n' "$1"; }
+ web_fail() { printf '▶ lint  ok\n▶ unit tests  FAILED\nVERIFY %s: FAIL — unit tests (log: .agent/logs/x.log)\n' "$1"; }
+-ws_pass() { printf 'make %s ... ok\nws-verify %s: OK\n' "$1" "$1"; }
++ws_pass() { printf 'make %s ... ok\nfingerprint: @FP@\nws-verify %s: OK\n' "$1" "$1"; }
+ ws_fail() { printf 'make %s ... error 2\nws-verify %s: FAILED\n' "$1" "$1"; }
+ 
+ # ==== The two functions, called directly ============================================================================
+@@ -224,7 +230,7 @@
+ 
+   # The strip: colour codes around the pass line.
+   rm -rf "$T"
+-  hook "$A" "$R" "$(payload "$R" "$bare" "$(printf '\033[2m▶ lint\033[0m  ok\n\033[1;32m%s\033[0m\n' "$last")")"
++  hook "$A" "$R" "$(payload "$R" "$bare" "$(printf '\033[2m▶ lint\033[0m  ok\nfingerprint: @FP@\n\033[1;32m%s\033[0m\n' "$last")")"
+   recorded "$tag: ANSI colour around the pass line still records" "$T" "$R" "$fp"
+ }
+ 
+--- a/tests/test-stamp-trust-review-s2.sh
++++ b/tests/test-stamp-trust-review-s2.sh
+@@ -173,9 +173,13 @@
+     M_GOOD=$WS_G M_OFF=$WS_OFF M_COMMITTED=$WS_A
+   fi
+ }
+-pass_out() {  # the passing output of a bare fast run, as each mock's verify prints it
+-  if [[ $M_VC == mock-verify ]]; then printf '▶ unit tests  ok\nVERIFY %s: PASS (1 steps)  logs: .agent/logs\n' "$M_FAST"
+-  else printf 'make %s ... ok\nws-verify %s: OK\n' "$M_FAST" "$M_FAST"; fi
++pass_out() {  # the passing output of a bare fast run, as each mock's verify prints it: the fingerprint it stamped
++  # directly before the summary (core-stamp-trust D-5 A), read back from the in-checkout stamp
++  local sf=$M_ROOT/.agent/verify-stamp fl="fingerprint: "
++  [[ $M_VC == mock-verify ]] || sf=$M_ROOT/.agent/ws-stamp
++  if [[ -f "$sf" ]]; then fl+=$(<"$sf"); fi
++  if [[ $M_VC == mock-verify ]]; then printf '▶ unit tests  ok\n%s\nVERIFY %s: PASS (1 steps)  logs: .agent/logs\n' "$fl" "$M_FAST"
++  else printf 'make %s ... ok\n%s\nws-verify %s: OK\n' "$M_FAST" "$fl" "$M_FAST"; fi
+ }
+ NCH=0
+ restore() { git -C "$M_REPO" checkout -q -- .; rm -f "$M_ROOT/.agent/verify-stamp" "$M_ROOT/.agent/ws-stamp"; }

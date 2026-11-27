@@ -126,3 +126,27 @@ item 1 with item 4. D-6 A decides item 4. Each fix only tightens.
   Also the release notes' line. R6, R7, R19. Files: `tests/test-config-trusted-review-s2b.sh` (new), `lib/adapter.sh`,
   `bin/kit-info`, `docs/specs/core-config-trust/release-notes.md`. Verify: `bash tests/test-config-trusted-review-s2b.sh
   && bash tests/test-config-trusted-review-s2.sh && bash tests/test-config-trusted-review-r2.sh && agent-verify fast`.
+- [ ] T14 (D-9 A, campaign D-11 A, stage S2c): The S2b fix-round guard review's findings 1-3
+  (`docs/proposals/core-config-trust-review-s2b-r2.md`). Three rounds on `lib/adapter.sh` have each found a new way for
+  a kit to get past the probe, so this round detects a lost race instead of trying to win it. Tests first, in this task,
+  on both mocks unless a case says otherwise:
+  - finding 1: a kit `builtin` (a function, an alias, `enable -n builtin`) defined in a helper adapter.sh sources, then
+    a failed load (`exit 1`, a `set -u` trip) that leaves through the EXIT trap; and a clean load where `unset -f
+    builtin` can't work (`readonly -f builtin`, a kit `unset()`, `enable -n unset`, `enable -n builtin`). `ka_call`
+    returns 99 or the answer, never 127, and the bash guard, the test guard and the `src/*.sh` protection refuse where
+    main refuses. Fix (only tightens): both failure paths print a `KA__LISTED` sentinel after the listing; a failed load
+    without it sets `KA_UNREAD=1`, so `ka_call` returns 99;
+  - finding 2: a kit whose `kit_test_globs` or `kit_health` uses its own `builtin` function answers as on 0.3.2: the
+    test guard blocks `src/app.sh`, and health keeps its FAIL line (requirements.md, "Must not change"). Fix: the
+    state changes (`unset -f builtin`, `builtin enable ...`) stay in the probe child only, never in `KA_CALL_BODY`
+    (the review's `mkfix4.sh`); `trap` is re-enabled only for the core's own check and disabled again (`mkfix5.sh`), so
+    s2b-r1's 8 `enable -n trap` cases still pass;
+  - finding 3, on the workspace mock: in a workspace repo's linked worktree with a nested ENABLE_MARKER and `$PWD`
+    below it, health FAILs when only the nested kit.conf (the one `hooks/hawthorne-guard.sh` reads) is refused. Fix
+    (only tightens): also run the config-trust check on `kc_find_root "$PWD"` when it differs from kit_scope's root.
+
+  Also the release notes' line ("can no longer reach the core's probe"), true only once finding 1 holds. R6, R7, R19.
+  Files: `tests/test-config-trusted-review-s2c.sh` (new), `lib/adapter.sh`, `bin/kit-info`,
+  `docs/specs/core-config-trust/release-notes.md`. Verify: `bash tests/test-config-trusted-review-s2c.sh && bash
+  tests/test-config-trusted-review-s2b-r1.sh && bash tests/test-config-trusted-review-s2b.sh && bash
+  tests/test-config-trusted-review-s2.sh && agent-verify fast`.

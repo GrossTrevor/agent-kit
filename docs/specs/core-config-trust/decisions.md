@@ -145,3 +145,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because 1 and 2 are regressions and 3 is the same small kit-info change T12 aimed at. Confidence: high.
   What would change it: release-0-4-0's date being fixed and the night full (then B). If it turns out wrong: the extra review finds nothing; cost is one review round.
 **Timeline impact:** A: about 1.5 h on a later night. B: about 1 h. C: none now; a 0.4.x fix later.
+
+### D-9: Should another fix round close the S2b fix-round review's findings 1-3 before core-config-trust ships?            [blocks: release-0-4-0, core-config-trust ready, S3]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-27 by moab-checkin · **Decided:** 2026-11-27
+**Answer (user):** A: T14 fixes S2b r2 findings 1-3 with a new test file (detect a lost race with a KA__LISTED sentinel, KA_UNREAD=1 so ka_call returns 99; state changes kept in the probe child, fix5's trap handling; the nested kc_find_root health check), then one more guard review with Codex. Runs in S2c (campaign D-11 A). Decided at the 2026-11-27 check-in.
+**Unblocked:** release-0-4-0, core-config-trust ready, S3
+**Why it matters now:** finding 1 fails open against main and findings 2-3 are regressions the fix round added, so the verifier can't call core-config-trust ready; S3 cuts release 0.4.0 from this code.
+**Context:**
+- Findings and repros: docs/proposals/core-config-trust-review-s2b-r2.md (on ship/core-0-4-0-s2b-core-config-trust); `.agent/tmp/review-core-config-trust-s2b-r2.md`.
+- The reviewer's fix5 shape passes every config-trust test file on a scratch core (not yet reviewed).
+- Journal (S1, S2 lessons): each lib/adapter.sh round has found new shapes; budget a fix round plus a guard review.
+**Options:**
+  A. Another task (T14) fixes 1-3 with a new test file (fix5 plus the KA__LISTED sentinel and the extra health check), then one more guard review with Codex. About 1.5-2 h of a night.
+  B. Fix 2 and 3 only (the fix round's own regressions, by moving the state changes back into the probe), and file 1 as a known gap like main's `declare()` class. About 1 h.
+  C. Defer: ship as is, with 1-3 open.
+**Recommendation:** A, because 1 fails open on the guard path and the fix shapes already exist. Confidence: medium (each round so far found new spellings).
+  What would change it: the 0.4.0 date being fixed and no night spare (then B). If it turns out wrong: the next review finds more spellings; cost is one more round.
+**Timeline impact:** A: about 2 h on a later night (S3 moves or shares a night). B: about 1 h. C: none now; a 0.4.x fix later.
