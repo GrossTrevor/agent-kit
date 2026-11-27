@@ -110,7 +110,7 @@ Sunday night is the one spare run. Since D-10 A it is S2b's: Friday day S2b (S2'
 <!-- The fullest run of cut 1. If the planner puts it over 8 h, the check-in moves C-18 to S4 and the release still lands. -->
 <!-- release-0-4-0 also carries campaign D-7 C: PROTECTED_TESTS joins tests/lib.sh's unset list (the user's locked edit at
      the check-in), and agent-verify stops leaking .kit/verify.env keys into the suite; then EXTRA_FAST_CMD goes back. -->
-- Covers: core-verify-kit, release-0-4-0
+- Covers: core-verify-kit; release-0-4-0
 - Depends on: S2b
 - Exit criteria:
   - every core-verify-kit and release-0-4-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
@@ -134,7 +134,7 @@ Sunday night is the one spare run. Since D-10 A it is S2b's: Friday day S2b (S2'
 
 ### S5: Decision labels, workspace checks, the decide floor, and release 0.5.0 (piece e: C-11, C-12, C-19)
 <!-- C-19's floor is on for every kit (a tightening). core-status-people's spec asks whether that's right. -->
-- Covers: core-status-people, release-0-5-0
+- Covers: core-status-people; release-0-5-0
 - Depends on: S4
 - Exit criteria:
   - every core-status-people and release-0-5-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
@@ -156,7 +156,7 @@ Sunday night is the one spare run. Since D-10 A it is S2b's: Friday day S2b (S2'
   - core-hawthorne-fold has a review with the Codex second opinion and one more round; every confirmed finding is fixed with a test, or filed as a brief
 
 ### S7: Personal enable mode, and release 0.6.0 (piece g: C-13)
-- Covers: core-enable-personal, release-0-6-0
+- Covers: core-enable-personal; release-0-6-0
 - Depends on: S6
 - Exit criteria:
   - every core-enable-personal and release-0-6-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
