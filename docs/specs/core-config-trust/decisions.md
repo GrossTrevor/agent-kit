@@ -34,3 +34,38 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it keeps R41's intent and only names the spec's two functions. Confidence: high.
   What would change it: wanting R41 kept word for word; then B. If it turns out wrong: revert one line.
 **Timeline impact:** A: none, about 5 min at prep. B: none tonight, but 0.4.0 no longer unblocks the hooks deletions. C: C-1 and C-22 move to another night.
+
+### D-3: From a linked worktree, should the kit's bash guard also ask about the main checkout's config files, which the frozen Hawthorne hooks read?   [blocks: S1 fix round]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Answer (Hawthorne, review in the morning):** Option A. Closes the per-path refusal gap the review reproduced (F2) inside the spec's own file list, and only tightens: the bash guard also primes the main checkout's config when it differs from the worktree's.
+  To reverse: Revert the fix-round commit's lines in hooks/kit-guard-bash.sh that prime kc_main "$KS_ROOT", and delete the fix round's new test file for it. (cost: One small revert and a fast run; the F2 gap reopens in runs until the Hawthorne hooks prime themselves (option B).)
+**Unblocked:** S1 fix round
+**Why it matters now:** plan.md "Needs attention 2" assumed `kit-guard-bash.sh` refuses first whenever `kit_config_file` refuses. That doesn't hold when only the main checkout's file is refused. Then the Hawthorne guard silently uses a fallback base, and a commit on the real base gets through.
+**Context:**
+- `hooks/kit-guard-bash.sh:38-41` primes `KS_CFG`/`KS_ROOT`, which is the worktree's `.kit/<conf>` in repo mode. `hooks/hawthorne-guard.sh:24` calls `base_branch "$main"`, which reads main's file. `lib/common.sh:161` treats `cfg_get`'s refusal (2) as "unset".
+- Repro: `bash /tmp/claude-1000/review-r1/repro.sh`, section F2. Main's file gets exit 0 with a missing copy, the worktree's gets exit 1, and `BASE_BRANCH=develop`. Both hooks exit 0 on `git commit` on develop. With a crash for every path, the bash guard does refuse.
+- Plan "Frozen here" covers `hooks/hawthorne-*.sh`.
+**Options:**
+  A. In `kit-guard-bash.sh`, also prime `kc_main "$KS_ROOT"` when it differs (as `kc_trust_prime_here` does). This only tightens, touches no frozen file, and costs one fork per main config file.
+  B. Unfreeze both Hawthorne hooks so they prime and refuse themselves. This needs your approval and another guard review round (AGENTS.md).
+  C. Defer: record it as a known gap for S2. Per-path refusals stay open in runs.
+**Recommendation:** A, because it closes the gap inside the spec's file list. Confidence: medium.
+  What would change it: wanting the Hawthorne hooks to be self-sufficient outside the kit's settings; then B. If it turns out wrong: the repro's F2 stays red.
+**Timeline impact:** A: none (fix round). B: +1 guard review (about 1 h). C: none tonight.
+
+### D-4: Should S1's fix round make lib/slots.sh read config through kit_config_file, even though design.md's file list leaves it out?   [blocks: S1 fix round, S1 exit 2]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Answer (Hawthorne, review in the morning):** Option A. R1 already requires every repo config read to go through kit_config_file; ks__files in lib/slots.sh is about ten lines that only tighten, and lib/slots.sh isn't frozen.
+  To reverse: Revert the fix-round commit's change to ks__files in lib/slots.sh and delete its new test file; note the gap in release-notes.md for S2. (cost: One small revert and a fast run; agent-verify e2e would again read live slot values on kits that approve config.)
+**Unblocked:** S1 fix round, S1 exit 2
+**Why it matters now:** R1 covers every repo config read, but `ks__files` (`lib/slots.sh:29-47`) opens the live REPO_CONFIG files directly. `agent-verify e2e` takes its run/skip decision from them (`lib/verify/e2e.sh:42-45,64-67`). So an agent's live `E2E_FRAMEWORK=none` skips the e2e suite the approved copy configures, which is exactly the C-1 threat.
+**Context:**
+- Repro: `bash /tmp/claude-1000/review-r1/repro.sh`, section F1. With exit 0 and an approved copy holding `E2E_CMD`, the output is `e2e: none ()` and `VERIFY e2e: PASS (nothing to check)`. Exit 1 gives the same. `kit-info slots` shows the live value.
+- requirements.md "What changes" doesn't list `lib/slots.sh`. Plan "Frozen here" doesn't freeze it, but does freeze `lib/verify/e2e.sh`.
+**Options:**
+  A. Fix now in `lib/slots.sh` only. `ks__files` asks `kc_trust <file> config` for each file: a refusal returns 2, and `KC_READ` replaces the path (empty: skip), keeping the label. A new test file covers it on both mocks.
+  B. Defer to S2 and note it in release-notes. Kits that approve config can't rely on `agent-verify e2e` until then.
+**Recommendation:** A, because R1 already requires it and the change is about 10 lines, which only tighten. Confidence: high.
+  What would change it: a Delegation rule that forbids files outside the spec's list; then B.
+  If it turns out wrong: the F1 repro stays red.
+**Timeline impact:** A: about 45 min (test, fix, fast). B: none tonight, and S2 grows by one task.
