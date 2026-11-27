@@ -118,8 +118,11 @@ health_guards() {
 
 # health_config_trust <root>: when the kit defines kit_config_file, one line for each config file of <root> and each
 # policy file for $PWD (R10): PASS on exits 0 and 3, WARN on 1 and 2 with the kit's line, FAIL on a refusal.
-ki__trust_line() {  # ki__trust_line <file> <role>
+declare -A KI_TRUST_SEEN=()
+ki__trust_line() {  # ki__trust_line <file> <role>: one line a file and role, however many passes list it
   local f=$1 role=$2 v rc p
+  [[ -z "${KI_TRUST_SEEN["$role:$f"]:-}" ]] || return 0
+  KI_TRUST_SEEN["$role:$f"]=1
   if ! kc_trust "$f" "$role"; then hline FAIL config "$KC_TRUST_WHY"; return 0; fi
   v=${KC_TRUST["$role:$f"]}; rc=${v%%$'\t'*}; p=${v#*$'\t'}
   case "$rc" in
@@ -267,7 +270,7 @@ cmd_slots() {
   exit "$rc"
 }
 cmd_health() {
-  local hours="" verify=1 a root main r name tool out rc line b dirty mb min
+  local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min
   while (( $# )); do
     case "$1" in
       --hours) hours=${2:-}; shift 2 || die "--hours needs a number" ;;
@@ -316,14 +319,16 @@ cmd_health() {
     health_config_trust "$root"
     # Run in a linked worktree, the bash guard reads main's config too (R6): its files get the same lines.
     [[ "$main" == "$root" ]] || health_config_trust "$main"
+    # In a workspace repo's linked worktree the bash guard primes its root with that worktree: its files too.
+    wr=$(repo_root "$PWD") || wr=""
+    if [[ -n "$wr" && "$wr" != "$root" ]] && is_linked_worktree "$wr"; then health_config_trust "$wr"; fi
     min=$(ka_get MIN_DISK_MB)
     mb=$(df -Pm "$main" 2>/dev/null | awk 'NR == 2 {print $4}')
     if [[ -z "$mb" ]]; then hline WARN disk "couldn't read free space"
     elif (( mb < min )); then hline FAIL disk "${mb} MB free, under ${min} MB"
     elif (( mb < 2 * min )); then hline WARN disk "${mb} MB free, close to ${min} MB"
     else hline PASS disk "${mb} MB free"; fi
-    local any=0 all_on_base=1 fb e seen_root=0 seen_wr=0 wr
-    wr=$(repo_root "$PWD") || wr=""
+    local any=0 all_on_base=1 fb e seen_root=0 seen_wr=0
     local -a fbs
     ka_val fb BASE_BRANCH_FALLBACKS; read -ra fbs <<<"$fb"
     for e in "${fbs[@]}"; do
