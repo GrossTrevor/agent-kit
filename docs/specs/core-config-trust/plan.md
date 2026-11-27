@@ -332,6 +332,41 @@ answers them with `/decide core-config-trust` at S1 prep.
 - risk: high. `ka_call` and `ka_has` are on every hook's path. It gets a guard review with a Codex second opinion
   (AGENTS.md). A finding that only tightens is fixed with a test; anything else is filed as a brief.
 
+### T14: The S2b fix-round review's findings 1-3: detect a lost race, keep the kit's state, and the nested kit.conf (S2c, D-9 A)
+- verify: `bash tests/test-config-trusted-review-s2c.sh && bash tests/test-config-trusted-review-s2b-r1.sh && bash tests/test-config-trusted-review-s2b.sh && bash tests/test-config-trusted-review-s2.sh && agent-verify fast`
+- goal: whatever a kit does to `builtin`, `unset` or `enable`, the probe either reads the listing or refuses (99),
+  never answers 127; the kit's own functions see their own shell state; health FAILs on the nested kit.conf the
+  Hawthorne guard reads
+- requirements: R6, R7, R19, and "Must not change". Decisions: D-9 A, D-7 A (kept), campaign D-11 A
+- size: M (about 170 lines: a test of about 130, about 20 in `lib/adapter.sh`, about 10 in `bin/kit-info`, 2
+  release-note lines)
+- milestones: none
+- owns:
+  - tests (test-writer): `tests/test-config-trusted-review-s2c.sh` (new). The cases are tasks.md T14's. Start from
+    the review's repros in the main checkout, `.agent/tmp/review-s2b-r2/` (run `mk.sh` first, then `a1.sh`, `g1.sh`,
+    `a2.sh`, `h1.sh`, `h2.sh`) and its findings (`.agent/tmp/review-core-config-trust-s2b-r2.md`). Write the repro
+    scripts with the file tools and run each by path. Name scratch repos' branch something other than `main`.
+  - code (implementer): `lib/adapter.sh` (the `KA__LISTED` sentinel on both failure paths and `KA_UNREAD=1` without
+    it; the state changes moved from `KA_CALL_BODY` into the probe child, as `.agent/tmp/review-s2b-r2/mkfix4.sh` and
+    `mkfix5.sh` build them on a scratch core), `bin/kit-info` (health's extra check on `kc_find_root "$PWD"`),
+    `docs/specs/core-config-trust/release-notes.md`.
+- deps: T13 (merged in S2b). Runs after core-stamp-trust's T10 in S2c; the two share no file.
+- before committing: every config-trust test file (`tests/test-config-trusted*.sh`, `tests/test-kit-fail-closed.sh`,
+  `tests/test-kit-info-config-trust.sh`), `tests/test-kit-info.sh` and `tests/test-kit-hooks-health.sh`.
+- risk: high. `ka_call` and `ka_has` are on every hook's path. It gets a guard review with a Codex second opinion
+  (AGENTS.md). A finding that fails open against main is fixed with a test. A new spelling that doesn't fail open
+  against main is recorded as a known limit in release-notes.md and ADAPTER.md, not another round (campaign "Risks").
+
+## S2c (campaign D-11 A)
+
+| step | estimate |
+|---|---|
+| core-config-trust T14: test-writer 25, implementer 20, locked suites 3, fast 5 | 55 min |
+| guard review with Codex (45-85), a tightening fix with fast (30), verifier (15) | 1.5-2.2 h |
+
+core-stamp-trust's T10 shares the night: its plan.md, "S2c". S2b measured 1.8 h for T13, two review rounds and T10's
+test-writer.
+
 ## S1 exit criteria, and what proves each
 
 | # | criterion (campaign.md, S1) | proved by |
@@ -374,6 +409,7 @@ night). Under brief 1's option B (ten ids), the tasks alone take about 7 h.
 | T10 | M | T6 | - | kit_protected_test adds kit_test_globs globs, add-only, refuses on a crash |
 | T12 | M | - | - | Review round 2: adapter.sh load failures refuse; health probes the worktree and main's config (S2, D-9 A) |
 | T13 | M | T12 | - | S2 guard review 1-3: the probe's own commands are builtins; a kit EXIT trap can't hide a failed load; health outside the workspace (S2b, D-8 A) |
+| T14 | M | T13 | - | S2b fix-round review 1-3: detect a lost race (KA__LISTED); the kit's state kept; the nested kit.conf (S2c, D-9 A) |
 
 Critical path: T2 → T8 → T4 → T6 → T10, all of it, because every task shares a file with the one before.
 
@@ -388,4 +424,5 @@ graph TD
   T10 --> R["wrap-up: full, review + Codex, one more round, verifier"]
   R --> T12["T12 review round 2 fixes (M), in S2"]
   T12 --> T13["T13 S2 guard review fixes (M), in S2b"]
+  T13 --> T14["T14 S2b fix-round review fixes (M), in S2c"]
 ```
