@@ -163,3 +163,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because merging is safe while nothing uses the functions, and S2 has measured slack. Confidence: medium.
   What would change it: S2's measured length near 8 h, which would make it B. If it turns out wrong: T12 parks at the night's end and goes to tomorrow's check-in.
 **Timeline impact:** A: none planned, and S2 may run long. B: S2 ends about 2-3 h later. C: S3 is at risk. D: none.
+
+### D-10: S2 ended with both specs NOT READY. Where do their fixes run before 0.4.0: a new day run S2b, or inside S3?   [blocks: S3 prep, release-0-4-0]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-27 by moab-checkin · **Decided:** 2026-11-27
+**Answer (user):** A: new stage S2b now, by day, for core-config-trust T13 (its D-1 A, all three findings) and core-stamp-trust T10 (its D-1 A plus G1-G4), each with a guard review; S3 tonight as planned, S4-S7 one run later on Sunday night's spare. Decided at the 2026-11-27 check-in.
+**Unblocked:** S3 prep, release-0-4-0
+**Why it matters now:** S3 is today's run and cuts 0.4.0, which can't ship with core-stamp-trust's high finding 1 (R12 broken) or core-config-trust's two 0.3.2 regressions open. S3 was already "the fullest run of cut 1" (campaign.md, S3 note).
+**Context:**
+- Open: core-config-trust guard-review findings 1-3, about 1.5 h with a guard review (docs/proposals/core-config-trust-review-s2-r2.md, D-1 A); core-stamp-trust finding 1 (its D-1 A, about 45 min) and G1-G4, plus a guard review (docs/proposals/core-stamp-trust-review-s2.md). Guess: about 3 h together.
+- S2 measured 5.7 h for 6 tasks and two reviews (report-20261127T033113Z). S3 holds 6 core-verify-kit tasks, a review plus C-2's round, and the release; core-verify-kit has no plan.md yet and release-0-4-0 no spec.
+- Risks table: "The first spill takes Sunday night"; "the check-in splits what's left into a new stage, never a longer run."
+- The stamp fix edits bin/agent-verify, as core-verify-kit T4 does, so one night runs them in sequence.
+**Options:**
+  A. New stage S2b now, by day: core-config-trust T13 and core-stamp-trust T10, each with a guard review. S3 tonight as planned; S4-S7 move one run later, using Sunday night's spare. One more check-in this afternoon.
+  B. Fixes first inside S3, and C-18 (core-verify-kit T11-T12) moves to S4 now. Keeps the spare; guess: S3 still runs about 9.5 h.
+  C. Defer: 0.4.0 ships the findings as known gaps; fix in 0.4.1.
+**Recommendation:** A, because it is the campaign's own spill rule and keeps each run under 8 h. Confidence: medium.
+  What would change it: the work kit not needing 0.4.0 before Saturday. If it turns out wrong: a second spill has no spare run, and D-4's option C (fold 0.5.0 into 0.6.0) is the re-plan.
+**Timeline impact:** A: S7 moves to Sunday night, no spare left. B: none on paper; S3 likely spills. C: none now.

@@ -36,10 +36,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: about 10 min on T6. B, C: none.
 
 ### D-3: Should `kit_trusted_stamp_write <dir>` with no fingerprint stay allowed, now that the hook passes the one it checked?   [blocks: S2 review fix round, finding 2]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Status:** decided · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Answer (user):** A, confirmed by the user at the 2026-11-27 check-in (decided overnight by hawthorne).
+**Unblocked:** S2 review fix round, finding 2
 **Answer (Hawthorne, review in the morning):** Option A. the hook passing its checked fingerprint is what closes the review's finding 2, and refusing the one-argument call would break three locked tests only the user may edit
   To reverse: make kit_trusted_stamp_write refuse a call with no fingerprint, after the user edits tests/test-stamp-record.sh:160-161, tests/test-kit-stamp-trusted.sh:179,224 and tests/test-hawthorne-preflight-stamp.sh:103 at a check-in, plus one new test pinning the refusal (cost: about 10 minutes at a check-in and one new test file)
-**Unblocked:** S2 review fix round, finding 2
 **Why it matters now:** finding 2's fix gives the writer the hook's checked fingerprint. Refusing the old one-argument call would break three locked tests, which only the user may edit (AGENTS.md, "Tests (D-1, R45)").
 **Context:**
 - Locked callers with one argument: `tests/test-stamp-record.sh:160-161`, `tests/test-kit-stamp-trusted.sh:179,224`, `tests/test-hawthorne-preflight-stamp.sh:103`.
@@ -51,3 +52,19 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because the hook's argument is what closes finding 2 and the shim case catches a regression. Confidence: medium.
   What would change it: a second product caller. If it turns out wrong: that caller records an unchecked tree; the shim case covers only the hook.
 **Timeline impact:** A, C: none. B: about 10 minutes at a check-in, plus one test.
+
+### D-4: How should a trusted record be tied to the run that passed, given that agents can write the in-checkout stamp?            [blocks: core-stamp-trust ready, S2 exit (R12), release-0-4-0]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-27 by hawthorne-reviewer · **Decided:** 2026-11-27
+**Answer (user):** A, plus G1-G4: agent-verify prints the fingerprint it stamped (only with VERIFY_STAMP_TRUSTED set) and the record hook checks against it (R4 amended); G1-G3 tighten; G4 matches the hook only in command position, with a guard review. B's check during verify is a later stage. Runs as core-stamp-trust T10 in S2b (campaign D-10 A). Decided at the 2026-11-27 check-in.
+**Unblocked:** core-stamp-trust ready, S2 exit (R12), release-0-4-0
+**Why it matters now:** a background shell can swap the tree and rewrite `.agent/verify-stamp` after verify, and the hook records the untested tree (r1, 5 of 5). Every fix in the hook alone still trusts that file.
+**Context:**
+- R4's third bullet and design.md "Failure modes" assume the in-checkout stamp proves the tree verify tested.
+- plan.md freezes `lib/verify/` and `bin/agent-verify`, the stamp's writer and its format. requirements.md "Assumptions": verify's summary line is pinned by locked tests.
+**Options:**
+  A. agent-verify prints the fingerprint it stamped on its own line before the summary; the hook compares the tree with that value from `tool_response.stdout`. Lifts the freeze for one line. Closes the post-verify window. About 45 min.
+  B. A, plus verify fingerprints at its start and end and refuses to stamp if they differ; closes a swap during verify too. About 1.5 h.
+  C. Defer: document in ADAPTER.md that a concurrent background process can still forge; fix in 0.4.x.
+**Recommendation:** A, then B in the next stage. Confidence: medium.
+  What would change it: a locked test pinning verify's output line by line (then C for 0.4.0). If it turns out wrong: the hook silently stops recording (fail-safe), and a hook test shows it.
+**Timeline impact:** A: about 45 min on a later night. B: about 1.5 h. C: none now.

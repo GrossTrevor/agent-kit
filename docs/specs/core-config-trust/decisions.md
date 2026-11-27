@@ -110,10 +110,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 
 
 ### D-7: Should ka_call keep an adapter.sh's own top-level EXIT trap after a clean load, as 0.3.2 did?            [blocks: T12 fix round]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Status:** decided · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Answer (user):** A, confirmed by the user at the 2026-11-27 check-in (decided overnight by hawthorne).
+**Unblocked:** T12 fix round
 **Answer (Hawthorne, review in the morning):** Option A. restores 0.3.2's behaviour for a kit that loads cleanly (R7) at the cost of one line, with failed loads still caught by the completion line and ka_call's 99
   To reverse: in lib/adapter.sh, put back the unconditional `trap - EXIT` after the source in ka_call's body, and drop the new test case for the kit's EXIT trap in a new test file (cost: one line plus a new test file; kits with a top-level EXIT trap would lose their cleanup again)
-**Unblocked:** T12 fix round
 **Why it matters now:** T12's `trap - EXIT` (lib/adapter.sh:201) clears the kit's cleanup trap, so a kit that loads fine behaves differently from 0.3.2. The plan fixes only tightening findings without asking, and this one restores behaviour instead.
 **Context:**
 - Repro: `bash /tmp/claude-1000/review-s2/s2.sh` T1. The base (ef65021) runs the kit's trap after the function; the branch drops it. Source: .agent/tmp/review-core-config-trust-s2.md, sixth confirmed finding.
@@ -127,3 +128,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it costs nothing and keeps a clean load identical to 0.3.2 (R7). Confidence: medium.
   What would change it: a kit's EXIT trap that rewrites the function's exit code being judged a risk (then B). If it turns out wrong: the s2 review's T1 repro stays red; undo is one line.
 **Timeline impact:** A: minutes, inside the fix round. B: the same plus a doc line. C: none.
+
+### D-8: Should a follow-up fix round fix the S2 guard review's findings 1-3 before core-config-trust ships?            [blocks: release-0-4-0, core-config-trust ready]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-27 by hawthorne-reviewer · **Decided:** 2026-11-27
+**Answer (user):** A: core-config-trust T13 fixes the S2 guard review's findings 1-3 with a new test file, then one more guard review; it runs in S2b (campaign D-10 A). Decided at the 2026-11-27 check-in.
+**Unblocked:** release-0-4-0, core-config-trust ready
+**Why it matters now:** finding 1 changes 0.3.2 behaviour for some working kits and finding 2 loosens a guard against main, so the verifier can't call core-config-trust ready with them open; core-stamp-trust's T2 also edits lib/adapter.sh, so the order matters.
+**Context:**
+- Findings and repros above; review file `.agent/tmp/review-core-config-trust-s2-r2.md`.
+- Each fix is a few lines and only tightens or restores 0.3.2 (requirements.md:118).
+- Journal (S1 lesson): budget a second fix round plus a third guard review for any lib/adapter.sh change.
+**Options:**
+  A. A follow-up task (T13) fixes all three, with a new test file, then one more guard review — next night, before or alongside core-stamp-trust's lib/adapter.sh work. About 1.5 h of a night.
+  B. Fix 1 and 2 only (the regressions); file 3 as a known gap in release notes. About 1 h.
+  C. Defer: ship as is; kits with an echo/trap wrapper or a trap plus a late failure behave wrongly.
+**Recommendation:** A, because 1 and 2 are regressions and 3 is the same small kit-info change T12 aimed at. Confidence: high.
+  What would change it: release-0-4-0's date being fixed and the night full (then B). If it turns out wrong: the extra review finds nothing; cost is one review round.
+**Timeline impact:** A: about 1.5 h on a later night. B: about 1 h. C: none now; a 0.4.x fix later.
