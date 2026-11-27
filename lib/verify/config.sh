@@ -56,7 +56,10 @@ av_env_fallback() {  # av_env_fallback <root>: ENV_FALLBACK_FROM (R31), run once
 av_load_config() {  # av_load_config <root>
   local root=$1 f n line key re='^[[:space:]]*(export[[:space:]]+)?([A-Z_][A-Z0-9_]*)=(.*)$'
   local -A cfg=()
-  local order=()
+  local order=() files
+  # The copies kit_config_file says to read (lib/common.sh). The driver primes and refuses before this; a caller that
+  # didn't gets a warning naming the file, and nothing is loaded.
+  if ! kc_trust_prime "$root" || ! files=$(config_files "$root"); then warn "$KC_TRUST_WHY"; return 2; fi
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
     n=0
@@ -73,7 +76,7 @@ av_load_config() {  # av_load_config <root>
         warn "$f:$n: not KEY=value (nothing in config is run or expanded); line ignored"
       fi
     done < "$f"
-  done < <(config_files "$root")
+  done <<<"$files"
   for key in "${order[@]}"; do
     [[ -z "${!key:-}" ]] || continue
     printf -v "$key" '%s' "${cfg[$key]}"

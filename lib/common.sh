@@ -41,8 +41,43 @@ kc_find_root() {
 # kc_main <root>: where state lives: the main checkout in repo mode, the workspace root otherwise.
 kc_main() { if kc_multi; then echo "$1"; else main_root "$1"; fi; }
 
-# Config files, in load order (later wins), each from the root or else its main checkout.
-config_files() {
+# Which copy of a repo config or policy file to read (core-config-trust, design §1). When the kit's adapter.sh defines
+# kit_config_file, it is asked once per (absolute path, role) in a process, and the answer is cached here.
+# kc_trust <abs path> <config|deny|allow>: returns 0 with KC_READ set to the paths to read (one a line; may be empty),
+#   and KC_TRUST_LINE to the kit's line when a config file is unapproved (exit 2); or returns 2 with KC_TRUST_WHY set,
+#   naming the file and kit_config_file (R6). With kit_config_file undefined, KC_READ=<path> and nothing forks (R7).
+# kc_trust_prime <root>: kc_trust for every REPO_CONFIG file config_files finds for <root>, in the caller's process, so
+#   that later reads in $(...) find the answers cached. Returns 2 on the first refusal (KC_TRUST_WHY names the file),
+#   and sets KC_TRUST_UNAPPROVED to the first exit-2 file's line (R4), once per process.
+declare -gA KC_TRUST=()
+KC_READ="" KC_TRUST_WHY="" KC_TRUST_LINE="" KC_TRUST_UNAPPROVED=""
+kc_trust() {
+  local f=$1 role=$2 key="$2:$1" out rc p
+  KC_READ="" KC_TRUST_WHY="" KC_TRUST_LINE=""
+  if ! ka_has kit_config_file; then KC_READ=$f; return 0; fi
+  if [[ -z "${KC_TRUST[$key]+set}" ]]; then
+    out=$(ka_call kit_config_file "$f" "$role" 2>/dev/null); rc=$?
+    KC_TRUST[$key]="$rc"$'\t'"${out%%$'\n'*}"
+  fi
+  rc=${KC_TRUST[$key]%%$'\t'*}; p=${KC_TRUST[$key]#*$'\t'}
+  case "$rc" in
+    0) if [[ "$p" == /* && -f "$p" && -r "$p" ]]; then
+         if [[ "$role" == deny ]]; then KC_READ=$f$'\n'$p; else KC_READ=$p; fi
+         return 0
+       fi
+       KC_TRUST_WHY="$f: kit_config_file exited 0 for it ($role) without printing the absolute path of a readable regular file${p:+ (it printed: $p)}" ;;
+    1) [[ "$role" != deny ]] || KC_READ=$f; return 0 ;;
+    2) [[ "$role" != deny ]] || KC_READ=$f
+       [[ "$role" != config ]] || KC_TRUST_LINE=${p:-"$f isn't approved (kit_config_file exited 2)"}
+       return 0 ;;
+    3) KC_READ=$f; return 0 ;;
+    *) if (( rc > 128 )); then KC_TRUST_WHY="$f: kit_config_file crashed (exit $rc) when asked about it ($role)"
+       else KC_TRUST_WHY="$f: kit_config_file exited $rc for it ($role), which isn't 0, 1, 2 or 3"; fi ;;
+  esac
+  KC_TRUST_WHY+="; nothing is read until it's fixed (kit-info health)"
+  return 2
+}
+kc__config_paths() {  # kc__config_paths <root>: the REPO_CONFIG files that exist, in load order, each from the root or else its main checkout
   local r=$1 m="" c list
   ka_val list REPO_CONFIG
   while IFS= read -r c; do
@@ -51,12 +86,47 @@ config_files() {
     [[ -n "$m" ]] || m=$(kc_main "$r")  # only when the root doesn't have it: from a worktree, say
     [[ -f "$m/$c" ]] && echo "$m/$c"
   done <<<"$list"
+  return 0
+}
+kc_trust_prime() {  # kc_trust_prime <root>
+  local f list
+  ka_has kit_config_file || return 0
+  list=$(kc__config_paths "$1") || return 2
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    kc_trust "$f" config || return 2
+    [[ -n "$KC_TRUST_UNAPPROVED" || -z "$KC_TRUST_LINE" ]] || KC_TRUST_UNAPPROVED=$KC_TRUST_LINE
+  done <<<"$list"
+  return 0
+}
+kc_trust_prime_here() {  # kc_trust_prime_here <dir>: kc_trust_prime on the kit root for <dir> and its main, when the kit is on there
+  local r m
+  r=$(kc_find_root "$1" 2>/dev/null) || return 0
+  m=$(kc_main "$r")
+  kc_trust_prime "$m" || return 2
+  [[ "$m" == "$r" ]] || kc_trust_prime "$r"
+}
+
+# Config files, in load order (later wins), each from the root or else its main checkout: the copy kit_config_file
+# says to read in place of each (nothing for an unapproved one). Returns 2, printing nothing more, on a refusal.
+config_files() {
+  local f list
+  list=$(kc__config_paths "$1") || return 2
+  while IFS= read -r f; do
+    [[ -n "$f" ]] || continue
+    kc_trust "$f" config || return 2
+    [[ -z "$KC_READ" ]] || printf '%s\n' "$KC_READ"
+  done <<<"$list"
+  return 0
 }
 cfg_get() {  # cfg_get <root> <KEY> → value without sourcing; an environment variable of that name wins
   # Reads a line as av_load_config does (lib/verify/config.sh): an optional leading `export `, "..." or '...' kept
   # whole (a # inside stays), otherwise a trailing " # comment" and trailing space dropped. The last file wins.
-  local key=$2 f line v="" re dq sq
+  # Prints nothing and returns 2 when kit_config_file's answer for a file is a refusal.
+  local key=$2 f line v="" re dq sq files
   [[ -n "${!key:-}" ]] && { echo "${!key}"; return 0; }
+  kc_trust_prime "$1" || return 2
+  files=$(config_files "$1") || return 2
   re="^[[:space:]]*(export[[:space:]]+)?${key}=(.*)\$"
   dq='^"(.*)"[[:space:]]*(#.*)?$'; sq="^'(.*)'[[:space:]]*(#.*)?\$"
   while read -r f; do
@@ -70,7 +140,7 @@ cfg_get() {  # cfg_get <root> <KEY> → value without sourcing; an environment v
       elif [[ "$v" =~ $sq ]]; then v=${BASH_REMATCH[1]}
       else v=${v%%[[:space:]]#*}; v=${v%"${v##*[![:space:]]}"}; fi
     done < "$f"
-  done < <(config_files "$1")
+  done <<<"$files"
   printf '%s\n' "$v"
 }
 kc_config_name() {  # where a user sets BASE_BRANCH and friends: the first REPO_CONFIG entry
