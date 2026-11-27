@@ -355,6 +355,8 @@ cmd_health() {
     # In a workspace repo's linked worktree the bash guard primes its root with that worktree: its files too.
     wr=$(repo_root "$PWD") || wr=""
     if [[ -n "$wr" && "$wr" != "$root" ]] && is_linked_worktree "$wr"; then health_config_trust "$wr"; fi
+    nr=$(kc_find_root "$PWD") || nr=""
+    if [[ -n "$nr" && "$nr" != "$root" && "$nr" != "$wr" && "$nr" != "$main" ]]; then health_config_trust "$nr"; fi
     min=$(ka_get MIN_DISK_MB)
     mb=$(df -Pm "$main" 2>/dev/null | awk 'NR == 2 {print $4}')
     if [[ -z "$mb" ]]; then hline WARN disk "couldn't read free space"
