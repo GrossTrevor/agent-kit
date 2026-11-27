@@ -81,13 +81,25 @@ kc_specs_dir() {  # kc_specs_dir <main>: the repo's own SPECS_DIR wins over the 
   local s; s=$(cfg_get "$1" SPECS_DIR); s=${s:-$(ka_get SPECS_DIR)}; echo "${s%/}"
 }
 
-# The branch work is compared against: BASE_BRANCH, else origin/HEAD, else main/master. In a workspace, <repo> is one
-# of its repos and <cfgroot> the workspace root, which holds the config.
+# The branch work is compared against: BASE_BRANCH, else origin/HEAD, else the first BASE_BRANCH_FALLBACKS entry that
+# exists locally (an empty value is the default, main master), else main. An entry that isn't a valid branch name
+# (git check-ref-format --branch, checked here in bash so nothing forks) is skipped; kit-info health WARNs on it.
+# In a workspace, <repo> is one of its repos and <cfgroot> the workspace root, which holds the config.
 base_branch() {  # base_branch <repo> [<cfgroot>]
-  local root=$1 cfg=${2:-$1} ref b
+  local root=$1 cfg=${2:-$1} ref b fb
+  local -a fbs
   b=$(cfg_get "$cfg" BASE_BRANCH); [[ -n "$b" ]] && { echo "$b"; return; }
   ref=$(git -C "$root" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null) && { echo "${ref#origin/}"; return; }
-  for ref in main master; do git -C "$root" rev-parse --verify -q "$ref" >/dev/null && { echo "$ref"; return; }; done
+  ka_val fb BASE_BRANCH_FALLBACKS
+  [[ -n "${fb//[[:space:]]/}" ]] || fb="main master"
+  read -ra fbs <<<"$fb"  # read, not word splitting: an entry such as m* is never a glob
+  for ref in "${fbs[@]}"; do
+    [[ "$ref" == -* || "$ref" == HEAD || "$ref" == /* || "$ref" == */ || "$ref" == *. ]] && continue
+    [[ "$ref" == *..* || "$ref" == *//* || "$ref" == *@\{* || "$ref" == .* || "$ref" == */.* ]] && continue
+    [[ "$ref" == *.lock || "$ref" == *.lock/* || "$ref" == *[[:cntrl:]~^:?*\[\\]* ]] && continue
+    # A local branch, not anything rev-parse resolves: @ is a valid branch name, and would otherwise be HEAD.
+    git -C "$root" rev-parse --verify -q "refs/heads/$ref" >/dev/null && { echo "$ref"; return; }
+  done
   echo main
 }
 base_ref() {  # base_ref <repo> [<cfgroot>]: the local base branch if present, else origin/<base>

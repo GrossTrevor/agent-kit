@@ -293,7 +293,13 @@ cmd_health() {
     elif (( mb < min )); then hline FAIL disk "${mb} MB free, under ${min} MB"
     elif (( mb < 2 * min )); then hline WARN disk "${mb} MB free, close to ${min} MB"
     else hline PASS disk "${mb} MB free"; fi
-    local any=0 all_on_base=1
+    local any=0 all_on_base=1 fb e
+    local -a fbs
+    ka_val fb BASE_BRANCH_FALLBACKS; read -ra fbs <<<"$fb"
+    for e in "${fbs[@]}"; do
+      git check-ref-format --branch "$e" >/dev/null 2>&1 \
+        || hline WARN base "BASE_BRANCH_FALLBACKS entry '$e' isn't a valid branch name: base_branch skips it"
+    done
     while IFS= read -r r; do
       [[ -n "$r" ]] || continue; any=1
       name=$(kc_repo_name "$r" "$main")
