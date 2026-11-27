@@ -66,21 +66,6 @@ Sunday night is the one spare run. Since D-10 A it is S2b's: Friday day S2b (S2'
      core-enable-personal, release-0-6-0) on Saturday morning, each in a worktree while a run builds. Under D-10 A,
      release-0-4-0 and core-verify-kit's plan are written while S2b runs, before S3's prep; cut 2's specs by S4's. -->
 
-### S2b: S2's review fixes: the trusted-stamp race, and the adapter.sh probe (pieces a and b, D-10 A)
-<!-- D-10 A. Two fix tasks, one per spec, each with its own guard review (AGENTS.md: a fix round that touches a guard
-     or a hook). core-config-trust T13 is that spec's D-1 A (docs/proposals/core-config-trust-review-s2-r2.md);
-     core-stamp-trust T10 is that spec's D-1 A plus G1-G4 (docs/proposals/core-stamp-trust-review-s2.md). B's check
-     during verify is not in it. -->
-- Covers: core-config-trust: T13; core-stamp-trust: T10
-- Depends on: S2
-- Exit criteria:
-  - core-config-trust T13 is done, with a new test file: a clean adapter.sh that defines its own `echo`, `declare` or `trap` loads and answers as on 0.3.2; a kit's EXIT trap plus a late load failure refuses, as main does; `kit-info health` in a workspace repo's linked worktree outside the workspace FAILs where the bash guard refuses
-  - core-stamp-trust T10 is done, with a new test file: with `VERIFY_STAMP_TRUSTED` set, a tree swapped after verify, with the in-checkout stamp rewritten to match, records nothing and the Stop gate refuses (review finding 1's repro); with it unset, agent-verify's output is byte-identical to 0.3.2's
-  - G1-G3 refuse the shapes their repros name; G4's commit messages that only mention the record hook pass, and running the hook by hand is still refused, with a case on both sides
-  - `tests/run.sh` passes on both stage branches with shellcheck run
-  - each fix has a guard review with the Codex second opinion; every confirmed finding is fixed with a test, or filed as a brief; the verifier calls core-config-trust and core-stamp-trust READY, or names what's left
-
-
 ### S1: Approved config and base reads (piece a: C-1, C-20, C-22)
 - Covers: core-config-trust
 - Depends on: none
@@ -105,6 +90,21 @@ Sunday night is the one spare run. Since D-10 A it is S2b's: Friday day S2b (S2'
   - with `VERIFY_STAMP_TRUSTED` set, a stamp an agent wrote in the checkout doesn't satisfy the Stop gate; unset, the gate is as in 0.3.2
   - `PREFLIGHT_VERIFY=stamp` passes on a matching trusted stamp without running verify, FAILs on a stale or missing one with a numbered step, and is a `kit-info health` FAIL without `VERIFY_STAMP_TRUSTED`
   - core-stamp-trust has a review with the Codex second opinion and one more round; every confirmed finding is fixed with a test, or filed as a brief
+
+### S2b: S2's review fixes: the trusted-stamp race, and the adapter.sh probe (pieces a and b, D-10 A)
+<!-- D-10 A. Two fix tasks, one per spec, each with its own guard review (AGENTS.md: a fix round that touches a guard
+     or a hook). core-config-trust T13 is that spec's D-1 A (docs/proposals/core-config-trust-review-s2-r2.md);
+     core-stamp-trust T10 is that spec's D-1 A plus G1-G4 (docs/proposals/core-stamp-trust-review-s2.md). B's check
+     during verify is not in it. -->
+- Covers: core-config-trust: T13; core-stamp-trust: T10
+- Depends on: S2
+- Exit criteria:
+  - core-config-trust T13 is done, with a new test file: a clean adapter.sh that defines its own `echo`, `declare` or `trap` loads and answers as on 0.3.2; a kit's EXIT trap plus a late load failure refuses, as main does; `kit-info health` in a workspace repo's linked worktree outside the workspace FAILs where the bash guard refuses
+  - core-stamp-trust T10 is done, with a new test file: with `VERIFY_STAMP_TRUSTED` set, a tree swapped after verify, with the in-checkout stamp rewritten to match, records nothing and the Stop gate refuses (review finding 1's repro); with it unset, agent-verify's output is byte-identical to 0.3.2's
+  - G1-G3 refuse the shapes their repros name; G4's commit messages that only mention the record hook pass, and running the hook by hand is still refused, with a case on both sides
+  - `tests/run.sh` passes on both stage branches with shellcheck run
+  - each fix has a guard review with the Codex second opinion; every confirmed finding is fixed with a test, or filed as a brief; the verifier calls core-config-trust and core-stamp-trust READY, or names what's left
+
 
 ### S3: Kit verify modes, the workspace-root plan, evidence, and release 0.4.0 (piece c: C-2, C-3, C-4, C-5, C-18)
 <!-- The fullest run of cut 1. If the planner puts it over 8 h, the check-in moves C-18 to S4 and the release still lands. -->
