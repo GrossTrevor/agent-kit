@@ -164,9 +164,12 @@ kit__policy_files() {  # kit__policy_files <dir> <name>
   return 0
 }
 kit_policy_files() {  # kit_policy_files <dir> <deny-commands|allow-commands>: one absolute path a line
-  local f
+  local f   # returns 2, naming each refused file on stderr, when kit_config_file refused one (KIT_POLICY_BAD)
   kit__policy_files "$1" "$2"
-  for f in "${KIT_POLICY_FILES[@]}"; do printf '%s\n' "$f"; done
+  for f in ${KIT_POLICY_FILES[@]+"${KIT_POLICY_FILES[@]}"}; do printf '%s\n' "$f"; done
+  (( ${#KIT_POLICY_BAD[@]} == 0 )) && return 0
+  for f in "${KIT_POLICY_BAD[@]}"; do printf '%s\n' "$f" >&2; done
+  return 2
 }
 
 # kit_repo_prefix <root> <cfgroot>: sets KIT_RPFX to where <root>'s main checkout sits below <cfgroot> ("" when it
@@ -271,6 +274,7 @@ kit_test_globs_for() {
          done <<<"$out" ;;
       3) ;;
       *) if (( rc > 128 )); then KC_TGLOBS_BAD[$root]="kit_test_globs crashed (exit $rc) for $root"
+         elif (( rc == 99 )); then KC_TGLOBS_BAD[$root]="kit_test_globs exited 99 for $root: the kit's adapter.sh failed to load"
          else KC_TGLOBS_BAD[$root]="kit_test_globs exited $rc for $root, which isn't 0 or 3"; fi
          KC_TGLOBS_BAD[$root]+=": every file under it counts as a protected test until it's fixed" ;;
     esac

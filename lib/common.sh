@@ -72,6 +72,7 @@ kc_trust() {
        return 0 ;;
     3) KC_READ=$f; return 0 ;;
     *) if (( rc > 128 )); then KC_TRUST_WHY="$f: kit_config_file crashed (exit $rc) when asked about it ($role)"
+       elif (( rc == 99 )); then KC_TRUST_WHY="$f: kit_config_file exited 99 when asked about it ($role): the kit's adapter.sh failed to load"
        else KC_TRUST_WHY="$f: kit_config_file exited $rc for it ($role), which isn't 0, 1, 2 or 3"; fi ;;
   esac
   KC_TRUST_WHY+="; nothing is read until it's fixed (kit-info health)"

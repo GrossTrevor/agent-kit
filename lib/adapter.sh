@@ -182,7 +182,9 @@ ka_list() { ka_get "$1"; }  # the same thing, named for readability at call site
 ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo default; fi; }
 
 # ka_call <function> [args...]: runs one adapter.sh function in a child bash, in the current directory, with KIT_DIR,
-# CORE_HOME and KIT_ROOT exported. Returns 127, without running anything, when the kit doesn't define it.
+# CORE_HOME and KIT_ROOT exported. Returns 127, without running anything, when the kit doesn't define it, and 99 when
+# adapter.sh itself fails to source (a code no kit function is documented to use), so that failure can't read as a
+# function's own answer.
 ka_has() {
   [[ -n "${KA_LOADED:-}" ]] || ka_load
   [[ -n "$KA_SH" ]] || return 1
@@ -195,7 +197,7 @@ ka_call() {
   local fn=$1; shift
   ka_has "$fn" || return 127
   KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" \
-    bash -c 'set -uo pipefail; source "$1" || exit 2; shift; "$@"' _ "$KA_SH" "$fn" "$@"
+    bash -c 'set -uo pipefail; source "$1" || exit 99; shift; "$@"' _ "$KA_SH" "$fn" "$@"
 }
 
 ka_kit_name() { ka_get KIT_NAME; }

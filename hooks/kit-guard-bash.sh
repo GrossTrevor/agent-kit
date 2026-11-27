@@ -38,6 +38,10 @@ kr_compile "$cwd"
 if kit_scope "$cwd"; then
   kc_trust_prime "$KS_CFG" || kh_refuse "$KC_TRUST_WHY"
   [[ "$KS_ROOT" == "$KS_CFG" ]] || kc_trust_prime "$KS_ROOT" || kh_refuse "$KC_TRUST_WHY"
+  # The Hawthorne guard reads the main checkout's config (base_branch "$main"): in a linked worktree that is a file
+  # the two primes above may not have asked about, and base_branch would read a refusal as "unset". Ask here too.
+  kit_main=$(kc_main "$KS_ROOT") || kh_refuse "can't find the main checkout of $KS_ROOT"
+  [[ "$kit_main" == "$KS_ROOT" || "$kit_main" == "$KS_CFG" ]] || kc_trust_prime "$kit_main" || kh_refuse "$KC_TRUST_WHY"
 fi
 
 kn=""; ade=""; ne=""
