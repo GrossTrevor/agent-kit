@@ -18,3 +18,14 @@ CHANGELOG.md before then.
   `deny-commands` file live plus its approved copy, so a new deny line applies at once and a removed one waits for
   approval. agent-verify refuses to run on an unapproved config file, writing no stamp. A crashing or unknown answer
   refuses: the hooks block, the bash guard refuses every command, the CLIs exit nonzero and `kit-info health` FAILs.
+
+## Base-branch fallbacks (C-20)
+- **`base_branch` tries `BASE_BRANCH_FALLBACKS` in order** when neither `BASE_BRANCH` nor `origin/HEAD` names the
+  base, so a repo whose base is called something other than `main` or `master` is found without config. An entry
+  that isn't a valid branch name is skipped, and `kit-info health` WARNs naming it.
+
+## Repo-derived protected-test globs (C-22)
+- **A kit can add protected-test globs per root** (`kit_test_globs`). The test guard adds them to the globs in
+  force, the built-in and kit globs or a repo's `PROTECTED_TESTS`, and they only ever add. Exit 3 adds nothing. A
+  crash or any other exit protects every file under that root: the test guard refuses every edit there, new files
+  included, naming `kit-info health`, and health FAILs for that root.

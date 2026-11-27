@@ -253,9 +253,37 @@ kit_vendored() {
   kit_vendored_in "$1" "$2" "${3:-${AV_WS_ROOT:-${AV_CFG_ROOT:-$1}}}" ${vs[@]+"${vs[@]}"}
 }
 
+# kit_test_globs_for <root>: when the kit defines kit_test_globs, asks it once per root per process (R16) and caches
+# the globs it printed in KC_TGLOBS[<root>], one a line: trailing space dropped, blank and # lines skipped. Exit 3
+# adds nothing (R18). Any other nonzero exit, or a crash, leaves no globs and sets KC_TGLOBS_BAD[<root>] to why
+# (R19), and returns 2. With the function undefined nothing is called, and it returns 0 (R20).
+declare -gA KC_TGLOBS=() KC_TGLOBS_BAD=()
+kit_test_globs_for() {
+  local root=$1 out rc l list=""
+  ka_has kit_test_globs || return 0
+  if [[ -z "${KC_TGLOBS[$root]+set}" ]]; then
+    out=$(ka_call kit_test_globs "$root" 2>/dev/null); rc=$?
+    case "$rc" in
+      0) while IFS= read -r l; do
+           l=${l%"${l##*[![:space:]]}"}
+           [[ "$l" =~ ^[[:space:]]*(#|$) ]] && continue
+           list+=$l$'\n'
+         done <<<"$out" ;;
+      3) ;;
+      *) if (( rc > 128 )); then KC_TGLOBS_BAD[$root]="kit_test_globs crashed (exit $rc) for $root"
+         else KC_TGLOBS_BAD[$root]="kit_test_globs exited $rc for $root, which isn't 0 or 3"; fi
+         KC_TGLOBS_BAD[$root]+=": every file under it counts as a protected test until it's fixed" ;;
+    esac
+    KC_TGLOBS[$root]=$list
+  fi
+  [[ -z "${KC_TGLOBS_BAD[$root]+set}" ]] || return 2
+}
+
 # kit_protected_test <root> <rel> [<cfgroot>]: 0 when <rel> is a protected test (R21). A PROTECTED_TESTS config value
 # (globs, space-separated) replaces the built-in and the kit's globs. Needs lib/kit-rules.sh; without it nothing can
 # be told apart, so every file counts as protected. So does every file when the config can't be read (a refusal).
+# The globs kit_test_globs <root> prints are then added to whichever set is in force; they only ever add (R17). When
+# it crashes or exits other than 0 or 3, every file under <root> is protected (KC_TGLOBS_BAD[<root>] says why).
 kit_protected_test() {
   local rel=$2 pt g e; local -a gs gw
   pt=$(cfg_get "${3:-$1}" PROTECTED_TESTS) || return 0
@@ -266,6 +294,8 @@ kit_protected_test() {
     kr_test_globs
     gs=(); for e in "${KR_TEST_GLOBS[@]}"; do read -ra gw <<<"$e"; gs+=("${gw[@]}"); done
   fi
+  kit_test_globs_for "$1" || return 0
+  while IFS= read -r g; do [[ -z "$g" ]] || gs+=("$g"); done <<<"${KC_TGLOBS[$1]-}"
   # shellcheck disable=SC2053  # unquoted on purpose: a glob match, across / as case does
   for g in "${gs[@]}"; do [[ "$rel" == $g ]] && return 0; done
   return 1
