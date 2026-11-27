@@ -66,9 +66,17 @@ ki_settings_layers() {
   [[ -z $kset ]] || _ki_settings_ok "$kset" kit
   hooks=$(ki_hooks_json "$core" "$kit" "$ih" "$khooks") || exit 1
   tilde=$(ki_tilde "$ih")
+  local td="" tc=""
+  ka_val td VERIFY_STAMP_TRUSTED
+  if [[ -n $td ]]; then
+    td=$(ki_expand "$td"); td=${td%/}
+    if [[ "$td/" == "$HOME/.config/$name/"* ]]; then :
+    elif [[ "$td" == "$HOME"/* ]]; then tc="Edit($(ki_tilde "$td")/**)"
+    else tc="Edit(/$td/**)"; fi  # Claude Code reads a single leading / as relative to the settings file; // is absolute
+  fi
   # shellcheck disable=SC2016  # $-names are jq's
-  gen=$(jq -cn --arg a "Edit($tilde/**)" --arg b "Edit(~/.config/$name/**)" --argjson fc "$fc" --argjson h "$hooks" \
-    '{permissions: {deny: [$a, $b]}, sandbox: {failIfUnavailable: $fc}, hooks: $h.hooks}') ||
+  gen=$(jq -cn --arg a "Edit($tilde/**)" --arg b "Edit(~/.config/$name/**)" --arg c "$tc" --argjson fc "$fc" --argjson h "$hooks" \
+    '{permissions: {deny: ([$a, $b] + (if $c == "" then [] else [$c] end))}, sandbox: {failIfUnavailable: $fc}, hooks: $h.hooks}') ||
     ki_die "ki_settings_layers: couldn't build the generated layer"
   if [[ -n $kset ]]; then step=$(_ki_merge "$base" "$kset" '[]' '[]') || exit 1
   else step=$(jq . "$base") || exit 1; fi
