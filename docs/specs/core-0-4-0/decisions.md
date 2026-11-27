@@ -144,3 +144,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because each commit is docs or an edit the user approved as a decision today, and the deadline is tight. Confidence: medium.
   What would change it: wanting a PR record for the tests/run.sh change. If it turns out wrong: a revert commit on main, then a PR.
 **Timeline impact:** A: none. B: S1 starts 15-30 min later and ends later in the evening.
+
+### D-9: S1's review round 2 left four low gaps unfixed (exit 2 failed). Where do their fixes go, and does S1 merge before them?   [blocks: S1 merge, S2 prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-27 by claude · **Decided:** 2026-11-27
+**Answer (user):** Option A: the user merges S1 now; the two round-2 briefs are filed on core-config-trust after the merge, and a core-config-trust T12 (items 1-4) runs as S2's first task, under a campaign.md re-plan the user re-approves. core-config-trust D-3 A and D-4 A confirmed by the user at the 2026-11-27 check-in.
+**Unblocked:** S1 merge, S2 prep
+**Why it matters now:** S2 runs tonight and depends on S1. The verifier calls core-config-trust NOT READY until the gaps are decided. Item 1 lets the kit's bash guard pass `git commit` when a kit's adapter.sh exits while it loads, which is a fail-open in the new feature only.
+**Context:**
+- Briefs: `docs/proposals/core-config-trust-review-r2.md` on the S1 branch (items 1-3 lib/adapter.sh:200 and bin/kit-info:315,341; item 4 `ka_has`, lib/adapter.sh:188-195). Each has its own recommendation (B, then A).
+- Nothing loosens against main: no kit defines `kit_config_file` yet, and kits stay on 0.3.2 until the campaign closes (campaign Scope limits).
+- S2's plan: 6-6.6 h of 8 (core-stamp-trust plan.md:384). S1 was measured at 2.7 h.
+- The journal (S1 lesson): a lib/adapter.sh change needs a second fix round and a third guard review.
+**Options:**
+  A. Merge S1 now. File the two briefs on main, and add a core-config-trust T12 (items 1-4) as tonight's first S2 task. About +1.5-2 h, within S2's review. This needs a campaign.md re-plan and the user's re-approval.
+  B. Fix this evening, before S2, in a worktree, and get a guard review. Then merge S1. S2 starts about 2-3 h later.
+  C. Stack S2 on unmerged S1 (`--stack`) and fix later, in S3 or a check-in. S3 is already the fullest run.
+  D. Defer to release-0-4-0's notes as known gaps. 0.4.0 then ships a fail-open.
+**Recommendation:** A, because merging is safe while nothing uses the functions, and S2 has measured slack. Confidence: medium.
+  What would change it: S2's measured length near 8 h, which would make it B. If it turns out wrong: T12 parks at the night's end and goes to tomorrow's check-in.
+**Timeline impact:** A: none planned, and S2 may run long. B: S2 ends about 2-3 h later. C: S3 is at risk. D: none.

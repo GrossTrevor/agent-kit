@@ -36,10 +36,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: none, about 5 min at prep. B: none tonight, but 0.4.0 no longer unblocks the hooks deletions. C: C-1 and C-22 move to another night.
 
 ### D-3: From a linked worktree, should the kit's bash guard also ask about the main checkout's config files, which the frozen Hawthorne hooks read?   [blocks: S1 fix round]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Status:** decided · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Answer (user):** Option A, as Hawthorne decided it: confirmed by the user at the 2026-11-27 check-in.
+**Unblocked:** S1 fix round
 **Answer (Hawthorne, review in the morning):** Option A. Closes the per-path refusal gap the review reproduced (F2) inside the spec's own file list, and only tightens: the bash guard also primes the main checkout's config when it differs from the worktree's.
   To reverse: Revert the fix-round commit's lines in hooks/kit-guard-bash.sh that prime kc_main "$KS_ROOT", and delete the fix round's new test file for it. (cost: One small revert and a fast run; the F2 gap reopens in runs until the Hawthorne hooks prime themselves (option B).)
-**Unblocked:** S1 fix round
 **Why it matters now:** plan.md "Needs attention 2" assumed `kit-guard-bash.sh` refuses first whenever `kit_config_file` refuses. That doesn't hold when only the main checkout's file is refused. Then the Hawthorne guard silently uses a fallback base, and a commit on the real base gets through.
 **Context:**
 - `hooks/kit-guard-bash.sh:38-41` primes `KS_CFG`/`KS_ROOT`, which is the worktree's `.kit/<conf>` in repo mode. `hooks/hawthorne-guard.sh:24` calls `base_branch "$main"`, which reads main's file. `lib/common.sh:161` treats `cfg_get`'s refusal (2) as "unset".
@@ -54,10 +55,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: none (fix round). B: +1 guard review (about 1 h). C: none tonight.
 
 ### D-4: Should S1's fix round make lib/slots.sh read config through kit_config_file, even though design.md's file list leaves it out?   [blocks: S1 fix round, S1 exit 2]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Status:** decided · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Answer (user):** Option A, as Hawthorne decided it: confirmed by the user at the 2026-11-27 check-in.
+**Unblocked:** S1 fix round, S1 exit 2
 **Answer (Hawthorne, review in the morning):** Option A. R1 already requires every repo config read to go through kit_config_file; ks__files in lib/slots.sh is about ten lines that only tighten, and lib/slots.sh isn't frozen.
   To reverse: Revert the fix-round commit's change to ks__files in lib/slots.sh and delete its new test file; note the gap in release-notes.md for S2. (cost: One small revert and a fast run; agent-verify e2e would again read live slot values on kits that approve config.)
-**Unblocked:** S1 fix round, S1 exit 2
 **Why it matters now:** R1 covers every repo config read, but `ks__files` (`lib/slots.sh:29-47`) opens the live REPO_CONFIG files directly. `agent-verify e2e` takes its run/skip decision from them (`lib/verify/e2e.sh:42-45,64-67`). So an agent's live `E2E_FRAMEWORK=none` skips the e2e suite the approved copy configures, which is exactly the C-1 threat.
 **Context:**
 - Repro: `bash /tmp/claude-1000/review-r1/repro.sh`, section F1. With exit 0 and an approved copy holding `E2E_CMD`, the output is `e2e: none ()` and `VERIFY e2e: PASS (nothing to check)`. Exit 1 gives the same. `kit-info slots` shows the live value.
@@ -69,3 +71,40 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: a Delegation rule that forbids files outside the spec's list; then B.
   If it turns out wrong: the F1 repro stays red.
 **Timeline impact:** A: about 45 min (test, fix, fast). B: none tonight, and S2 grows by one task.
+
+### D-5: Should a follow-up night fix review round 2's items 1-3 (an exit while adapter.sh loads, and two kit-info health gaps), each with a new test and its own review?   [blocks: S2 T12 (campaign D-9 A), release-0-4-0]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-27 by reviewer · **Decided:** 2026-11-27
+**Answer (user):** Option B: items 2 and 3 are fixed in bin/kit-info, and item 1 is fixed together with D-6's ka_has load-failure change, all in T12, tonight's first S2 task (campaign D-9 A).
+**Unblocked:** nothing else
+**Why it matters now:** S1 exit 6 asks that every confirmed finding be fixed with a test or filed as a brief. These three were confirmed by repro after the run's one fix round, so they're filed here, not fixed. All three are gaps in reporting or loading, not loosenings: a guard still refuses in the main checkout, and health FAILs there.
+**Context:**
+- Item 1, `lib/adapter.sh:200`. An `exit` at the top level of adapter.sh, while `ka_call` is loading it, is read as the function's answer: `exit 1` reads as "read nothing". The fix round's 99 covers only a source that returns nonzero. Repro: `bash /tmp/claude-1000/review-r2/c2.sh` (C1 lines). The reviewer's fix, `trap "exit 99" EXIT` around the source, is shown by `trapfix.sh`.
+- Item 2, `bin/kit-info:341`. In a workspace, the linked-worktree probe tests the workspace root, not the repo, so health shows no FAIL while the test guard refuses there. Repro: `r2.sh` (W4).
+- Item 3, `bin/kit-info:315`. Since D-3 A, the bash guard in a worktree refuses on the main checkout's config, but health run from that worktree doesn't check main's file (R6). Repro: `c2.sh` (C3 lines).
+**Options:**
+  A. Fix all three in one task on a later night (or S2's first hour), with a new test file and a guard review round. About 1.5 h.
+  B. Fix items 2 and 3 only (`bin/kit-info`, not on the hook path), and fold item 1 into the D-6 work below, since both change how `ka_call` and `ka_has` load adapter.sh.
+  C. Defer to release-0-4-0 and list them in release-notes.md as known gaps.
+**Recommendation:** B, because items 1 and 4 change the same load path and are cheaper reviewed together. Confidence: medium.
+  What would change it: S2's night being full; then C for item 1. If it turns out wrong: c2.sh and r2.sh stay red, which is how we'd notice.
+**Timeline impact:** A: about 1.5 h on some night. B: about 45 min, plus item 1 inside D-6's hour. C: none now, and 0.4.0 ships with three known gaps.
+
+
+
+### D-6: When a kit's adapter.sh fails to load before it defines kit_config_file or kit_test_globs, should the core refuse rather than treat them as undefined?   [blocks: S2 T12 (campaign D-9 A), release-0-4-0 notes]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-27 by reviewer · **Decided:** 2026-11-27
+**Answer (user):** Option A: ka_has records a failed source of adapter.sh, and a name the file's text defines as a function counts as defined, so ka_call returns 99, the caller refuses and kit-info health FAILs 'adapter.sh doesn't load'. Kits whose file doesn't name the function keep R7. In T12 (campaign D-9 A).
+**Unblocked:** S2 T12 (campaign D-9 A), release-0-4-0 notes
+**Why it matters now:** `ka_has` (lib/adapter.sh:188-195) probes with `source …; declare -F` and ignores the source's status. If adapter.sh stops loading above the two functions (a syntax error, a top-level `return`), they read as undefined. The guards then read every live config file and add no kit test globs, with no error shown.
+**Context:**
+- Repro: `bash /tmp/claude-1000/review-r2/c1.sh`. With `fi` or `return 1` above the two functions, the bash guard and the test guard both exit 0. When the file loads cleanly (the control), both refuse.
+- R7 (requirements.md:52) says "WHEN adapter.sh doesn't define kit_config_file" the core reads every file as 0.3.2 does. It doesn't say whether a file that never finishes loading "defines" the function.
+- Round 1's F5 and the fix round only cover failures after the functions are defined.
+**Options:**
+  A. In `ka_has`, record a failed source. A name that appears as a function definition in adapter.sh's text then counts as defined, so `ka_call` returns 99 and the caller refuses. Health FAILs "adapter.sh doesn't load". This tightens only kits whose file names the function.
+  B. Treat every function as defined when the source fails. This is stricter, but it changes R7 for kits with no kit_config_file whose last line is falsy.
+  C. Defer: document it in ADAPTER.md as the kit author's responsibility.
+**Recommendation:** A, because it tightens only kits that meant to define the function and keeps R7 for the rest. Confidence: medium.
+  What would change it: if kits must never be grepped, then B. If it turns out wrong: c1.sh stays red.
+**Timeline impact:** A: about 1 h plus a guard review round (AGENTS.md). B: the same, plus a MIGRATION line. C: none.
+
