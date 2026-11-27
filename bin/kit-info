@@ -334,6 +334,7 @@ cmd_health() {
       dirty=$(git -C "$r" status --porcelain --untracked-files=all 2>/dev/null | head -n 3 | tr '\n' ' ')
       if [[ -z "$dirty" ]]; then hline PASS tree "$name: clean"; else hline FAIL tree "$name: not clean: $dirty"; fi
       [[ "$(git -C "$r" symbolic-ref --short -q HEAD)" == "$b" && -z "$dirty" ]] || all_on_base=0
+      if (( KI_LIBS )) && ! kit_test_globs_for "$r" </dev/null; then hline FAIL tests "$r: ${KC_TGLOBS_BAD[$r]}"; fi
     done < <(kc_repos "$main")
     (( any )) || hline FAIL repos "no git repos found (WORKSPACE_REPOS: $(ka_get WORKSPACE_REPOS | paste -sd' '))"
     if (( ! verify )); then hline WARN verify "not run (--no-verify)"
