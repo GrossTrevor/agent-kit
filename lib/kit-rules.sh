@@ -170,5 +170,7 @@ kr__trust() {  # the trusted-stamp rule: built only when VERIFY_STAMP_TRUSTED is
   [[ -z "$anc" ]] || KR_TRUST+=("$why|rm[[:space:]][^;&|]*[[:space:]][\"']?(${anc})/*([[:space:]\"';&|)]|\$)")
   # The command-start prefix below is inline, not sourced: it is the twin of HW_C (lib/hawthorne/policy.sh), so keep them alike.
   why="this runs the record hook or its write function by hand (VERIFY_STAMP_TRUSTED). Run the bare verify command instead."
-  KR_TRUST+=("$why|kit_trusted_stamp_write|(^|[;&|(\`]|[{!][[:space:]])[[:space:]]*((if|then|elif|else|do|while|until|eval|xargs|env|[^[:space:]]*/env|exec|nohup|sudo|command|time|timeout)([[:space:]]+-[^[:space:]]*|[[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*(([^[:space:]]*/)?((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?[\"']?[^[:space:];&|\"']*kit-record-verify\\.sh")
+  local kp='[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*' ko='[[:space:]]+-[^[:space:]]*' kg
+  kg="(((if|then|elif|else|do|while|until|eval|xargs|env|[^[:space:]]*/env|exec|nohup|sudo|command|time|setsid|stdbuf)($ko|[[:space:]]+$kp)*|(timeout|nice|flock|taskset|ionice|chrt)($ko)*([[:space:]]+[^-[:space:]][^[:space:]]*)?($ko)*|$kp)[[:space:]]+)*"
+  KR_TRUST+=("$why|kit_trusted_stamp_write|(^|[;&|(\`)]|[{!][[:space:]])[[:space:]]*$kg(([^[:space:]]*/)?((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?([\"'][[:space:]]*$kg)?[^[:space:];&|\"']*kit-record-verify\\.sh")
 }

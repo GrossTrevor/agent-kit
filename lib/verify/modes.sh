@@ -22,7 +22,9 @@ write_stamp() {
   fi
   local t=""; ka_val t VERIFY_STAMP_TRUSTED
   # run.sh prints it just before the summary (the record hook's R4 check)
-  if [[ -n "$t" ]]; then IFS= read -r STAMPED_FP < "$stamp" || STAMPED_FP=""; export STAMPED_FP; fi
+  # the value kit_stamp_write computed, never a re-read of the agent-writable file
+  # shellcheck disable=SC2034  # read by finish() in run.sh
+  if [[ -n "$t" ]]; then AV_STAMP_FP=$KIT_STAMP_FP; fi
 }
 
 extra_fast() {  # EXTRA_FAST_CMD: the repo's own command, a step of kind extra

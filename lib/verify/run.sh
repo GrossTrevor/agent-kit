@@ -8,6 +8,7 @@
 #   finish                                the summary line; exits 0 (a failing step already exited 1)
 c_ok=$'\033[1;32m'; c_bad=$'\033[1;31m'; c_dim=$'\033[2m'; c_warn=$'\033[1;33m'; c_off=$'\033[0m'
 STEPS=0; IN_STEP=0; LAST_LOG=""; UNTESTED_PACKAGES=0; UNTESTED_FILES=0
+AV_STAMP_FP=""; export -n AV_STAMP_FP  # reserved (AV_*): cleared here so nothing inherited or set by a tree file prints
 WARN_FILE="$LOGDIR/$MODE-warnings.txt"; : > "$WARN_FILE"
 
 note() { printf '%s· %s%s\n' "$c_dim" "$*" "$c_off"; }
@@ -31,7 +32,7 @@ finish() {
   if [[ "$MODE" == full ]] && declare -F diff_hooks >/dev/null; then diff_hooks; fi
   (( pk > 0 )) && u="$pk packages"
   (( fl > 0 )) && u="${u:+$u, }$fl files"
-  [[ -z "${STAMPED_FP:-}" ]] || printf 'fingerprint: %s\n' "$STAMPED_FP"
+  [[ -z "${AV_STAMP_FP:-}" ]] || printf 'fingerprint: %s\n' "$AV_STAMP_FP"
   if (( STEPS == 0 )) && [[ -z "$u" ]]; then
     printf '%sVERIFY %s: PASS (nothing to check)%s\n' "$c_ok" "$MODE" "$c_off"; exit 0
   fi

@@ -32,8 +32,14 @@ hw_protected_globs() {
   ka_val t VERIFY_STAMP_TRUSTED
   if [[ -n "$t" ]]; then
     if [[ "$t" == \~ || "$t" == \~/* ]]; then t="$HOME${t#\~}"; fi
+    local o=${t%/}
     while [[ "$t" == *//* ]]; do t=${t//\/\//\/}; done
     t=${t%/}
+    if [[ "$o" != "$t" ]]; then  # a value holding //: the spelling as configured is refused too
+      printf '%s\n' "$o/*"
+      # shellcheck disable=SC2088  # the literal ~ is the output
+      [[ "$o" == "$HOME"/* ]] && printf '~/%s\n' "${o#"$HOME"/}/*"
+    fi
     printf '%s\n' "$t/*"
     # shellcheck disable=SC2088  # the literal ~ is the output
     [[ "$t" == "$HOME"/* ]] && printf '~/%s\n' "${t#"$HOME"/}/*"

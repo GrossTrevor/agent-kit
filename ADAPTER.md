@@ -296,8 +296,9 @@ lowercase hex characters. Anything else counts as no stamp.
   that directory, not the hook.
   With the key set, verify also prints `fingerprint: <hex>` (the stamp it just wrote) on the line just before its
   summary, and the hook records only when that line, the tree's fingerprint and the in-checkout stamp all agree, so a
-  tree swapped after the call passed is not recorded. One window stays open: a swap while verify is running, between
-  its fingerprint and its end, is recorded as that run's pass. Output with the key unset is unchanged.
+  tree swapped after verify's fingerprint is not recorded (the printed value is the one verify computed, not a re-read
+  of the stamp file). One window stays open: a swap before verify's fingerprint is taken is recorded as that run's pass.
+  Output with the key unset is unchanged.
 
 **`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
 the kit hooks here, which the core ships.
