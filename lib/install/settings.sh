@@ -70,6 +70,7 @@ ki_settings_layers() {
   ka_val td VERIFY_STAMP_TRUSTED
   if [[ -n $td ]]; then
     td=$(ki_expand "$td"); td=${td%/}
+    [[ $td == /?* ]] || ki_die "VERIFY_STAMP_TRUSTED $td is not an absolute or ~/ path"
     [[ "$td/" != */./* && "$td/" != */../* ]] || ki_die "VERIFY_STAMP_TRUSTED $td has a . or .. component"
     if [[ "$td/" == "$HOME/.config/$name/"* ]]; then :
     elif [[ "$td" == "$HOME"/* ]]; then tc="Edit($(ki_tilde "$td")/**)"

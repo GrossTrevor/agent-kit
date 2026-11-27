@@ -60,15 +60,21 @@ kit_scope "$cwd" || exit 0
 # R4: the last non-empty line of the output, colour stripped, passes and names the mode as a whole word.
 clean=$(printf '%s\n' "$outp" | sed 's/\x1b\[[0-9;]*[A-Za-z]//g') || exit 0
 [[ "$clean" == *"SKIPPED BY"* ]] && exit 0
-last=""
-while IFS= read -r l; do [[ "$l" =~ [^[:space:]] ]] && last=$l; done <<<"$clean"
+last="" prev="" pl="" nfp=0
+while IFS= read -r l; do
+  [[ "$l" == "fingerprint: "* ]] && nfp=$((nfp + 1))
+  if [[ "$l" =~ [^[:space:]] ]]; then prev=$pl; last=$l; fi
+  pl=$l
+done <<<"$clean"
 [[ -n "$last" && "$last" =~ $pr ]] || exit 0
 kh__esc "$mode"
 [[ "$last" =~ (^|[^[:alnum:]_-])$REPLY([^[:alnum:]_-]|$) ]] || exit 0
+(( nfp == 1 )) && [[ "$prev" =~ ^fingerprint:\ ([0-9a-f]{64})$ ]] || exit 0
+pfp=${BASH_REMATCH[1]}
 
 # R5: the tree is the one verify just stamped in the checkout.
 fp=$(kit_scope_fingerprint "$cwd")
-[[ "$fp" =~ $KIT_HEX64 ]] || exit 0
+[[ "$fp" =~ $KIT_HEX64 && "$fp" == "$pfp" ]] || exit 0
 sf=$(kit_stamp_file "$cwd") || exit 0
 { mapfile -t lines < "$sf"; } 2>/dev/null || exit 0
 (( ${#lines[@]} == 1 )) && [[ "${lines[0]}" == "$fp" ]] || exit 0

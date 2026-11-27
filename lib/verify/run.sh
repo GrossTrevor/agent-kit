@@ -31,6 +31,7 @@ finish() {
   if [[ "$MODE" == full ]] && declare -F diff_hooks >/dev/null; then diff_hooks; fi
   (( pk > 0 )) && u="$pk packages"
   (( fl > 0 )) && u="${u:+$u, }$fl files"
+  [[ -z "${STAMPED_FP:-}" ]] || printf 'fingerprint: %s\n' "$STAMPED_FP"
   if (( STEPS == 0 )) && [[ -z "$u" ]]; then
     printf '%sVERIFY %s: PASS (nothing to check)%s\n' "$c_ok" "$MODE" "$c_off"; exit 0
   fi

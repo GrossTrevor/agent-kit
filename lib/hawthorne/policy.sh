@@ -32,6 +32,7 @@ hw_protected_globs() {
   ka_val t VERIFY_STAMP_TRUSTED
   if [[ -n "$t" ]]; then
     if [[ "$t" == \~ || "$t" == \~/* ]]; then t="$HOME${t#\~}"; fi
+    while [[ "$t" == *//* ]]; do t=${t//\/\//\/}; done
     t=${t%/}
     printf '%s\n' "$t/*"
     # shellcheck disable=SC2088  # the literal ~ is the output
