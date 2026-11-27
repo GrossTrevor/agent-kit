@@ -286,6 +286,11 @@ cmd_health() {
   case "$(ka_get MOAB_STATUS)" in experimental|off) ;; *) hline FAIL adapter "MOAB_STATUS must be experimental or off" ;; esac
   case "$(ka_get MOAB_MAX_UNATTENDED_NIGHTS)" in 1|2) ;; *) hline FAIL adapter "MOAB_MAX_UNATTENDED_NIGHTS must be 1 or 2: never more than 2 nights without a check-in" ;; esac
   case "$(ka_get KIT_CREDENTIALS)" in ""|none) ;; *) hline FAIL adapter "KIT_CREDENTIALS must be empty or none" ;; esac
+  case "$(ka_get PREFLIGHT_VERIFY)" in
+    run) ;;
+    stamp) [[ -n "$(ka_get VERIFY_STAMP_TRUSTED)" ]] || hline FAIL adapter "PREFLIGHT_VERIFY=stamp needs VERIFY_STAMP_TRUSTED, which is empty: preflight has no trusted stamp to read" ;;
+    *) hline FAIL adapter "PREFLIGHT_VERIFY must be run or stamp, not '$(ka_get PREFLIGHT_VERIFY)'" ;;
+  esac
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   a=$(ka_get GUARD_HOOK); [[ -z "$a" || -x "$a" ]] || hline FAIL adapter "GUARD_HOOK $a isn't an executable file: a run's overlay can't be checked against it"
   while IFS= read -r line; do
