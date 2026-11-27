@@ -29,3 +29,7 @@ CHANGELOG.md before then.
   force, the built-in and kit globs or a repo's `PROTECTED_TESTS`, and they only ever add. Exit 3 adds nothing. A
   crash or any other exit protects every file under that root: the test guard refuses every edit there, new files
   included, naming `kit-info health`, and health FAILs for that root.
+
+## Review round 2 (adapter.sh load failures, health coverage)
+- **An adapter.sh that stops loading refuses.** An exit, a `set -u` trip or a failed source while a kit function is loaded makes `ka_call` return 99, and when adapter.sh does not load, a function its text defines counts as defined, so the guards refuse instead of reading it as undefined. `kit-info health` FAILs "adapter.sh doesn't load".
+- **`kit-info health` probes more.** Run in a linked worktree it also checks the worktree's `kit_test_globs` (a workspace repo's too) and the main checkout's config files.
