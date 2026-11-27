@@ -319,7 +319,7 @@ cmd_health() {
     elif (( mb < min )); then hline FAIL disk "${mb} MB free, under ${min} MB"
     elif (( mb < 2 * min )); then hline WARN disk "${mb} MB free, close to ${min} MB"
     else hline PASS disk "${mb} MB free"; fi
-    local any=0 all_on_base=1 fb e
+    local any=0 all_on_base=1 fb e seen_root=0
     local -a fbs
     ka_val fb BASE_BRANCH_FALLBACKS; read -ra fbs <<<"$fb"
     for e in "${fbs[@]}"; do
@@ -334,8 +334,11 @@ cmd_health() {
       dirty=$(git -C "$r" status --porcelain --untracked-files=all 2>/dev/null | head -n 3 | tr '\n' ' ')
       if [[ -z "$dirty" ]]; then hline PASS tree "$name: clean"; else hline FAIL tree "$name: not clean: $dirty"; fi
       [[ "$(git -C "$r" symbolic-ref --short -q HEAD)" == "$b" && -z "$dirty" ]] || all_on_base=0
+      [[ "$r" != "$root" ]] || seen_root=1
       if (( KI_LIBS )) && ! kit_test_globs_for "$r" </dev/null; then hline FAIL tests "$r: ${KC_TGLOBS_BAD[$r]}"; fi
     done < <(kc_repos "$main")
+    # Run in a linked worktree, the test guard asks kit_test_globs about this root too, which kc_repos "$main" never lists.
+    if (( KI_LIBS && ! seen_root )) && is_linked_worktree "$root" && ! kit_test_globs_for "$root" </dev/null; then hline FAIL tests "$root: ${KC_TGLOBS_BAD[$root]}"; fi
     (( any )) || hline FAIL repos "no git repos found (WORKSPACE_REPOS: $(ka_get WORKSPACE_REPOS | paste -sd' '))"
     if (( ! verify )); then hline WARN verify "not run (--no-verify)"
     elif [[ -z "$(ka_get VERIFY_BIN)" ]]; then :
