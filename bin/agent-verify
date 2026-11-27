@@ -56,6 +56,12 @@ ENABLED=0
 if kit_scope "$PWD"; then ROOT=$KS_ROOT; AV_CFG_ROOT=$KS_CFG; ENABLED=1
 else ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "agent-verify: not inside a git repo"; exit 2; }; AV_CFG_ROOT=$ROOT; fi
 cd "$ROOT" || exit 2
+# Ask the kit which copy of each config file to read (kit_config_file), here, before anything reads one: a refusal or
+# an unapproved file (its first line) exits 1 before any step, writing no stamp (core-config-trust R4, R6).
+for r in "$AV_CFG_ROOT" "$ROOT"; do
+  kc_trust_prime "$r" || { echo "agent-verify: $KC_TRUST_WHY"; exit 1; }
+done
+[[ -z "$KC_TRUST_UNAPPROVED" ]] || { printf '%s\n' "$KC_TRUST_UNAPPROVED"; exit 1; }
 
 # CI=true keeps test runners out of watch mode, and makes tools behave as they do in CI.
 export CI=true FORCE_COLOR=0 NO_COLOR=1 SEMGREP_ENABLE_VERSION_CHECK=0 SEMGREP_SEND_METRICS=off

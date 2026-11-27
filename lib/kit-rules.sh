@@ -92,6 +92,7 @@ kr__policy() {
   local -n _pol=$1
   local name=$2 f l n rc
   kit__policy_files "$3" "$name"
+  KR_BAD+=(${KIT_POLICY_BAD[@]+"${KIT_POLICY_BAD[@]}"})
   for f in "${KIT_POLICY_FILES[@]}"; do
     [[ -r "$f" ]] || { KR_BAD+=("$f can't be read"); continue; }
     n=0
@@ -101,7 +102,7 @@ kr__policy() {
       [[ "$l" =~ ^[[:space:]]*(#|$) ]] && continue
       [[ "" =~ $l ]]; rc=$?
       if (( rc == 2 )); then KR_BAD+=("$f:$n isn't a valid ERE: $l"); continue; fi
-      _pol+=("$f"$'\t'"$l")
+      _pol+=("${KIT_POLICY_SRC[$f]:-$f}"$'\t'"$l")
     done < "$f"
   done
 }

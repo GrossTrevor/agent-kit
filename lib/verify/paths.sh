@@ -15,13 +15,14 @@ av_paths_slot() {  # av_paths_slot <label> <KEY>: one indented slots line; list 
 }
 
 av_paths_deny_count() {  # the pattern lines (not blank, not comments) across the deny-commands policy files
-  local f n=0 line
+  local f n=0 line files
+  files=$(kit_policy_files "$ROOT" deny-commands) || return 2   # a refusal: the reason is on stderr
   while IFS= read -r f; do
     [[ -n "$f" ]] || continue
     while IFS= read -r line || [[ -n "$line" ]]; do
       [[ "$line" =~ ^[[:space:]]*(#|$) ]] || n=$((n + 1))
     done < "$f"
-  done < <(kit_policy_files "$ROOT" deny-commands)
+  done <<<"$files"
   echo "$n"
 }
 
@@ -62,7 +63,7 @@ av_paths_repo() {  # a workspace repo's section (through av_ws_each: ROOT and th
 }
 
 mode_paths() {
-  local main cfg cfgroot kind seen t stamp s sg ev tools_list
+  local main cfg cfgroot kind seen t stamp s sg ev tools_list denyn
   main=$(main_root "$ROOT")
   if is_linked_worktree "$ROOT"; then printf 'root: %s (a linked worktree; main checkout %s)\n' "$ROOT" "$main"
   else printf 'root: %s\n' "$ROOT"; fi
@@ -80,7 +81,8 @@ mode_paths() {
   printf 'last run had test results: %s\n' "$ev"
   [[ "$kind" == workspace ]] || av_paths_deploy
   printf 'vendored paths: %s\n' "$(cfg_get "$ROOT" VENDORED_PATHS)"
-  printf 'deny list: %s patterns\n' "$(av_paths_deny_count)"
+  denyn=$(av_paths_deny_count) || exit 1   # kit_config_file refused a deny-commands file: its reason is on stderr (R6)
+  printf 'deny list: %s patterns\n' "$denyn"
   if ! skipped semgrep && av_semgrep_probe >/dev/null; then sg=semgrep; else sg="none (semgrep isn't usable or is skipped)"; fi
   printf 'code scanner: %s\n' "$sg"
   ka_val s VERIFY_STAMP

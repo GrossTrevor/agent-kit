@@ -116,6 +116,31 @@ health_guards() {
   done
 }
 
+# health_config_trust <root>: when the kit defines kit_config_file, one line for each config file of <root> and each
+# policy file for $PWD (R10): PASS on exits 0 and 3, WARN on 1 and 2 with the kit's line, FAIL on a refusal.
+ki__trust_line() {  # ki__trust_line <file> <role>
+  local f=$1 role=$2 v rc p
+  if ! kc_trust "$f" "$role"; then hline FAIL config "$KC_TRUST_WHY"; return 0; fi
+  v=${KC_TRUST["$role:$f"]}; rc=${v%%$'\t'*}; p=${v#*$'\t'}
+  case "$rc" in
+    0) hline PASS config "$f ($role): reads the approved copy $p" ;;
+    3) hline PASS config "$f ($role): read as it is" ;;
+    *) hline WARN config "$f ($role): not approved, so $(if [[ "$role" == deny ]]; then echo "only the live file is read"; else echo "nothing is read from it"; fi)${p:+: $p}" ;;
+  esac
+}
+health_config_trust() {
+  local f list name role
+  ka_has kit_config_file || return 0
+  list=$(kc__config_paths "$1")
+  while IFS= read -r f; do [[ -z "$f" ]] || ki__trust_line "$f" config; done <<<"$list"
+  (( KI_LIBS )) || return 0
+  for name in deny-commands allow-commands; do
+    role=allow; [[ "$name" == deny-commands ]] && role=deny
+    kit__policy_found "$PWD" "$name"
+    for f in ${KIT_POLICY_FOUND[@]+"${KIT_POLICY_FOUND[@]}"}; do ki__trust_line "$f" "$role"; done
+  done
+}
+
 # health_hooks: registry, executability, probes, and the weakened-list warnings.
 health_hooks() {
   local reg="$CORE_HOME/hooks/kit-hooks.json" rows script needs k off s p wants where payload name dir rc err v
@@ -287,13 +312,20 @@ cmd_health() {
     hline WARN root "not inside a kit-enabled $(if kc_multi; then echo workspace; else echo repo; fi) ($(ka_get ENABLE_MARKER) not found), so no repo checks"
   else
     main=$(kc_main "$root"); hline PASS root "$main"
+    health_config_trust "$root"
     min=$(ka_get MIN_DISK_MB)
     mb=$(df -Pm "$main" 2>/dev/null | awk 'NR == 2 {print $4}')
     if [[ -z "$mb" ]]; then hline WARN disk "couldn't read free space"
     elif (( mb < min )); then hline FAIL disk "${mb} MB free, under ${min} MB"
     elif (( mb < 2 * min )); then hline WARN disk "${mb} MB free, close to ${min} MB"
     else hline PASS disk "${mb} MB free"; fi
-    local any=0 all_on_base=1
+    local any=0 all_on_base=1 fb e seen_root=0
+    local -a fbs
+    ka_val fb BASE_BRANCH_FALLBACKS; read -ra fbs <<<"$fb"
+    for e in "${fbs[@]}"; do
+      git check-ref-format --branch "$e" >/dev/null 2>&1 \
+        || hline WARN base "BASE_BRANCH_FALLBACKS entry '$e' isn't a valid branch name: base_branch skips it"
+    done
     while IFS= read -r r; do
       [[ -n "$r" ]] || continue; any=1
       name=$(kc_repo_name "$r" "$main")
@@ -302,7 +334,11 @@ cmd_health() {
       dirty=$(git -C "$r" status --porcelain --untracked-files=all 2>/dev/null | head -n 3 | tr '\n' ' ')
       if [[ -z "$dirty" ]]; then hline PASS tree "$name: clean"; else hline FAIL tree "$name: not clean: $dirty"; fi
       [[ "$(git -C "$r" symbolic-ref --short -q HEAD)" == "$b" && -z "$dirty" ]] || all_on_base=0
+      [[ "$r" != "$root" ]] || seen_root=1
+      if (( KI_LIBS )) && ! kit_test_globs_for "$r" </dev/null; then hline FAIL tests "$r: ${KC_TGLOBS_BAD[$r]}"; fi
     done < <(kc_repos "$main")
+    # Run in a linked worktree, the test guard asks kit_test_globs about this root too, which kc_repos "$main" never lists.
+    if (( KI_LIBS && ! seen_root )) && is_linked_worktree "$root" && ! kit_test_globs_for "$root" </dev/null; then hline FAIL tests "$root: ${KC_TGLOBS_BAD[$root]}"; fi
     (( any )) || hline FAIL repos "no git repos found (WORKSPACE_REPOS: $(ka_get WORKSPACE_REPOS | paste -sd' '))"
     if (( ! verify )); then hline WARN verify "not run (--no-verify)"
     elif [[ -z "$(ka_get VERIFY_BIN)" ]]; then :
@@ -440,7 +476,7 @@ case "${1:-}" in
     hw_forbidden_list
     (( ${#HW_FORBIDDEN_BAD[@]} == 0 )) || exit 1 ;;
   guards) cmd_guards ;;
-  slots) shift; cmd_slots "$@" ;;
+  slots) shift; kc_trust_prime_here "$PWD" || die "$KC_TRUST_WHY"; cmd_slots "$@" ;;
   tools)
     shift
     # shellcheck source=../lib/install/tools.sh

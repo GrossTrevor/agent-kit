@@ -119,9 +119,13 @@ kit_stamp_ok() {  # kit_stamp_ok <dir>: the stamp holds exactly this checkout's 
 # The files that apply to <dir>, in design.md's order, once each, only the ones that exist, into KIT_POLICY_FILES:
 # <r>/<C>/<name> <m>/<C>/<name> <W>/<C>/<name> <r>/.agent/<name> <m>/.agent/<name> <W>/.agent/<name> ~/.config/<KIT_NAME>/<name>
 # (r the repo of <dir>, m its main checkout, W the workspace root in workspace mode, C the directory of ENABLE_MARKER).
-kit__policy_files() {  # kit__policy_files <dir> <name>
+# kit__policy_found <dir> <name> puts those files in KIT_POLICY_FOUND. kit__policy_files asks kc_trust about each
+# (deny for deny-commands, allow otherwise) and puts the KC_READ paths in KIT_POLICY_FILES: a deny file's live copy and,
+# on exit 0, its approved copy (R8); an allow file's approved copy in its place. A refusal goes in KIT_POLICY_BAD,
+# which kr__policy adds to KR_BAD, so the shell guard refuses every command (R6).
+kit__policy_found() {  # kit__policy_found <dir> <name>
   local dir=$1 name=$2 r="" m="" w="" c marker kn f p
-  KIT_POLICY_FILES=()
+  KIT_POLICY_FOUND=()
   ka_val marker ENABLE_MARKER; ka_val kn KIT_NAME
   c=""; [[ "$marker" == */* ]] && c=${marker%/*}
   if r=$(repo_root "$dir"); then m=$(main_root "$r"); else r=""; fi
@@ -132,17 +136,40 @@ kit__policy_files() {  # kit__policy_files <dir> <name>
     for f in "$r" "$m" "$w"; do
       [[ -n "$f" ]] || continue
       f="$f/$p$name"
-      [[ -f "$f" && " ${KIT_POLICY_FILES[*]-} " != *" $f "* ]] && KIT_POLICY_FILES+=("$f")
+      [[ -f "$f" && " ${KIT_POLICY_FOUND[*]-} " != *" $f "* ]] && KIT_POLICY_FOUND+=("$f")
     done
   done
   f="$HOME/.config/$kn/$name"
-  [[ -f "$f" && " ${KIT_POLICY_FILES[*]-} " != *" $f "* ]] && KIT_POLICY_FILES+=("$f")
+  [[ -f "$f" && " ${KIT_POLICY_FOUND[*]-} " != *" $f "* ]] && KIT_POLICY_FOUND+=("$f")
+  return 0
+}
+declare -gA KIT_POLICY_SRC=()
+kit__policy_files() {  # kit__policy_files <dir> <name>
+  local f p kn role=allow
+  [[ "$2" == deny-commands ]] && role=deny
+  KIT_POLICY_FILES=(); KIT_POLICY_BAD=(); KIT_POLICY_SRC=()
+  ka_val kn KIT_NAME
+  kit__policy_found "$1" "$2"
+  for f in ${KIT_POLICY_FOUND[@]+"${KIT_POLICY_FOUND[@]}"}; do
+    if ! kc_trust "$f" "$role"; then KIT_POLICY_BAD+=("$KC_TRUST_WHY"); continue; fi
+    while IFS= read -r p; do
+      [[ -n "$p" ]] || continue
+      # KIT_POLICY_SRC[<path read>] is the live file the path stands for, so the shell guard scopes an approved copy
+      # exactly as it scopes the live file (a copy kept outside ~/.config/<KIT_NAME>/ must not narrow a global line).
+      # A copy two live files share keeps the global one.
+      if [[ " ${KIT_POLICY_FILES[*]-} " != *" $p "* ]]; then KIT_POLICY_FILES+=("$p"); KIT_POLICY_SRC["$p"]=$f
+      elif [[ "$f" == "$HOME/.config/$kn/"* ]]; then KIT_POLICY_SRC["$p"]=$f; fi
+    done <<<"$KC_READ"
+  done
   return 0
 }
 kit_policy_files() {  # kit_policy_files <dir> <deny-commands|allow-commands>: one absolute path a line
-  local f
+  local f   # returns 2, naming each refused file on stderr, when kit_config_file refused one (KIT_POLICY_BAD)
   kit__policy_files "$1" "$2"
-  for f in "${KIT_POLICY_FILES[@]}"; do printf '%s\n' "$f"; done
+  for f in ${KIT_POLICY_FILES[@]+"${KIT_POLICY_FILES[@]}"}; do printf '%s\n' "$f"; done
+  (( ${#KIT_POLICY_BAD[@]} == 0 )) && return 0
+  for f in "${KIT_POLICY_BAD[@]}"; do printf '%s\n' "$f" >&2; done
+  return 2
 }
 
 # kit_repo_prefix <root> <cfgroot>: sets KIT_RPFX to where <root>'s main checkout sits below <cfgroot> ("" when it
@@ -220,20 +247,50 @@ kit_vendored_in() {
   return 1
 }
 
-# kit_vendored <root> <rel> [<cfgroot>]: 0 when <rel> is a VENDORED_PATHS path or inside one (R22).
+# kit_vendored <root> <rel> [<cfgroot>]: 0 when <rel> is a VENDORED_PATHS path or inside one (R22). 2 when the config
+# can't be read (kit_config_file refused it): the caller refuses.
 kit_vendored() {
   local v; local -a vs
-  v=$(cfg_get "${3:-$1}" VENDORED_PATHS)
+  v=$(cfg_get "${3:-$1}" VENDORED_PATHS) || return 2
   read -ra vs <<<"$v"
   kit_vendored_in "$1" "$2" "${3:-${AV_WS_ROOT:-${AV_CFG_ROOT:-$1}}}" ${vs[@]+"${vs[@]}"}
 }
 
+# kit_test_globs_for <root>: when the kit defines kit_test_globs, asks it once per root per process (R16) and caches
+# the globs it printed in KC_TGLOBS[<root>], one a line: trailing space dropped, blank and # lines skipped. Exit 3
+# adds nothing (R18). Any other nonzero exit, or a crash, leaves no globs and sets KC_TGLOBS_BAD[<root>] to why
+# (R19), and returns 2. With the function undefined nothing is called, and it returns 0 (R20).
+declare -gA KC_TGLOBS=() KC_TGLOBS_BAD=()
+kit_test_globs_for() {
+  local root=$1 out rc l list=""
+  ka_has kit_test_globs || return 0
+  if [[ -z "${KC_TGLOBS[$root]+set}" ]]; then
+    out=$(ka_call kit_test_globs "$root" 2>/dev/null); rc=$?
+    case "$rc" in
+      0) while IFS= read -r l; do
+           l=${l%"${l##*[![:space:]]}"}
+           [[ "$l" =~ ^[[:space:]]*(#|$) ]] && continue
+           list+=$l$'\n'
+         done <<<"$out" ;;
+      3) ;;
+      *) if (( rc > 128 )); then KC_TGLOBS_BAD[$root]="kit_test_globs crashed (exit $rc) for $root"
+         elif (( rc == 99 )); then KC_TGLOBS_BAD[$root]="kit_test_globs exited 99 for $root: the kit's adapter.sh failed to load"
+         else KC_TGLOBS_BAD[$root]="kit_test_globs exited $rc for $root, which isn't 0 or 3"; fi
+         KC_TGLOBS_BAD[$root]+=": every file under it counts as a protected test until it's fixed" ;;
+    esac
+    KC_TGLOBS[$root]=$list
+  fi
+  [[ -z "${KC_TGLOBS_BAD[$root]+set}" ]] || return 2
+}
+
 # kit_protected_test <root> <rel> [<cfgroot>]: 0 when <rel> is a protected test (R21). A PROTECTED_TESTS config value
 # (globs, space-separated) replaces the built-in and the kit's globs. Needs lib/kit-rules.sh; without it nothing can
-# be told apart, so every file counts as protected.
+# be told apart, so every file counts as protected. So does every file when the config can't be read (a refusal).
+# The globs kit_test_globs <root> prints are then added to whichever set is in force; they only ever add (R17). When
+# it crashes or exits other than 0 or 3, every file under <root> is protected (KC_TGLOBS_BAD[<root>] says why).
 kit_protected_test() {
   local rel=$2 pt g e; local -a gs gw
-  pt=$(cfg_get "${3:-$1}" PROTECTED_TESTS)
+  pt=$(cfg_get "${3:-$1}" PROTECTED_TESTS) || return 0
   if [[ -n "$pt" ]]; then
     read -ra gs <<<"$pt"
   else
@@ -241,6 +298,8 @@ kit_protected_test() {
     kr_test_globs
     gs=(); for e in "${KR_TEST_GLOBS[@]}"; do read -ra gw <<<"$e"; gs+=("${gw[@]}"); done
   fi
+  kit_test_globs_for "$1" || return 0
+  while IFS= read -r g; do [[ -z "$g" ]] || gs+=("$g"); done <<<"${KC_TGLOBS[$1]-}"
   # shellcheck disable=SC2053  # unquoted on purpose: a glob match, across / as case does
   for g in "${gs[@]}"; do [[ "$rel" == $g ]] && return 0; done
   return 1

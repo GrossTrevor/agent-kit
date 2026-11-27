@@ -60,6 +60,7 @@ copy), and `@CORE@` is the core's own directory.
 |---|---|---|
 | `WORKSPACE_MODE` | `repo` | `repo`: one git repo. `multi-repo-workspace`: a directory holding `ENABLE_MARKER`, with git repos below it |
 | `WORKSPACE_REPOS` | `src/*` | list of globs, relative to the workspace root, naming its repos. `kit_list_repos` replaces it |
+| `BASE_BRANCH_FALLBACKS` | `main master` | branch names, space-separated, tried in order when neither `BASE_BRANCH` nor `origin/HEAD` names the base: the first that exists as a local branch is the base, else `main`. An entry that isn't a valid branch name is skipped, and `kit-info health` WARNs naming it. Empty counts as the default |
 
 In a workspace, run state (`.agent/`) and specs live at the workspace root, a spec's branch is made in each repo a
 task touches, the safety checks and morning actions cover every repo, and `kit-status --check`'s git checks say
@@ -260,6 +261,27 @@ label or prefix; trailing whitespace is dropped, and blank lines and `#` comment
 the config directory of `ENABLE_MARKER` and from `.agent/` in the repo, its main checkout and the workspace root, and
 from `~/.config/<KIT_NAME>/`. A line that isn't a valid ERE refuses every command; it is never skipped.
 
+**Approved config.** A kit that approves a repo's config and policy files defines `kit_config_file` in `adapter.sh`
+(below). Before the core reads a repo config file (each `REPO_CONFIG` file it finds) or a policy file, it calls
+`kit_config_file <absolute path> <config|deny|allow>` once per path and role in a process, and reads what the exit
+says. An unapproved config file (exit 2) makes agent-verify refuse: it prints the function's first line and exits 1
+before any step, writing no stamp, while the hooks, kit-status, Hawthorne, Moab and kit-info read nothing from it.
+A deny file is always read live, and on exit 0 its approved copy too, so the lines that apply are their union:
+adding a deny line applies at once, and removing one waits for approval. With the function undefined, every file
+is read as it is.
+
+| exit | `config` | `allow` | `deny` |
+|---|---|---|---|
+| 0, printing the absolute path of a readable regular file | the printed copy | the printed copy | the live file and the printed copy |
+| 1 | nothing | nothing | the live file |
+| 2 | nothing; agent-verify refuses | nothing | the live file |
+| 3 | the live file | the live file | the live file |
+| other, a crash, or 0 without a readable path | refuse | refuse | refuse |
+
+To refuse is fail-closed: a hook blocks the tool call naming `kit-info health`, the bash guard refuses every command,
+agent-verify, kit-status, Hawthorne and Moab exit nonzero naming the file and the function, and `kit-info health`
+FAILs naming the file.
+
 **The stamp.** The Stop gate compares the checkout's fingerprint with the file named by `VERIFY_STAMP`. The file is
 one line of 64 lowercase hex characters, written by `kit_stamp_write` only after verify passes. Anything else
 counts as no stamp. With `VERIFY_STAMP` empty, the gate is off.
@@ -335,6 +357,8 @@ the core never guesses its answer.
 | `kit_health` | prints `PASS\|WARN\|FAIL <check> <message>` lines; `kit-info health` adds them after its own. Lines in another shape become a `WARN`, and a nonzero exit a `FAIL` |
 | `kit_credentials_ok_for <hours>` | exit 0 if the credentials the work needs will last that many hours, nonzero if not; print one line saying why. Undefined: `UNKNOWN`, which a caller that needs an answer treats as a stop (slot: credentials) |
 | `kit_list_repos` | prints the workspace's repos, one a line, absolute or relative to the root. Replaces `WORKSPACE_REPOS` |
+| `kit_config_file <path> <config\|deny\|allow>` | says which copy of a repo config or policy file the core reads: exit 0 printing an approved copy's absolute path, 1 for nothing, 2 for an unapproved config file (agent-verify refuses with its first line), 3 for the file itself; anything else refuses. See "Approved config" under Kit hooks. Undefined: every file is read as it is, and nothing is called |
+| `kit_test_globs <root>` | prints globs, one a line and relative to `<root>`, of test files the test guard protects there, added to the globs in force (never replacing them). Blank and `#` lines are skipped. Exit 3 adds nothing; any other nonzero exit, or a crash, protects every file under `<root>`, and `kit-info health` FAILs for it. Undefined: nothing is called |
 | `kit_tool_hint <tool>` | prints one line saying how to install a missing tool the kit's modules need, and exits 3 for a tool that isn't the kit's. Undefined: the core prints a generic line |
 | `kit_overlay_candidates` | prints `rule body<TAB>example command<TAB>why` lines for this repo, such as its package manager's test commands. They go through the same checks as every other rule |
 

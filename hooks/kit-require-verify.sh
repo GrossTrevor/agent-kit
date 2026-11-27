@@ -31,6 +31,8 @@ kh_adapter_ok || kh_refuse "$KH_WHY"
 
 cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null); cwd=${cwd:-$PWD}
 kit_scope "$cwd" || exit 0
+kc_trust_prime "$KS_CFG" || kh_refuse "$KC_TRUST_WHY"
+[[ "$KS_ROOT" == "$KS_CFG" ]] || kc_trust_prime "$KS_ROOT" || kh_refuse "$KC_TRUST_WHY"
 
 stamp="" vcmd="" vbin="" fast="" full="" risk="" more=""  # ka_val sets them
 ka_val stamp VERIFY_STAMP

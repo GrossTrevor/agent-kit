@@ -34,6 +34,15 @@ cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null); cwd=${cwd:-$PWD}
 
 kr_compile "$cwd"
 (( ${#KR_BAD[@]} == 0 )) || kh_refuse "${KR_BAD[0]}"
+# In a kit, which copy of each config file to read (kit_config_file): a refusal refuses every command.
+if kit_scope "$cwd"; then
+  kc_trust_prime "$KS_CFG" || kh_refuse "$KC_TRUST_WHY"
+  [[ "$KS_ROOT" == "$KS_CFG" ]] || kc_trust_prime "$KS_ROOT" || kh_refuse "$KC_TRUST_WHY"
+  # The Hawthorne guard reads the main checkout's config (base_branch "$main"): in a linked worktree that is a file
+  # the two primes above may not have asked about, and base_branch would read a refusal as "unset". Ask here too.
+  kit_main=$(kc_main "$KS_ROOT") || kh_refuse "can't find the main checkout of $KS_ROOT"
+  [[ "$kit_main" == "$KS_ROOT" || "$kit_main" == "$KS_CFG" ]] || kc_trust_prime "$kit_main" || kh_refuse "$KC_TRUST_WHY"
+fi
 
 kn=""; ade=""; ne=""
 ka_val kn KIT_NAME
@@ -120,7 +129,7 @@ is_local() {
   if [[ -z "$KG_LH" ]]; then
     local base="$cwd" h
     if kit_scope "$cwd"; then base=$KS_CFG; else base=$(repo_root "$cwd") || base=$cwd; fi
-    h=$(cfg_get "$base" LOCAL_DB_HOSTS)
+    h=$(cfg_get "$base" LOCAL_DB_HOSTS) || kh_refuse "LOCAL_DB_HOSTS can't be read: kit_config_file refused the config in $base"
     KG_LH=" ${KR_LOCAL_HOSTS[*]} ${h//$'\n'/ } "
   fi
   [[ "$KG_LH" == *" $1 "* ]]

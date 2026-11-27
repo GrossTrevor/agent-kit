@@ -26,6 +26,9 @@ KS_REPO_KEYS=(E2E_CMD E2E_NONE_REASON E2E_EVIDENCE_REGEX E2E_COMPOSE EXTRA_FAST_
 
 # ks__files <root>: the repo-config files that exist, in load order, as KS_FP (path), KS_FN (REPO_CONFIG entry) and
 # KS_FL (label: repo for the first entry, local for the others). Each is found in the root, else in its main checkout.
+# KS_FP is the file kit_config_file says to read in its place (core-config-trust R1-R3): an approved copy, the file
+# itself, or no entry at all for an unapproved one (the label and position still count). Returns 2, with KC_TRUST_WHY
+# set, when kit_config_file refuses a file: a caller never reads that as "no files".
 ks__files() {
   local r=$1 m="" c list n=0 p
   KS_FP=(); KS_FN=(); KS_FL=()
@@ -39,8 +42,11 @@ ks__files() {
       [[ -f "$m/$c" ]] && p="$m/$c"
     fi
     if [[ -n "$p" ]]; then
-      KS_FP+=("$p"); KS_FN+=("$c")
-      if (( n == 0 )); then KS_FL+=(repo); else KS_FL+=(local); fi
+      kc_trust "$p" config || { KS_FP=(); KS_FN=(); KS_FL=(); return 2; }
+      if [[ -n "$KC_READ" ]]; then
+        KS_FP+=("$KC_READ"); KS_FN+=("$c")
+        if (( n == 0 )); then KS_FL+=(repo); else KS_FL+=(local); fi
+      fi
     fi
     n=$((n + 1))
   done <<<"$list"
@@ -91,7 +97,7 @@ ks_value() {
   [[ "$key" =~ ^[A-Z][A-Z0-9_]*$ ]] || { printf 'slots: bad key name %s\n' "$key" >&2; return 2; }
   if ks__layered "$key"; then
     if [[ -n "${!key:-}" ]]; then KS_V=${!key}; KS_SRC=environment; printf '%s\n' "$KS_V"; return 0; fi
-    ks__files "$root"
+    ks__files "$root" || return 2
     for (( i = ${#KS_FP[@]} - 1; i >= 0; i-- )); do
       # an empty line stops the walk (D-7) unless the key is additive: a higher layer adds and never removes
       if ks__file_get "${KS_FP[i]}" "$key" && { [[ -n "$KS_FV" ]] || [[ "${KA_KIND[$key]:-}" != a ]]; }; then
@@ -122,7 +128,7 @@ ks__merged() {
   local root=$1 key=$2 i v
   ka_val v "$key" || return 2
   if ks__layered "$key"; then
-    ks__files "$root"
+    ks__files "$root" || return 2
     for (( i = 0; i < ${#KS_FP[@]}; i++ )); do
       if ks__file_get "${KS_FP[i]}" "$key" && [[ -n "$KS_FV" ]]; then v+="${v:+$'\n'}$KS_FV"; fi
     done
