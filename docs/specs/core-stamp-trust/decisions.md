@@ -70,7 +70,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: about 45 min on a later night. B: about 1.5 h. C: none now.
 
 ### D-5: Two locked tests expect a record from pass output with no fingerprint line. Should the user add the line to them at a check-in, or should R4 accept output without it?   [blocks: T10, core-stamp-trust ready, S2b exit 2]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-27 by hawthorne
+**Status:** decided · **Raised:** 2026-11-27 by hawthorne · **Decided:** 2026-11-27
+**Answer (user):** A: the user's approved locked edit puts the fingerprint line before the pass summary in the stubs of tests/test-stamp-record.sh (web_pass, ws_pass, the ANSI case; hook() fills @FP@ from the in-checkout stamp) and tests/test-stamp-trust-review-s2.sh (pass_out), from docs/proposals/core-stamp-trust-d5-locked-edit.patch. Checked at the check-in: both files pass on main and on S2b's T10 reference. T10 runs as specced in S2c (campaign D-11 A). Decided at the 2026-11-27 check-in.
+**Unblocked:** T10, core-stamp-trust ready, S2b exit 2
 **Why it matters now:** if the hook implements tasks.md T10 ("a missing fingerprint line ... records nothing", D-4 A), two locked suites in T10's own verify command fail. No implementation passes both, so T10 can't finish tonight. D-4's "what would change it" named exactly this: a locked test pinning the output with the key set.
 **Context:**
 - T10's tests are written: branch `worktree-agent-a2ab34bd12b84138b`, commit 5c18cb7, `tests/test-stamp-trust-review-s2b.sh` (956 cases, 358 fail on main as expected; not merged into the ship branch). A throwaway reference implementation (`/tmp/claude-1000/t10x/ref`) passes all of them.

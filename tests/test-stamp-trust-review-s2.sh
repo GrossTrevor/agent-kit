@@ -173,9 +173,13 @@ use() {  # use <web|workspace>
     M_GOOD=$WS_G M_OFF=$WS_OFF M_COMMITTED=$WS_A
   fi
 }
-pass_out() {  # the passing output of a bare fast run, as each mock's verify prints it
-  if [[ $M_VC == mock-verify ]]; then printf '▶ unit tests  ok\nVERIFY %s: PASS (1 steps)  logs: .agent/logs\n' "$M_FAST"
-  else printf 'make %s ... ok\nws-verify %s: OK\n' "$M_FAST" "$M_FAST"; fi
+pass_out() {  # the passing output of a bare fast run, as each mock's verify prints it: the fingerprint it stamped
+  # directly before the summary (core-stamp-trust D-5 A), read back from the in-checkout stamp
+  local sf=$M_ROOT/.agent/verify-stamp fl="fingerprint: "
+  [[ $M_VC == mock-verify ]] || sf=$M_ROOT/.agent/ws-stamp
+  if [[ -f "$sf" ]]; then fl+=$(<"$sf"); fi
+  if [[ $M_VC == mock-verify ]]; then printf '▶ unit tests  ok\n%s\nVERIFY %s: PASS (1 steps)  logs: .agent/logs\n' "$fl" "$M_FAST"
+  else printf 'make %s ... ok\n%s\nws-verify %s: OK\n' "$M_FAST" "$fl" "$M_FAST"; fi
 }
 NCH=0
 restore() { git -C "$M_REPO" checkout -q -- .; rm -f "$M_ROOT/.agent/verify-stamp" "$M_ROOT/.agent/ws-stamp"; }
