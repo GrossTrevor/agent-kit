@@ -167,6 +167,11 @@ planner`, the first one first. The user answers them with `/decide core-verify-k
   - S2b's and S2c's new test files are locked by the time S3 starts: `tests/test-config-trusted-review-s2b.sh`,
     `tests/test-config-trusted-review-s2b-r1.sh`, `tests/test-stamp-trust-review-s2b.sh` and
     `tests/test-config-trusted-review-s2c.sh`. They appear in the before-committing lists below.
+  - Since campaign D-13 A, S2d also runs before S3: core-stamp-trust T11 (`lib/kit-rules.sh`'s record-hook rule) and
+    core-config-trust T15 (`ka_call`'s `KA__OK` in `lib/adapter.sh`), each with ADAPTER.md lines. Re-read those after
+    S2d merges. Its test files are locked too, and join the before-committing lists of any task that touches those
+    files: `tests/test-stamp-trust-review-s2c.sh`, `tests/test-config-trusted-review-s2c-r1.sh`,
+    `tests/test-stamp-trust-review-s2d.sh` and `tests/test-config-trusted-review-s2d.sh`.
 - **Frozen here:**
   - every existing `tests/test-*.sh`, plus `tests/lib.sh`, `tests/run.sh` and `tests/stub-claude.sh`;
   - every existing mock line;

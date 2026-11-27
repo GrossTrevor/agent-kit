@@ -402,6 +402,39 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
   it gets a guard review with a Codex second opinion (AGENTS.md). A finding that only tightens is fixed with a test;
   anything else is filed as a brief.
 
+### T11: The S2c fix-round review's finding 1, the record-hook rule's bare `)`, and findings 2-3 as known gaps (S2d, D-6 B)
+- verify: `bash tests/test-stamp-trust-review-s2d.sh && bash tests/test-stamp-trust-review-s2c.sh && bash tests/test-stamp-trust-review-s2b.sh && agent-verify fast`
+- goal: text that only mentions the record hook after a `)` passes again, as on main; every refusal S2c pins still
+  holds; the spellings left open are named in ADAPTER.md, not claimed closed
+- requirements: R10. Decisions: D-6 B, D-4 A (kept), campaign D-13 A
+- size: S (about 90 lines: a test of about 70, about 3 in `lib/kit-rules.sh`, about 15 of docs)
+- milestones: none
+- owns:
+  - tests (test-writer): `tests/test-stamp-trust-review-s2d.sh` (new). The cases are tasks.md T11's: part B of the
+    review's `g4-corpus.sh` as pass cases, its case-arm and `;;` shapes as refuse cases. Repros and findings in the main
+    checkout: `.agent/tmp/review-st3-r2/` (copied from `/tmp/claude-1000/review-st3-r2/` at the check-in) and
+    `.agent/tmp/review-core-stamp-trust-s2c-r2.md`. Write the repro scripts with the file tools and run each by path.
+  - code (implementer): `lib/kit-rules.sh` (the record-hook rule's command start: drop the bare `)`, add the `case ...
+    in` and `;;` alternatives), ADAPTER.md (the known gaps: findings 2 and 3, and the first S2c review's finding 5),
+    `docs/specs/core-stamp-trust/release-notes.md` (the "again refuses" line).
+- deps: T10 (merged in S2c). Runs before core-config-trust's T15 in S2d; the two share ADAPTER.md only, in different
+  sections, so T15's worktree starts after T11's merge.
+- before committing: `tests/test-stamp-trust-review-s2c.sh`, `-s2b.sh`, `-s2.sh`, `tests/test-stamp-record.sh`,
+  `tests/test-kit-stamp-trusted.sh`, `tests/test-kit-rules.sh` and `tests/test-contract.sh`.
+- risk: medium. It's the bash guard, and it narrows S2c's own rule (never main's), so it gets a guard review with a
+  Codex second opinion (AGENTS.md). A finding that fails open against main gets one tightening fix with a test; any
+  other is recorded in ADAPTER.md as a known limit for 0.4.1 (campaign D-13 A), not another round.
+
+## S2d (campaign D-13 A, D-6 B)
+
+| step | estimate |
+|---|---|
+| core-stamp-trust T11: test-writer 20, implementer 15, locked suites 5, fast 5 | 45 min |
+| full in the background (10), guard review with Codex (45-85), a tightening fix with fast (30), verifier (15) | 1.2-2.3 h |
+
+core-config-trust's T15 shares the run: its plan.md, "S2d". S2c measured 2.8 h for T10 and T14, each with a review, a
+fix round and the fix round's review. S2d has no planned fix round.
+
 ## S2c (campaign D-11 A, D-5 A)
 
 T10 parked in S2b on two locked tests that fed the hook pass output with no fingerprint line. Under D-5 A the user's
@@ -474,6 +507,7 @@ doesn't fit, so it goes to the next check-in as a brief (campaign "Risks").
 | T8 | M | T6 | - | Preflight from the trusted stamp under CLAUDECODE, its health lines, the prep step |
 | T9 | M | T8 | - | Health for VERIFY_STAMP_TRUSTED and the record hook, and the release notes |
 | T10 | L | T9 | - | The trusted-stamp race: the record hook checks the fingerprint verify printed; guard review G1-G4 (S2b, D-4 A) |
+| T11 | S | T10 | - | S2c fix-round review: the record-hook rule's bare `)` goes; findings 2-3 as known gaps in ADAPTER.md (S2d, D-6 B) |
 
 Critical path: T2 → T4 → T6 → T8 → T9, all of it, because every task shares a file or a function with the one before.
 
@@ -485,4 +519,5 @@ graph TD
   T8 --> T9["T9 health and release notes (M)"]
   T9 --> R["wrap-up: full, review + Codex, one more round, verifier"]
   R --> T10["T10 trusted-stamp race and G1-G4 (L), in S2b"]
+  T10 --> T11["T11 the bare ) and the known gaps (S), in S2d"]
 ```

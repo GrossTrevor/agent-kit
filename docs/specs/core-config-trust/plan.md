@@ -357,6 +357,40 @@ answers them with `/decide core-config-trust` at S1 prep.
   (AGENTS.md). A finding that fails open against main is fixed with a test. A new spelling that doesn't fail open
   against main is recorded as a known limit in release-notes.md and ADAPTER.md, not another round (campaign "Risks").
 
+### T15: The S2c fix-round review's finding 1, a pre-set KA__OK, and the docs of findings 2-3 (S2d, D-10 A)
+- verify: `bash tests/test-config-trusted-review-s2d.sh && bash tests/test-config-trusted-review-s2c-r1.sh && bash tests/test-config-trusted-review-s2c.sh && agent-verify fast`
+- goal: a `KA__OK` from the environment or the kit never stands in for the core's own; ADAPTER.md and the release
+  notes claim only what the code does
+- requirements: R6, R7, R19, and "Must not change". Decisions: D-10 A, D-7 A (kept), campaign D-13 A
+- size: S (about 110 lines: a test of about 85, 2 in `lib/adapter.sh`, about 20 of docs)
+- milestones: none
+- owns:
+  - tests (test-writer): `tests/test-config-trusted-review-s2d.sh` (new). The cases are tasks.md T15's. Start from
+    the review's repros in the main checkout, `.agent/tmp/review-s2c-r2/` (run the first review's
+    `.agent/tmp/review-s2c/mk.sh`, then `mk2.sh`, then `p4.sh`, `p5.sh`, `p6.sh`, `p6b.sh`, `g2.sh`) and its findings
+    (`.agent/tmp/review-core-config-trust-s2c-r2.md`). The scripts write under `/tmp/claude-1000/`; copy what a case
+    needs into the test. Write scripts with the file tools and run each by path. Name scratch repos' branch something
+    other than `main`.
+  - code (implementer): `lib/adapter.sh` (`unset KA__OK` in `KA_CHILD_PRE`; in `KA_CALL_BODY`, exit 99 when it's set
+    after the source, as `.agent/tmp/review-s2c-r2/mkfixD.sh` builds it on a scratch core), ADAPTER.md (the divergence
+    bullet and the limits list, lines 365-372 on S2c's branch), `docs/specs/core-config-trust/release-notes.md`.
+- deps: T14 (merged in S2c). Runs after core-stamp-trust's T11 in S2d; both touch ADAPTER.md, in different sections.
+- before committing: every config-trust test file (`tests/test-config-trusted*.sh`, `tests/test-kit-fail-closed.sh`,
+  `tests/test-kit-info-config-trust.sh`), `tests/test-kit-info.sh` and `tests/test-kit-hooks-health.sh`.
+- risk: high. `ka_call` is on every hook's path. It gets a guard review with a Codex second opinion (AGENTS.md). A
+  finding that fails open against main gets one tightening fix with a test; any other is recorded as a known limit in
+  release-notes.md and ADAPTER.md for 0.4.1 (campaign D-13 A), not another round.
+
+## S2d (campaign D-13 A, D-10 A)
+
+| step | estimate |
+|---|---|
+| core-config-trust T15: test-writer 25, implementer 10, locked suites 3, fast 5 | 45 min |
+| guard review with Codex (45-85), a tightening fix with fast (30), verifier (15) | 1-2.2 h |
+
+core-stamp-trust's T11 shares the run: its plan.md, "S2d". Both together: about 2.5-3 h, without a fix round; the
+reviewer's fixD is already tested on a scratch core (seven config-trust test files pass).
+
 ## S2c (campaign D-11 A)
 
 | step | estimate |
@@ -410,6 +444,7 @@ night). Under brief 1's option B (ten ids), the tasks alone take about 7 h.
 | T12 | M | - | - | Review round 2: adapter.sh load failures refuse; health probes the worktree and main's config (S2, D-9 A) |
 | T13 | M | T12 | - | S2 guard review 1-3: the probe's own commands are builtins; a kit EXIT trap can't hide a failed load; health outside the workspace (S2b, D-8 A) |
 | T14 | M | T13 | - | S2b fix-round review 1-3: detect a lost race (KA__LISTED); the kit's state kept; the nested kit.conf (S2c, D-9 A) |
+| T15 | S | T14 | - | S2c fix-round review: a pre-set KA__OK gives 99; ADAPTER.md and release notes claim only what the code does (S2d, D-10 A) |
 
 Critical path: T2 → T8 → T4 → T6 → T10, all of it, because every task shares a file with the one before.
 
@@ -425,4 +460,5 @@ graph TD
   R --> T12["T12 review round 2 fixes (M), in S2"]
   T12 --> T13["T13 S2 guard review fixes (M), in S2b"]
   T13 --> T14["T14 S2b fix-round review fixes (M), in S2c"]
+  T14 --> T15["T15 a pre-set KA__OK, and the docs (S), in S2d"]
 ```

@@ -10,6 +10,10 @@ Decisions applied: this spec's D-1 A (the four guard keys), D-2 A (the workaroun
 check-in, while S2c ran, so line numbers are from main at `1d0e334`; re-read `lib/verify/` after S2c merges, because
 core-stamp-trust T10 changes `lib/verify/modes.sh` or `bin/agent-verify`.
 
+Since campaign D-13 A (S2c's check-in), S3 starts from main after S2d is merged as well. S2d (core-stamp-trust T11,
+core-config-trust T15) changes `lib/kit-rules.sh`, `lib/adapter.sh`, ADAPTER.md and both specs' `release-notes.md`;
+T3 takes S2d's release-notes lines like S2c's (R10's sources), and re-reads ADAPTER.md's limits before MIGRATION.
+
 ## Open questions
 
 None.
