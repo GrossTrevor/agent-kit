@@ -126,6 +126,7 @@ kit_trusted_stamp_file() {  # kit_trusted_stamp_file <dir>: the path, ~ expanded
   [[ -n "$t" ]] || return 1
   kit_scope "$1" || return 1
   if [[ "$t" == \~ || "$t" == \~/* ]]; then t="$HOME${t#\~}"; fi
+  [[ "$t" == /* && "$t/" != */./* && "$t/" != */../* ]] || return 1
   h=$(printf '%s' "$KS_ROOT" | sha256sum) || return 1
   h=${h%% *}
   [[ "$h" =~ $KIT_HEX64 ]] || return 1
@@ -134,7 +135,7 @@ kit_trusted_stamp_file() {  # kit_trusted_stamp_file <dir>: the path, ~ expanded
 kit_trusted_stamp_write() {  # kit_trusted_stamp_write <dir>: as kit_stamp_write, into that file; the directory is 0700
   local f fp tmp d
   f=$(kit_trusted_stamp_file "$1") || return 1
-  fp=$(kit_scope_fingerprint "$1")
+  if (( $# >= 2 )); then fp=$2; else fp=$(kit_scope_fingerprint "$1"); fi
   [[ "$fp" =~ $KIT_HEX64 ]] || return 1
   d=${f%/*}
   [[ -d "$d" ]] || { mkdir -p "${d%/*}" && mkdir -m 700 "$d"; } 2>/dev/null || [[ -d "$d" ]] || return 1
