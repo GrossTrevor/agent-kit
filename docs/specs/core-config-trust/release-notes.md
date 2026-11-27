@@ -1,0 +1,20 @@
+# core-config-trust: release notes for 0.4.0
+
+The lines this spec adds to CHANGELOG.md at the 0.4.0 release stage (R26). No `## Unreleased` heading goes in
+CHANGELOG.md before then.
+
+## Adapter interface
+- New adapter key `BASE_BRANCH_FALLBACKS` (default `main master`): the branches `base_branch` tries, in order, when
+  neither `BASE_BRANCH` nor `origin/HEAD` names the base.
+- New optional adapter.sh function `kit_config_file <path> <config|deny|allow>`: which copy of a repo config or
+  policy file the core reads.
+- New optional adapter.sh function `kit_test_globs <root>`: test-file globs for a root, added to the protected-test
+  globs in force.
+- With both functions undefined and the key unset, nothing behaves differently from 0.3.2.
+
+## Approved config and policy files (C-1)
+- **A kit can approve a repo's config and policy files** (`kit_config_file`). The core then reads the approved copy
+  of each `REPO_CONFIG` file and `allow-commands` file, reads nothing from an unapproved one, and reads a
+  `deny-commands` file live plus its approved copy, so a new deny line applies at once and a removed one waits for
+  approval. agent-verify refuses to run on an unapproved config file, writing no stamp. A crashing or unknown answer
+  refuses: the hooks block, the bash guard refuses every command, the CLIs exit nonzero and `kit-info health` FAILs.

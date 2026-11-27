@@ -15,3 +15,34 @@ kit_health() {
   for r in "$KIT_ROOT"/src/*/; do [[ -f "$r/build.sh" ]] && n=$((n + 1)); done
   echo "PASS builds $n repos have a build.sh"
 }
+
+# kit_config_file and kit_test_globs (0.4.0): inert unless a test asks. With MOCK_CONFIG_TRUST or MOCK_TEST_GLOBS
+# unset, each exits 3 and prints nothing. Set, it names a file of tab-separated answers; the first line that matches
+# (a field of * matches anything) gives the exit, and kill makes it SIGKILL its own bash. MOCK_CALL_LOG, when set,
+# gets one line per call. Both are self-contained, so a test can copy them with declare -f.
+kit_config_file() {  # kit_config_file <path> <role>; MOCK_CONFIG_TRUST lines: <role> <path> <exit> <print>
+  local role path rc print
+  [[ -z "${MOCK_CALL_LOG:-}" ]] || printf 'kit_config_file %s %s\n' "${1:-}" "${2:-}" >> "$MOCK_CALL_LOG"
+  [[ -n "${MOCK_CONFIG_TRUST:-}" ]] || return 3
+  while IFS=$'\t' read -r role path rc print || [[ -n "$role" ]]; do
+    [[ "$role" == '*' || "$role" == "${2:-}" ]] || continue
+    [[ "$path" == '*' || "$path" == "${1:-}" ]] || continue
+    [[ "$print" == - ]] || printf '%s\n' "$print"
+    [[ "$rc" != kill ]] || kill -KILL "$BASHPID"
+    return "$rc"
+  done < "$MOCK_CONFIG_TRUST"
+  return 3
+}
+
+kit_test_globs() {  # kit_test_globs <root>; MOCK_TEST_GLOBS lines: <root> <exit> <glob>
+  local root rc glob first=""
+  [[ -z "${MOCK_CALL_LOG:-}" ]] || printf 'kit_test_globs %s\n' "${1:-}" >> "$MOCK_CALL_LOG"
+  [[ -n "${MOCK_TEST_GLOBS:-}" ]] || return 3
+  while IFS=$'\t' read -r root rc glob || [[ -n "$root" ]]; do
+    [[ "$root" == '*' || "$root" == "${1:-}" ]] || continue
+    [[ -n "$first" ]] || first=$rc
+    [[ "$first" != kill ]] || kill -KILL "$BASHPID"
+    [[ "$glob" == - ]] || printf '%s\n' "$glob"
+  done < "$MOCK_TEST_GLOBS"
+  return "${first:-3}"
+}

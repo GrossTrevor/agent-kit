@@ -36,6 +36,7 @@ KA_KEYS=(
   "SKILL_STATUS|s|kit-status|the core's status skill, installed under this name"
   "WORKSPACE_MODE|s|repo|repo: one git repo; multi-repo-workspace: a directory of git repos"
   "WORKSPACE_REPOS|l|src/*|globs, relative to the workspace root, naming its repos (or define kit_list_repos)"
+  "BASE_BRANCH_FALLBACKS|s|main master|branches tried, in order, when BASE_BRANCH and origin/HEAD name no base"
   "VERIFY_CMD|s||the verify command agents run, as they type it (required)"
   "VERIFY_BIN|s|{{VERIFY_CMD}}|the verify command the core runs itself, when that differs from what agents type"
   "VERIFY_FAST_MODE|s|fast|the verify mode for one task"
@@ -99,6 +100,7 @@ KA_KEYS=(
   "MIN_DISK_MB|s|1024|health fails below this much free disk"
 )
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint kit_probe_tool kit_install_tool kit_project_name)
+KA_FUNCTIONS+=(kit_config_file kit_test_globs)  # 0.4.0
 
 declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=() KA_CACHE=() KA_HAS=() KA_FILLING=()
 KA_ORDER=(); KA_UNKNOWN=(); KA_BAD=(); KA_FILE=""; KA_SH=""; KIT_DIR=""
