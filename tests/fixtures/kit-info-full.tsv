@@ -20,6 +20,7 @@ SKILL_ONBOARD	demo-onboard
 SKILL_STATUS	demo-status
 WORKSPACE_MODE	repo
 WORKSPACE_REPOS	pkgs/* ;; extra/*
+BASE_BRANCH_FALLBACKS	main master
 VERIFY_CMD	demo-verify
 VERIFY_BIN	$K/bin/demo-verify
 VERIFY_FAST_MODE	quick

@@ -96,6 +96,7 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `GUARD_LOCAL_DB_HOSTS` | (none; built-in local names) | core; kits add | nothing, unless it names a local host differently |
 | `GUARD_SNAPSHOT_RULES` | (none; built-in snapshot-rewrite rule) | core; kits add | nothing, unless its test runner has another rewrite flag |
 | `PROTECTED_TEST_GLOBS` | (none; built-in test globs) | core; kits add | its stack's test-file globs the built-ins miss |
+| `BASE_BRANCH_FALLBACKS` (0.4.0) | `main master` | core | nothing, unless its repos' base has another name and no `origin/HEAD`: list it, in order, with `master` |
 | `VERIFY_STACKS` | (none) | kit | `js` and/or `py`, or a path to its own module |
 | `VERIFY_GRAPHS` | (none) | kit | `<stack>\|<command>` when it has a better package graph |
 | `FORMATTERS` | (none) | kit | the modules that format edited files (`js`, `py`, or its own) |
@@ -123,6 +124,10 @@ install or hint applies.
 - `kit_install_tool <name>`: exit 0 installed, 1 failed, 3 not the kit's tool. `kit-info tools --install` calls it.
 - `kit_tool_hint <name>`: prints one line on how to fix the tool; exit 3 when it isn't the kit's tool.
 - `kit_project_name`: prints the name kit-enable writes for `__PROJECT__` (else the root's basename).
+- `kit_config_file <path> <config|deny|allow>` (0.4.0): says which copy of a repo config or policy file the core
+  reads (ADAPTER.md, "Approved config"). Only a kit that approves those files defines it.
+- `kit_test_globs <root>` (0.4.0): prints test-file globs for that root, which the test guard adds to the globs in
+  force. Exit 3 adds nothing; a crash protects every file under the root.
 
 ## Renamed commands
 The core's agents and skills now install under generic names. A kit that set one of these keys to keep its old,
