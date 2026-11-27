@@ -3,7 +3,10 @@
 <!-- Written with the user by /moab plan, then approved by them: moab approve core-0-4-0. Moab reads the headings and
      the bullet labels below, so keep them; everything else is prose for people. -->
 <!-- Planned 2026-11-26 to campaign D-1 A, D-2 A and D-3 C, the user's answers. Re-cut the same day to D-4 A (seven
-     runs, day and night, by Sunday 2026-11-29 night PT; supersedes D-2), D-5 A (parallel tests/run.sh) and D-6 A. -->
+     runs, day and night, by Sunday 2026-11-29 night PT; supersedes D-2), D-5 A (parallel tests/run.sh) and D-6 A.
+     Re-planned 2026-11-27 at S2's check-in to D-10 A: S2's open review findings get their own day run, S2b, which
+     takes Sunday night's spare; S3 to S7 each move one run later. -->
+
 
 ## Goal
 Every capability the work kit needs to switch an area to the core without loss is a generic core capability: tier 1 of
@@ -21,7 +24,8 @@ its stage is merged.
 Deadline (D-4 A): every area switched on the work machine by Sunday 2026-11-29, night, Pacific time. The campaign runs
 seven stages, by day and by night, with a check-in and a merge between each: Thursday afternoon S1, Thursday night S2,
 Friday day S3 (with 0.4.0), Friday night S4, Saturday day S5 (with 0.5.0), Saturday night S6, Sunday day S7 (with 0.6.0).
-Sunday night is the one spare run.
+Sunday night is the one spare run. Since D-10 A it is S2b's: Friday day S2b (S2's review fixes), Friday night S3 (with
+0.4.0), Saturday day S4, Saturday night S5 (with 0.5.0), Sunday day S6, Sunday night S7 (with 0.6.0), and no spare run.
 
 ## Definition of done
 - `tests/run.sh` passes on main with every stage merged, and shellcheck ran (no "NOT RUN" line).
@@ -59,7 +63,23 @@ Sunday night is the one spare run.
      run in order, each from main. A cut's last stage also releases it: its release spec's tasks run after the feature
      tasks, and its exit criteria are the old release stage's. Specs still to write: cut 2's (core-pipeline-places,
      core-status-people, release-0-5-0) and release-0-4-0 on Friday morning, cut 3's (core-hawthorne-fold,
-     core-enable-personal, release-0-6-0) on Saturday morning, each in a worktree while a run builds. -->
+     core-enable-personal, release-0-6-0) on Saturday morning, each in a worktree while a run builds. Under D-10 A,
+     release-0-4-0 and core-verify-kit's plan are written while S2b runs, before S3's prep; cut 2's specs by S4's. -->
+
+### S2b: S2's review fixes: the trusted-stamp race, and the adapter.sh probe (pieces a and b, D-10 A)
+<!-- D-10 A. Two fix tasks, one per spec, each with its own guard review (AGENTS.md: a fix round that touches a guard
+     or a hook). core-config-trust T13 is that spec's D-1 A (docs/proposals/core-config-trust-review-s2-r2.md);
+     core-stamp-trust T10 is that spec's D-1 A plus G1-G4 (docs/proposals/core-stamp-trust-review-s2.md). B's check
+     during verify is not in it. -->
+- Covers: core-config-trust: T13; core-stamp-trust: T10
+- Depends on: S2
+- Exit criteria:
+  - core-config-trust T13 is done, with a new test file: a clean adapter.sh that defines its own `echo`, `declare` or `trap` loads and answers as on 0.3.2; a kit's EXIT trap plus a late load failure refuses, as main does; `kit-info health` in a workspace repo's linked worktree outside the workspace FAILs where the bash guard refuses
+  - core-stamp-trust T10 is done, with a new test file: with `VERIFY_STAMP_TRUSTED` set, a tree swapped after verify, with the in-checkout stamp rewritten to match, records nothing and the Stop gate refuses (review finding 1's repro); with it unset, agent-verify's output is byte-identical to 0.3.2's
+  - G1-G3 refuse the shapes their repros name; G4's commit messages that only mention the record hook pass, and running the hook by hand is still refused, with a case on both sides
+  - `tests/run.sh` passes on both stage branches with shellcheck run
+  - each fix has a guard review with the Codex second opinion; every confirmed finding is fixed with a test, or filed as a brief; the verifier calls core-config-trust and core-stamp-trust READY, or names what's left
+
 
 ### S1: Approved config and base reads (piece a: C-1, C-20, C-22)
 - Covers: core-config-trust
@@ -91,7 +111,7 @@ Sunday night is the one spare run.
 <!-- release-0-4-0 also carries campaign D-7 C: PROTECTED_TESTS joins tests/lib.sh's unset list (the user's locked edit at
      the check-in), and agent-verify stops leaking .kit/verify.env keys into the suite; then EXTRA_FAST_CMD goes back. -->
 - Covers: core-verify-kit, release-0-4-0
-- Depends on: S2
+- Depends on: S2b
 - Exit criteria:
   - every core-verify-kit and release-0-4-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - a kit mode named like a core mode is a `kit-info health` FAIL; a `user` mode refuses under `CLAUDECODE` and without a terminal; `before-config` without `user` is refused; a kit mode writes no stamp
@@ -151,7 +171,7 @@ Sunday night is the one spare run.
 | risk | likelihood | impact | mitigation |
 |---|---|---|---|
 | A stage is too big for one run: `agent-verify fast` grows with every test file | high | medium | Parallel `tests/run.sh` (D-5 A: ~4 min measured, not ~30); one piece a run; the planner's estimate at prep; the check-in splits what's left into a new stage, never a longer run. Run the next task's test-writer while fast runs (S4a lesson) |
-| A stage spills past its run, and the deadline slips (D-4 A has one spare run, Sunday night) | medium | high | The first spill takes Sunday night. A second one merges 0.5.0 into 0.6.0 (D-4 option C) and, if needed, moves C-18 out of S3; both are re-plans at a check-in |
+| A stage spills past its run, and the deadline slips (D-4 A has one spare run, Sunday night) | medium | high | The first spill takes Sunday night: S2's did, as S2b (D-10 A). A second one merges 0.5.0 into 0.6.0 (D-4 option C) and, if needed, moves C-18 out of S3; both are re-plans at a check-in |
 | R40 (`tests/test-kit-rules.sh`) or a timing test flakes under parallel load | medium | low | Both machine-sensitive files run alone after the parallel batch; `TEST_JOBS=1` restores the serial run |
 | Guard review rounds keep finding new spellings (core-workflow: every guard review needed another round) | high | medium | One more round is budgeted for a, b, C-2, C-6, C-19, f and g; once nothing loosens against main, spellings become recorded known limits; at most one capped round more, as S2g |
 | A new key's default changes 0.3.2 behaviour on a mock kit | medium | high | Each stage has a "behaves as 0.3.2" exit check; every 0.3.2 test file is locked and must pass unchanged |
@@ -185,6 +205,7 @@ A run that used `hawthorne fold` recorded each branch's pre-fold sha, and a rese
 - Campaign D-4 (decided, A): seven runs, day and night, releases folded into S3, S5 and S7, done by Sunday 2026-11-29 night PT; cut 2's specs on Friday morning, cut 3's on Saturday morning.
 - Campaign D-5 (decided, A): `tests/run.sh` runs test files in parallel (`TEST_JOBS`), the machine-sensitive ones alone.
 - Campaign D-6 (decided, A): shellcheck 0.11's SC2329 and SC2154 get targeted directives.
+- Campaign D-10 (decided, A): S2's open review findings run as their own stage, S2b, on Sunday night's spare run.
 - Campaign D-3 (decided, C): 16 days and 8 h a night, with no dollar caps.
 - Repo D-3 (decided, A): `hawthorne fold` overnight, opt-in by `RUN_FOLD_FIXUPS`, with the plan's checks and the audit's four additions. S6 follows it.
 - Repo D-2 (decided, A) shipped in 0.3.1 as C-25. Repo D-1 (decided, A: `- Stack:` bullets) is out of scope here.

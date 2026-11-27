@@ -150,7 +150,8 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
   - every existing `tests/test-*.sh`, plus `tests/lib.sh`, `tests/run.sh` and `tests/stub-claude.sh`;
   - every existing mock line;
   - `hooks/hawthorne-*.sh`, `hooks/kit-format-and-lint.sh`, `lib/verify/`, `bin/agent-verify` (the in-checkout
-    stamp's writer and format), `lib/moab/`, `lib/status/` and `tools/`;
+    stamp's writer and format), `lib/moab/`, `lib/status/` and `tools/`. One exception, for T10 only (D-4 A): the
+    line that prints the stamped fingerprint, with `VERIFY_STAMP_TRUSTED` set;
   - in `lib/hawthorne/policy.sh`, `HW_FORBIDDEN`'s entries, apart from the protected path R11 adds.
 
   A task that needs anything else frozen stops and reports it.
@@ -369,6 +370,52 @@ linked worktree. Once plan.md is on main, the lead files each one with `kit-stat
 - risk: medium. It's only health, but it's the FAIL that R14 relies on, and health output is pinned by many locked
   tests.
 
+### T10: The trusted-stamp race (review finding 1) and the guard review's G1-G4 (S2b, D-4 A)
+- verify: `bash tests/test-stamp-trust-review-s2b.sh && bash tests/test-stamp-trust-review-s2.sh && bash tests/test-stamp-record.sh && agent-verify fast`
+- goal: a trusted record is tied to the call that passed, by the fingerprint verify printed in that call's output,
+  never by the agent-writable in-checkout stamp alone; the guard gaps G1-G3 close, and G4's over-reach goes
+- requirements: R4 (amended by D-4 A), R5, R10, R11, R12. Decisions: D-4 A, D-3 A (kept: the one-argument
+  `kit_trusted_stamp_write`), campaign D-10 A
+- size: L (about 260 lines: a test of about 180, about 5 in verify, about 15 in the hook, about 30 in the guard rules
+  and `hw_protected_globs`, about 3 in the installer, about 15 of docs)
+- milestones: none
+- owns:
+  - tests (test-writer): `tests/test-stamp-trust-review-s2b.sh` (new). The cases are tasks.md T10's, on both mocks.
+    Start from the review's repros (`/tmp/claude-1000/review-st/` `r1-race-swap.sh`, `r4-codex-items.sh` (b);
+    `/tmp/claude-1000/review-st2/` `r1-guard-gaps.sh` A and D, `r5-overreach.sh`, `r6-old-rules.sh`, if still there)
+    and the findings (`.agent/tmp/review-core-stamp-trust-s2.md` and `-s2-r2.md` in the main checkout). The race case
+    drives the real hook with the payload of a real `agent-verify fast` call and a tree swapped after it. Write the
+    repro scripts with the file tools and run each by path.
+  - code (implementer): `lib/verify/modes.sh` (`write_stamp`) or `bin/agent-verify`: the fingerprint line, printed
+    only with `VERIFY_STAMP_TRUSTED` set, just before the summary; `hooks/kit-record-verify.sh` (R4's amended bullet:
+    read the line just before the summary, record only when it equals the tree's fingerprint and the in-checkout
+    stamp); `lib/install/settings.sh` (G1), `lib/kit-rules.sh` (G2-G4), `lib/hawthorne/policy.sh`
+    (`hw_protected_globs` only, G2), ADAPTER.md (the window left open: a swap while verify runs),
+    `docs/specs/core-stamp-trust/design.md` ("Failure modes"), `docs/specs/core-stamp-trust/release-notes.md`.
+- deps: T9 (merged in S2). Runs after core-config-trust's T13 in S2b; the two share no file.
+- before committing: `tests/test-stamp-record.sh`, `tests/test-kit-stamp-trusted.sh`,
+  `tests/test-stamp-trust-review-s2.sh`, `tests/test-hawthorne-preflight-stamp.sh`, `tests/test-verify-format.sh`
+  (byte for byte, key unset), `tests/test-kit-rules.sh`, `tests/test-install-settings.sh` and
+  `tests/test-contract.sh`. If a locked test pins agent-verify's output line by line with the key set, stop and
+  report it (D-4's "what would change it").
+- risk: high. It's the record hook, the bash guard and verify's output. G4 loosens S2's own rules (never main's), so
+  it gets a guard review with a Codex second opinion (AGENTS.md). A finding that only tightens is fixed with a test;
+  anything else is filed as a brief.
+
+## S2b (campaign D-10 A)
+
+Same figures as "Night" below, with S2's measured run (5.7 h for six tasks and two review rounds) as the check.
+
+| step | estimate |
+|---|---|
+| core-config-trust T13: test-writer 20, implementer 15, locked suites 3, fast 5 | 45 min |
+| core-stamp-trust T10: test-writer 30, implementer 20, locked suites 3, fast 5 (test-writer during T13's fast) | 55 min |
+| per spec: full in the background (10), guard review with Codex (45-85), a tightening fix with fast (30), verifier (15) | 1.7-2.3 h each |
+| **total** | **about 5-6 h, of 8 h** |
+
+An estimate from earlier nights, not a measurement. A second fix round on either spec doesn't fit and goes to the next
+check-in as a brief.
+
 ## S2 exit criteria, and what proves each
 
 | # | criterion (campaign.md, S2) | proved by |
@@ -408,6 +455,7 @@ doesn't fit, so it goes to the next check-in as a brief (campaign "Risks").
 | T6 | L | T4 | - | Stop gate trusts only the trusted stamp; test guard, bash guard, settings deny, protected path |
 | T8 | M | T6 | - | Preflight from the trusted stamp under CLAUDECODE, its health lines, the prep step |
 | T9 | M | T8 | - | Health for VERIFY_STAMP_TRUSTED and the record hook, and the release notes |
+| T10 | L | T9 | - | The trusted-stamp race: the record hook checks the fingerprint verify printed; guard review G1-G4 (S2b, D-4 A) |
 
 Critical path: T2 → T4 → T6 → T8 → T9, all of it, because every task shares a file or a function with the one before.
 
@@ -418,4 +466,5 @@ graph TD
   T6 --> T8["T8 preflight from the stamp (M)"]
   T8 --> T9["T9 health and release notes (M)"]
   T9 --> R["wrap-up: full, review + Codex, one more round, verifier"]
+  R --> T10["T10 trusted-stamp race and G1-G4 (L), in S2b"]
 ```
