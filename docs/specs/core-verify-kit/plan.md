@@ -1,17 +1,18 @@
 # core-verify-kit: plan
 
 Stage S3 of the campaign core-0-4-0 (piece c: C-2, C-3, C-4, C-5, C-18). It runs Friday night, from main after S2b
-(core-config-trust T13, core-stamp-trust T10) is merged, and release-0-4-0's tasks run after it in the same night.
+(core-config-trust T13) and S2c (core-stamp-trust T10, core-config-trust T14, campaign D-11 A) are merged, and release-0-4-0's tasks run after it in the same night.
 Inputs: requirements.md (R1-R27, no milestones), design.md, tasks.md (T1-T12), campaign.md (S3's section and its
 comments, Scope limits, Delegation), release-0-4-0's draft tasks.md and design.md, and `moab journal core-0-4-0`.
-Decisions checked: core-verify-kit has none. Campaign D-1, D-3 to D-10 are decided, D-2 is superseded, and repo D-1
+Decisions checked: core-verify-kit's D-1 (A: kit modes in `--help` only on a terminal) and D-2 (A: C-18 stays in S3),
+decided at S2b's check-in, are this plan's briefs 1 and 2. Campaign D-1, D-3 to D-10 are decided, D-2 is superseded, and repo D-1
 to D-3 are decided. This plan applies three of them:
 - core-config-trust D-1 A: test-only ids are folded into the implementation id after them;
 - campaign D-5 A: the parallel `tests/run.sh` brings `agent-verify fast` to about 4-5 min;
 - campaign D-7 C: release-0-4-0 stops the config leak, and this plan's tests are written so that its T2 passes.
 
-The code was read on main at `d4ead25`, which has S1 and S2 but not S2b. Where S2b changes the same files, a task says
-so (see "S2b's overlap").
+The code was read on main at `d4ead25`, which has S1 and S2 but not S2b or S2c. Where they change the same files, a
+task says so (see "S2b's overlap", which covers S2c too).
 
 ## Open questions
 
@@ -109,7 +110,7 @@ planner`, the first one first. The user answers them with `/decide core-verify-k
    - design §1 says to move only the adapter load up, but `AV_HOME` (`bin/agent-verify:45`) has to move with it.
      S1's `kit_scope` and `kc_trust_prime` are `:56-64`.
 
-   S2b may move all of these again (see "S2b's overlap").
+   S2b and S2c may move all of these again (see "S2b's overlap").
 2. **`av_call` under `set -u` (`bin/agent-verify:22`) reads `AV_STATE_DIR` and `AV_MAIN_DIR` (`stacks.sh:53`).** At
    the workspace root, `main_root` fails. `av_ws_root_plan` sets both, to `<ws>/.agent/verify/<name>` and the
    workspace root, and empties `AV_CHANGED_FILE` and `AV_TARGETS_FILE`. If it didn't, the call would die unbound and
@@ -149,8 +150,8 @@ planner`, the first one first. The user answers them with `/decide core-verify-k
 
   Hawthorne runs one foreground task at a time, so it follows the index order. No two tasks own the same file.
   `release-notes.md` is T2's, and T12 adds the last lines after the others have merged.
-- **S2b's overlap (re-read these files after S2b merges; this plan's line numbers are from before it).**
-  - core-stamp-trust T10 adds the trusted fingerprint line in `lib/verify/modes.sh` (`write_stamp`) or
+- **S2b's overlap (re-read these files after S2b and S2c merge; this plan's line numbers are from before them).**
+  - core-stamp-trust T10 (in S2c, not S2b, campaign D-11 A) adds the trusted fingerprint line in `lib/verify/modes.sh` (`write_stamp`) or
     `bin/agent-verify`. It also changes `hooks/kit-record-verify.sh`, `lib/kit-rules.sh`, `lib/install/settings.sh`,
     `lib/hawthorne/policy.sh` and ADAPTER.md. Four of those files are this stage's:
     - T4 owns `bin/agent-verify`;
@@ -160,9 +161,12 @@ planner`, the first one first. The user answers them with `/decide core-verify-k
     - T2 owns ADAPTER.md.
   - core-config-trust T13 changes `ka_call` and `ka_has` in `lib/adapter.sh`, and health's root for a linked
     worktree in `bin/kit-info` (`docs/proposals/core-config-trust-review-s2-r2.md`). Here, T2 owns `lib/adapter.sh`
-    (the `KA_KEYS` rows only), and T4 and T10 own `bin/kit-info` (`health_verify_keys` only).
-  - S2b's new test files are locked by the time S3 starts: `tests/test-stamp-trust-review-s2b.sh` and
-    `tests/test-config-trusted-review-s2b.sh`. They appear in the before-committing lists below.
+    (the `KA_KEYS` rows only), and T4 and T10 own `bin/kit-info` (`health_verify_keys` only). core-config-trust T14
+    (S2c, its D-9 A) changes the same two files again: `ka_call`'s probe (a `KA__LISTED` sentinel) and health's check
+    on a nested kit.conf (`docs/proposals/core-config-trust-review-s2b-r2.md`).
+  - S2b's and S2c's new test files are locked by the time S3 starts: `tests/test-config-trusted-review-s2b.sh`,
+    `tests/test-config-trusted-review-s2b-r1.sh`, `tests/test-stamp-trust-review-s2b.sh` and
+    `tests/test-config-trusted-review-s2c.sh`. They appear in the before-committing lists below.
 - **Frozen here:**
   - every existing `tests/test-*.sh`, plus `tests/lib.sh`, `tests/run.sh` and `tests/stub-claude.sh`;
   - every existing mock line;
@@ -308,7 +312,7 @@ planner`, the first one first. The user answers them with `/decide core-verify-k
     `test-release-files.sh`, `test-verify-exit.sh`, `test-verify-modes.sh` and `test-verify-stamp.sh`;
   - `test-kit-common.sh`, `test-kit-stop-gate.sh`, `test-stamp-record.sh`, `test-kit-stamp-trusted.sh` and
     `test-stamp-trust-review-s2b.sh`;
-  - `test-config-trusted.sh`, `test-config-trusted-review-s2b.sh`, `test-kit-hooks-health.sh` (R39, R41: hooks
+  - `test-config-trusted.sh`, `test-config-trusted-review-s2b.sh`, `test-config-trusted-review-s2b-r1.sh`, `test-config-trusted-review-s2c.sh`, `test-kit-hooks-health.sh` (R39, R41: hooks
     source `kit-common.sh`), `test-kit-fail-closed.sh`, `test-kit-info.sh`, `test-verify-health.sh` and
     `test-install-mocks.sh`.
 - risk: high. The driver's start changes for every mode. The user-only refusal is the boundary that keeps an agent
@@ -344,7 +348,7 @@ planner`, the first one first. The user answers them with `/decide core-verify-k
 - deps: T2
 - before committing: `tests/test-verify-workspace.sh`, `test-verify-workspace-modes.sh`, `test-verify-format-ws.sh`,
   `test-verify-stacks.sh`, `test-verify-graph.sh`, `test-verify-modes.sh`, `test-verify-stamp.sh` and
-  `test-stamp-trust-review-s2b.sh` (S2b's line in `modes.sh`).
+  `test-stamp-trust-review-s2b.sh` (S2c's line in `modes.sh`).
 - risk: medium. It's a new phase in every workspace `fast` and `full`. R11 holds only if exit 3 and repo mode leave
   everything as it was, which the locked workspace tests pin.
 
@@ -408,7 +412,7 @@ planner`, the first one first. The user answers them with `/decide core-verify-k
 - before committing: `tests/test-verify-stamp.sh` (the evidence and `REQUIRE_TESTS` cases), `test-verify-followups.sh`,
   `test-verify-modes.sh`, `test-verify-core.sh`, `test-slot-verify.sh`, `test-slots-e2e.sh`, `test-verify-health.sh`,
   `test-pipeline-skills.sh` (the message text), `test-kit-info.sh`, `test-install-mocks.sh`,
-  `test-config-trusted-review-s2b.sh`, and T4's `test-verify-kit-modes.sh`.
+  `test-config-trusted-review-s2b.sh`, `test-config-trusted-review-s2b-r1.sh`, `test-config-trusted-review-s2c.sh`, and T4's `test-verify-kit-modes.sh`.
 - risk: medium-high. It's the spec's other loosening (plan F-4). A wrong pattern makes "tests ran" easy to fake, so
   the bad-entry and `Tests run: 0` cases are the ones that matter.
 

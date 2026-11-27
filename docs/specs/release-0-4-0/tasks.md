@@ -38,7 +38,7 @@ when it is absent, as `tests/test-release-files.sh` does, or release-check fails
     section (R13);
   - read every added line for kit, person, host and cloud names (R14).
 
-  Needs every core-config-trust, core-stamp-trust (S2b's T10 included), core-verify-kit and release-0-4-0 T1-T2 task.
+  Needs every core-config-trust (S2c's T14 included), core-stamp-trust (S2c's T10 included), core-verify-kit and release-0-4-0 T1-T2 task.
   R8-R14. Files: `VERSION`, `CHANGELOG.md`, `MIGRATION.md`. Verify:
   `bash tests/test-release-files.sh && bash tests/test-migration.sh && bash tests/test-clean.sh && agent-verify full`.
 - [ ] T4: The release check and the tarball (design §3). Start `tools/release-check.sh` in the background on the

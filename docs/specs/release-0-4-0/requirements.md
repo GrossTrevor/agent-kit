@@ -4,25 +4,22 @@ The last tasks of campaign core-0-4-0's stage S3, after core-verify-kit's. They 
 core-config-trust, core-stamp-trust, core-verify-kit) as 0.4.0, and carry campaign D-7 C. Modelled on core-0.3.1's
 release task (its R25-R28) and the 0.3.2 release commit (`140b7f9`).
 
-**Status:** draft, waiting on the user's approval.
+**Approved** by the user on 2026-11-27, at S2b's check-in, with S2c added to R10 and the decided list.
 
-**Open decisions** (briefs in `docs/proposals/`, written in a linked worktree while S2b ran; the user files them at
-S3's check-in):
-- `docs/proposals/release-0-4-0-1.md`: which config keys stop reaching the commands agent-verify runs? (blocks T2.)
-  The spec is written to its recommendation, A: the four keys the kit hooks read from repo config.
-- `docs/proposals/release-0-4-0-2.md`: does the `EXTRA_FAST_CMD` workaround come out at S3's check-in, or after S3
-  merges? (blocks S3 preflight's command line, not a task.) The spec is written to A: at the check-in.
-- `docs/proposals/release-0-4-0-3.md`: release-check fails on main today, because two locked S1/S2 tests read
-  `docs/specs/`, which a release doesn't ship. Does the user apply `docs/proposals/release-0-4-0-3.patch` at the
-  check-in? (blocks T4.) **There's no safe default:** without it, R15 can't pass. The spec is written to A.
+**Open decisions:** none. The three briefs in `docs/proposals/` (release-0-4-0-1 to -3) were answered at S2b's
+check-in and are filed in this spec's `decisions.md` as D-1 to D-3:
+- D-1 A: the four keys the kit hooks read from repo config stop reaching `run_in` commands (blocks T2).
+- D-2 A: the `EXTRA_FAST_CMD` workaround comes out at S3's check-in, right after R1, with one `agent-verify fast`.
+- D-3 A: the user applies `docs/proposals/release-0-4-0-3.patch` (R1b) at S3's check-in (blocks T4).
 
 **Already decided:** campaign D-7 C (the user's `tests/lib.sh` edit, plus an agent-verify fix in this release), D-5 A
-(parallel `tests/run.sh`), D-6 A (shellcheck 0.11 directives), D-10 A (S2b before S3), core-config-trust D-2 A (R41's
-allowed list). Checked with `kit-status decision list core-0-4-0`; release-0-4-0 has no log yet.
+(parallel `tests/run.sh`), D-6 A (shellcheck 0.11 directives), D-10 A (S2b before S3), D-11 A and D-12 A (S2c, after
+S2b merged, before S3), core-config-trust D-2 A (R41's allowed list), D-9 A (T14), core-stamp-trust D-5 A (the pass
+stubs' fingerprint line).
 
 ## Context
 
-**The problem.** Cut 1's three specs are built (S1, S2, S2b) or building tonight (S3), and each kept its CHANGELOG lines
+**The problem.** Cut 1's three specs are built (S1, S2, S2b, S2c) or building tonight (S3), and each kept its CHANGELOG lines
 in its own `release-notes.md`, because `tests/test-release-files.sh` (R54) allows no `## Unreleased` heading. Nothing
 yet turns them into a release: VERSION is `0.3.2`, CHANGELOG.md's first heading is `## 0.3.2 (2026-11-26)`, and
 MIGRATION.md has no 0.4.0 section. Some changes since 0.3.2 belong to no spec, so no `release-notes.md` holds them:
@@ -90,16 +87,17 @@ cut 1's last stage.
 - R9. CHANGELOG.md's first `## ` heading SHALL be `## 0.4.0 (<date>)`, where the date is the release commit's UTC date
   (`date -u +%F`), with no `## Unreleased` heading anywhere. The locked `tests/test-release-files.sh` SHALL pass
   unchanged.
-- R10. THE 0.4.0 entry SHALL name every behaviour change of S1, S2, S2b and S3. It is built from:
+- R10. THE 0.4.0 entry SHALL name every behaviour change of S1, S2, S2b, S2c and S3. It is built from:
   - `docs/specs/core-config-trust/release-notes.md`, `docs/specs/core-stamp-trust/release-notes.md` and
-    `docs/specs/core-verify-kit/release-notes.md`, every bullet's behaviour kept, S2b's lines included. Wording may be
+    `docs/specs/core-verify-kit/release-notes.md`, every bullet's behaviour kept, S2b's and S2c's lines included. Wording may be
     tightened.
   - the changes no spec holds: parallel `tests/run.sh` and `TEST_JOBS` (D-5 A), the shellcheck 0.11 directives
     (D-6 A), and R3-R5.
   - a closing "Tests:" bullet naming the new test files by spec, and every locked-test edit made with the user's
     approval, each with its decision: `tests/run.sh` (D-5 A), the three SC2329 directives (D-6 A),
-    `tests/test-kit-hooks-health.sh`'s R41 line (core-config-trust D-2 A), `tests/lib.sh` (D-7 C), and any S3's
-    check-in approves.
+    `tests/test-kit-hooks-health.sh`'s R41 line (core-config-trust D-2 A), the pass stubs in
+    `tests/test-stamp-record.sh` and `tests/test-stamp-trust-review-s2.sh` (core-stamp-trust D-5 A), `tests/lib.sh`
+    (D-7 C), the two release-notes checks (R1b, D-3 A), and any S3's check-in approves.
 - R11. THE entry SHALL open with a short paragraph, as 0.3.2's does: what cut 1 adds, that every new key and function
   defaults to 0.3.2's behaviour, and a link to MIGRATION.md. Its first lines SHALL list the interface:
   - the keys `BASE_BRANCH_FALLBACKS`, `VERIFY_STAMP_TRUSTED`, `PREFLIGHT_VERIFY`, `VERIFY_KIT_MODES`,

@@ -1,6 +1,6 @@
 # release-0-4-0: design
 
-Code cited is main at `d4ead25` (S1 and S2 merged). S2b (core-config-trust T13, core-stamp-trust T10) and S3's
+Code cited is main at `d4ead25` (S1 and S2 merged). S2b (core-config-trust T13), S2c (core-stamp-trust T10, core-config-trust T14) and S3's
 core-verify-kit tasks land before these tasks run, so the implementer re-reads every line number below.
 
 ## 1. Guard keys don't reach a step's commands (R3-R7)
@@ -76,7 +76,7 @@ The entry goes above `## 0.3.2 (2026-11-26)`, in the house style: bold-led bulle
 
 - **Adapter interface.** <R11's list, one line each, with defaults>
 - <core-config-trust's sections, as bullets>            (C-1, C-20, C-22; review rounds folded into their bullets)
-- <core-stamp-trust's bullets>                          (C-15, C-10; S2b's T10 lines folded in)
+- <core-stamp-trust's bullets>                          (C-15, C-10; S2c's T10 lines folded in)
 - <core-verify-kit's bullets>                           (C-2, C-3, C-4, C-5, C-18)
 - **agent-verify's commands don't inherit the guard keys** (D-7 C) …
 - **`tests/run.sh` runs test files in parallel** (D-5 A): `TEST_JOBS`, the machine-sensitive files alone after the batch,
