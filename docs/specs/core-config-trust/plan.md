@@ -281,6 +281,32 @@ answers them with `/decide core-config-trust` at S1 prep.
 - risk: high. It's the test guard, and the property is what keeps it add-only. Brief 2 applies (`ka_call
   kit_test_globs`). It gets the extra review round.
 
+### T12: Review round 2's fixes: adapter.sh load failures and two health probes (tasks.md T11 + T12)
+- verify: `bash tests/test-config-trusted-review-r2.sh && bash tests/test-config-trusted-review-r1.sh && agent-verify fast`
+- goal: an adapter.sh that exits or stops while it loads refuses, never reads as an answer or as "undefined", and
+  health FAILs wherever a guard refuses from a linked worktree
+- requirements: R6, R7, R19, R27, R28. Decisions: campaign D-9 A, D-5 B, D-6 A
+- size: M (about 200 lines: a test of about 150, about 25 in `lib/adapter.sh`, about 20 in `bin/kit-info`, 2
+  release-note lines)
+- milestones: none
+- owns:
+  - tests (test-writer): `tests/test-config-trusted-review-r2.sh` (new). The cases are tasks.md T11's. Start from the
+    reviewer's repros (`/tmp/claude-1000/review-r2/`, if still there) and the findings
+    (`.agent/tmp/review-core-config-trust-r2.md` in the main checkout). Write the repro scripts with the file tools and
+    run each by path (the run's gate refuses compound commands). Name scratch repos' branch something other than `main`
+    (journal quirk).
+  - code (implementer): `lib/adapter.sh` (`ka_call`: `trap "exit 99" EXIT` around the source, cleared before the call;
+    `ka_has`: a failed source, plus a function definition of the name in adapter.sh's text, counts as defined and is
+    recorded for health), `bin/kit-info` (health's linked-worktree probe of the PWD's checkout, `health_config_trust` on
+    `kc_main` when it differs, and the "adapter.sh doesn't load" FAIL), `docs/specs/core-config-trust/release-notes.md`.
+- deps: none (T2-T10 are merged). In S2 it runs before core-stamp-trust's T2, which also edits `lib/adapter.sh` and
+  `bin/kit-info`.
+- before committing: `tests/test-kit-info.sh`, `tests/test-kit-hooks-health.sh`, `tests/test-kit-fail-closed.sh`,
+  `tests/test-config-trusted.sh`, `tests/test-config-trusted-hooks.sh` and `tests/test-config-trusted-review-r1.sh`.
+- risk: high. `ka_call` and `ka_has` are on every hook's path. It gets S2's review with a Codex second opinion, and,
+  per the S1 lesson, a guard review round of its own after any fix round. A finding that only tightens is fixed;
+  anything else is filed as a brief.
+
 ## S1 exit criteria, and what proves each
 
 | # | criterion (campaign.md, S1) | proved by |
@@ -321,6 +347,7 @@ night). Under brief 1's option B (ten ids), the tasks alone take about 7 h.
 | T4 | L | T2,T8 | - | kc_trust resolver, config_files and cfg_get, CLI priming and agent-verify's refusal |
 | T6 | L | T4,T8 | - | Policy-file deny union and allow copy, hooks priming and refusal, kit-info health lines |
 | T10 | M | T6 | - | kit_protected_test adds kit_test_globs globs, add-only, refuses on a crash |
+| T12 | M | - | - | Review round 2: adapter.sh load failures refuse; health probes the worktree and main's config (S2, D-9 A) |
 
 Critical path: T2 → T8 → T4 → T6 → T10, all of it, because every task shares a file with the one before.
 
@@ -333,4 +360,5 @@ graph TD
   T8 --> T6
   T6 --> T10["T10 repo test globs (M)"]
   T10 --> R["wrap-up: full, review + Codex, one more round, verifier"]
+  R --> T12["T12 review round 2 fixes (M), in S2"]
 ```

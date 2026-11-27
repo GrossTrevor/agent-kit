@@ -73,9 +73,13 @@ Sunday night is the one spare run.
   - core-config-trust has a review with the Codex second opinion and one more round; every confirmed finding is fixed with a test, or filed as a brief
 
 ### S2: A stamp agents can't forge, and preflight from it (piece b: C-15, C-10)
-- Covers: core-stamp-trust
+<!-- D-9 A: core-config-trust T12 (S1's review round 2 fixes, D-5 B and D-6 A) runs first. S1 was planned at 7.3 h and
+     measured 2.7 h; S2's plan is 6-6.6 h before T12. If the night runs long, core-stamp-trust's second review round is
+     filed as a brief (core-stamp-trust plan.md, "Night"). -->
+- Covers: core-config-trust: T12; core-stamp-trust
 - Depends on: S1
 - Exit criteria:
+  - core-config-trust T12 is done (campaign D-9 A): an adapter.sh that exits or stops loading refuses the call and makes `kit-info health` FAIL (review r2 items 1 and 4); health from a linked worktree, and in a workspace, FAILs where the guards refuse (items 2 and 3); each with a new test file and a guard review round
   - every core-stamp-trust task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - only a bare `<VERIFY_CMD> fast|full` pass records the trusted stamp: piped, `cd … &&`, `; true`, `|| true`, failing and `paths` runs don't, and a Write or Edit into the trusted directory is refused
   - with `VERIFY_STAMP_TRUSTED` set, a stamp an agent wrote in the checkout doesn't satisfy the Stop gate; unset, the gate is as in 0.3.2

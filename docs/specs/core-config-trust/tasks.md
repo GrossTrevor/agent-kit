@@ -81,3 +81,31 @@ they edit the same two libraries. The review and its extra round are the stage's
 - [ ] T10: `kit_protected_test` and its health line (design §3), and the release notes' C-20 and C-22 lines. R16-R20,
   R26. Files: `lib/kit-common.sh`, `bin/kit-info`, `docs/specs/core-config-trust/release-notes.md`. Verify:
   `bash tests/test-kit-guard-tests-repo-globs.sh && bash tests/test-config-trusted-hooks.sh && agent-verify fast`.
+
+## Follow-up: review round 2 (campaign D-9 A, runs first in S2)
+
+S1's second review round confirmed four low gaps after the run's one fix round. The findings are in
+`.agent/tmp/review-core-config-trust-r2.md` (main checkout), and the repros are in `/tmp/claude-1000/review-r2/`
+(`c1.sh`, `c2.sh`, `r2.sh`, `trapfix.sh`; scratch, so they may be gone). D-5 B puts items 2 and 3 in `bin/kit-info`, and
+item 1 with item 4. D-6 A decides item 4. Each fix only tightens.
+
+- [ ] T11 (folded into T12, D-1 A): Tests for review round 2 (R6, R7, R19), on both mocks unless a case says otherwise:
+  - item 1: an adapter.sh whose top level runs `exit 1` (or `exit 0`, or trips `set -u`) while `ka_call` loads it makes
+    `ka_call` return 99, and the bash guard refuses `git commit` from a linked worktree. A function's own return or exit
+    is unchanged;
+  - item 4 (D-6 A): an adapter.sh that stops loading (a syntax error, a top-level `return 1`) above a
+    `kit_config_file` or `kit_test_globs` definition makes the bash guard and the test guard refuse, and `kit-info
+    health` FAILs "adapter.sh doesn't load". With the same failure in a file that doesn't name either function, both
+    guards behave as with the function undefined (R7);
+  - item 2, on the workspace mock: health run in a workspace repo's linked worktree FAILs for the test globs wherever
+    the test guard refuses there;
+  - item 3: health run from a linked worktree FAILs and names the main checkout's config file when the bash guard
+    refuses on it (D-3 A), in a workspace too.
+
+  Files: `tests/test-config-trusted-review-r2.sh` (new). Verify: it fails until T12.
+- [ ] T12: The review round 2 fixes. Item 1: `ka_call`'s child bash traps `exit 99` while adapter.sh loads (the
+  reviewer's `trapfix.sh` shape). Item 4: `ka_has` records a failed source, and a name adapter.sh's text defines counts
+  as defined. Items 2 and 3: `bin/kit-info` health also probes the checkout PWD is in, and the main checkout's config
+  when it differs. Also the release notes' line. R6, R7, R19. Files: `lib/adapter.sh`, `bin/kit-info`,
+  `docs/specs/core-config-trust/release-notes.md`. Verify: `bash tests/test-config-trusted-review-r2.sh && bash
+  tests/test-config-trusted-review-r1.sh && agent-verify fast`.
