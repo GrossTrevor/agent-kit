@@ -51,6 +51,8 @@ esac
 # The SessionStart line stays silent wherever the kit isn't on: outside git, or in a repo not enabled.
 quiet=0
 for a in "$@"; do [[ "$a" == --quiet-if-none ]] && quiet=1; done
+# Ask the kit which copy of each config file to read (kit_config_file) before anything reads one (core-config-trust R6).
+kc_trust_prime_here "$PWD" || die "$KC_TRUST_WHY"
 if (( quiet )); then status_env 2>/dev/null || exit 0
 else status_env || exit 2; fi
 
