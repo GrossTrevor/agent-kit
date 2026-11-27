@@ -114,6 +114,8 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `VERIFY_BIN` (changed use) | (as before) | kit | `@CORE@/bin/agent-verify`, with `VERIFY_CMD=agent-verify` and `RISK_REPORT_CMD=agent-verify diff` |
 | `GUARD_HOOK` (changed use) | (as before) | kit | `@CORE@/hooks/kit-guard-bash.sh` |
 | `VERIFY_STAMP` (existing) | (none) | kit | set it (e.g. `.agent/verify-stamp`), or the Stop gate is off and health WARNs |
+| `VERIFY_STAMP_TRUSTED` (0.4.0) | (none) | kit | optional: a directory outside every repo (e.g. `~/.config/<kit>/stamps`) where a hook records bare verify passes; the Stop gate then trusts only those |
+| `PREFLIGHT_VERIFY` (0.4.0) | run | core | `stamp` makes preflight inside Claude Code check the trusted stamp instead of running verify; it needs `VERIFY_STAMP_TRUSTED` |
 | `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`; health WARNs when the Stop-gate variable or the allow-test-edits file is missing from the lists (it doesn't check `AGENT_VERIFY_SKIP`, but list it anyway) |
 
 ## New adapter.sh functions

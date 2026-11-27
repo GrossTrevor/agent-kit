@@ -44,6 +44,8 @@ KA_KEYS=(
   "VERIFY_PASS_REGEX|s|VERIFY [a-z0-9]+: PASS|matches a passing summary line"
   "VERIFY_LINE_REGEX|s|VERIFY [a-z0-9]+: (PASS|FAIL)|matches any summary line"
   "VERIFY_STAMP|s||a file the verify command writes on a pass, holding the tree's fingerprint (empty: none)"
+  "VERIFY_STAMP_TRUSTED|s||a directory outside every repo where a hook records bare verify passes; the Stop gate trusts only these (empty: off)"
+  "PREFLIGHT_VERIFY|s|run|run: preflight runs verify; stamp: inside Claude Code it checks the trusted stamp instead"
   "RISK_REPORT_CMD|s||the command that writes the change (risk) report"
   "RISK_REPORT_FILE|s|.agent/change-report.md|where it writes it"
   "RISK_LEVEL_REGEX|s|^# Change report: ([A-Z]+)|reads the level from the report's first line"

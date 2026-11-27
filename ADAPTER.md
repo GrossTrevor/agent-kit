@@ -76,6 +76,8 @@ they weren't run.
 | `VERIFY_PASS_REGEX` | `VERIFY [a-z0-9]+: PASS` | a passing summary line |
 | `VERIFY_LINE_REGEX` | `VERIFY [a-z0-9]+: (PASS\|FAIL)` | any summary line |
 | `VERIFY_STAMP` | none | a file verify writes on a pass, holding `kit_fingerprint`; `kit-status --check` compares it |
+| `VERIFY_STAMP_TRUSTED` | none | a directory outside every repo, where the `record-verify` hook records a bare verify pass. With it set, the Stop gate trusts only that record, not the `VERIFY_STAMP` file in the checkout. Empty: off. See "The stamp" |
+| `PREFLIGHT_VERIFY` | `run` | `run`: preflight runs verify itself. `stamp`: inside Claude Code, preflight checks the trusted stamp instead of running verify (it needs `VERIFY_STAMP_TRUSTED`) |
 | `FINGERPRINT_EXCLUDE` | `^(\.agent/\|docs/\|\.claude/worktrees/)\|\.md$` | an ERE of paths that aren't source. It must match what your verify command uses for `VERIFY_STAMP` |
 | `RISK_REPORT_CMD` | none | the command that writes the change (risk) report |
 | `RISK_REPORT_FILE` | `.agent/change-report.md` | where it writes it; a run keeps a copy per spec |
@@ -282,9 +284,16 @@ To refuse is fail-closed: a hook blocks the tool call naming `kit-info health`, 
 agent-verify, kit-status, Hawthorne and Moab exit nonzero naming the file and the function, and `kit-info health`
 FAILs naming the file.
 
-**The stamp.** The Stop gate compares the checkout's fingerprint with the file named by `VERIFY_STAMP`. The file is
-one line of 64 lowercase hex characters, written by `kit_stamp_write` only after verify passes. Anything else
-counts as no stamp. With `VERIFY_STAMP` empty, the gate is off.
+**The stamp.** There are two stamps. The Stop gate compares the checkout's fingerprint with a stamp: one line of 64
+lowercase hex characters. Anything else counts as no stamp.
+- `VERIFY_STAMP` is the in-checkout stamp: a file in the repo, written by `kit_stamp_write` after verify passes. With
+  `VERIFY_STAMP` empty, the gate is off. An agent that can write files can forge this one.
+- `VERIFY_STAMP_TRUSTED` (empty: off) names a directory outside every repo. The `record-verify` hook
+  (`hooks/kit-record-verify.sh`) writes the trusted stamp there, and only after a bare verify command passed: the
+  verify command alone, as typed, with no `&&`, `;`, pipe, redirect or substitution around it. With the key set, the
+  gate reads only the trusted stamp and ignores the one in the checkout. A renamed copy of the hook, or a script that
+  writes the file, forges it as well: the boundary is the sandbox, which keeps an agent's shell and file tools out of
+  that directory, not the hook.
 
 **`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
 the kit hooks here, which the core ships.
@@ -327,7 +336,8 @@ directory holding `kit/`, and a `~/` stays in the value until the installer expa
 Both are schema 1: `{"schema": 1, "hooks": [{"id", "event", "matcher", "script", "timeout", "needs"}]}`. In the core's
 file `script` is relative to the core; in the kit's it is relative to the kit directory (the one holding `kit/`), and
 must name an executable file there. `matcher` and `timeout` may be null; a timeout is a positive whole number of
-seconds. `needs` lists adapter keys that must be set, and an entry whose keys aren't is skipped and reported. The
+seconds. `needs` lists adapter keys that must be set, and an entry whose keys aren't is skipped and reported (the core's
+`record-verify` entry, `hooks/kit-record-verify.sh`, needs `VERIFY_STAMP`). The
 events a hook may use are `PreToolUse`, `PostToolUse`, `Stop`, `SubagentStop`, `UserPromptSubmit`, `Notification`,
 `SessionStart`, `SessionEnd` and `PreCompact`; `PermissionRequest` is refused. Another schema, a missing or
 non-executable script, an unknown event or a bad timeout stops the install. Each entry becomes one group in
