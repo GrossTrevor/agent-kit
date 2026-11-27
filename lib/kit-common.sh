@@ -108,8 +108,10 @@ kit_stamp_write() {  # kit_stamp_write <dir>
   { printf '%s\n' "$fp" > "$tmp" && mv -f "$tmp" "$stamp"; } 2>/dev/null || { rm -f "$tmp"; return 1; }
 }
 kit_stamp_ok() {  # kit_stamp_ok <dir>: the stamp holds exactly this checkout's fingerprint
-  local stamp fp lines=()
-  stamp=$(kit_stamp_file "$1") || return 1
+  local stamp fp lines=() t
+  ka_val t VERIFY_STAMP_TRUSTED
+  if [[ -n "$t" ]]; then stamp=$(kit_trusted_stamp_file "$1") || return 1
+  else stamp=$(kit_stamp_file "$1") || return 1; fi
   { mapfile -t lines < "$stamp"; } 2>/dev/null || return 1
   (( ${#lines[@]} == 1 )) && [[ "${lines[0]}" =~ $KIT_HEX64 ]] || return 1
   fp=$(kit_scope_fingerprint "$1")

@@ -26,6 +26,16 @@ file=$(jq -r '.tool_input.file_path // empty' <<<"$input" 2>/dev/null) || kh_ref
 [[ -n "$file" ]] || exit 0
 cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null); cwd=${cwd:-$PWD}
 [[ "$file" = /* ]] || file="$cwd/$file"
+tdir=""; ka_val tdir VERIFY_STAMP_TRUSTED
+if [[ -n "$tdir" ]]; then
+  if [[ "$tdir" == \~ || "$tdir" == \~/* ]]; then tdir="$HOME${tdir#\~}"; fi
+  treal=$(realpath -m -- "$tdir") || kh_refuse "can't resolve VERIFY_STAMP_TRUSTED"
+  freal=$(realpath -m -- "$file") || kh_refuse "can't resolve $file"
+  if [[ "$freal" == "$treal" || "$freal" == "$treal"/* ]]; then
+    echo "Blocked: $file is under VERIFY_STAMP_TRUSTED ($treal). Only the record hook writes the trusted stamps." >&2
+    exit 2
+  fi
+fi
 
 root=$(hook_root "$file" "$cwd"); [[ -n "$root" ]] || exit 0
 # The nearest directory that exists: a new file may sit in a directory that isn't there yet.

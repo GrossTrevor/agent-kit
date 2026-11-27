@@ -26,7 +26,19 @@ hw_glob_ere() {  # hw_glob_ere <glob> <var>
   done
   printf -v "$2" '%s' "$out"
 }
-hw_protected_globs() { printf '%s\n' '.agent/hawthorne/*' '.agent/moab/*' '.claude/settings*'; ka_get PROTECTED_PATHS; }
+hw_protected_globs() {
+  local t
+  printf '%s\n' '.agent/hawthorne/*' '.agent/moab/*' '.claude/settings*'
+  ka_val t VERIFY_STAMP_TRUSTED
+  if [[ -n "$t" ]]; then
+    if [[ "$t" == \~ || "$t" == \~/* ]]; then t="$HOME${t#\~}"; fi
+    t=${t%/}
+    printf '%s\n' "$t/*"
+    # shellcheck disable=SC2088  # the literal ~ is the output
+    [[ "$t" == "$HOME"/* ]] && printf '~/%s\n' "${t#"$HOME"/}/*"
+  fi
+  ka_get PROTECTED_PATHS
+}
 HW_PROTECTED_ERE=""
 while IFS= read -r g; do
   [[ -n "$g" ]] && hw_glob_ere "$g" HW_GLOB && HW_PROTECTED_ERE+="${HW_PROTECTED_ERE:+|}$HW_GLOB"

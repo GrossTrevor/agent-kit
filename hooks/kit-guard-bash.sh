@@ -53,6 +53,7 @@ mapfile -t KG_LINES <<<"$cmd"
 kg_m() { local l; for l in "${KG_LINES[@]}"; do [[ "$l" =~ $1 ]] && return 0; done; return 1; }
 # kg_allowed: an allow-commands line matches the command.
 kg_allowed() { local e; for e in "${KR_ALLOW[@]}"; do kg_m "${e#*$'\t'}" && return 0; done; return 1; }
+for r in "${KR_TRUST[@]}"; do kg_m "${r#*|}" && block "${r%%|*}"; done
 # kg_esc <string> <var>: the string as a literal inside an ERE.
 kg_esc() {
   local s=$1 out="" i c
