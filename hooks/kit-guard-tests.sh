@@ -31,9 +31,14 @@ root=$(hook_root "$file" "$cwd"); [[ -n "$root" ]] || exit 0
 # The nearest directory that exists: a new file may sit in a directory that isn't there yet.
 sdir=$(dirname "$file"); while [[ ! -d "$sdir" && "$sdir" != / ]]; do sdir=$(dirname "$sdir"); done
 kit_scope "$sdir" || exit 0
+# Which copy of each config file to read (kit_config_file), asked once here so every later read finds it cached.
+kc_trust_prime "$KS_CFG" || kh_refuse "$KC_TRUST_WHY"
+[[ "$KS_ROOT" == "$KS_CFG" ]] || kc_trust_prime "$KS_ROOT" || kh_refuse "$KC_TRUST_WHY"
 rel=$(realpath -m --relative-to="$root" "$file")
 
-if kit_vendored "$root" "$rel" "$KS_CFG"; then
+kit_vendored "$root" "$rel" "$KS_CFG"; vrc=$?
+(( vrc != 2 )) || kh_refuse "VENDORED_PATHS can't be read: kit_config_file refused the config"
+if (( vrc == 0 )); then
   jq -n --arg r "$rel is vendored third-party code (VENDORED_PATHS). Changes belong upstream. Approve only if the user wants a local patch." \
     '{hookSpecificOutput: {hookEventName: "PreToolUse", permissionDecision: "ask", permissionDecisionReason: $r}}'
   exit 0
