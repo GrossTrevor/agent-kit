@@ -191,11 +191,22 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 # functions it would have defined, so ka_has reads adapter.sh's text: a name the text defines (`name() {`, `name ()`
 # then `{` on the next line, `function name`) counts as defined, and ka_call then returns 99 so the caller refuses; a
 # name the text doesn't define stays undefined (R7). ka_load_failed says whether adapter.sh failed to load.
+#
+# The probe and ka_call run adapter.sh through one helper, ka__child, so both get the same environment (KIT_DIR,
+# CORE_HOME, KIT_ROOT) and the same shell options (set -uo pipefail, exit 99 on a failed source). A kit whose
+# adapter.sh reads $KIT_DIR or $KIT_ROOT at its top level therefore loads in the probe exactly when it loads in
+# ka_call, and the two can't drift apart on what "fails to load" means.
+KA_CHILD_PRE='set -uo pipefail; trap "exit 99" EXIT; '
+KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || exit 99; trap - EXIT; declare -F"
+KA_CALL_BODY="source \"\$1\" || exit 99; trap - EXIT; shift; \"\$@\""
+ka__child() {  # ka__child <script> [args...]: bash -c <script> _ args, with ka_call's environment
+  KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" bash -c "$@"
+}
 ka__probe() {  # one child bash, once a load: sources adapter.sh and lists the functions it defines
   local out rc l
   KA_PROBED=1; KA_SH_FAIL=0; KA_FNS=()
   [[ -n "$KA_SH" ]] || return 0
-  out=$(bash -c 'set -uo pipefail; trap "exit 99" EXIT; source "$1" >/dev/null 2>&1 || exit 99; trap - EXIT; declare -F' _ "$KA_SH" 2>/dev/null); rc=$?
+  out=$(ka__child "$KA_CHILD_PRE$KA_PROBE_BODY" _ "$KA_SH" 2>/dev/null); rc=$?
   if (( rc == 0 )); then
     while IFS= read -r l; do [[ "$l" == "declare -f "* ]] && KA_FNS[${l#declare -f }]=1; done <<<"$out"
     return 0
@@ -224,8 +235,7 @@ ka_has() {
 ka_call() {
   local fn=$1; shift
   ka_has "$fn" || return 127
-  KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" \
-    bash -c 'set -uo pipefail; trap "exit 99" EXIT; source "$1" || exit 99; trap - EXIT; shift; "$@"' _ "$KA_SH" "$fn" "$@"
+  ka__child "$KA_CHILD_PRE$KA_CALL_BODY" _ "$KA_SH" "$fn" "$@"
 }
 
 ka_kit_name() { ka_get KIT_NAME; }
