@@ -20,6 +20,9 @@ write_stamp() {
     printf 'could not write the verify stamp: %s\n' "$stamp"
     fail_now 'at "write the verify stamp"'
   fi
+  local t=""; ka_val t VERIFY_STAMP_TRUSTED
+  # run.sh prints it just before the summary (the record hook's R4 check)
+  if [[ -n "$t" ]]; then IFS= read -r STAMPED_FP < "$stamp" || STAMPED_FP=""; export STAMPED_FP; fi
 }
 
 extra_fast() {  # EXTRA_FAST_CMD: the repo's own command, a step of kind extra

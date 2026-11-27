@@ -294,6 +294,10 @@ lowercase hex characters. Anything else counts as no stamp.
   gate reads only the trusted stamp and ignores the one in the checkout. A renamed copy of the hook, or a script that
   writes the file, forges it as well: the boundary is the sandbox, which keeps an agent's shell and file tools out of
   that directory, not the hook.
+  With the key set, verify also prints `fingerprint: <hex>` (the stamp it just wrote) on the line just before its
+  summary, and the hook records only when that line, the tree's fingerprint and the in-checkout stamp all agree, so a
+  tree swapped after the call passed is not recorded. One window stays open: a swap while verify is running, between
+  its fingerprint and its end, is recorded as that run's pass. Output with the key unset is unchanged.
 
 **`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
 the kit hooks here, which the core ships.
