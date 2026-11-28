@@ -199,6 +199,11 @@ keys: `kit-info` doesn't list them, and the adapter setting one is an unknown ke
 | `EXTRA_FAST_CMD` | empty | a command `fast` runs when no stack module applies (slot: stack) |
 | `TEST_EVIDENCE_REGEX` | empty | an ERE that counts a test run's output as evidence; empty uses the module's own |
 
+The four guard keys, `PROTECTED_TESTS`, `BASE_BRANCH`, `SPECS_DIR` and `LOCAL_DB_HOSTS`, are read by the driver and
+its modules like any other key, but they never reach a step command (`EXTRA_FAST_CMD`, a module's plan steps) unless
+agent-verify's own environment held them. A kit hook reads them through `cfg_get`, where an environment value wins, so
+a repo's config can't use a step to change what a hook enforces.
+
 ### Reviews
 
 | key | default | |
