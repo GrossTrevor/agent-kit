@@ -53,6 +53,18 @@ mapfile -t KG_LINES <<<"$cmd"
 kg_m() { local l; for l in "${KG_LINES[@]}"; do [[ "$l" =~ $1 ]] && return 0; done; return 1; }
 # kg_allowed: an allow-commands line matches the command.
 kg_allowed() { local e; for e in "${KR_ALLOW[@]}"; do kg_m "${e#*$'\t'}" && return 0; done; return 1; }
+# While the trusted-stamp rules apply (VERIFY_STAMP_TRUSTED set), a command over 131072 characters, or with a line over
+# 16384, is refused before any pattern runs: the record-hook pattern's cost grows with a line's length, and a hook that
+# times out lets the call through. Fails closed: a length that can't be read refuses. With the key empty, nothing runs.
+if (( ${#KR_TRUST[@]} > 0 )); then
+  kg_len=${#cmd}
+  case "$kg_len" in ''|*[!0-9]*) block "this command's length can't be read, and VERIFY_STAMP_TRUSTED is set. Nothing passes until it can." ;; esac
+  (( kg_len <= 131072 )) || block "this command is too long ($kg_len characters; the limit is 131072 while VERIFY_STAMP_TRUSTED is set). Split it, or write the script to a file with the file tools and run it by path."
+  for r in "${KG_LINES[@]}"; do
+    kg_len=${#r}
+    (( kg_len <= 16384 )) || block "this command has a line that is too long ($kg_len characters; the limit is 16384 per line while VERIFY_STAMP_TRUSTED is set). Split it, or write the script to a file with the file tools and run it by path."
+  done
+fi
 for r in "${KR_TRUST[@]}"; do kg_m "${r#*|}" && block "${r%%|*}"; done
 # kg_esc <string> <var>: the string as a literal inside an ERE.
 kg_esc() {
