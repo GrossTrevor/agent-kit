@@ -122,3 +122,24 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because the timeout probe decides whether F4 fails open against main, and D-13 A requires a fix if it does. Confidence: medium.
   What would change it: evidence that a timed-out PreToolUse hook blocks the call (then B). If it turns out wrong: a later review finds it; unsetting VERIFY_STAMP_TRUSTED drops the rule.
 **Timeline impact:** A: S3 starts about 45 min later. B: none. C: S3 slips until someone decides.
+
+### D-8: How should S2d close the fix-round review's R1-F1 to R1-F3 (a paren inside an empty `$(...)`, a guard that times out on long lines, docs that over-claim)?            [blocks: core-stamp-trust ready, S2d merge]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (Hawthorne, review in the morning):** Option A. D-7 A said to bound the rule if a timed-out guard lets the command through; the cap only refuses more, needs no new key, and was tested byte-identical on tests/run.sh.
+  To reverse: git revert the fix commit on the ship branch; the guard goes back to S2d's first fix round, and the gaps go back into ADAPTER.md's Known gaps. (cost: one revert and a docs edit, about 15 minutes; until then, with the key set, commands over 128 KB or with a line over 16 KB are refused.)
+**Unblocked:** core-stamp-trust ready, S2d merge
+**Why it matters now:** D-7 A said to bound the record-hook rule if a timed-out guard lets the command through, and it does. S3 cuts 0.4.0 from this code tonight.
+**Context:**
+- Review: `.agent/tmp/review-core-stamp-trust-s2d-r1.md`, repros in `.agent/tmp/review-st-s2d-r1/`.
+- R1-F1 (low, fails open against main, already open on S2c): `$( (:) ) <hook>`, `$(: ')') <hook>` and 3 more run the hook. The fix is `\$\(.*\)` in kc (s7: refuses all 5, 9 suites pass).
+- R1-F2 (medium, main has the same problem at the same size): a line of about 260 KB holds the guard past the 600 s hook timeout, and then the command runs. Source: the Claude Code hooks docs ("Timeouts"); `lib/install/hooks.sh:101-103` writes no timeout and no onFailure.
+- The reviewer's cap, tested on a scratch core (s6-fix-check.sh): while KR_TRUST is non-empty, refuse a command over 131072 characters or a line over 16384. The worst capped line takes 2.7 s and an over-cap line 0.08 s; with the key empty the guard is unchanged; tests/run.sh gives 152/152 with output byte-identical to HEAD's. No new adapter key.
+- R1-F3: ADAPTER.md:307-312 and release-notes.md:38 claim more than the code does.
+**Options:**
+  A. One commit: the cap, `\$\(.*\)`, and docs that claim only what the code does, with a new test file. The installer's `onFailure: "block"` is a 0.4.1 item. About 45 min.
+  B. Docs only (R1-F3). R1-F1 and R1-F2 become known limits for 0.4.1.
+  C. Defer to the check-in, so S3 waits.
+**Recommendation:** A, because it closes a guard that fails open on input an agent controls, with no new key, and it only refuses more. Confidence: medium.
+  What would change it: a kit whose agents send single commands over 128 KB, or lines over 16 KB, with the key set (then B).
+  If it turns out wrong: long commands get refused with the cap's message; reverting the one commit undoes it.
+**Timeline impact:** A: about 45 min of tonight's run, and S3 unchanged. B: none. C: S3 waits for the check-in.
