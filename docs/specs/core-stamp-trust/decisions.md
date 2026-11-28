@@ -102,3 +102,23 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** B, because 1 is the only regression and is narrow; 2 is the same class main had fewer of but never closed, and 3 is a separate guard. Confidence: medium.
   What would change it: wanting 0.4.0's record-hook rule to refuse everything main refused (then A). If it turns out wrong: a later review finds more spellings; cost is one more round.
 **Timeline impact:** A: about 2 h on a later night (S3 moves or shares a night). B: about 1 h. C: none now; a 0.4.x fix later.
+
+### D-7: Before core-stamp-trust merges, should S2d's F1-F2 fix round get its own guard review, with a probe of what a timed-out shell guard does?            [blocks: core-stamp-trust ready, S2d merge, S3 (0.4.0)]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (Hawthorne, review in the morning):** Option A. AGENTS.md wants a guard fix round reviewed before merge, and only a probe tells whether F4 fails open against main; 7 h of budget is left.
+  To reverse: drop the fix-round review file and treat its findings as unread; any tightening it leads to is one revertable commit on the ship branch. (cost: about 45 minutes of run time, and a revert of one commit if a tightening is unwanted.)
+**Unblocked:** core-stamp-trust ready, S2d merge, S3 (0.4.0)
+**Why it matters now:** AGENTS.md says a guard fix round gets its own review before the merge; a3105e4 hasn't had one. Separately, F4 is only "not fail-open" if a timed-out PreToolUse guard blocks the command, and nobody has tested that. S3 cuts 0.4.0 from this code.
+**Context:**
+- Review: `.agent/tmp/review-core-stamp-trust-s2d.md` F1-F5. F1 and F2 are fixed in a3105e4 and covered by tests/test-stamp-trust-review-s2d-r1.sh (485/485). The verifier's reruns of r4 and r1 show no F1 or F2 row left.
+- The fix only adds alternatives to the start group in lib/kit-rules.sh:177, so it adds refusals and can't drop any (the verifier reasoned this from the regex).
+- F4, as the verifier re-measured it: the HEAD guard takes 0.9 s / 3.3 s / 12.7 s at 26 / 52 / 104 KB, against about 0.1 s on main. hooks/kit-hooks.json:4 sets no timeout for the shell guard.
+- Guess, not checked: Claude Code's default hook timeout is about 60 s, which this growth rate reaches at roughly 225 KB.
+- Campaign D-13 A: findings that don't fail open against main become known limits, not another round.
+**Options:**
+  A. A short guard review with Codex of a3105e4, plus a probe of a timed-out guard. If the probe shows the command runs, bound kc or set a timeout. About 45 min, before S3.
+  B. Count D-13 A as the cap and merge: F4 stays in Known gaps (0.4.1), and the timeout probe becomes a 0.4.1 task.
+  C. Defer: the branch stays unmerged, and S3 waits.
+**Recommendation:** A, because the timeout probe decides whether F4 fails open against main, and D-13 A requires a fix if it does. Confidence: medium.
+  What would change it: evidence that a timed-out PreToolUse hook blocks the call (then B). If it turns out wrong: a later review finds it; unsetting VERIFY_STAMP_TRUSTED drops the rule.
+**Timeline impact:** A: S3 starts about 45 min later. B: none. C: S3 slips until someone decides.
