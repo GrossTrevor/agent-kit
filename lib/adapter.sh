@@ -64,6 +64,7 @@ KA_KEYS=(
   "E2E_FRAMEWORK_DIRS|a|@CORE@/lib/slots/e2e|directories of e2e framework files (<name>.conf), read in order; a later file of the same name replaces an earlier one (slot: e2e)"
   "REVIEW_UNIT|s|PR|PR or CR: what the user opens in the morning"
   "MORNING_ACTIONS_TEMPLATE|s|@CORE@/templates/morning-actions.txt|text for the human, never executed"
+  "HANDOFF_TEMPLATE|s||steps /ship's hand-off prints through kit-status handoff (empty: the built-in push steps)"
   "REVIEW_PATHS|l|.agent/review/{branch}.md|where the reviewer writes its verdict ({slug}, {branch})"
   "EVIDENCE_PATHS|l|.agent/evidence/{branch}.md|where the verifier writes the evidence; the first that exists wins"
   "EVIDENCE_DOCUMENTED|s||the evidence path the kit's docs name, when the verifier may write another"
@@ -72,6 +73,8 @@ KA_KEYS=(
   "REVIEW_CHECKS|a|authorization gaps (client and server side)|data loss in migrations|injection|secrets in output or logs|cross-package breakage|races|tests that assert implementation details|what the reviewer checks for, after the core's seven (read at render time)"
   "ONBOARD_STEPS_FILE|s||a file of onboarding steps the onboard skill's template includes (empty: none; read at render time)"
   "TOOLS_CHECK_CMD|s||the command the onboard skill's template runs to check the kit's tools (empty: none; read at render time)"
+  "AGENT_ISOLATION|s|worktree|worktree, none or caller: where the test-writer and implementer run"
+  "SPECS_TRACKED|s|yes|no: specs are personal, read from the main checkout and never committed"
   "OVERLAY_ALLOW_CANDIDATES|l||a rule body, an example command and why, separated by bars: offered to a run's overlay"
   "OVERLAY_FORBIDDEN|l||a label, a bar, then cmd:<words> or re:<ERE>: added to the core's list, which nothing removes from"
   "OVERLAY_FORBIDDEN_SUMMARY|s||prose for the hawthorne skill: what the kit forbids beyond the core, ending ', '"
@@ -107,6 +110,7 @@ KA_KEYS=(
 )
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint kit_probe_tool kit_install_tool kit_project_name)
 KA_FUNCTIONS+=(kit_config_file kit_test_globs)  # 0.4.0
+KA_FUNCTIONS+=(kit_isolation)  # 0.5.0
 
 declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=() KA_CACHE=() KA_FILLING=() KA_FNS=()
 KA_PROBED=""; KA_SH_FAIL=0; KA_TEXT=""; KA_UNREAD=0

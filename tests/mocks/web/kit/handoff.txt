@@ -1,0 +1,5 @@
+step: Send {{SHIP}} to the mock review queue
+note: The mock review system has no remote branches: it reads the ship branch from this checkout.
+mock-review submit --branch {{SHIP}} --base {{BASE}} --title "{{TITLE}}"
+step: Open the {{REVIEW_UNIT}} in the mock review queue
+{{?EVIDENCE}}mock-review attach --branch {{SHIP}} --file {{EVIDENCE_Q}}

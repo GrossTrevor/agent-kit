@@ -501,6 +501,7 @@ cmd_credentials() {
 is_derived() {
   case "$1" in
     CORE_VERSION|WORKSPACE|REVIEW_PATH|EVIDENCE_PATH|DENY_COMMANDS_FILE|ALLOW_COMMANDS_FILE) return 0 ;;
+    AGENT_IN_WORKTREE|AGENT_IN_PLACE|AGENT_BY_PLACE|SPECS_UNTRACKED) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -510,6 +511,11 @@ render_value() {
     WORKSPACE) if kc_multi; then echo yes; fi ;;  # for {{?WORKSPACE}} lines: set only in a multi-repo workspace
     REVIEW_PATH) ka_get REVIEW_PATHS | head -n1 ;;
     EVIDENCE_PATH) ka_get EVIDENCE_PATHS | head -n1 ;;
+    # For {{?…}} and {{!…}} lines: each is set (yes) for one value of its key, and empty otherwise.
+    AGENT_IN_WORKTREE) [[ "$(ka_get AGENT_ISOLATION)" != worktree ]] || echo yes ;;
+    AGENT_IN_PLACE) [[ "$(ka_get AGENT_ISOLATION)" != none ]] || echo yes ;;
+    AGENT_BY_PLACE) [[ "$(ka_get AGENT_ISOLATION)" != caller ]] || echo yes ;;
+    SPECS_UNTRACKED) [[ "$(ka_get SPECS_TRACKED)" != no ]] || echo yes ;;
     DENY_COMMANDS_FILE|ALLOW_COMMANDS_FILE)
       local m n=${1%_COMMANDS_FILE}; m=$(ka_get ENABLE_MARKER)
       n=${n,,}-commands
