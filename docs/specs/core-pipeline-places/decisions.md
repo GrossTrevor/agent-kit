@@ -93,3 +93,31 @@ write action scripts today: no core script writes under `ACTIONS_DIR` (`grep ACT
   What would change it: the user reading a redirect as more than one command.
   If it turns out wrong: about 20 lines in `lib/hawthorne/run.sh`.
 **Timeline impact:** none for A; B adds about 10 min to T7.
+
+### D-5: How does MIGRATION.md satisfy the locked test that wants a "Renamed commands" row for `AGENT_ISOLATION`?   [blocks: T2 (implementer)]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (Hawthorne, review in the morning):** Option A. one MIGRATION.md doc row satisfies the locked test with no name change, no test edit and nothing loosened.
+  To reverse: delete the AGENT_ISOLATION row from MIGRATION.md's "Renamed commands" table (and, if the test should then pass, the user edits the locked tests/test-migration.sh). (cost: one line now; a user-approved locked-test edit if the user wants that table to hold only real renames.)
+**Unblocked:** T2 (implementer)
+**Why it matters now:** The locked `tests/test-migration.sh` counts every `AGENT_*` and `SKILL_*` key as a renamed
+command. If `AGENT_ISOLATION` has no row in MIGRATION.md's "Renamed commands", T2's `fast` fails and the run parks T2
+and everything after it.
+**Context:**
+- `tests/test-migration.sh:73` builds the list from the key name (`AGENT_*`). `:185-190` require one row per key, with
+  KA_KEYS' default in the "0.3.0 default" column.
+- R1 names the key `AGENT_ISOLATION`, and R20/R21 put it in KA_KEYS and in "New adapter keys". Neither the spec nor the
+  plan mentions "Renamed commands".
+- The test-writer's reference passes with this extra row (checked against `test-migration.sh`, 190/190):
+  `| `AGENT_ISOLATION` (0.5.0; not a name) | `worktree` | new in 0.5.0, not a rename: … nothing to delete |`
+- T2's own new test reads only "New adapter keys" and "New adapter.sh functions", so it allows any option.
+**Options:**
+  A. Add that row, with a note saying it isn't a rename. About 1 line, and no test changes. The cost: the "0.3.0
+     default" column holds a 0.5.0 key.
+  B. Rename the key so it doesn't start with `AGENT_` (for example `ISOLATION_AGENTS`). This departs from R1, and the
+     test-writer's committed test would then need a new file.
+  C. Defer: the implementer takes A.
+**Recommendation:** A, because it is one line, changes no spec name and loosens no test. Confidence: high.
+  What would change it: the user wanting "Renamed commands" to hold only real renames. Then the only way is a
+  user-approved edit to the locked test.
+  If it turns out wrong: we'd see it in review. Undoing it means deleting the row, plus that edit.
+**Timeline impact:** none for A or C. B costs about 30 min (spec, test and fixtures).
