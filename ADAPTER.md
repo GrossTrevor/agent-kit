@@ -86,7 +86,7 @@ they weren't run.
 | `VERIFY_GRAPHS` | none | list: `<stack>|<command>` replaces that module's affected-package graph (slot: graph) |
 | `FORMATTERS` | none | list: modules whose `format` verb the format hook asks, in order. Empty: the hook does nothing (slot: formatter) |
 | `VERIFY_KIT_MODES` | none | list: `<mode>\|<path>[\|user,before-config]`, the kit's own verify modes. `agent-verify <mode> …` runs `<path>` with the rest of its arguments unchanged. See "Kit verify modes" |
-| `TEST_EVIDENCE_EXTRA` | none | list: EREs OR-ed onto the default test-evidence pattern, for runners whose summary it misses. A bad one is warned and left out, and health FAILs. A repo's `TEST_EVIDENCE_REGEX` replaces both |
+| `TEST_EVIDENCE_EXTRA` | none | list: EREs OR-ed onto the default test-evidence pattern, for runners whose summary it misses. Each entry is its own pattern beside the default, so a back-reference counts only its own groups. Require a count of at least one where the format has one, for example `Tests run: [1-9]` or `[1-9][0-9]* tests? passed`, so a zero-test summary isn't evidence. An entry that isn't a valid ERE, or that matches the empty string (`.*`, a trailing `\|`), is warned and left out, and health FAILs. A repo's `TEST_EVIDENCE_REGEX` replaces both |
 | `SCAN_RULE_PACKS` | none | list: semgrep rule pack paths, added after the enabled modules' rules. A missing path fails the run (slot: scanner-rules) |
 | `CLIENT_EXPOSED_PREFIXES` | none | list: env var prefixes a browser bundle exposes, each `^[A-Z][A-Z0-9_]*$`. Flagged when followed by a secret-looking word. Empty: the check doesn't run (slot: client-prefixes) |
 | `VALUE_RULES` | none | list: `<label>\|<ERE>`: risky values in added lines. A match prints the label, never the value |
@@ -143,9 +143,13 @@ flags. Only the first argument dispatches: `agent-verify <mode> …` runs the sc
 arguments unchanged, after repo config is approved and loaded, unless the item says `before-config` (which needs
 `user`). Its environment: `ROOT`, `LOGDIR` (created), `CORE_HOME`, `KIT_DIR`, `AV_MODE=<mode>`, `AV_KIT_MODE=1`,
 `MODE` (as `AV_MODE`), `VERBOSE=0`, and the exported repo config (not under `before-config`). It may source
-`$CORE_HOME/lib/verify/run.sh` for `step` and `finish`. A `user` mode is the user's alone: with `CLAUDECODE` set, or
-stdin or stdout not a terminal, it exits 2 before anything runs. No kit mode writes a stamp. A core mode's name, a
-missing or non-executable script, a relative path, a duplicate name or a bad flag fails `kit-info health`.
+`$CORE_HOME/lib/verify/run.sh` for `step` and `finish`. A `user` mode is meant for the user: with `CLAUDECODE` set, or
+stdin or stdout not a terminal, `agent-verify <mode>` exits 2 before anything runs. That stops mistakes; it is
+not a boundary against an agent that drops `CLAUDECODE` under a pty, or runs the kit's script by path, so a kit must
+keep a `user` mode's effect (an approval, say) where an agent can't write it. No kit mode writes a stamp. A core mode's name,
+`help`, the kit's own `VERIFY_FAST_MODE` or `VERIFY_FULL_MODE` value, a missing or non-executable script, a relative
+path, a duplicate name, an empty name or a bad flag fails `kit-info health`; `agent-verify` never runs the kit's script
+for a reserved name.
 
 ### Capability slots
 

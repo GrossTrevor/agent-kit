@@ -47,7 +47,10 @@ km_parse() {
   return 0
 }
 AV_KM=0; AV_KM_ARGS=(); AV_KM_BEFORE=0
-if (( $# )) && [[ "$1" != -* && " fast full e2e formal diff audit paths " != *" $1 "* ]]; then
+# Reserved names (D-3 A): the core's seven, `help`, and the kit's own VERIFY_FAST_MODE and VERIFY_FULL_MODE values never
+# dispatch a kit mode: the core's handling runs (a kit mode named like its fast mode could record a trusted stamp).
+ka_val km_fast VERIFY_FAST_MODE; ka_val km_full VERIFY_FULL_MODE
+if (( $# )) && [[ "$1" != -* && " fast full e2e formal diff audit paths help $km_fast $km_full " != *" $1 "* ]]; then
   ka_val km_list VERIFY_KIT_MODES
   km_hits=0 km_p="" km_f="" km_err=""
   while IFS= read -r km_it; do

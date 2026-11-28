@@ -71,18 +71,19 @@ av_ws_each() {
 # with --all). Exit 3: the module has none. Exit 0: its plan is checked and run, dir relative to the workspace root.
 # Anything else, or a bad plan, fails at "<module> plan-root <mode>". In a repo or a linked worktree, nothing.
 av_ws_root_plan() {
-  local mode=$1 ws=$ROOT stacks e r changed any=0 repos mod name pf detail
+  local mode=$1 ws=$ROOT stacks e r changed any=0 mod name pf detail
   av_ws_active || return 0
   ka_val stacks VERIFY_STACKS
   [[ -n "$stacks" ]] || return 0
   if (( ALL )); then any=1
   else
-    repos=$(kc_repos "$ws") || fail_now 'at "changed files"'
+    # Read the list as av_ws_each does: kc_repos returns the status of its last glob test (1 when the last match isn't a
+    # repo), which isn't a failure (R11, review S3 F2). Each repo's own changed-files check still fails closed.
     while IFS= read -r r; do
       [[ -n "$r" ]] || continue
       changed=$(kit_changed_source "$r" "$ws") || fail_now 'at "changed files"'
       if [[ -n "$changed" ]]; then any=1; break; fi
-    done <<<"$repos"
+    done < <(kc_repos "$ws")
   fi
   (( any )) || return 0
   while IFS= read -r e; do
