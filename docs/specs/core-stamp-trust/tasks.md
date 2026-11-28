@@ -89,3 +89,22 @@ preflight. Every task after T2 needs core-config-trust merged. The review and it
   (`hw_protected_globs` only), ADAPTER.md, `docs/specs/core-stamp-trust/design.md`,
   `docs/specs/core-stamp-trust/release-notes.md`. Verify: `bash tests/test-stamp-trust-review-s2b.sh && bash
   tests/test-stamp-trust-review-s2.sh && bash tests/test-stamp-record.sh && agent-verify fast`.
+- [ ] T11 (D-6 B, campaign D-13 A, stage S2d): The S2c fix-round guard review's finding 1, and findings 2-3 as known
+  gaps (`docs/proposals/core-stamp-trust-review-s2c-r2.md`). Tests first, in this task, on both mocks unless a case says
+  otherwise:
+  - finding 1 (R10): the record-hook rule's bare `)` command start (`lib/kit-rules.sh:175`) goes. A `)` starts a
+    command only after a `case ... in` or a `;;` on the line (the review's suggested alternatives). These pass, as on
+    main and be009cd: `git commit -m 'Step 2) hooks/kit-record-verify.sh records the result'`, `git commit -m "note
+    (G4) hooks/kit-record-verify.sh is executable"`, `echo 'case arms (a) kit-record-verify.sh'`. These are still
+    refused: a case arm's `)` and a `;;` before the hook (S2c's r3 shapes), and every refusal in
+    `tests/test-stamp-trust-review-s2c.sh` and `-s2b.sh`, which are locked and must pass unchanged. It only narrows
+    S2c's own `)`, never main's rule, so it gets the guard review;
+  - findings 2 and 3, and the first S2c review's finding 5, are documented, not fixed: ADAPTER.md names the record-hook
+    rule's open spellings (wrapper options with an argument, wrappers by path, `builtin`/`coproc`, unlisted wrappers,
+    redirections first: the review's 16), the run guard's `HW_C` missing wrappers before a push (already on main; its
+    case belongs in the locked `tests/test-contract.sh`, so it's a later task with the user's edit), and the ancestor
+    rule covering only `rm`. The release notes' "again refuses" line names only what the rule refuses.
+
+  R10. Files: `tests/test-stamp-trust-review-s2d.sh` (new), `lib/kit-rules.sh`, ADAPTER.md,
+  `docs/specs/core-stamp-trust/release-notes.md`. Verify: `bash tests/test-stamp-trust-review-s2d.sh && bash
+  tests/test-stamp-trust-review-s2c.sh && bash tests/test-stamp-trust-review-s2b.sh && agent-verify fast`.

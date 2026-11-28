@@ -150,3 +150,21 @@ item 1 with item 4. D-6 A decides item 4. Each fix only tightens.
   `docs/specs/core-config-trust/release-notes.md`. Verify: `bash tests/test-config-trusted-review-s2c.sh && bash
   tests/test-config-trusted-review-s2b-r1.sh && bash tests/test-config-trusted-review-s2b.sh && bash
   tests/test-config-trusted-review-s2.sh && agent-verify fast`.
+- [ ] T15 (D-10 A, campaign D-13 A, stage S2d): The S2c fix-round guard review's finding 1, and the docs of findings 2-3
+  (`docs/proposals/core-config-trust-review-s2c-r2.md`). Tests first, in this task, on both mocks unless a case says
+  otherwise:
+  - finding 1 (R6, R7): the call child's EXIT trap no longer trusts a `KA__OK` that already exists. Fix (only
+    tightens; the review's fixD, tested on a scratch core): `unset KA__OK` first in `KA_CHILD_PRE`, and in
+    `KA_CALL_BODY` exit 99 when `KA__OK` is set after the source, before setting it, with no `builtin` word on the
+    success path. Cases: an exported `KA__OK=1` with a call-only failure (E1, CX1), a kit's `KA__OK=mine` (K2),
+    `readonly KA__OK=mine` (K6), and both with `set -e` (K4, K5) give 99, and the bash guard and the test guard refuse
+    where main refuses. Every other row of the review's p1-p5 and g2 tables answers as on S2c's branch;
+  - findings 2 and 3, docs only: ADAPTER.md's divergence bullet and the release notes claim no more than the code does.
+    They name the residual D2, D4 and D5 (a kit that writes the reserved name, then fails a call-only source, as main
+    is open through `builtin() { :; }`), the core's EXIT trap showing in `trap -p EXIT` inside a kit's function
+    (CX2), and `enable -n unset` (N5, N6); "none passes a failed load as a success", "no worse than 0.3.2" and
+    "re-enables only trap" go or are narrowed.
+
+  R6, R7, R19. Files: `tests/test-config-trusted-review-s2d.sh` (new), `lib/adapter.sh`, ADAPTER.md,
+  `docs/specs/core-config-trust/release-notes.md`. Verify: `bash tests/test-config-trusted-review-s2d.sh && bash
+  tests/test-config-trusted-review-s2c-r1.sh && bash tests/test-config-trusted-review-s2c.sh && agent-verify fast`.

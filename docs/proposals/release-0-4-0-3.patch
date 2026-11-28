@@ -1,0 +1,46 @@
+--- a/tests/test-kit-info-config-trust.sh
++++ b/tests/test-kit-info-config-trust.sh
+@@ -247,9 +247,13 @@
+ 
+ # ---- R26: the release notes, and no Unreleased heading ------------------------------------------------------------
+ RN="$CORE/docs/specs/core-config-trust/release-notes.md"
+-if [[ -s "$RN" ]]; then ok; else out="no file at $RN"; bad "docs/specs/core-config-trust/release-notes.md exists"; fi
+-out=$(cat "$RN" 2>&1)
+-for w in "$KEY" "${FNS[@]}"; do has "the release notes name $w" "$w"; done
++if [[ -d "$CORE/docs/specs" ]]; then  # docs/specs/ isn't shipped (export-ignore): a vendored copy skips this
++  if [[ -s "$RN" ]]; then ok; else out="no file at $RN"; bad "docs/specs/core-config-trust/release-notes.md exists"; fi
++  out=$(cat "$RN" 2>&1)
++  for w in "$KEY" "${FNS[@]}"; do has "the release notes name $w" "$w"; done
++else
++  echo "# SKIP the release notes: docs/specs/ isn't shipped, so a vendored copy has none"
++fi
+ out=$(grep -n '^## Unreleased' "$CORE/CHANGELOG.md")
+ if [[ -z "$out" ]]; then ok; else bad "CHANGELOG.md has no ## Unreleased heading"; fi
+ 
+--- a/tests/test-kit-info-stamp-trust.sh
++++ b/tests/test-kit-info-stamp-trust.sh
+@@ -200,13 +200,17 @@
+ 
+ # ---- Release notes and CHANGELOG (R26) ----------------------------------------------------------------------------
+ RN="$CORE/docs/specs/core-stamp-trust/release-notes.md"
+-out=$(ls -l "$RN" 2>&1)
+-if [[ -f "$RN" && -s "$RN" ]]; then ok; else bad "docs/specs/core-stamp-trust/release-notes.md exists and isn't empty"; fi
+-notes=$(grep -E '^[[:space:]]*- ' "$RN" 2>/dev/null)
+-out=$notes
+-if [[ -n "$notes" ]]; then ok; else bad "the release notes hold CHANGELOG lines (- bullets)"; fi
+-has "a CHANGELOG line for the trusted stamp (C-15) names VERIFY_STAMP_TRUSTED" 'VERIFY_STAMP_TRUSTED'
+-has "a CHANGELOG line for preflight from the stamp (C-10) names PREFLIGHT_VERIFY" 'PREFLIGHT_VERIFY'
++if [[ -d "$CORE/docs/specs" ]]; then  # docs/specs/ isn't shipped (export-ignore): a vendored copy skips this
++  out=$(ls -l "$RN" 2>&1)
++  if [[ -f "$RN" && -s "$RN" ]]; then ok; else bad "docs/specs/core-stamp-trust/release-notes.md exists and isn't empty"; fi
++  notes=$(grep -E '^[[:space:]]*- ' "$RN" 2>/dev/null)
++  out=$notes
++  if [[ -n "$notes" ]]; then ok; else bad "the release notes hold CHANGELOG lines (- bullets)"; fi
++  has "a CHANGELOG line for the trusted stamp (C-15) names VERIFY_STAMP_TRUSTED" 'VERIFY_STAMP_TRUSTED'
++  has "a CHANGELOG line for preflight from the stamp (C-10) names PREFLIGHT_VERIFY" 'PREFLIGHT_VERIFY'
++else
++  echo "# SKIP the release notes: docs/specs/ isn't shipped, so a vendored copy has none"
++fi
+ out=$(grep -nE '^##[[:space:]]+Unreleased' "$CORE/CHANGELOG.md" 2>&1)
+ eq "CHANGELOG.md has no ## Unreleased heading" "$out" ""
+ 
