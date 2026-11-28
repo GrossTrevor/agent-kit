@@ -13,6 +13,10 @@ AV_KINDS=" install typecheck lint test suite property build mutation e2e extra "
 av_plan_line_ok() {  # av_plan_line_ok <line>: sets AV_BAD to why not, and returns 1
   local line=$1 first=${1%%$'\t'*} rest n=0 t
   AV_BAD=""
+  if [[ "$first" == step && "$line" == *$'\t'may-be-missing ]]; then   # R12: the last field, on lint only
+    [[ "$line" == step$'\t'lint$'\t'* ]] || { AV_BAD="may-be-missing is allowed only on a lint step"; return 1; }
+    line=${line%$'\t'may-be-missing}
+  fi
   [[ "$line" == *$'\t'* ]] && rest=${line#*$'\t'} || rest=""
   t=$rest
   while [[ "$t" == *$'\t'* ]]; do n=$((n + 1)); t=${t#*$'\t'}; done   # n tabs after the first field
@@ -85,7 +89,11 @@ av_run_plan() {  # av_run_plan <file>: runs a plan already checked
         label=${rest%%$'\t'*}; rest=${rest#*$'\t'}
         dir=${rest%%$'\t'*}; cmd=${rest#*$'\t'}
         before=$STEPS
-        step "$kind" "$label" run_in "$ROOT/$dir" "$cmd"
+        if [[ "$kind" == lint && "$cmd" == *$'\t'may-be-missing ]]; then
+          AV_MAY_MISS=1; step "$kind" "$label" run_in "$ROOT/$dir" "${cmd%$'\t'may-be-missing}"; AV_MAY_MISS=0
+        else
+          step "$kind" "$label" run_in "$ROOT/$dir" "$cmd"
+        fi
         if (( STEPS > before )); then
           AV_PLAN_RAN=1   # a step SKIP skipped didn't run, so it doesn't cover its targets (D-4)
           case $kind in test|suite|property|e2e) TEST_LOGS+=("$LAST_LOG") ;; esac

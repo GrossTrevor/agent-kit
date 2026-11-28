@@ -9,6 +9,7 @@
 c_ok=$'\033[1;32m'; c_bad=$'\033[1;31m'; c_dim=$'\033[2m'; c_warn=$'\033[1;33m'; c_off=$'\033[0m'
 STEPS=0; IN_STEP=0; LAST_LOG=""; UNTESTED_PACKAGES=0; UNTESTED_FILES=0
 AV_STAMP_FP=""; export -n AV_STAMP_FP  # reserved (AV_*): cleared here so nothing inherited or set by a tree file prints
+AV_MAY_MISS=0; AV_NOT_INSTALLED=0; export -n AV_MAY_MISS AV_NOT_INSTALLED  # R14: only a module's plan sets them
 WARN_FILE="$LOGDIR/$MODE-warnings.txt"; : > "$WARN_FILE"
 
 note() { printf '%s· %s%s\n' "$c_dim" "$*" "$c_off"; }
@@ -37,6 +38,7 @@ finish() {
     printf '%sVERIFY %s: PASS (nothing to check)%s\n' "$c_ok" "$MODE" "$c_off"; exit 0
   fi
   [[ -z "$u" ]] || clause="; untested: $u"
+  (( AV_NOT_INSTALLED > 0 )) && clause+="; $AV_NOT_INSTALLED step(s) skipped: not installed"
   printf '%sVERIFY %s: PASS (%d steps%s)%s  logs: %s\n' "$c_ok" "$MODE" "$STEPS" "$clause" "$c_off" "$LOGDIR"
   exit 0
 }
@@ -68,6 +70,12 @@ step() {  # step <kind> "<label>" cmd args... — output to a log; on failure sh
     if (( VERBOSE )); then :
     elif (( $(wc -l < "$WARN_FILE") > w0 )); then printf ' %sWARN%s %s\n' "$c_warn" "$c_off" "$((SECONDS - t0))s"
     else printf ' %sok%s %s\n' "$c_ok" "$c_off" "$((SECONDS - t0))s"; fi
+    return 0
+  fi
+  if (( rc == 127 && AV_MAY_MISS == 1 )); then   # R13: a may-be-missing lint step whose tool isn't installed
+    (( VERBOSE )) || printf ' %sSKIPPED: not installed%s\n' "$c_warn" "$c_off"
+    AV_NOT_INSTALLED=$((AV_NOT_INSTALLED + 1))
+    warn "SKIPPED: not installed ($label)"
     return 0
   fi
   (( VERBOSE )) || { printf ' %sFAIL%s\n' "$c_bad" "$c_off"; tail -n 40 "$log" | sed 's/^/    /'; }
