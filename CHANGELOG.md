@@ -5,15 +5,11 @@
 Three changes to who the core trusts and what `agent-verify` can run for a kit: a kit can approve a repo's config files,
 the Stop gate can trust a stamp an agent can't forge, and a kit can add verify modes of its own. Every new key has a
 default that keeps 0.3.2's behaviour, so a kit that sets none keeps working; [MIGRATION.md](MIGRATION.md) has the
-section `## 0.3.2 to 0.4.0`, with each key and function. A kit that sets none of them still sees the behaviour changes
-marked "on by default" below. These change behaviour:
-
-The interface this release adds:
-- 7 adapter keys: `BASE_BRANCH_FALLBACKS`, `VERIFY_STAMP_TRUSTED`, `PREFLIGHT_VERIFY`, `VERIFY_KIT_MODES`,
-  `TEST_EVIDENCE_EXTRA`, `VALUE_EXCLUDE` and `AUDIT_VALUES`.
-- 2 adapter.sh functions: `kit_config_file` and `kit_test_globs`.
-- 1 hook: `hooks/kit-record-verify.sh`.
-- 1 stack-module verb, `plan-root`, and 1 plan-line field, `may-be-missing`.
+section `## 0.3.2 to 0.4.0`, with each key and function. The interface it adds is 7 adapter keys
+(`BASE_BRANCH_FALLBACKS`, `VERIFY_STAMP_TRUSTED`, `PREFLIGHT_VERIFY`, `VERIFY_KIT_MODES`, `TEST_EVIDENCE_EXTRA`,
+`VALUE_EXCLUDE`, `AUDIT_VALUES`), 2 adapter.sh functions (`kit_config_file`, `kit_test_globs`), 1 hook
+(`hooks/kit-record-verify.sh`), 1 stack-module verb (`plan-root`) and 1 plan-line field (`may-be-missing`). A kit that
+sets none of them still sees the behaviour changes marked "on by default" below. These change behaviour:
 
 **Config trust**
 - **A kit can approve a repo's config and policy files** (new optional adapter.sh function `kit_config_file <path>
@@ -128,10 +124,10 @@ The interface this release adds:
   `tests/test-verify-config-guard-keys-review-s3.sh`). Locked tests changed at the user's approval:
   - the pass stubs in `tests/test-stamp-record.sh` and `tests/test-stamp-trust-review-s2.sh` print the stamped
     fingerprint line (core-stamp-trust D-5 A);
+  - `tests/lib.sh` (campaign D-7 C) also unsets `PROTECTED_TESTS`, so the repo's config key can't leak into the tests'
+    scratch kits;
   - the release-notes checks in `tests/test-kit-info-config-trust.sh` and `tests/test-kit-info-stamp-trust.sh` print
     `# SKIP` where `docs/specs/` isn't shipped, so a vendored copy passes;
-  - `tests/lib.sh` also unsets `PROTECTED_TESTS`, so the repo's config key can't leak into the tests' scratch kits
-    (campaign D-7 C);
   - `tests/run.sh` runs in parallel (campaign D-5 A);
   - `tests/test-redaction-edges.sh`, `tests/test-redaction-scrub-order.sh` and `tests/test-slots.sh` list SC2329 beside
     SC2317 in their shellcheck disables, and `lib/hawthorne/policy.sh` gains a comment-only SC2154 directive
