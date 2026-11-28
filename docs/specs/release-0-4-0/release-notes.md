@@ -1,0 +1,2 @@
+- agent-verify no longer passes the four guard keys from a repo's config (`PROTECTED_TESTS`, `BASE_BRANCH`, `SPECS_DIR`, `LOCAL_DB_HOSTS`) to the commands its steps run (`EXTRA_FAST_CMD` and a module's plan steps). A key that agent-verify's own environment already held still passes through, and the driver and the stack modules still read every config key.
+- A kit hook reads those four keys with an environment value first, so a step command can no longer use a repo's config to change what a hook enforces (for example, to unprotect a test file from inside a step).

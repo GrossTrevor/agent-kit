@@ -53,6 +53,12 @@ av_env_fallback() {  # av_env_fallback <root>: ENV_FALLBACK_FROM (R31), run once
   return 0
 }
 
+av_guard_env_init() {  # once a run, before the first av_load_config: which guard keys (run.sh) the environment held
+  [[ -z "${AV_GUARD_INHERITED+x}" ]] || return 0
+  AV_GUARD_INHERITED=" "; local k
+  for k in "${AV_GUARD_KEYS[@]}"; do [[ -z "${!k+x}" ]] || AV_GUARD_INHERITED+="$k "; done
+}
+
 av_load_config() {  # av_load_config <root>
   local root=$1 f n line key re='^[[:space:]]*(export[[:space:]]+)?([A-Z_][A-Z0-9_]*)=(.*)$'
   local -A cfg=()
