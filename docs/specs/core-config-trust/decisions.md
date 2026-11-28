@@ -179,3 +179,23 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because the fix only tightens, is small, and is already tested on a scratch core. Confidence: medium (each round so far found new spellings).
   What would change it: the 0.4.0 date being fixed and no night spare (then C with 1 documented). If it turns out wrong: the next review finds more spellings; cost is one more round.
 **Timeline impact:** A: about 1.5 h on a later night (S3 moves or shares a night). B: about 30 min. C: none now; a 0.4.x fix later.
+
+### D-11: Ship T15 + fE in 0.4.0 with the two shapes that are looser than main (S1-S4, W7a) as 0.4.1 limits, or rethink T15's KA__OK approach first?            [blocks: core-config-trust ready, S2d exits 3 and 6, release-0-4-0]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-11-28 by moab-checkin · **Decided:** 2026-11-28
+**Answer (user):** A: S2d's core-config-trust merges into 0.4.0 with S1-S4 and W7a as documented 0.4.1 known limits (ADAPTER.md Known limits; release-notes round 7). Before the PR, the check-in corrected the verifier's two docs over-claims on the ship branch: W7a answers 0 with no output (not its function's answer), and a `declare -r KA__OK` with no value plus an exit-0 EXIT trap answers 0 with no output, as on main, where 0.3.2 runs the function (both rerun from p8 and p10 at the check-in). The W7a test-floor brief is settled as its option A (the locked test floors at HEAD's verdict). The procfs check in the locked tests/test-config-trusted-review-s2d.sh waits for 0.4.1. Decided at S2d's check-in, 2026-11-28.
+**Unblocked:** core-config-trust ready, S2d exits 3 and 6, release-0-4-0
+**Why it matters now:** S3 cuts 0.4.0 from main. Under campaign D-13 A the run can't accept something looser than main. Guessed wrong, either 0.4.0 ships a test-guard gap main doesn't have, or main's KA__OK fail-opens stay open.
+**Context:**
+- Verifier rerun of HEAD 4a2dd3b against main 977ec83 (p4, p6-p10, g2, g4; `.agent/evidence/ship/core-0-4-0-s2d-core-config-trust.md`, "Tighter and looser"): about 20 rows go from answering to 99, an exported KA__OK (E1, CX1, W6, CE1) and a kit's own KA__OK (K1-K6, W1-W5d, CE2, F1, F3).
+- Looser than main: S1-S4 and W7a, where the test guard allows src/app.sh that main blocks (g4: main 2, HEAD 0). S5 and S6 only in ka_call. The bash guard refuses every one.
+- Each needs a kit that writes the reserved KA__OK and also keeps a pass-through `builtin()`/`unset()` alive, or tells the probe from the call. Main is open in kind: Wm3 gives 0 with no output on main too.
+- `kit_test_globs` only adds globs, so the loss is a kit's extra test globs (inferred, not tested).
+- The W7a test-floor brief (docs/proposals/core-config-trust-review-s2d.md) follows: its locked test already floors at HEAD's verdict.
+**Options:**
+  A. Accept: merge as it is, both shapes in ADAPTER.md Known limits; 0.4.1 tries the r1 review's tightening and a call-side fix.
+  B. Revert T15 + fE: main's 20 fail-open rows come back. About 1 h plus a review.
+  C. Hold config-trust out of 0.4.0 for a call-side design nobody has made yet: at least a night.
+**Recommendation:** A. The rows it closes include ones an honest kit or environment hits; the rows it opens need a kit written to defeat the core. Confidence: medium.
+  What would change it: treating the test-file guard as a boundary against hostile kits.
+  If it turns out wrong: a later review or kit report shows it; closing it needs a new test file.
+**Timeline impact:** A: none. B: about 1 h before S3. C: config-trust misses 0.4.0, or S3 slips a night.
