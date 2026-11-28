@@ -299,19 +299,24 @@ lowercase hex characters. Anything else counts as no stamp.
   tree swapped after verify's fingerprint is not recorded (the printed value is the one verify computed, not a re-read
   of the stamp file). One window stays open: a swap before verify's fingerprint is taken is recorded as that run's pass.
   Output with the key unset is unchanged.
+  With the key set, the bash guard also refuses a command over 131072 characters, or with any line over 16384, before
+  any pattern runs, and says it is too long. The cap is there because a PreToolUse hook that times out lets the call
+  through (Claude Code's default is 600 s, per its hooks docs). It bounds the cost of the patterns; it doesn't make them
+  a parser. With the key empty the cap does not apply.
 - Known gaps (0.4.1). The guard's rule against running the record hook by hand is a pattern on one command line, not a
   parser. It does not see: wrapper options that take an argument; wrappers given by path; `builtin` or `coproc`;
   wrappers it doesn't list, such as `unshare`; redirections before the command; `env -u X`. (These are the 16 wrapper
   spellings the S2c re-review found.) A `)` starts a command only after `case ... in` on the same line or after
   `;;`, `;&` or `;;&`, so a multi-line `case` whose arm is on its own line is not seen as a case arm: the guard
   matches line by line. The same holds for prose: a line with `case ... in` before a `)`, or `case` inside a word such
-  as `showcase`, is refused when it also names the hook, as on main. An empty expansion before the hook, such as
-  `${x-} <hook>` or `$x <hook>`, is not seen (only an empty `$(...)` is), as on main. The pattern's `.*` makes a very
-  long line cost roughly the square of its length: in the review's probe (a line of repeated `case x in a) ` that also
-  names the hook), 26 KB took about 0.9 s, 52 KB about 3.3 s and 104 KB about 12.8 s, against about 0.1 s on main; the
-  guard still refuses, only slowly, and ordinary command lines are unaffected. The run guard's `HW_C` (`lib/hawthorne/policy.sh`) also lacks wrappers before a push; its fix
-  needs an edit to the locked `tests/test-contract.sh`, so it is a later task. The ancestor rule (a `rm` of a directory
-  above the trusted directory) covers only `rm`, not `mv` or the like. None of this is a boundary: the sandbox is.
+  as `showcase`, is refused only when the hook path follows the `)`, as on main. Any `$(` followed later on the line by
+  a `)` starts a command, but a `$(` whose `)` is on a later line is not seen, for the same line-by-line reason. An
+  empty expansion before the hook, such as `${x-} <hook>` or `$x <hook>`, is not seen, as on main. The pattern's `.*`
+  makes a long line cost more, which is why the length cap above exists. The run guard's `HW_C`
+  (`lib/hawthorne/policy.sh`) also lacks wrappers before a push; its fix needs an edit to the locked
+  `tests/test-contract.sh`, so it is a later task. The ancestor rule (a `rm` of a directory above the trusted
+  directory) covers only `rm`, not `mv` or the like. Also for 0.4.1: an `onFailure: "block"` field in the installer's
+  hook entries. None of this is a boundary: the sandbox is.
 
 **`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
 the kit hooks here, which the core ships.
