@@ -41,12 +41,14 @@ av_checks() {
 }
 
 mode_fast() {
+  av_ws_root_plan fast
   av_checks
   tests_check
   untested_account
   write_stamp
 }
 mode_full() {
+  av_ws_root_plan full
   av_slots_check
   av_checks
   tests_check
