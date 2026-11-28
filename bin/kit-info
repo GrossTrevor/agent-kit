@@ -220,6 +220,13 @@ health_verify_keys() {
     if [[ "$e" =~ ^[A-Z][A-Z0-9_]*$ && "$e" != *_ ]]; then :
     else hline FAIL adapter "CLIENT_EXPOSED_PREFIXES entry '$e' must match ^[A-Z][A-Z0-9_]*\$ without a trailing _"; fi
   done <<<"$list"
+  # TEST_EVIDENCE_EXTRA (core-verify-kit R17): one FAIL for each entry that isn't a valid ERE.
+  ka_val list TEST_EVIDENCE_EXTRA
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    [[ "" =~ $e ]] 2>/dev/null
+    if (( $? == 2 )); then hline FAIL adapter "TEST_EVIDENCE_EXTRA entry '$e' isn't a valid ERE: agent-verify leaves it out"; fi
+  done <<<"$list"
   # VERIFY_KIT_MODES (core-verify-kit R4-R6): <mode>|<path>[|<flags>].
   ka_val list VERIFY_KIT_MODES
   local -A km_count=()
