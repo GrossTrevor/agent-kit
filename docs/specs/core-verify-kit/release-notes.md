@@ -20,3 +20,5 @@ CHANGELOG lines for 0.4.0.
   path globs from `VALUE_RULES` and `IDENTIFIER_PATTERNS` only (the `.env` and client-exposed name checks still apply),
   and `AUDIT_VALUES=on` makes `agent-verify audit` check tracked files against them, one `values` row a hit, never
   the value.
+- ADAPTER.md's `TEST_EVIDENCE_EXTRA` examples now require a count of at least one where the format has one, for example
+  `Tests run: [1-9]` (R18), so a zero-test summary line is not evidence.
