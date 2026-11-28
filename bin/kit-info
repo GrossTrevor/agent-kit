@@ -220,6 +220,49 @@ health_verify_keys() {
     if [[ "$e" =~ ^[A-Z][A-Z0-9_]*$ && "$e" != *_ ]]; then :
     else hline FAIL adapter "CLIENT_EXPOSED_PREFIXES entry '$e' must match ^[A-Z][A-Z0-9_]*\$ without a trailing _"; fi
   done <<<"$list"
+  # TEST_EVIDENCE_EXTRA (core-verify-kit R17, D-4 A): one FAIL for each entry that isn't a valid ERE or that matches an
+  # empty line, checked with grep -E as the run uses it (lib/verify/evidence.sh).
+  ka_val list TEST_EVIDENCE_EXTRA
+  local rc
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    printf '\n' | grep -Eq -e "$e" 2>/dev/null; rc=$?
+    if (( rc == 0 )); then hline FAIL adapter "TEST_EVIDENCE_EXTRA entry '$e' matches the empty string, so any log would count: agent-verify leaves it out"
+    elif (( rc != 1 )); then hline FAIL adapter "TEST_EVIDENCE_EXTRA entry '$e' isn't a valid ERE: agent-verify leaves it out"; fi
+  done <<<"$list"
+  # VERIFY_KIT_MODES (core-verify-kit R4-R6): <mode>|<path>[|<flags>].
+  ka_val list VERIFY_KIT_MODES
+  local -A km_count=()
+  local n rest kp kf err f km_fast km_full
+  ka_val km_fast VERIFY_FAST_MODE; ka_val km_full VERIFY_FULL_MODE
+  while IFS= read -r e; do
+    [[ -n "$e" && "$e" == *"|"* ]] || continue
+    n=${e%%|*}
+    [[ "$n" =~ ^[a-z][a-z0-9-]*$ ]] || continue   # a bad name (even an empty one) is the second loop's FAIL, not an array key
+    km_count[$n]=$(( ${km_count[$n]:-0} + 1 ))
+  done <<<"$list"
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    if [[ "$e" != *"|"* ]]; then hline FAIL adapter "VERIFY_KIT_MODES item '$e' isn't <mode>|<path>[|<flags>]"; continue; fi
+    n=${e%%|*}; rest=${e#*|}; kf=""
+    if [[ "$rest" == *"|"* ]]; then kp=${rest%%|*}; kf=${rest#*|}; else kp=$rest; fi
+    err=""
+    if [[ ! "$n" =~ ^[a-z][a-z0-9-]*$ ]]; then err="the mode name must match ^[a-z][a-z0-9-]*\$"
+    elif [[ " fast full e2e formal diff audit paths " == *" $n "* ]]; then err="is a core mode's name: agent-verify $n runs the core's mode, never the kit's script"
+    elif [[ "$n" == help || "$n" == "$km_fast" || "$n" == "$km_full" ]]; then err="is reserved (help, or the kit's VERIFY_FAST_MODE or VERIFY_FULL_MODE): agent-verify $n never runs the kit's script"
+    elif (( ${km_count[$n]} > 1 )); then err="is listed more than once: agent-verify refuses it"
+    elif [[ -z "$kp" ]]; then err="has no path"
+    elif [[ "$kp" != /* ]]; then err="path $kp isn't absolute"
+    elif [[ ! -f "$kp" || ! -x "$kp" ]]; then err="$kp isn't an executable file"
+    elif [[ "$rest" == *"|"* && -z "$kf" ]]; then err="has an empty flags field"
+    else
+      local -a fl=(); IFS=, read -ra fl <<<"$kf"
+      for f in "${fl[@]}"; do case "$f" in user|before-config) ;; *) err="has an unknown flag '$f' (user, before-config)" ;; esac; done
+      if [[ -z "$err" && ",$kf," == *,before-config,* && ",$kf," != *,user,* ]]; then err="has before-config without user: agent-verify refuses it"; fi
+    fi
+    if [[ -n "$err" ]]; then hline FAIL adapter "VERIFY_KIT_MODES $n $err"
+    else hline PASS adapter "VERIFY_KIT_MODES $n: $kp${kf:+ ($kf)}"; fi
+  done <<<"$list"
 }
 # health_slots: a FAIL slots line for a config that can't work. A malformed framework file (E6) and the adapter's own
 # custom or none (E7) are checked anywhere; a repo's invalid choice (E1-E5) only in a kit root. An unfilled slot and a

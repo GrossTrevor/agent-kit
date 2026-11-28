@@ -249,7 +249,38 @@ av_values_init() {  # builds the patterns once per run; call it in the step's ow
     if (( $? == 2 )); then warn "IDENTIFIER_PATTERNS isn't a valid ERE; that check is off"; AV_IDENT_RE=""; fi
   fi
   while IFS= read -r e; do [[ -z "$e" ]] || AV_VENDORED+=("$e"); done < <(av_vendored_list)
+  AV_VEXCL=()
+  ka_val allow VALUE_EXCLUDE   # adapter-only: a repo config or environment VALUE_EXCLUDE is never read (F-8)
+  while IFS= read -r e; do [[ -z "$e" ]] || AV_VEXCL+=("$e"); done <<<"$allow"
   return 0
+}
+
+av_value_excluded() {  # av_value_excluded <rel>: 0 when a VALUE_EXCLUDE glob (a bash pattern, repo-relative) matches
+  local g
+  for g in ${AV_VEXCL[@]+"${AV_VEXCL[@]}"}; do
+    # shellcheck disable=SC2053  # the glob is a pattern on purpose
+    [[ "$1" == $g ]] && return 0
+  done
+  return 1
+}
+
+av_value_kind_v() {  # av_value_kind_v <path> <text>: sets AV_VK to kind (c) or (d)'s label, or empty
+  local s i t
+  AV_VK=""
+  av_value_excluded "$1" && return 0
+  if (( ${#AV_VR_RES[@]} )); then
+    t=$2
+    for s in "${AV_STRIP[@]}"; do t=${t//"$s"/}; done
+    for i in "${!AV_VR_RES[@]}"; do
+      if [[ "$t" =~ ${AV_VR_RES[$i]} ]]; then AV_VK=${AV_VR_LABELS[$i]}; return 0; fi
+    done
+  fi
+  if [[ -n "$AV_IDENT_RE" && "$2" =~ $AV_IDENT_RE ]]; then AV_VK="matches IDENTIFIER_PATTERNS"; fi
+  return 0
+}
+av_value_kind() {  # av_value_kind <path> <text>: prints kind (c) or (d)'s label, or nothing; full and audit share it
+  av_values_init; av_value_kind_v "$1" "$2"
+  [[ -z "$AV_VK" ]] || printf '%s\n' "$AV_VK"
 }
 
 av_is_vendored() {  # av_is_vendored <rel>: against the list av_values_init read
@@ -262,7 +293,7 @@ av_is_real_envfile() {  # av_is_real_envfile <path>: a dotenv name that isn't a 
 }
 
 av_value_hits() {  # stdin: path<TAB>line<TAB>text; prints one redacted finding a flagged line
-  local path ln text kind s i t
+  local path ln text kind
   local -A skip=()
   av_values_init
   while IFS=$'\t' read -r path ln text; do
@@ -274,14 +305,7 @@ av_value_hits() {  # stdin: path<TAB>line<TAB>text; prints one redacted finding 
     if av_is_real_envfile "$path"; then kind=$AV_KIND_ENV
     elif [[ -n "$AV_EXPOSED_RE" && "$text" =~ $AV_EXPOSED_RE ]]; then kind=$AV_KIND_EXPOSED
     else
-      if (( ${#AV_VR_RES[@]} )); then
-        t=$text
-        for s in "${AV_STRIP[@]}"; do t=${t//"$s"/}; done
-        for i in "${!AV_VR_RES[@]}"; do
-          if [[ "$t" =~ ${AV_VR_RES[$i]} ]]; then kind=${AV_VR_LABELS[$i]}; break; fi
-        done
-      fi
-      if [[ -z "$kind" && -n "$AV_IDENT_RE" && "$text" =~ $AV_IDENT_RE ]]; then kind="matches IDENTIFIER_PATTERNS"; fi
+      av_value_kind_v "$path" "$text"; kind=$AV_VK
     fi
     [[ -z "$kind" ]] || printf '%s:%s: %s (value redacted)\n' "$path" "$ln" "$kind"
   done

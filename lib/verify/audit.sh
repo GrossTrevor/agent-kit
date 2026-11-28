@@ -80,7 +80,49 @@ av_audit_values() {  # step: tracked dotenv files, and client-exposed secret nam
       printf 'values\tpublic-env-secret-name\t%s\t%s\n' "$path" "$ln" >> "$AV_AUDIT_TSV"
     done < <(git -C "$ROOT" grep -nIE -e "$AV_EXPOSED_RE" -- . ':!*.md' 2>/dev/null)
   fi
+  local audit_values
+  ka_val audit_values AUDIT_VALUES
+  if [[ "$audit_values" == on ]]; then av_audit_value_rules || return 1; fi
   echo "value scan done"
+}
+
+av_audit_value_rules() {  # AUDIT_VALUES=on (R21): tracked lines against VALUE_RULES and IDENTIFIER_PATTERNS, redacted
+  local re path ln text cand rc=0 s i c q
+  local -a args=()
+  local -A skip=() seen=()
+  av_values_init
+  for re in "${AV_VR_RES[@]}"; do args+=(-e "$re"); done
+  [[ -z "$AV_IDENT_RE" ]] || args+=(-e "$AV_IDENT_RE")
+  (( ${#args[@]} )) || return 0
+  # The candidates are chosen on the raw line, but VALUE_ALLOW and FAKE_IDS strings are removed before a rule is tried
+  # (as full does), so a line holding one of them must reach av_value_kind_v too: each, as a literal ERE (review S3 F9).
+  if (( ${#AV_VR_RES[@]} )); then
+    for s in ${AV_STRIP[@]+"${AV_STRIP[@]}"}; do
+      q=""
+      for ((i = 0; i < ${#s}; i++)); do
+        c=${s:i:1}
+        [[ "$c" =~ [][\\.*^\$|{}()+?] ]] && q+=\\
+        q+=$c
+      done
+      args+=(-e "$q")
+    done
+  fi
+  cand=$(av_audit_tmp) || return 1
+  # -z: NUL after the path and after the line number, so a path holding a colon splits right (review S3 F10)
+  git -C "$ROOT" grep -nIEz "${args[@]}" -- . > "$cand" 2>/dev/null || rc=$?
+  if (( rc > 1 )); then rm -f "$cand"; echo "git grep failed (exit $rc)"; return 1; fi
+  while IFS= read -r -d '' path && IFS= read -r -d '' ln && IFS= read -r text; do
+    [[ -n "$path" && -z "${seen[$path:$ln]+x}" ]] || continue
+    seen[$path:$ln]=1
+    if [[ -z "${skip[$path]+x}" ]]; then
+      if [[ "$path" == .agent/* ]] || av_is_vendored "$path"; then skip[$path]=1; else skip[$path]=0; fi
+    fi
+    [[ "${skip[$path]}" == 0 ]] || continue
+    av_value_kind_v "$path" "$text"
+    [[ -z "$AV_VK" ]] || printf 'values\t%s\t%s\t%s\n' "$AV_VK" "$path" "$ln" >> "$AV_AUDIT_TSV"
+  done < "$cand"
+  rm -f "$cand"
+  return 0
 }
 
 av_audit_repo() {  # scan one checkout (ROOT and the cwd) and append its table to the report; a workspace repo gets a section
