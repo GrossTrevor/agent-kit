@@ -82,4 +82,16 @@ step() {  # step <kind> "<label>" cmd args... — output to a log; on failure sh
   printf 'full log: %s\n' "$log"
   fail_now "at \"$label\""
 }
-run_in() { (cd "$1" && bash -c "$2"); }
+# The guard keys (release-0-4-0 R3, D-1 A): the repo config keys a kit hook reads through cfg_get, where an environment
+# value wins. A command run_in starts doesn't inherit one the driver's own environment didn't bring (R4).
+AV_GUARD_KEYS=(PROTECTED_TESTS BASE_BRANCH SPECS_DIR LOCAL_DB_HOSTS)
+unset AV_GUARD_INHERITED   # set only by av_guard_env_init (config.sh), never taken from the environment
+av_guard_unexport() {  # in run_in's subshell: stop exporting each guard key the environment didn't bring
+  [[ -n "${AV_GUARD_INHERITED+x}" ]] || return 0   # never initialised (a kit mode's script): 0.3.2's run_in
+  local k
+  for k in "${AV_GUARD_KEYS[@]}"; do
+    [[ "$AV_GUARD_INHERITED" == *" $k "* ]] || export -n "${k?}" 2>/dev/null
+  done
+  return 0
+}
+run_in() { (cd "$1" && av_guard_unexport && bash -c "$2"); }

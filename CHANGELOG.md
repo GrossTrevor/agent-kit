@@ -1,5 +1,175 @@
 # Changelog
 
+## 0.4.0 (2026-11-28)
+
+Three changes to who the core trusts and what `agent-verify` can run for a kit: a kit can approve a repo's config files,
+the Stop gate can trust a stamp an agent can't forge, and a kit can add verify modes of its own. Every new key has a
+default that keeps 0.3.2's behaviour, so a kit that sets none keeps working; [MIGRATION.md](MIGRATION.md) has the
+section `## 0.3.2 to 0.4.0`, with each key and function. The interface it adds is 7 adapter keys
+(`BASE_BRANCH_FALLBACKS`, `VERIFY_STAMP_TRUSTED`, `PREFLIGHT_VERIFY`, `VERIFY_KIT_MODES`, `TEST_EVIDENCE_EXTRA`,
+`VALUE_EXCLUDE`, `AUDIT_VALUES`), 2 adapter.sh functions (`kit_config_file`, `kit_test_globs`), 1 hook
+(`hooks/kit-record-verify.sh`), 1 stack-module verb (`plan-root`) and 1 plan-line field (`may-be-missing`). A kit that
+sets none of them still sees the behaviour changes marked "on by default" below. These change behaviour:
+
+**Config trust**
+- **A kit can approve a repo's config and policy files** (new optional adapter.sh function `kit_config_file <path>
+  <config|deny|allow>`). The core then reads the approved copy of each `REPO_CONFIG` file and `allow-commands` file,
+  reads nothing from an unapproved one, and reads a `deny-commands` file live plus its approved copy, so a new deny
+  line applies at once and a removed one waits for approval. `agent-verify` refuses to run on an unapproved config file
+  and writes no stamp; kit-status, Hawthorne and Moab ask the kit before they read one. A crashing or unknown answer
+  refuses: the hooks block, the bash guard refuses every command, the CLIs exit nonzero and `kit-info health` FAILs.
+  With the function undefined, nothing differs from 0.3.2.
+- **`base_branch` tries `BASE_BRANCH_FALLBACKS` in order** (new key, default `main master`) when neither `BASE_BRANCH`
+  nor `origin/HEAD` names the base, so a repo whose base has another name is found without config. An entry that isn't
+  a valid branch name is skipped, and `kit-info health` WARNs naming it. With the default, 0.3.2's two names are tried
+  as before.
+- **A kit can add protected-test globs per root** (new optional adapter.sh function `kit_test_globs <root>`). The test
+  guard adds them to the globs in force, and they only ever add. Exit 3 adds nothing. A crash or any other exit
+  protects every file under that root: the test guard refuses every edit there, new files included, and health FAILs.
+- **An adapter.sh that stops loading refuses** (on by default). An exit, a `set -u` trip or a failed source while a kit
+  function is loaded makes `ka_call` return 99, and the guards refuse instead of reading the function as undefined.
+  `kit-info health` FAILs "adapter.sh doesn't load", probes a linked worktree's `kit_test_globs` and config files, a
+  workspace repo's worktree and the nested kit root the Hawthorne guard reads, prints one line per config or policy file
+  and finds its root the way the bash guard does. A kit's own top-level EXIT trap still runs after a clean load, as in
+  0.3.2. A kit that writes the reserved name `KA__OK`, `KA__LOADED` or `KA__LISTED` gets a refusal or, in the cases
+  under Known limits, 0.3.2's answer.
+
+**Trusted verify stamp**
+- **A stamp an agent can't forge** (new key `VERIFY_STAMP_TRUSTED`, default empty: off, and the core behaves as 0.3.2): an
+  absolute or `~/` directory outside every repo. A new PostToolUse hook, `hooks/kit-record-verify.sh` (registered when
+  `VERIFY_STAMP` is set), records `<dir>/<sha256 of the scope root's path>` after a bare `<VERIFY_CMD> <fast or full
+  mode>` Bash call (only `--all` or `-v` may follow) that printed a passing line for that mode, with no `SKIPPED BY`
+  line, when the fingerprint it computes equals the one in the checkout's `VERIFY_STAMP`. Piped, chained, backgrounded
+  or env-prefixed commands, failing runs, `paths` and `diff` never record. With the key set, the Stop gate trusts only
+  that record, so a stamp forged in the checkout no longer satisfies it, and its block message says the pass counts only
+  from a bare run. The sandbox is still the boundary: with it off, a renamed copy of the hook can forge a record.
+- **`agent-verify` prints `fingerprint: <hex>` just before its summary** (when it wrote a stamp and `VERIFY_STAMP_TRUSTED` is set) and the record hook records only when it
+  matches the tree and the in-checkout stamp, so a tree swapped after the call is not recorded (a swap while verify runs
+  is still not caught). The value is the one verify computed when it wrote the stamp, from a reserved driver variable
+  (`AV_STAMP_FP`) cleared at start. Both stamp writers
+  return 1 under kit-mode, so a kit mode script that runs a stamped `fast` fails at "write the verify stamp".
+- With `VERIFY_STAMP_TRUSTED` set, the test guard refuses edits under the directory, the bash guard refuses a write that
+  names it together with the record hook in command position or `kit_trusted_stamp_write` anywhere, the installer
+  denies `Edit(<dir>/**)` and refuses a value that isn't absolute or has a `.` or `..` component, and the directory
+  joins a run's protected paths (doubled slashes and `$HOME` spellings included). A value that isn't absolute, or has a
+  `.` or `..` component, is never trusted. The guard also refuses `install`, `dd of=`, `rsync`, `python` and `rm` of a
+  parent directory against the directory, and running the record hook through `{`, `!`, `if`, `then`, `eval`, `xargs`,
+  `env`, a path-qualified shell, zsh, dash, ksh, `VAR=value`, `nice`, `setsid`, `stdbuf`, `flock`, `ionice`, `chrt`,
+  `taskset`, a case arm, a `$(...)` before the hook or a blank after a `-c` quote.
+- **The bash guard refuses a command over 131072 characters, or with any line over 16384,** while
+  `VERIFY_STAMP_TRUSTED` is set, before any pattern runs, and says it is too long: a PreToolUse hook that times out
+  lets the call through, and the cap bounds how long one line's patterns can run. It counts characters in the hook's
+  locale, not bytes (see Known limits).
+- **New key `PREFLIGHT_VERIFY`** (default `run`): `stamp` makes preflight, inside Claude Code (`CLAUDECODE` set), run no
+  build and pass only when the trusted stamp holds the current fingerprint, saying when it was recorded. A missing or
+  stale stamp fails with a step to run the bare verify command, then preflight again. From the user's shell preflight
+  still runs verify. `stamp` needs `VERIFY_STAMP_TRUSTED`, and `/hawthorne prep` tells the user to run the bare verify
+  first.
+- `kit-info health` has new FAILs: `VERIFY_STAMP_TRUSTED` not absolute or `~/`, or inside the repo, a workspace repo or
+  the workspace root; the key set with `VERIFY_STAMP` empty; `PREFLIGHT_VERIFY=stamp` with the key empty, or a value
+  other than `run` or `stamp`; and a record hook that can't run, as `hooks/kit-record-verify.sh: <why>`. A hook that
+  can't run records nothing and never lets a Stop through.
+
+**Kit verify modes and evidence**
+- **A kit can add `agent-verify` modes** (new key `VERIFY_KIT_MODES`, default empty): one
+  `<mode>|<path>[|user,before-config]` a line. `agent-verify <mode> ...` runs the kit's script from the root with the
+  rest of its arguments unchanged, after repo config is approved (a `before-config` mode runs before the approval check
+  and loads no config), and never writes a stamp. A `user` mode exits 2 when
+  `CLAUDECODE` is set or stdin or stdout isn't a terminal; that stops mistakes and is not a boundary (see Known limits).
+  **These names are reserved: a core mode's name, `help`, and the kit's own `VERIFY_FAST_MODE` and `VERIFY_FULL_MODE`
+  values.** `agent-verify` never runs a kit script for them, and `kit-info health` FAILs them, a missing, relative or
+  non-executable path, a duplicate or empty name and a bad flag.
+- Stack modules may answer a new verb, `plan-root <fast|full>`: in a workspace, its plan runs at the workspace root
+  before any repo's steps, and its test logs count as evidence. A module that doesn't provide it changes nothing.
+- A `lint` plan line may end in a sixth field, `may-be-missing`: exit 127 then prints `SKIPPED: not installed`, warns,
+  and is counted in the PASS line instead of failing. No other kind takes the field.
+- **ANSI colour codes are stripped from test logs before the evidence check** (on by default), so a coloured summary
+  counts. Stripping can't add a count, so no run that failed the check before passes it now without a real summary.
+- **New key `TEST_EVIDENCE_EXTRA`** (default empty): EREs checked beside the default test-evidence pattern, each as its
+  own pattern. **An entry that matches the empty string (`.*`, a trailing bar), or isn't a valid ERE, is warned and
+  left out, and health FAILs** (a pattern that matched everything would make every run count as evidence). A repo's
+  `TEST_EVIDENCE_REGEX` still replaces both. ADAPTER.md's examples require a count of at least one where the format has
+  one (`Tests run: [1-9]`), so a zero-test summary is not evidence.
+- **New keys `VALUE_EXCLUDE`** (default empty) and **`AUDIT_VALUES`** (default `off`): `VALUE_EXCLUDE` exempts path
+  globs from `VALUE_RULES` and `IDENTIFIER_PATTERNS` only (the env-file and client-exposed name checks still apply), and
+  `AUDIT_VALUES=on` makes `agent-verify audit` check tracked files against them, one `values` row a hit, never the
+  value. With it on, a value pass that can't finish fails the audit, so `--accept` can't save an incomplete scan; a line
+  that holds a `VALUE_ALLOW` or `FAKE_IDS` string is still checked, as `full` does; and a tracked path holding a colon
+  gets its own name and line in the row. A repo's config or the environment never sets `VALUE_EXCLUDE`.
+
+**The guard keys**
+- **`agent-verify` no longer passes the four guard keys from a repo's config** (on by default; `PROTECTED_TESTS`,
+  `BASE_BRANCH`, `SPECS_DIR`, `LOCAL_DB_HOSTS`) to the commands its steps run (`EXTRA_FAST_CMD` and a module's plan
+  steps). A key that `agent-verify`'s own environment already held with a non-empty value still passes through (an empty
+  one counts as absent, as `cfg_get` reads it), and the driver and the stack modules still read every config key. A kit
+  hook reads those four keys with an environment value first, so an outer repo's config no longer changes what a hook
+  decides on another repo a step works in. This isn't a boundary (see Known limits). A step that read one of these
+  four from its environment now has to read the repo's config file itself.
+
+**Tests and tooling**
+- **`tests/run.sh` runs the test files in parallel** (`TEST_JOBS`, default the machine's core count; `1` runs them one
+  after another, as 0.3.2 did), with `test-kit-rules.sh` and `test-tools-check.sh` alone after the rest, and runs
+  shellcheck in slices. The totals line is unchanged. A kit that runs it after a sync gets the same pass or fail, faster.
+- Tests: a contract test per change, in new files: core-config-trust (`tests/test-config-trusted*.sh`,
+  `tests/test-base-branch-fallbacks.sh`, `tests/test-kit-guard-tests-repo-globs*.sh`,
+  `tests/test-kit-info-config-trust.sh`), core-stamp-trust (`tests/test-stamp-record.sh`,
+  `tests/test-stamp-trust-review-*.sh`, `tests/test-kit-stamp-trusted.sh`, `tests/test-kit-info-stamp-*.sh`,
+  `tests/test-hawthorne-preflight-stamp.sh`), core-verify-kit (`tests/test-verify-kit-modes.sh`,
+  `tests/test-verify-kit-review-s3.sh`, `tests/test-verify-plan-root.sh`, `tests/test-verify-lint-skipped.sh`,
+  `tests/test-verify-evidence-extra.sh`, `tests/test-verify-value-exclude.sh`, `tests/test-verify-audit-values.sh`,
+  `tests/test-kit-info-verify-kit.sh`) and release-0-4-0 (`tests/test-verify-config-guard-keys.sh`,
+  `tests/test-verify-config-guard-keys-review-s3.sh`). Locked tests changed at the user's approval:
+  - the pass stubs in `tests/test-stamp-record.sh` and `tests/test-stamp-trust-review-s2.sh` print the stamped
+    fingerprint line (core-stamp-trust D-5 A);
+  - `tests/lib.sh` (campaign D-7 C) also unsets `PROTECTED_TESTS`, so the repo's config key can't leak into the tests'
+    scratch kits;
+  - the release-notes checks in `tests/test-kit-info-config-trust.sh` and `tests/test-kit-info-stamp-trust.sh` print
+    `# SKIP` where `docs/specs/` isn't shipped, so a vendored copy passes;
+  - `tests/run.sh` runs in parallel (campaign D-5 A);
+  - `tests/test-redaction-edges.sh`, `tests/test-redaction-scrub-order.sh` and `tests/test-slots.sh` list SC2329 beside
+    SC2317 in their shellcheck disables, and `lib/hawthorne/policy.sh` gains a comment-only SC2154 directive
+    (shellcheck 0.11 splits the code; campaign D-6 A);
+  - `tests/test-kit-hooks-health.sh`'s R41 check also allows `kit_config_file` and `kit_test_globs` (core-config-trust
+    D-2 A);
+  - `tests/fixtures/kit-info-defaults.tsv` and `tests/fixtures/kit-info-full.tsv` gain a row for each new key, and the
+    mock kits' adapters gain the new keys and functions (additions only).
+
+**Known limits** (accepted for 0.4.1; each is in ADAPTER.md or the proposal named)
+- Config trust. A kit that writes `KA__OK` at load time and also keeps a pass-through `builtin()` or `unset()` alive past
+  the source (by `readonly -f`, its own `unset()`, or a disabled `unset`) can answer 0 with no output, and a kit that
+  writes `KA__OK` only in the call and exits 0 from its own EXIT trap answers 0 with no output too; in both the test
+  guard passes where 0.3.2 refused (core-config-trust D-11 A; docs/proposals/core-config-trust-s2d-accept-or-rethink.md).
+  Also open: a kit that declares `KA__OK` readonly with no value and exits 0 from its EXIT trap, a kit DEBUG trap (0.3.2
+  too), a helper that writes `KA__OK` and then exits or fails only in the call, the core's EXIT trap showing in
+  `trap -p EXIT` inside a kit's function, a kit that disables `builtin`, `unset`, `enable` or `declare` (99), a
+  `builtin()` that drops `declare` together with a disabled `unset` (127, not 99), and a clean kit whose own EXIT trap
+  prints the line `KA__LOADED reserved` (99, a refusal). A kit can forge the probe's marker lines from its own EXIT trap
+  or a pass-through `builtin`, which gives 0.3.2's answer in the cases the tests cover.
+- Stamp trust. The bash guard matches line by line, so a `$(` split over two lines and a multi-line `case` arm still
+  reach the record hook, as do 16 wrapper spellings, `HW_C` (a wrapper before a push), the `rm`-only ancestor rule and
+  case prose refused only when the hook path follows the `)`. The length cap counts characters, so multibyte input under
+  it takes as long as on 0.3.2 (506 s for eight 16383-character lines), and it bounds one line's patterns, not the
+  guard's time: ASCII takes about 4.8 s per 16 KB line, and 65536 one-character lines 70.8 s. The guard's own pattern
+  cost on a long line is about quadratic (12.8 s at 104 KB). Whether a timed-out guard lets the command through is
+  untested. The installer has no `onFailure: "block"` for the hook entries. A swap while verify runs is not caught.
+  ADAPTER.md's "Known gaps (0.4.1)" lists them.
+- Kit modes. A `user` mode's refusal stops mistakes only: an agent that drops `CLAUDECODE` under a pty, or runs the
+  kit's script by path, bypasses it, so a kit must keep a `user` mode's effect where an agent can't write it (core-verify-kit
+  D-5 B: 0.4.1 adds each `user` mode to a run's forbidden list and to the shell guard). A tab in `VERIFY_FAST_MODE` or `VERIFY_FULL_MODE` escapes the
+  reserved-name check in the driver (the reservation splits on spaces only), and health and the driver disagree on a value
+  with a space (Q1). With `AUDIT_VALUES=on`, a tracked path holding a tab is written raw into the row and so breaks its
+  columns (Q2a), and a repo's own git config (`grep.column=true`, `color.grep=always`) silently stops anchored
+  `VALUE_RULES` in the audit's value pass (Q2b; `full` isn't affected). On a terminal, `agent-verify --help` lists kit
+  modes whose reserved names never run (Q3). All four are in docs/proposals/core-verify-kit-review-s3-r2.md.
+- Guard keys. The change above stops the four keys only. Other repo-config keys still reach steps and can change what
+  a hook answers (`VENDORED_PATHS`, `IDENTIFIER_PATTERNS`: a step's test guard gives "ask" where a direct run refuses).
+  A repo's own `EXTRA_FAST_CMD` can set a guard key for its step (`PROTECTED_TESTS=x <step>`). A kit mode's script gets
+  the guard keys (the driver exports the whole config to it), so anything it starts, a nested `agent-verify` included,
+  records them as inherited and passes them on to its steps.
+- Workspaces. `av_values_init` builds its patterns once per shell, the vendored list included, so in a workspace every repo
+  after the first uses the first repo's vendored list, in `full` and in the audit's value pass. This was already so in
+  0.3.2 for `full`.
+
 ## 0.3.2 (2026-11-26)
 
 Two fixes from the first kit on 0.3.1 (web-agent-kit's core-0.3-adoption). No adapter key or function changes

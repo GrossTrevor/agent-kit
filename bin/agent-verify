@@ -149,6 +149,7 @@ for f in "$AV_HOME"/lib/verify/*.sh; do
   # shellcheck source=/dev/null
   . "$f"
 done
+av_guard_env_init
 av_load_config "$AV_CFG_ROOT"
 (( ! AV_KM )) || av_km_exec
 SKIP=" ${SKIP:-} ${AGENT_VERIFY_SKIP:-} "

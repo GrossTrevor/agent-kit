@@ -27,8 +27,5 @@ CHANGELOG lines for 0.4.0.
 - Behaviour, with `AUDIT_VALUES=on`: a value pass that can't finish (a failing `git grep`) fails the audit, so
   `--accept` can't save an incomplete scan; a line that holds a `VALUE_ALLOW` or `FAKE_IDS` string is still checked,
   as `full` does; and a tracked path holding a colon gets its own name and line in the row.
-- A workspace `fast` or `full` with `VERIFY_STACKS` set no longer fails at "changed files" when the last path
-  `WORKSPACE_REPOS` matches isn't a repo, as in 0.3.2. An empty kit-mode name is one health FAIL line, and health goes
-  on to its later sections.
 - ADAPTER.md's `TEST_EVIDENCE_EXTRA` examples now require a count of at least one where the format has one, for example
   `Tests run: [1-9]` (R18), so a zero-test summary line is not evidence.
