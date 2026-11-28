@@ -24,7 +24,19 @@ ADAPTER.md and the release notes.
   If it turns out wrong: closing W7a then needs its own new test file, because this one is locked.
 **Timeline impact:** A/C: none. B: S2d waits for a call-side fix and another review round (about one night, a guess).
 
-## Finding 4: a locked test needs the user's approved edit
+## Fix-round review (`.agent/tmp/review-core-config-trust-s2d-r1.md`, findings 1-4)
+
+- Finding 1 fails open against 0.3.2 and against S2c's branch: a kit that writes `KA__OK` at load time and keeps a
+  pass-through `builtin()` or `unset()` alive past the source controls the probe's output and can answer 0 with no
+  output, so the test guard allows an edit that 0.3.2 refused. It comes from T15 (not from the fE fix), and no
+  probe-side fix closes it. It sits with W7a as the user's decision: accept both as 0.4.1 limits, or rethink T15's
+  `KA__OK` approach. The docs now say so.
+- Findings 2 and 3 were doc claims; ADAPTER.md and the release notes are corrected (no test-internal labels).
+- Finding 4 (a clean kit whose EXIT trap prints `KA__LOADED reserved` gets 99, fail-closed) is listed as a limit.
+  0.4.1 item: read only the first line starting with `KA__LOADED`. The core prints its line before any kit EXIT trap
+  runs, so that loosens nothing.
+
+## Finding 4 (first review): a locked test needs the user's approved edit
 
 `tests/test-config-trusted-review-s2d.sh` (locked) uses `/proc/self/fd` without checking that procfs exists: it passes
 292 of 300 assertions where `/proc` is missing. Fixing it needs an edit to a locked test, which only the user can
