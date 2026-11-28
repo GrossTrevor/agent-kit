@@ -367,23 +367,29 @@ workspace root, with `KIT_DIR`, `CORE_HOME` and `KIT_ROOT` set. Because it's a c
 replace a core function or change the core's state. A function the file doesn't define is reported as not defined;
 the core never guesses its answer.
 
-Known limits of the load check. The checks only tighten what 0.3.2 did, but they are not airtight, and some paths
-below can still pass a failed load:
-- The `KA__*` names (`KA__LISTED`, `KA__LOADED`, `KA__OK`) belong to the core; a kit must not use them. The call child
-  clears a `KA__OK` it inherited, and a kit that sets `KA__OK` itself (plainly, readonly or with `declare -g`) gets 99
-  instead of its function's answer.
+Known limits of the load check. The checks are tighter than 0.3.2 in the cases the tests cover (a failed load that
+0.3.2 let through now refuses), and not tighter everywhere: some paths below give 0.3.2's answer, and one gives a looser
+one. They are not airtight.
+- The `KA__*` names (`KA__LISTED`, `KA__LOADED`, `KA__OK`) belong to the core; a kit must not use them. The probe and
+  the call child clear a `KA__OK` they inherited, and a kit that writes `KA__OK` at load time (plainly, readonly or with
+  `declare -g`) gets 99 instead of its function's answer. The probe notices it, so the 99 comes from the core's own
+  shell, where no kit code runs.
 - The probe's `KA__LISTED` and `KA__LOADED` marker lines can be forged by a kit's own EXIT trap, or by a pass-through
   `builtin` kept alive with `readonly -f`, an alias or an `unset()` function. A forged line returns the answer to what
   0.3.2 gave (a helper-defined function can read as undefined), never past it.
+- A kit that disables `builtin`, `unset`, `enable` or `declare` gets 127 (not 99) for a function the failed load
+  defines; this is not prevented.
 - A failed load that also disables `echo` refuses (99), even for a kit that defines no 0.4.0 function.
 - A divergence between the probe and the call that a kit's trap or a disabled `exit` swallows (a helper that fails
   only in the call) gives the same answer as 0.3.2.
-- Residual, not closed: a kit that writes the reserved `KA__OK` name and then fails a source that only the call runs
-  can still get its function's answer instead of 99. The main shell is open the same way, through a `builtin() { :; }`
-  function.
-- The core's EXIT trap shows in `trap -p EXIT` inside a kit's function, so a kit can read it.
-- A kit that disables `unset` with the `enable -n` builtin keeps the core from unsetting a kit's `builtin` function
-  after the source; this is not prevented.
+- Looser than 0.3.2: a kit that writes `KA__OK` only in the call (it tells the call from the probe) and exits 0 from
+  its own EXIT trap gets its function's answer, and the test-file guard passes where 0.3.2 refused. No call-side fix
+  is designed.
+- A kit's DEBUG trap can do the same as above; 0.3.2 is open the same way.
+- A kit that defines `builtin` before it disables `unset`, `enable` or `declare`, or sets other shell state the core
+  doesn't reset, can still change what the call runs; the cases the tests call D2, D4 and D5 are open.
+- A kit function that reads `trap -p EXIT` sees the core's EXIT trap, so a kit can read it, and a kit function runs in a
+  shell whose builtins the kit may have changed (the core re-enables only the probe's).
 
 | function | |
 |---|---|
