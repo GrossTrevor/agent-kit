@@ -368,11 +368,13 @@ replace a core function or change the core's state. A function the file doesn't 
 the core never guesses its answer.
 
 Known limits of the load check. The checks are tighter than 0.3.2 in the cases the tests cover (a failed load that
-0.3.2 let through now refuses), and not tighter everywhere: some paths below give 0.3.2's answer, and two give a looser
-one. They are not airtight.
+0.3.2 let through now refuses), and not tighter everywhere: some paths below give 0.3.2's answer, and the ones marked
+"Looser than 0.3.2" give a looser one. They are not airtight.
 - The `KA__*` names (`KA__LISTED`, `KA__LOADED`, `KA__OK`) belong to the core; a kit must not use them. The probe and
   the call child clear a `KA__OK` they inherited, and a kit that writes `KA__OK` at load time (plainly, readonly or with
   `declare -g`) gets 99 instead of its function's answer. The probe notices it and the parent shell returns the 99.
+- Looser than 0.3.2: a kit that declares `KA__OK` readonly with no value (`declare -r KA__OK`) and exits 0 from its
+  own EXIT trap answers 0 with no output, where 0.3.2 runs the function.
 - Looser than 0.3.2: a kit that writes `KA__OK` at load time and also keeps a pass-through `builtin()` or `unset()`
   alive past the source (by `readonly -f`, its own `unset()`, or a disabled `unset`) controls what the probe prints.
   It can answer 0 with no output where 0.3.2 runs the function, so the test-file guard passes an edit that 0.3.2
@@ -388,8 +390,8 @@ one. They are not airtight.
   0.3.2. That covers a helper that fails only in the call, and a helper that writes `KA__OK` and then exits or fails
   only in the call: the call returns that exit code, as 0.3.2 does.
 - Looser than 0.3.2: a kit that writes `KA__OK` only in the call (it tells the call from the probe) and exits 0 from
-  its own EXIT trap gets its function's answer, and the test-file guard passes where 0.3.2 refused. No call-side fix
-  is designed.
+  its own EXIT trap answers 0 with no output, where 0.3.2 runs the function, so the test-file guard passes where 0.3.2
+  refused. No call-side fix is designed.
 - A kit's DEBUG trap can do the same as above; 0.3.2 is open the same way.
 - A kit that sets shell state the core doesn't reset can still change what the call runs.
 - A kit function that reads `trap -p EXIT` sees the core's EXIT trap, so a kit can read it, and a kit function runs in a
