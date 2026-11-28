@@ -304,7 +304,12 @@ lowercase hex characters. Anything else counts as no stamp.
   wrappers it doesn't list, such as `unshare`; redirections before the command; `env -u X`. (These are the 16 wrapper
   spellings the S2c re-review found.) A `)` starts a command only after `case ... in` on the same line or after
   `;;`, `;&` or `;;&`, so a multi-line `case` whose arm is on its own line is not seen as a case arm: the guard
-  matches line by line. The run guard's `HW_C` (`lib/hawthorne/policy.sh`) also lacks wrappers before a push; its fix
+  matches line by line. The same holds for prose: a line with `case ... in` before a `)`, or `case` inside a word such
+  as `showcase`, is refused when it also names the hook, as on main. An empty expansion before the hook, such as
+  `${x-} <hook>` or `$x <hook>`, is not seen (only an empty `$(...)` is), as on main. The pattern's `.*` makes a very
+  long line cost roughly the square of its length: in the review's probe (a line of repeated `case x in a) ` that also
+  names the hook), 26 KB took about 0.9 s, 52 KB about 3.3 s and 104 KB about 12.8 s, against about 0.1 s on main; the
+  guard still refuses, only slowly, and ordinary command lines are unaffected. The run guard's `HW_C` (`lib/hawthorne/policy.sh`) also lacks wrappers before a push; its fix
   needs an edit to the locked `tests/test-contract.sh`, so it is a later task. The ancestor rule (a `rm` of a directory
   above the trusted directory) covers only `rm`, not `mv` or the like. None of this is a boundary: the sandbox is.
 
