@@ -162,3 +162,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because 1 fails open on the guard path and the fix shapes already exist. Confidence: medium (each round so far found new spellings).
   What would change it: the 0.4.0 date being fixed and no night spare (then B). If it turns out wrong: the next review finds more spellings; cost is one more round.
 **Timeline impact:** A: about 2 h on a later night (S3 moves or shares a night). B: about 1 h. C: none now; a 0.4.x fix later.
+
+### D-10: Should another fix round close the S2c fix-round review's finding 1 (and correct the docs, 2-3) before core-config-trust ships?            [blocks: release-0-4-0, core-config-trust ready, S3]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-28 by moab-checkin · **Decided:** 2026-11-28
+**Answer (user):** A: core-config-trust T15 in S2d (campaign D-13 A) applies the reviewer's fixD (`unset KA__OK` first in KA_CHILD_PRE; 99 when it is set after the source) with a new test file, corrects ADAPTER.md and the release notes for findings 2 and 3, and names the residual D2, D4 and D5; then one guard review with Codex. Decided at S2c's check-in, 2026-11-27.
+**Unblocked:** release-0-4-0, core-config-trust ready, S3
+**Why it matters now:** finding 1 fails open against main and was added by the fix round, so the verifier can't call core-config-trust ready; S3 cuts release 0.4.0 from this code.
+**Context:**
+- Findings and repros above; `.agent/tmp/review-core-config-trust-s2c-r2.md`.
+- The reviewer's fixD shape is tested on a scratch core (seven config-trust files pass), not yet reviewed.
+- Journal (S1, S2, S2b lessons): every lib/adapter.sh round so far has found new shapes.
+**Options:**
+  A. A task fixes 1 (fixD) with a new test file and corrects the docs for 2-3, then one more guard review with Codex. About 1-1.5 h of a night.
+  B. Revert the S2c fix round's `KA__OK` change (back to HEAD^1, which had the first review's findings 1-2 open) and file those as known gaps. About 30 min, but reopens two fail-opens against main.
+  C. Defer: ship as is, with 1-3 open.
+**Recommendation:** A, because the fix only tightens, is small, and is already tested on a scratch core. Confidence: medium (each round so far found new spellings).
+  What would change it: the 0.4.0 date being fixed and no night spare (then C with 1 documented). If it turns out wrong: the next review finds more spellings; cost is one more round.
+**Timeline impact:** A: about 1.5 h on a later night (S3 moves or shares a night). B: about 30 min. C: none now; a 0.4.x fix later.

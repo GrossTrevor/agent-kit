@@ -216,3 +216,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because it's the path S2 already took and keeps each review small. Confidence: medium.
   What would change it: anything synced from main before S2c merges (then B). If it turns out wrong: revert the merge, about 5 min.
 **Timeline impact:** none for either; A needs about 10 min of your time now.
+
+### D-13: S2c left both specs NOT READY (core-stamp-trust D-6, core-config-trust D-10). Where do their fixes run before 0.4.0: a day run S2d now, or after the release?   [blocks: S3 prep, release-0-4-0]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-28 by moab-checkin · **Decided:** 2026-11-28
+**Answer (user):** A: S2c merges into main NOT READY, as S2b's did, and S2c's fix-round review leftovers run as S2d, a third Friday day run, before S3: core-stamp-trust T11 (its D-6 B) and core-config-trust T15 (its D-10 A), each with one guard review with Codex. A finding that fails open against main gets one tightening fix; anything else is a known limit for 0.4.1. S3 then starts from main tonight. Decided at S2c's check-in, 2026-11-27.
+**Unblocked:** S3 prep, release-0-4-0
+**Why it matters now:** S3 cuts 0.4.0 tonight from whatever main holds, and the work kit's hook switch takes 0.4.0. S3's plan is 7.3 h of 8 (docs/specs/core-verify-kit/plan.md:499), so the fixes don't fit inside it.
+**Context:**
+- D-6 B is about 1 h (the `)` regression, 2-3 documented), D-10 A about 1.5 h (the reviewer's fixD, tested on a scratch core, plus docs): docs/proposals/core-*-review-s2c-r2.md on the S2c branches.
+- D-10's finding 1 fails open against main (lib/adapter.sh:204, :208); D-6's finding 1 breaks AGENTS.md's commit-message rule.
+- campaign.md Goal: S3 Friday night, S4-S7 through Sunday night, no spare run. S2c ended about 15:45 PT.
+- Journal S1-S2c: every adapter.sh and guard round has found new shapes.
+**Options:**
+  A. S2d now, by day: core-stamp-trust T11 (D-6) and core-config-trust T15 (D-10), each with one guard review, then S2d's check-in and merge, and S3 from main tonight. About 2.5-3 h plus a check-in.
+  B. Merge S2c as is and run S3 tonight; 0.4.0 ships with D-6 and D-10 as documented known limits, fixed in a 0.4.1 after the campaign.
+  C. The fixes run first in S3, and release-0-4-0 (2.4 h) moves to S4.
+**Recommendation:** A, because both fixes are narrow and it keeps a known fail-open out of the release the work kit switches to. Confidence: medium.
+  What would change it: no one free for S2d's check-in and merge this evening (then B). If it turns out wrong: S2d's reviews find more; those are filed as known limits for 0.4.1, not another round.
+**Timeline impact:** A: S3 starts about 3 h later tonight and still ends before Saturday's check-in; nothing after it moves. B: none. C: S4 onward moves about one run, and Sunday slips.

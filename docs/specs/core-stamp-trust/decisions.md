@@ -85,3 +85,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, because B leaves the race open for every kit with its own verify command. Confidence: medium.
   What would change it: no kit sets VERIFY_STAMP_TRUSTED with a verify other than agent-verify (a guess; not checked); then B. If it turns out wrong: under A, a kit's own verify stops recording until it prints the line, and the gate fails closed.
 **Timeline impact:** A: T10 moves one night. B: none, plus a spec change. C: T10 and the 0.4.0 exit (R12) move one night.
+
+### D-6: Should another fix round close the S2c fix-round review's findings 1-2 (and 3 as its own task) before core-stamp-trust ships?            [blocks: release-0-4-0, core-stamp-trust ready, S3]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-28 by moab-checkin · **Decided:** 2026-11-28
+**Answer (user):** B: fix finding 1 only (the record-hook rule's bare `)` starts a command only after `case ... in` or `;;`), with a new test file and one guard review with Codex, as core-stamp-trust T11 in S2d (campaign D-13 A). Findings 2 and 3, and the first S2c review's finding 5, are documented as known gaps in ADAPTER.md, and the release notes' "again refuses" line is narrowed. Decided at S2c's check-in, 2026-11-27.
+**Unblocked:** release-0-4-0, core-stamp-trust ready, S3
+**Why it matters now:** finding 1 is a regression the fix round added against an AGENTS.md rule, so the verifier can't call core-stamp-trust ready as is; S3 cuts release 0.4.0 from this code.
+**Context:**
+- Findings and repros above; `.agent/tmp/review-core-stamp-trust-s2c-r2.md`.
+- The race (D-4 A) and the injected variable are closed and pinned (s2c test, 383/383).
+- Findings 2 and 3 are sandbox-off spellings; 3 is on main too, outside the record-hook rule.
+**Options:**
+  A. A task fixes 1 and 2 with a new test file (the `case`/`;;` context for `)`, the grammar change), then one more guard review with Codex; 3 becomes its own small task in the same night. About 2 h.
+  B. Fix 1 only (the regression: `)` after `case ... in` or `;;`), with one guard review; file 2 and 3 as known gaps in ADAPTER.md. About 1 h.
+  C. Defer: ship as is, with 1-3 open.
+**Recommendation:** B, because 1 is the only regression and is narrow; 2 is the same class main had fewer of but never closed, and 3 is a separate guard. Confidence: medium.
+  What would change it: wanting 0.4.0's record-hook rule to refuse everything main refused (then A). If it turns out wrong: a later review finds more spellings; cost is one more round.
+**Timeline impact:** A: about 2 h on a later night (S3 moves or shares a night). B: about 1 h. C: none now; a 0.4.x fix later.
