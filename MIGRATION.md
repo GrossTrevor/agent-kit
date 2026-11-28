@@ -116,6 +116,10 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `VERIFY_STAMP` (existing) | (none) | kit | set it (e.g. `.agent/verify-stamp`), or the Stop gate is off and health WARNs |
 | `VERIFY_STAMP_TRUSTED` (0.4.0) | (none) | kit | optional: a directory outside every repo (e.g. `~/.config/<kit>/stamps`) where a hook records bare verify passes; the Stop gate then trusts only those |
 | `PREFLIGHT_VERIFY` (0.4.0) | run | core | `stamp` makes preflight inside Claude Code check the trusted stamp instead of running verify; it needs `VERIFY_STAMP_TRUSTED` |
+| `VERIFY_KIT_MODES` (0.4.0) | (none) | kit | optional: one `<mode>\|<path>[\|user,before-config]` a line, for commands of its own that `agent-verify <mode>` runs |
+| `TEST_EVIDENCE_EXTRA` (0.4.0) | (none) | kit | optional: EREs for its test runners' summaries that the default evidence pattern misses |
+| `VALUE_EXCLUDE` (0.4.0) | (none) | kit | optional: path globs (generated files) exempt from `VALUE_RULES` and `IDENTIFIER_PATTERNS` only |
+| `AUDIT_VALUES` (0.4.0) | `off` | core | `on` makes `agent-verify audit` check tracked files against `VALUE_RULES` and `IDENTIFIER_PATTERNS` |
 | `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`; health WARNs when the Stop-gate variable or the allow-test-edits file is missing from the lists (it doesn't check `AGENT_VERIFY_SKIP`, but list it anyway) |
 
 ## New adapter.sh functions
