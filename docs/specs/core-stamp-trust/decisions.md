@@ -104,10 +104,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: about 2 h on a later night (S3 moves or shares a night). B: about 1 h. C: none now; a 0.4.x fix later.
 
 ### D-7: Before core-stamp-trust merges, should S2d's F1-F2 fix round get its own guard review, with a probe of what a timed-out shell guard does?            [blocks: core-stamp-trust ready, S2d merge, S3 (0.4.0)]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Status:** decided · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (user):** A, confirmed by the user at S2d's check-in, 2026-11-28: the S2d fix round got its own guard review and a timeout probe.
+**Unblocked:** core-stamp-trust ready, S2d merge, S3 (0.4.0)
 **Answer (Hawthorne, review in the morning):** Option A. AGENTS.md wants a guard fix round reviewed before merge, and only a probe tells whether F4 fails open against main; 7 h of budget is left.
   To reverse: drop the fix-round review file and treat its findings as unread; any tightening it leads to is one revertable commit on the ship branch. (cost: about 45 minutes of run time, and a revert of one commit if a tightening is unwanted.)
-**Unblocked:** core-stamp-trust ready, S2d merge, S3 (0.4.0)
 **Why it matters now:** AGENTS.md says a guard fix round gets its own review before the merge; a3105e4 hasn't had one. Separately, F4 is only "not fail-open" if a timed-out PreToolUse guard blocks the command, and nobody has tested that. S3 cuts 0.4.0 from this code.
 **Context:**
 - Review: `.agent/tmp/review-core-stamp-trust-s2d.md` F1-F5. F1 and F2 are fixed in a3105e4 and covered by tests/test-stamp-trust-review-s2d-r1.sh (485/485). The verifier's reruns of r4 and r1 show no F1 or F2 row left.
@@ -124,10 +125,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: S3 starts about 45 min later. B: none. C: S3 slips until someone decides.
 
 ### D-8: How should S2d close the fix-round review's R1-F1 to R1-F3 (a paren inside an empty `$(...)`, a guard that times out on long lines, docs that over-claim)?            [blocks: core-stamp-trust ready, S2d merge]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Status:** decided · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (user):** A, confirmed by the user at S2d's check-in, 2026-11-28: keep the length cap while VERIFY_STAMP_TRUSTED is set. The user also accepts the leftover of R1-F1, a `$(` whose `)` is on a later line before the record hook, as a documented 0.4.1 known gap (ADAPTER.md Known gaps), next to the 16 wrapper spellings and multi-line case arms.
+**Unblocked:** core-stamp-trust ready, S2d merge
 **Answer (Hawthorne, review in the morning):** Option A. D-7 A said to bound the rule if a timed-out guard lets the command through; the cap only refuses more, needs no new key, and was tested byte-identical on tests/run.sh.
   To reverse: git revert the fix commit on the ship branch; the guard goes back to S2d's first fix round, and the gaps go back into ADAPTER.md's Known gaps. (cost: one revert and a docs edit, about 15 minutes; until then, with the key set, commands over 128 KB or with a line over 16 KB are refused.)
-**Unblocked:** core-stamp-trust ready, S2d merge
 **Why it matters now:** D-7 A said to bound the record-hook rule if a timed-out guard lets the command through, and it does. S3 cuts 0.4.0 from this code tonight.
 **Context:**
 - Review: `.agent/tmp/review-core-stamp-trust-s2d-r1.md`, repros in `.agent/tmp/review-st-s2d-r1/`.
