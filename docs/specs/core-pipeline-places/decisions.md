@@ -1,0 +1,95 @@
+# Decisions — core-pipeline-places
+
+Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide core-pipeline-places`.
+
+### D-1: With SPECS_TRACKED=no, what do /ship and hawthorne init do when a repo's SPECS_DIR is inside it but not ignored by git?   [blocks: core-pipeline-places T6, T7]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-28 by lead · **Decided:** 2026-11-28
+**Answer (user):** A, decided by the user at S3's check-in, 2026-11-28: stop with a numbered step that adds <SPECS_DIR>/ to that repo's .git/info/exclude, checked by a new kit-info specs-ignored (R12).
+**Unblocked:** core-pipeline-places T6, T7
+**Why it matters now:** T6's tests and T7's code are written to one answer. A personal spec that git can see either
+fails the clean-tree check or gets committed, which is what C-7 is meant to prevent.
+**Context:**
+- `hw_tree_dirty` counts untracked files (`lib/hawthorne/run.sh:129-137`, `--untracked-files=all`), so an unignored
+  spec makes the tree dirty and init refuses with a confusing reason.
+- The ship skill's step 1 needs `git status` clean (`skills/ship/SKILL.md:11-15`).
+- `.git/info/exclude` is per clone and untracked, which is how this repo keeps `.kit/verify.env` out of git (core-0-4-0
+  D-7's context).
+- Plan C-7 says "a clean tree is still required per repo".
+**Options:**
+  A. Stop with a numbered step that adds `<SPECS_DIR>/` to that repo's `.git/info/exclude`. A new
+     `kit-info specs-ignored` checks it (R12).
+  B. Ignore spec paths in the clean-tree check when `SPECS_TRACKED=no`. No user step, but a `git add -A` can still
+     commit them.
+  C. Defer: say nothing, and the user finds out at init's refusal.
+**Recommendation:** A, because it keeps the clean-tree rule whole and the fix is one line the user can see.
+Confidence: medium.
+  What would change it: the work kit's specs living outside every repo (then the check is always true).
+  If it turns out wrong: drop the check, one function.
+**Timeline impact:** none for any option; A adds about 10 min to T7.
+
+### D-2: May the user add the spec's five template names to three locked tests before tonight?   [blocks: T5, T7, T9, T10]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-28 by planner · **Decided:** 2026-11-28
+**Answer (user):** A, decided by the user at S3's check-in, 2026-11-28: the user adds the five names to a forward-only ADDED_050 list in tests/test-pipeline.sh, -agents.sh and -ship.sh before S4's prep; the 35-row pin and the reverse checks stay.
+**Unblocked:** T5, T9, T10
+**Why it matters now:** R18 and R22 put five new names in the agent and ship templates. Three locked tests accept only
+today's 35 names, so T5's `fast` fails and the run parks T5, T7, T9 and T10. No agent may edit those tests
+(Delegation, "Must park"; AGENTS.md, Tests D-1).
+**Context:**
+- The names: `AGENT_IN_WORKTREE`, `AGENT_IN_PLACE`, `AGENT_BY_PLACE`, `SPECS_UNTRACKED` (R22) and `HANDOFF_TEMPLATE` (R18).
+- `tests/test-pipeline.sh:81-91` pins 35 names both ways across the eleven sources. `tests/test-pipeline-agents.sh:385-400`
+  and `tests/test-pipeline-ship.sh:393-410` pin them one way (every name a source uses is in the table).
+- R26 expected no locked edit. AGENTS.md: an approved edit is the user's, made at the check-in before the night.
+- If the five joined test-pipeline.sh's both-ways table, it would fail between T5 and T9. A forward-only addition
+  avoids that, and T5's, T7's and T9's new tests check that each name is used.
+**Options:**
+  A. Before prep, the user adds the five names to the forward check only, in the three files (about 6 lines). The
+     35-row pin and the reverse check stay as they are. The user commits it on main.
+  B. Tonight, T5, T7 and T9 do only the commands, health and init. The template text waits for S5's check-in.
+  C. Defer: the run parks T5 at its first `fast`, and everything after it.
+**Recommendation:** A, because it is the only option that keeps the night whole and loosens nothing beyond the five
+spec'd names. Confidence: high.
+  What would change it: a way to write the text without `{{KEY}}`s. There isn't one: the renderer only knows
+  `{{?KEY}}` lines (`bin/kit-info:535-545`).
+  If it turns out wrong: revert the six lines.
+**Timeline impact:** A none (about 15 min of the user's time before prep). B: S4's criterion 2 and part of
+criterion 4 move to S5 (about 1.5 h there). C: most of S4 is lost, about one more night.
+
+### D-3: Is S4's "render byte-identical to 0.3.2" checked against 0.4.0, as R2 and R10 say?   [blocks: S4's exit check (verifier), no task]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-28 by planner · **Decided:** 2026-11-28
+**Answer (user):** A, decided by the user at S3's check-in, 2026-11-28: renders are checked against 0.4.0; the verifier also renders v0.3.2's sources on both mocks and expects skills/hawthorne/SKILL.md:17 as the only difference, and S4's exit 2 is recorded with that note.
+**Unblocked:** S4's exit check (verifier), no task
+**Why it matters now:** campaign.md S4's criterion 2 says 0.3.2, but R2 and R10 (approved today) say 0.4.0. 0.4.0
+changed `skills/hawthorne/SKILL.md:17` for every kit (S2's `PREFLIGHT_VERIFY` sentence). So at the defaults, that file
+can never match 0.3.2.
+**Context:** `git diff v0.3.2 main -- agents skills rules templates` shows that one line, and nothing else.
+**Options:**
+  A. Test against 0.4.0 (T5's fixture). The verifier also renders `v0.3.2`'s sources on both mocks, and expects that
+     one line as the only difference.
+  B. Literal 0.3.2: it can't be met without reverting a 0.4.0 change.
+  C. Defer: the plan uses A.
+**Recommendation:** A, because it is what the approved spec says, and it still proves criterion 2's intent (the new
+keys change nothing at their defaults). Confidence: high.
+  What would change it: the user meant 0.3.2 on purpose.
+  If it turns out wrong: the verifier's diff already shows the 0.3.2 line.
+**Timeline impact:** none.
+
+### D-4: How does `hawthorne init` give R12's exclude step: a one-command step per repo, or an action script it writes?   [blocks: T7]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-28 by planner · **Decided:** 2026-11-28
+**Answer (user):** A, decided by the user at S3's check-in, 2026-11-28: hawthorne init prints one single-command append step per repo; the ship skill's lead writes an action script when more than one repo needs it.
+**Unblocked:** T7
+**Why it matters now:** design §2 calls it an action-script step "because the append is a redirect". But only agents
+write action scripts today: no core script writes under `ACTIONS_DIR` (`grep ACTIONS_DIR lib bin`).
+**Context:**
+- CORE-RULES "Copy-ready steps" sends `&&`, `;`, `|` and second lines to a script. A single `>>` isn't in that list.
+- `steps_lint` passes a one-line block that holds a redirect (`lib/steps.sh:59-69`).
+- The ship skill's step 1 is done by the lead, who may write an action script.
+**Options:**
+  A. init prints one numbered step per repo, each a single append to that repo's `.git/info/exclude`. In the ship
+     skill, the lead writes an action script when more than one repo needs it.
+  B. init writes `<ACTIONS_DIR>/<NN>-exclude-specs.sh` and prints `bash <path>`. That is a new file-writing behaviour
+     for a core script.
+  C. Defer: the plan uses A.
+**Recommendation:** A, because it adds no new behaviour and passes `steps_lint`. Confidence: medium.
+  What would change it: the user reading a redirect as more than one command.
+  If it turns out wrong: about 20 lines in `lib/hawthorne/run.sh`.
+**Timeline impact:** none for A; B adds about 10 min to T7.

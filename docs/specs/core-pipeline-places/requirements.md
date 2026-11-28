@@ -4,12 +4,12 @@ Piece d of campaign core-0-4-0 (stage S4), shipping in 0.5.0. Plan items C-6, C-
 with its flags F-10 (the three isolation values) and F-18 (a hand-off key separate from the morning one). Neither file
 ships; this spec carries what the work needs. It builds on cut 1 (0.4.0) as merged.
 
-**Status:** draft, written in a linked worktree on 2026-11-27 while S2b ran, for the user's approval before S4's prep.
+**Status:** approved by the user at S3's check-in, 2026-11-28, as written (written in a linked worktree on 2026-11-27).
 It was written before the cut 1 switch, so the campaign's risk "the work kit's needs moved since the 2026-11-23 plan"
 still applies: say if the switch showed anything new.
 
-**Open decisions:** brief `docs/proposals/core-pipeline-places-1.md`, filed at the check-in: what /ship and a run do
-with `SPECS_TRACKED=no` when `SPECS_DIR` isn't ignored by git (blocks T6). The spec is written to its recommendation.
+**Decisions:** D-1 A (R12's exclude step), D-2 A (the user's forward-only edit of three locked tests, so R26's
+"no edit" doesn't hold), D-3 A (renders checked against 0.4.0) and D-4 A (one step per repo), all in decisions.md.
 
 **Already decided:** campaign D-1 A (these three are piece d of 0.5.0, in S4), D-4 A and D-10 A (S4 is Saturday day).
 The plan's F-10 and F-18 are taken as written.
