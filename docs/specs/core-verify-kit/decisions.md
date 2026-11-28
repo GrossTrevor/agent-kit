@@ -38,3 +38,55 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: if S2b runs over 6 h, the S2 figures are low. Then choose B.
   If it turns out wrong: the morning report shows release-0-4-0 T4 unstarted.
 **Timeline impact:** A: none, or release T4 moves about half a day. B: S4 gains about 1 h, and C-18 ships in 0.5.0.
+
+### D-3: Should a kit mode never be named like the kit's VERIFY_FAST_MODE, VERIFY_FULL_MODE or `help`?            [blocks: core-verify-kit fix round (F1, F7)]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (Hawthorne, review in the morning):** Option A. closes F1 (a trusted stamp for an unverified tree, looser than main) and F7 at the driver, and only refuses more; R5 already reserves the core names the same way.
+  To reverse: git revert the fix-round commit's reserved-name lines in bin/agent-verify and bin/kit-info, and drop its test file's cases for these names. (cost: one revert, about 10 minutes; until then a kit can't name a kit mode like its VERIFY_FAST_MODE, VERIFY_FULL_MODE or help.)
+**Unblocked:** core-verify-kit fix round (F1, F7)
+**Why it matters now:** a kit mode with its fast-mode name lets an agent get a trusted stamp for an unverified tree. On main that command was "unknown mode".
+**Context:**
+- Review: `docs/proposals/core-verify-kit-review-s3.md` F1 and F7; repros `.agent/tmp/review-s3/r2-fast-mode-name-forges-trusted-stamp.sh` and `r7-health-empty-name-and-help.sh`.
+- R5 reserves only the seven core names (requirements.md:48-50). plan.md "Needs attention" 4 leaves this question to the review.
+- The workspace mock names its fast mode `quick` (`tests/mocks/workspace/kit/adapter.conf:17`).
+**Options:**
+  A. Reserve them as the core names are: no dispatch, and health FAILs. A tightening, about 6 lines and one new test file. A kit can't give an agent-facing fast mode its own script.
+  B. Health FAILs only, and dispatch still runs the script. That stays open until someone reads health.
+  (C. defer: the stamp can be forged on such a kit.)
+**Recommendation:** A, because it closes F1 at the driver, and a kit's fast mode must be the core's verify anyway. Confidence: high.
+  What would change it: a kit that needs its fast-mode name to be a wrapper script. If it turns out wrong: the kit renames its mode, which is cheap.
+**Timeline impact:** none. It fits the one fix round.
+
+### D-4: Should a TEST_EVIDENCE_EXTRA entry that matches the empty string be refused?            [blocks: core-verify-kit fix round (F4)]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (Hawthorne, review in the morning):** Option A. an extra that matches the empty string makes any non-empty log count as tests ran; refusing it only tightens and reuses the existing bad-entry path (warn, leave out, health FAIL).
+  To reverse: git revert the fix-round commit's empty-match lines in lib/verify/evidence.sh and bin/kit-info, and drop its test file's cases for them. (cost: one revert, about 10 minutes; until then such an entry is warned, left out and FAILs health.)
+**Unblocked:** core-verify-kit fix round (F4)
+**Why it matters now:** `.*`, `x*` or a trailing-bar typo (`Tests run: [1-9]|`) makes every non-empty log count as "tests ran", with no warning.
+**Context:**
+- Review: `docs/proposals/core-verify-kit-review-s3.md` F4; repro `.agent/tmp/review-s3/r3-evidence-extra-matches-empty.sh`.
+- R15-R17 (requirements.md:75-79) refuse only invalid EREs. plan.md "Needs attention" 4 asks this question.
+- The check already runs `[[ "" =~ $e ]]` (`lib/verify/evidence.sh:40`, and in `bin/kit-info` health).
+**Options:**
+  A. Refuse it: warn, leave it out, and FAIL health. About 2 lines in each place. A pattern like `.` still gets through.
+  B. Health WARNs only.
+  (C. defer: as today.)
+**Recommendation:** A, because it catches the realistic typo for free and only tightens. Confidence: high.
+  What would change it: a real runner whose summary needs an empty-matching ERE (none is known). If it turns out wrong: that kit's entry shows as a health FAIL, and it's easy to rewrite.
+**Timeline impact:** none.
+
+### D-5: The `user` kit-mode refusal can be bypassed by an agent (script(1) plus dropping CLAUDECODE, or the kit's script by path). What should guard it?            [blocks: none in S3; 0.4.0 release notes]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-28 by hawthorne
+**Why it matters now:** ADAPTER.md and the release notes say a `user` mode "refuses agents". A kit may rely on that for its config approval, and S3 cuts 0.4.0 from this code.
+**Context:**
+- Review: `docs/proposals/core-verify-kit-review-s3.md` F5; repro `.agent/tmp/review-s3/r1-user-mode-pty.sh`, run from this run's own shell.
+- R3 is met as written. It isn't looser than main: main's moab and hawthorne refusals test only `CLAUDECODE` (`lib/moab/campaign.sh:31`), and a run's forbidden list backs them up (`lib/hawthorne/policy.sh:71`). Nothing backs up a kit's `user` modes.
+- `hooks/`, `lib/kit-rules.sh` and `lib/hawthorne/` are frozen in this plan, and a change to what a run may never do must park (Delegation).
+- Tonight's fix round corrects the docs so they claim only what the code does (the refusal stops mistakes; it isn't a boundary against an agent). That is common to A and B, and doesn't pick between them.
+**Options:**
+  A. Docs only: the refusal stops mistakes, and the script's effect must be unwritable from an agent's sandbox. Accept the bypass as a 0.4.0 known limit.
+  B. A, plus in 0.4.1 the core adds each `user` mode to a run's forbidden list and to the shell guard, with cases on both sides.
+  (C. defer: the docs as corrected tonight; no guard work planned.)
+**Recommendation:** B, because a kit's config approval is the reason C-2 exists, and the frozen files keep the guard work out of S3. Confidence: medium.
+  What would change it: if the kit's approval store is already outside every sandbox, A alone is enough. If it turns out wrong: an agent approves config once; that's visible in the approval record and can be revoked.
+**Timeline impact:** A: none. B: about 1 h in 0.4.1. C: none.
