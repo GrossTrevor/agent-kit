@@ -301,8 +301,9 @@ lowercase hex characters. Anything else counts as no stamp.
   Output with the key unset is unchanged.
   With the key set, the bash guard also refuses a command over 131072 characters, or with any line over 16384, before
   any pattern runs, and says it is too long. The cap is there because a PreToolUse hook that times out lets the call
-  through (Claude Code's default is 600 s, per its hooks docs). It bounds the cost of the patterns; it doesn't make them
-  a parser. With the key empty the cap does not apply.
+  through (Claude Code's default is 600 s, per its hooks docs). It counts characters in the hook's locale, not bytes,
+  and it bounds ASCII input: it is not a guarantee against the timeout (see "Known gaps (0.4.1)"). It doesn't make the
+  patterns a parser. With the key empty the cap does not apply.
 - Known gaps (0.4.1). The guard's rule against running the record hook by hand is a pattern on one command line, not a
   parser. It does not see: wrapper options that take an argument; wrappers given by path; `builtin` or `coproc`;
   wrappers it doesn't list, such as `unshare`; redirections before the command; `env -u X`. (These are the 16 wrapper
@@ -315,8 +316,11 @@ lowercase hex characters. Anything else counts as no stamp.
   makes a long line cost more, which is why the length cap above exists. The run guard's `HW_C`
   (`lib/hawthorne/policy.sh`) also lacks wrappers before a push; its fix needs an edit to the locked
   `tests/test-contract.sh`, so it is a later task. The ancestor rule (a `rm` of a directory above the trusted
-  directory) covers only `rm`, not `mv` or the like. Also for 0.4.1: an `onFailure: "block"` field in the installer's
-  hook entries. None of this is a boundary: the sandbox is.
+  directory) covers only `rm`, not `mv` or the like. The length cap counts characters, so multibyte text under it can
+  still approach the 600 s timeout (a measured case took 506 s, the same as on main, which has no cap); the proposed
+  fix, counting bytes, is in `docs/proposals/core-stamp-trust-review-s2d-r2.md`. The cap bounds length, not the number
+  of lines or `cd` commands, and the number of a kit's deny lines is not bounded. Also for 0.4.1: an
+  `onFailure: "block"` field in the installer's hook entries. None of this is a boundary: the sandbox is.
 
 **`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
 the kit hooks here, which the core ships.
