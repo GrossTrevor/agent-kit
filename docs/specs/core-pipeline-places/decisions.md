@@ -121,3 +121,22 @@ and everything after it.
   user-approved edit to the locked test.
   If it turns out wrong: we'd see it in review. Undoing it means deleting the row, plus that edit.
 **Timeline impact:** none for A or C. B costs about 30 min (spec, test and fixtures).
+
+### D-6: In a multi-repo workspace, should a repo's own `.agent/allow-test-edits` also allow edits in that repo's worktrees?            [blocks: none (T3 proceeds on the default)]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (Hawthorne, review in the morning):** Option A. today's rule, the stricter one; no code change, nothing loosened, and the HEAD-lock answers match in both places.
+  To reverse: a new task changing kc_main or hooks/kit-guard-tests.sh so a workspace repo's own override reaches its worktrees, with a new test and a guard review round. (cost: about one small task plus a guard review round; until then an override in a workspace repo is ignored in its worktrees (fails safe).)
+**Unblocked:** none (T3 proceeds on the default)
+**Why it matters now:** T3 says "`.agent/allow-test-edits` in the main checkout allows them in both places, as today". In the workspace mock, today, the repo's override allows only the in-place edits. A worktree of that repo honours the workspace root's override, not the repo's.
+**Context:**
+- `lib/common.sh:42` `kc_main` returns the root itself under `multi-repo-workspace`, so `kit_test_edits_allowed` (`lib/kit-common.sh:40-41`) never maps a workspace repo's worktree back to the repo.
+- The hook also checks `KS_ROOT` and `KS_CFG` (`hooks/kit-guard-tests.sh:59-61`). For a workspace worktree, `KS_CFG` is the workspace root.
+- Locked `tests/test-kit-guard-tests.sh:288-289` pins the workspace root's override for a workspace worktree. Repo mode maps a worktree to its main checkout (`:242-243`).
+- Changing it would loosen the guard, which T3's delegation forbids (plan.md T3, "only to tighten").
+**Options:**
+  A. Keep today's rule: in a workspace, the workspace root's override covers both places, and the repo's own override covers in place only. No code change. `tests/test-kit-guard-tests-inplace.sh` tests exactly this.
+  B. Let the repo's main-checkout override reach its worktrees in a workspace too. This changes the hook or `kc_main`, a loosening, and needs its own task and review round.
+  C. Defer: A stands.
+**Recommendation:** A. It is "as today", it is the stricter rule, and the workspace root is where a workspace's lead works. Confidence: medium.
+  What would change it: in-place workspace runs whose users expect the repo-level file to work everywhere. If it turns out wrong: an override is ignored in a worktree, which fails safe (blocked, not allowed). The cost to undo is a small hook change plus a new test.
+**Timeline impact:** none for A or C. B adds about one small task and a guard review round.
