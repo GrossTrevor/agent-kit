@@ -201,11 +201,11 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 # clean only when the probe prints KA__LOADED after its listing, so a kit's own EXIT trap can't hide a failure. After
 # a clean source the core clears the EXIT trap only while it is still its own, so a kit's top-level trap still runs.
 # shellcheck disable=SC2016  # the child bash expands these, not this shell
-KA_CHILD_PRE='set -uo pipefail; trap "[[ -n \${KA__OK:-} ]] || builtin exit 99" EXIT; '
+KA_CHILD_PRE='unset KA__OK; set -uo pipefail; trap "[[ -n \${KA__OK:-} ]] || builtin exit 99" EXIT; '
 KA_PROBE_PRE='set -uo pipefail; trap "unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99" EXIT; '
 KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99; }; unset -f builtin; builtin enable echo declare trap exit 2>/dev/null; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99' EXIT\" ]] || builtin trap - EXIT; builtin declare -F && builtin echo KA__LOADED"
 # shellcheck disable=SC2016  # the child bash expands these, not this shell
-KA_CALL_BODY='source "$1" || { unset -f builtin; builtin exit 99; }; KA__OK=1; "${@:2}"'
+KA_CALL_BODY='source "$1" || { unset -f builtin; builtin exit 99; }; [[ -z ${KA__OK+x} ]] || { unset -f builtin; builtin exit 99; }; KA__OK=1; "${@:2}"'
 ka__child() {  # ka__child <script> [args...]: bash -c <script> _ args, with ka_call's environment
   KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" bash -c "$@"
 }
