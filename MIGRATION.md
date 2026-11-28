@@ -247,16 +247,22 @@ Every key and function below is optional and has a default that keeps 0.3.2's be
 keeps working. (The "New adapter keys" and "New adapter.sh functions" sections above hold the same rows, marked 0.4.0.)
 
 Adapter keys added, in `kit/adapter.conf`:
-
-| key | default | what a kit does |
-|---|---|---|
-| `BASE_BRANCH_FALLBACKS` | `main master` | nothing, unless its repos' base has another name and no `origin/HEAD`: list that name, in order, with `master` |
-| `VERIFY_STAMP_TRUSTED` | (none) | to make the Stop gate trust only a stamp an agent can't forge: a directory outside every repo. Needs `VERIFY_STAMP`; the installer then registers `hooks/kit-record-verify.sh` and denies edits to the directory |
-| `PREFLIGHT_VERIFY` | `run` | `stamp` makes preflight inside Claude Code check the trusted stamp instead of running verify; needs `VERIFY_STAMP_TRUSTED` |
-| `VERIFY_KIT_MODES` | (none) | one `<mode>\|<path>[\|user,before-config]` a line, for commands of its own that `agent-verify <mode>` runs; never a core mode's name, `help`, `VERIFY_FAST_MODE` or `VERIFY_FULL_MODE` |
-| `TEST_EVIDENCE_EXTRA` | (none) | EREs for its test runners' summaries that the default evidence pattern misses; none may match the empty string, and each should need a count of at least one |
-| `VALUE_EXCLUDE` | (none) | path globs (generated files) exempt from `VALUE_RULES` and `IDENTIFIER_PATTERNS` only; read from the adapter, never from a repo's config |
-| `AUDIT_VALUES` | `off` | `on` makes `agent-verify audit` check tracked files against `VALUE_RULES` and `IDENTIFIER_PATTERNS` |
+- `BASE_BRANCH_FALLBACKS` (default `main master`): nothing, unless its repos' base has another name and no
+  `origin/HEAD`: list that name, in order, with `master`.
+- `VERIFY_STAMP_TRUSTED` (default none): to make the Stop gate trust only a stamp an agent can't forge, a directory
+  outside every repo. Needs `VERIFY_STAMP`; the installer then registers `hooks/kit-record-verify.sh` and denies edits
+  to the directory.
+- `PREFLIGHT_VERIFY` (default `run`): `stamp` makes preflight inside Claude Code check the trusted stamp instead of
+  running verify; needs `VERIFY_STAMP_TRUSTED`.
+- `VERIFY_KIT_MODES` (default none): one `<mode>|<path>[|user,before-config]` a line, for commands of its own that
+  `agent-verify <mode>` runs; never a core mode's name, `help`, `VERIFY_FAST_MODE` or `VERIFY_FULL_MODE`. A
+  `before-config` mode runs before repo config is approved, and other kit modes after.
+- `TEST_EVIDENCE_EXTRA` (default none): EREs for its test runners' summaries that the default evidence pattern misses;
+  none may match the empty string, and each should need a count of at least one.
+- `VALUE_EXCLUDE` (default none): path globs (generated files) exempt from `VALUE_RULES` and `IDENTIFIER_PATTERNS`
+  only; read from the adapter, never from a repo's config.
+- `AUDIT_VALUES` (default `off`): `on` makes `agent-verify audit` check tracked files against `VALUE_RULES` and
+  `IDENTIFIER_PATTERNS`.
 
 adapter.sh functions added (each optional, run through `ka_call`):
 - `kit_config_file <path> <config|deny|allow>`: a kit that approves a repo's config and policy files prints which copy
@@ -264,6 +270,13 @@ adapter.sh functions added (each optional, run through `ka_call`):
   that doesn't approve them doesn't define it.
 - `kit_test_globs <root>`: prints test-file globs for that root, added to the protected-test globs in force. Exit 3
   adds nothing; any other failure protects every file under the root.
+
+Stack-module verb and plan-line field added (a kit with its own stack module):
+- `plan-root <fast|full>` (verb): in a workspace, a module that answers it has its plan run at the workspace root
+  before any repo's steps, and its test logs count as evidence. A module without it: nothing runs at the root, as in
+  0.3.2.
+- `may-be-missing` (a sixth field on a `lint` plan line): exit 127 then prints `SKIPPED: not installed`, warns, and is
+  counted in the PASS line. A plan line without it: exit 127 fails, as in 0.3.2.
 
 What a kit must change on sync:
 - Nothing, to keep 0.3.2's behaviour. Re-run `kit-info health` (steps 8 and 9 above) after syncing and the installer.
@@ -282,7 +295,7 @@ What a kit must change on sync:
 
 What behaves differently, in brief (CHANGELOG.md has each in full):
 - ANSI colour codes are stripped from test logs before the evidence check.
-- `agent-verify` prints a `fingerprint:` line before its summary when it wrote a stamp.
+- `agent-verify` prints a `fingerprint:` line before its summary when it wrote a stamp and `VERIFY_STAMP_TRUSTED` is set.
 - With `VERIFY_STAMP_TRUSTED` set, the bash guard refuses a command over 131072 characters or with a line over 16384.
 - `tests/run.sh` runs its files in parallel (`TEST_JOBS=1` for one at a time).
 - Known limits for 0.4.1 are listed at the end of the 0.4.0 CHANGELOG entry.
