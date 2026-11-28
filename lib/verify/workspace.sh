@@ -66,6 +66,48 @@ av_ws_each() {
   done < <(kc_repos "$ws")
 }
 
+# av_ws_root_plan <fast|full> (core-verify-kit R8-R11): at a workspace root, before av_ws_each, each VERIFY_STACKS
+# module's "plan-root <mode>", once, with cwd and AV_ROOT the workspace root, when some repo has changed source (always
+# with --all). Exit 3: the module has none. Exit 0: its plan is checked and run, dir relative to the workspace root.
+# Anything else, or a bad plan, fails at "<module> plan-root <mode>". In a repo or a linked worktree, nothing.
+av_ws_root_plan() {
+  local mode=$1 ws=$ROOT stacks e r changed any=0 repos mod name pf detail
+  av_ws_active || return 0
+  ka_val stacks VERIFY_STACKS
+  [[ -n "$stacks" ]] || return 0
+  if (( ALL )); then any=1
+  else
+    repos=$(kc_repos "$ws") || fail_now 'at "changed files"'
+    while IFS= read -r r; do
+      [[ -n "$r" ]] || continue
+      changed=$(kit_changed_source "$r" "$ws") || fail_now 'at "changed files"'
+      if [[ -n "$changed" ]]; then any=1; break; fi
+    done <<<"$repos"
+  fi
+  (( any )) || return 0
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    mod=$(av_module_path "$e") || fail_now "at \"stack module $e\""
+    name=${mod##*/}; name=${name%.sh}
+    if [[ ! -f "$mod" || ! -x "$mod" ]]; then
+      printf 'stack module %s: %s is missing or not executable\n' "$name" "$mod"
+      fail_now "at \"stack module $name\""
+    fi
+    AV_STATE_DIR="$ws/.agent/verify/$name"; AV_MAIN_DIR=$ws   # av_call reads both under set -u
+    AV_CHANGED_FILE=""; AV_TARGETS_FILE=""
+    mkdir -p "$AV_STATE_DIR" "$LOGDIR" || fail_now "at \"$name plan-root $mode\""
+    av_call "$mod" "$name" plan-root "$mode"
+    [[ "$AV_RC" == 3 ]] && continue
+    av_exit_ok "$AV_RC" 0 || av_stack_fail "$name plan-root $mode" "$AV_ERR" "$name plan-root $mode exited $AV_RC"
+    pf="$LOGDIR/stack-$name.plan-root"
+    cp "$AV_OUT" "$pf" || fail_now "at \"$name plan-root $mode\""
+    if ! detail=$(av_plan_check "$pf" 2>&1); then
+      av_stack_fail "$name plan-root $mode" "$AV_ERR" "$name plan-root $mode printed a bad plan: $detail"
+    fi
+    av_run_plan "$pf"
+  done <<<"$stacks"
+}
+
 # e2e: the repo that holds the cwd (the driver's cd to the root leaves it in OLDPWD); at the workspace root, none
 if declare -F mode_e2e >/dev/null && ! declare -F av_e2e_plain >/dev/null; then
   eval "av_e2e_plain() $(declare -f mode_e2e | tail -n +2)"
