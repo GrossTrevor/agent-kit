@@ -200,13 +200,17 @@ has "The hooks file names hooks/kit-record-verify.sh" 'hooks/kit-record-verify\.
 
 # ---- Release notes and CHANGELOG (R26) ----------------------------------------------------------------------------
 RN="$CORE/docs/specs/core-stamp-trust/release-notes.md"
-out=$(ls -l "$RN" 2>&1)
-if [[ -f "$RN" && -s "$RN" ]]; then ok; else bad "docs/specs/core-stamp-trust/release-notes.md exists and isn't empty"; fi
-notes=$(grep -E '^[[:space:]]*- ' "$RN" 2>/dev/null)
-out=$notes
-if [[ -n "$notes" ]]; then ok; else bad "the release notes hold CHANGELOG lines (- bullets)"; fi
-has "a CHANGELOG line for the trusted stamp (C-15) names VERIFY_STAMP_TRUSTED" 'VERIFY_STAMP_TRUSTED'
-has "a CHANGELOG line for preflight from the stamp (C-10) names PREFLIGHT_VERIFY" 'PREFLIGHT_VERIFY'
+if [[ -d "$CORE/docs/specs" ]]; then  # docs/specs/ isn't shipped (export-ignore): a vendored copy skips this
+  out=$(ls -l "$RN" 2>&1)
+  if [[ -f "$RN" && -s "$RN" ]]; then ok; else bad "docs/specs/core-stamp-trust/release-notes.md exists and isn't empty"; fi
+  notes=$(grep -E '^[[:space:]]*- ' "$RN" 2>/dev/null)
+  out=$notes
+  if [[ -n "$notes" ]]; then ok; else bad "the release notes hold CHANGELOG lines (- bullets)"; fi
+  has "a CHANGELOG line for the trusted stamp (C-15) names VERIFY_STAMP_TRUSTED" 'VERIFY_STAMP_TRUSTED'
+  has "a CHANGELOG line for preflight from the stamp (C-10) names PREFLIGHT_VERIFY" 'PREFLIGHT_VERIFY'
+else
+  echo "# SKIP the release notes: docs/specs/ isn't shipped, so a vendored copy has none"
+fi
 out=$(grep -nE '^##[[:space:]]+Unreleased' "$CORE/CHANGELOG.md" 2>&1)
 eq "CHANGELOG.md has no ## Unreleased heading" "$out" ""
 

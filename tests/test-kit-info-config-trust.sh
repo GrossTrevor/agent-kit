@@ -247,9 +247,13 @@ if [[ -n "$out" ]]; then ok; else bad "ADAPTER.md says an unapproved config file
 
 # ---- R26: the release notes, and no Unreleased heading ------------------------------------------------------------
 RN="$CORE/docs/specs/core-config-trust/release-notes.md"
-if [[ -s "$RN" ]]; then ok; else out="no file at $RN"; bad "docs/specs/core-config-trust/release-notes.md exists"; fi
-out=$(cat "$RN" 2>&1)
-for w in "$KEY" "${FNS[@]}"; do has "the release notes name $w" "$w"; done
+if [[ -d "$CORE/docs/specs" ]]; then  # docs/specs/ isn't shipped (export-ignore): a vendored copy skips this
+  if [[ -s "$RN" ]]; then ok; else out="no file at $RN"; bad "docs/specs/core-config-trust/release-notes.md exists"; fi
+  out=$(cat "$RN" 2>&1)
+  for w in "$KEY" "${FNS[@]}"; do has "the release notes name $w" "$w"; done
+else
+  echo "# SKIP the release notes: docs/specs/ isn't shipped, so a vendored copy has none"
+fi
 out=$(grep -n '^## Unreleased' "$CORE/CHANGELOG.md")
 if [[ -z "$out" ]]; then ok; else bad "CHANGELOG.md has no ## Unreleased heading"; fi
 
