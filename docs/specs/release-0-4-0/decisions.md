@@ -80,10 +80,11 @@ the line back takes a minute. Confidence: medium.
 **Timeline impact:** A: about 5 min at the check-in. C: 0.4.0 slips.
 
 ### D-4: Which branch should release-0-4-0's ship branch start from, when `hawthorne next` gives no `from`?            [blocks: release-0-4-0 T2, T3, T4]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Status:** decided · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (user):** A, confirmed by the user at S3's check-in, 2026-11-28: the release branch stays stacked on the core-verify-kit ship branch.
+**Unblocked:** release-0-4-0 T2, T3, T4
 **Answer (Hawthorne, review in the morning):** Option A. release-0-4-0's plan makes T2 depend on core-verify-kit T4 and T8 and T3/T4 on every S3 task, and campaign.md wants release-check to pass on the stage branch with S1-S3 in it.
   To reverse: git rebase --onto main ship/core-0-4-0-s3-core-verify-kit ship/core-0-4-0-s3-release-0-4-0, then redo T3's CHANGELOG and MIGRATION lines for core-verify-kit and rerun release-check. (cost: about 30 minutes in the morning, plus a release-check run.)
-**Unblocked:** release-0-4-0 T2, T3, T4
 **Why it matters now:** T2 is next. From main, T2 edits `bin/agent-verify` and `lib/verify/run.sh` without core-verify-kit's changes, T3's CHANGELOG and MIGRATION describe code that isn't on the branch, and T4's release-check builds a 0.4.0 without S3.
 **Context:**
 - `hawthorne next` gives `ship/core-0-4-0-s3-release-0-4-0` with `from: null`; the run's init didn't pass `--from release-0-4-0=...`.

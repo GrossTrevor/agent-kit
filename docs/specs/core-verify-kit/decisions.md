@@ -40,10 +40,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: none, or release T4 moves about half a day. B: S4 gains about 1 h, and C-18 ships in 0.5.0.
 
 ### D-3: Should a kit mode never be named like the kit's VERIFY_FAST_MODE, VERIFY_FULL_MODE or `help`?            [blocks: core-verify-kit fix round (F1, F7)]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Status:** decided · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (user):** A, confirmed by the user at S3's check-in, 2026-11-28: the kit's VERIFY_FAST_MODE and VERIFY_FULL_MODE values and help are reserved like the core names.
+**Unblocked:** core-verify-kit fix round (F1, F7)
 **Answer (Hawthorne, review in the morning):** Option A. closes F1 (a trusted stamp for an unverified tree, looser than main) and F7 at the driver, and only refuses more; R5 already reserves the core names the same way.
   To reverse: git revert the fix-round commit's reserved-name lines in bin/agent-verify and bin/kit-info, and drop its test file's cases for these names. (cost: one revert, about 10 minutes; until then a kit can't name a kit mode like its VERIFY_FAST_MODE, VERIFY_FULL_MODE or help.)
-**Unblocked:** core-verify-kit fix round (F1, F7)
 **Why it matters now:** a kit mode with its fast-mode name lets an agent get a trusted stamp for an unverified tree. On main that command was "unknown mode".
 **Context:**
 - Review: `docs/proposals/core-verify-kit-review-s3.md` F1 and F7; repros `.agent/tmp/review-s3/r2-fast-mode-name-forges-trusted-stamp.sh` and `r7-health-empty-name-and-help.sh`.
@@ -58,10 +59,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** none. It fits the one fix round.
 
 ### D-4: Should a TEST_EVIDENCE_EXTRA entry that matches the empty string be refused?            [blocks: core-verify-kit fix round (F4)]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Status:** decided · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (user):** A, confirmed by the user at S3's check-in, 2026-11-28: an extra that matches the empty string is warned, left out and FAILs health.
+**Unblocked:** core-verify-kit fix round (F4)
 **Answer (Hawthorne, review in the morning):** Option A. an extra that matches the empty string makes any non-empty log count as tests ran; refusing it only tightens and reuses the existing bad-entry path (warn, leave out, health FAIL).
   To reverse: git revert the fix-round commit's empty-match lines in lib/verify/evidence.sh and bin/kit-info, and drop its test file's cases for them. (cost: one revert, about 10 minutes; until then such an entry is warned, left out and FAILs health.)
-**Unblocked:** core-verify-kit fix round (F4)
 **Why it matters now:** `.*`, `x*` or a trailing-bar typo (`Tests run: [1-9]|`) makes every non-empty log count as "tests ran", with no warning.
 **Context:**
 - Review: `docs/proposals/core-verify-kit-review-s3.md` F4; repro `.agent/tmp/review-s3/r3-evidence-extra-matches-empty.sh`.
@@ -76,7 +78,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** none.
 
 ### D-5: The `user` kit-mode refusal can be bypassed by an agent (script(1) plus dropping CLAUDECODE, or the kit's script by path). What should guard it?            [blocks: none in S3; 0.4.0 release notes]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-28 by hawthorne
+**Status:** decided · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (user):** B, decided by the user at S3's check-in, 2026-11-28: 0.4.0 ships the bypass as a known limit (the refusal stops mistakes; it is not a boundary), and 0.4.1 adds each user mode to a run's forbidden list and to the shell guard, with cases on both sides.
+**Unblocked:** none in S3, 0.4.0 release notes
 **Why it matters now:** ADAPTER.md and the release notes say a `user` mode "refuses agents". A kit may rely on that for its config approval, and S3 cuts 0.4.0 from this code.
 **Context:**
 - Review: `docs/proposals/core-verify-kit-review-s3.md` F5; repro `.agent/tmp/review-s3/r1-user-mode-pty.sh`, run from this run's own shell.
@@ -90,3 +94,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** B, because a kit's config approval is the reason C-2 exists, and the frozen files keep the guard work out of S3. Confidence: medium.
   What would change it: if the kit's approval store is already outside every sandbox, A alone is enough. If it turns out wrong: an agent approves config once; that's visible in the approval record and can be revoked.
 **Timeline impact:** A: none. B: about 1 h in 0.4.1. C: none.
+
+### D-6: How should 0.4.0 ship the S3 fix-round guard review's findings Q1-Q4?            [blocks: S3 merge, the 0.4.0 tarball]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-28 by lead · **Decided:** 2026-11-28
+**Answer (user):** A, decided by the user at S3's check-in, 2026-11-28: Q1-Q3 ship as 0.4.1 known limits; Q4's clauses and D-5's wording are fixed on the release branch before the tarball is rebuilt.
+**Unblocked:** S3 merge, the 0.4.0 tarball
+**Why it matters now:** the 0.4.0 tarball in dist/ is stale and must be rebuilt anyway; any change has to land before that, and the campaign has no spare run before Sunday night.
+**Context:**
+- Review: `docs/proposals/core-verify-kit-review-s3-r2.md` (verdict: merge with known limits). Q1 is the only finding looser than main, and it needs a tab inside the kit's own VERIFY_FAST_MODE or VERIFY_FULL_MODE value, which agents can't edit.
+- CHANGELOG.md's 0.4.0 Known limits already list Q1, Q2a, Q2b and Q3; Q4 (two release-note clauses about failures no release had) is still in the CHANGELOG's line on a workspace `fast` with VERIFY_STACKS set.
+- Precedent: core-config-trust D-11 A shipped W7a, also looser than main, as a 0.4.1 known limit.
+**Options:**
+  A. Q1-Q3 stay 0.4.1 known limits; fix only Q4's CHANGELOG and release-notes clauses and D-5's "still open" wording, rerun release-check, rebuild the tarball.
+  B. A, plus fix Q1 and Q2a now (about 2 lines each); a guard change, so it needs its own review round, about 1-2 h.
+  (C. defer: ship as is, with Q4's clauses and the stale D-5 wording.)
+**Recommendation:** A, because every finding is low and documented, B costs the run S4 needs, and D-11 A set the same bar. Confidence: high.
+  What would change it: a kit known to write a tab into its fast or full mode value. If it turns out wrong: 0.4.1 fixes Q1 in two places with a new test file.
+**Timeline impact:** A: none. B: S4 starts 1-2 h later and the deadline slips. C: none.

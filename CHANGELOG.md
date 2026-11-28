@@ -78,8 +78,7 @@ sets none of them still sees the behaviour changes marked "on by default" below.
   `CLAUDECODE` is set or stdin or stdout isn't a terminal; that stops mistakes and is not a boundary (see Known limits).
   **These names are reserved: a core mode's name, `help`, and the kit's own `VERIFY_FAST_MODE` and `VERIFY_FULL_MODE`
   values.** `agent-verify` never runs a kit script for them, and `kit-info health` FAILs them, a missing, relative or
-  non-executable path, a duplicate or empty name and a bad flag. An empty kit-mode name is one FAIL line, and health
-  goes on to its later sections.
+  non-executable path, a duplicate or empty name and a bad flag.
 - Stack modules may answer a new verb, `plan-root <fast|full>`: in a workspace, its plan runs at the workspace root
   before any repo's steps, and its test logs count as evidence. A module that doesn't provide it changes nothing.
 - A `lint` plan line may end in a sixth field, `may-be-missing`: exit 127 then prints `SKIPPED: not installed`, warns,
@@ -97,8 +96,6 @@ sets none of them still sees the behaviour changes marked "on by default" below.
   value. With it on, a value pass that can't finish fails the audit, so `--accept` can't save an incomplete scan; a line
   that holds a `VALUE_ALLOW` or `FAKE_IDS` string is still checked, as `full` does; and a tracked path holding a colon
   gets its own name and line in the row. A repo's config or the environment never sets `VALUE_EXCLUDE`.
-- A workspace `fast` or `full` with `VERIFY_STACKS` set no longer fails at "changed files" when the last path
-  `WORKSPACE_REPOS` matches isn't a repo.
 
 **The guard keys**
 - **`agent-verify` no longer passes the four guard keys from a repo's config** (on by default; `PROTECTED_TESTS`,
@@ -158,7 +155,7 @@ sets none of them still sees the behaviour changes marked "on by default" below.
   ADAPTER.md's "Known gaps (0.4.1)" lists them.
 - Kit modes. A `user` mode's refusal stops mistakes only: an agent that drops `CLAUDECODE` under a pty, or runs the
   kit's script by path, bypasses it, so a kit must keep a `user` mode's effect where an agent can't write it (core-verify-kit
-  D-5, still open: a 0.4.1 guard for it is proposed). A tab in `VERIFY_FAST_MODE` or `VERIFY_FULL_MODE` escapes the
+  D-5 B: 0.4.1 adds each `user` mode to a run's forbidden list and to the shell guard). A tab in `VERIFY_FAST_MODE` or `VERIFY_FULL_MODE` escapes the
   reserved-name check in the driver (the reservation splits on spaces only), and health and the driver disagree on a value
   with a space (Q1). With `AUDIT_VALUES=on`, a tracked path holding a tab is written raw into the row and so breaks its
   columns (Q2a), and a repo's own git config (`grep.column=true`, `color.grep=always`) silently stops anchored
