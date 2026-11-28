@@ -8,6 +8,13 @@ default that keeps 0.3.2's behaviour, so a kit that sets none keeps working; [MI
 section `## 0.3.2 to 0.4.0`, with each key and function. A kit that sets none of them still sees the behaviour changes
 marked "on by default" below. These change behaviour:
 
+The interface this release adds:
+- 7 adapter keys: `BASE_BRANCH_FALLBACKS`, `VERIFY_STAMP_TRUSTED`, `PREFLIGHT_VERIFY`, `VERIFY_KIT_MODES`,
+  `TEST_EVIDENCE_EXTRA`, `VALUE_EXCLUDE` and `AUDIT_VALUES`.
+- 2 adapter.sh functions: `kit_config_file` and `kit_test_globs`.
+- 1 hook: `hooks/kit-record-verify.sh`.
+- 1 stack-module verb, `plan-root`, and 1 plan-line field, `may-be-missing`.
+
 **Config trust**
 - **A kit can approve a repo's config and policy files** (new optional adapter.sh function `kit_config_file <path>
   <config|deny|allow>`). The core then reads the approved copy of each `REPO_CONFIG` file and `allow-commands` file,
@@ -40,7 +47,7 @@ marked "on by default" below. These change behaviour:
   or env-prefixed commands, failing runs, `paths` and `diff` never record. With the key set, the Stop gate trusts only
   that record, so a stamp forged in the checkout no longer satisfies it, and its block message says the pass counts only
   from a bare run. The sandbox is still the boundary: with it off, a renamed copy of the hook can forge a record.
-- **`agent-verify` prints `fingerprint: <hex>` just before its summary** (when it wrote a stamp) and the record hook records only when it
+- **`agent-verify` prints `fingerprint: <hex>` just before its summary** (when it wrote a stamp and `VERIFY_STAMP_TRUSTED` is set) and the record hook records only when it
   matches the tree and the in-checkout stamp, so a tree swapped after the call is not recorded (a swap while verify runs
   is still not caught). The value is the one verify computed when it wrote the stamp, from a reserved driver variable
   (`AV_STAMP_FP`) cleared at start. Both stamp writers
@@ -70,7 +77,8 @@ marked "on by default" below. These change behaviour:
 **Kit verify modes and evidence**
 - **A kit can add `agent-verify` modes** (new key `VERIFY_KIT_MODES`, default empty): one
   `<mode>|<path>[|user,before-config]` a line. `agent-verify <mode> ...` runs the kit's script from the root with the
-  rest of its arguments unchanged, after repo config is approved, and never writes a stamp. A `user` mode exits 2 when
+  rest of its arguments unchanged, after repo config is approved (a `before-config` mode runs before the approval check
+  and loads no config), and never writes a stamp. A `user` mode exits 2 when
   `CLAUDECODE` is set or stdin or stdout isn't a terminal; that stops mistakes and is not a boundary (see Known limits).
   **These names are reserved: a core mode's name, `help`, and the kit's own `VERIFY_FAST_MODE` and `VERIFY_FULL_MODE`
   values.** `agent-verify` never runs a kit script for them, and `kit-info health` FAILs them, a missing, relative or
@@ -97,27 +105,41 @@ marked "on by default" below. These change behaviour:
   `WORKSPACE_REPOS` matches isn't a repo.
 
 **The guard keys**
-- **`agent-verify` no longer passes the four guard keys from a repo's config** (`PROTECTED_TESTS`, `BASE_BRANCH`,
-  `SPECS_DIR`, `LOCAL_DB_HOSTS`) to the commands its steps run (`EXTRA_FAST_CMD` and a module's plan steps). A key that
-  `agent-verify`'s own environment already held still passes through, and the driver and the stack modules still read
-  every config key. A kit hook reads those four keys with an environment value first, so a step command can no longer
-  use a repo's config to change what a hook enforces (for example, to unprotect a test file from inside a step). A step
-  that read one of these four from its environment now has to read the repo's config file itself.
+- **`agent-verify` no longer passes the four guard keys from a repo's config** (on by default; `PROTECTED_TESTS`,
+  `BASE_BRANCH`, `SPECS_DIR`, `LOCAL_DB_HOSTS`) to the commands its steps run (`EXTRA_FAST_CMD` and a module's plan
+  steps). A key that `agent-verify`'s own environment already held with a non-empty value still passes through (an empty
+  one counts as absent, as `cfg_get` reads it), and the driver and the stack modules still read every config key. A kit
+  hook reads those four keys with an environment value first, so an outer repo's config no longer changes what a hook
+  decides on another repo a step works in. This isn't a boundary (see Known limits). A step that read one of these
+  four from its environment now has to read the repo's config file itself.
 
 **Tests and tooling**
 - **`tests/run.sh` runs the test files in parallel** (`TEST_JOBS`, default the machine's core count; `1` runs them one
   after another, as 0.3.2 did), with `test-kit-rules.sh` and `test-tools-check.sh` alone after the rest, and runs
   shellcheck in slices. The totals line is unchanged. A kit that runs it after a sync gets the same pass or fail, faster.
-- Tests: a contract test per change, in new files. Locked tests changed at the user's approval (D-3 A):
-  `tests/lib.sh` also unsets `PROTECTED_TESTS`, so the repo's config key can't leak into the tests' scratch kits; the
-  release-notes checks in `tests/test-kit-info-config-trust.sh`, `tests/test-kit-info-stamp-trust.sh` and
-  `tests/test-kit-info-verify-kit.sh` print `# SKIP` where `docs/specs/` isn't shipped, so a vendored copy passes;
-  `tests/run.sh` runs in parallel (campaign D-5 A); `tests/test-redaction-edges.sh`,
-  `tests/test-redaction-scrub-order.sh` and `tests/test-slots.sh` list SC2329 beside SC2317 in their shellcheck
-  disables (shellcheck 0.11 splits the code; campaign D-6 A); `tests/test-kit-hooks-health.sh`'s R41 check also allows
-  `kit_config_file` and `kit_test_globs` (core-config-trust D-2 A); and `tests/fixtures/kit-info-defaults.tsv` and
-  `tests/fixtures/kit-info-full.tsv` gain a row for each new key, and the mock kits' adapters gain the new keys and
-  functions (additions only).
+- Tests: a contract test per change, in new files: core-config-trust (`tests/test-config-trusted*.sh`,
+  `tests/test-base-branch-fallbacks.sh`, `tests/test-kit-guard-tests-repo-globs*.sh`,
+  `tests/test-kit-info-config-trust.sh`), core-stamp-trust (`tests/test-stamp-record.sh`,
+  `tests/test-stamp-trust-review-*.sh`, `tests/test-kit-stamp-trusted.sh`, `tests/test-kit-info-stamp-*.sh`,
+  `tests/test-hawthorne-preflight-stamp.sh`), core-verify-kit (`tests/test-verify-kit-modes.sh`,
+  `tests/test-verify-kit-review-s3.sh`, `tests/test-verify-plan-root.sh`, `tests/test-verify-lint-skipped.sh`,
+  `tests/test-verify-evidence-extra.sh`, `tests/test-verify-value-exclude.sh`, `tests/test-verify-audit-values.sh`,
+  `tests/test-kit-info-verify-kit.sh`) and release-0-4-0 (`tests/test-verify-config-guard-keys.sh`,
+  `tests/test-verify-config-guard-keys-review-s3.sh`). Locked tests changed at the user's approval:
+  - the pass stubs in `tests/test-stamp-record.sh` and `tests/test-stamp-trust-review-s2.sh` print the stamped
+    fingerprint line (core-stamp-trust D-5 A);
+  - the release-notes checks in `tests/test-kit-info-config-trust.sh` and `tests/test-kit-info-stamp-trust.sh` print
+    `# SKIP` where `docs/specs/` isn't shipped, so a vendored copy passes;
+  - `tests/lib.sh` also unsets `PROTECTED_TESTS`, so the repo's config key can't leak into the tests' scratch kits
+    (campaign D-7 C);
+  - `tests/run.sh` runs in parallel (campaign D-5 A);
+  - `tests/test-redaction-edges.sh`, `tests/test-redaction-scrub-order.sh` and `tests/test-slots.sh` list SC2329 beside
+    SC2317 in their shellcheck disables, and `lib/hawthorne/policy.sh` gains a comment-only SC2154 directive
+    (shellcheck 0.11 splits the code; campaign D-6 A);
+  - `tests/test-kit-hooks-health.sh`'s R41 check also allows `kit_config_file` and `kit_test_globs` (core-config-trust
+    D-2 A);
+  - `tests/fixtures/kit-info-defaults.tsv` and `tests/fixtures/kit-info-full.tsv` gain a row for each new key, and the
+    mock kits' adapters gain the new keys and functions (additions only).
 
 **Known limits** (accepted for 0.4.1; each is in ADAPTER.md or the proposal named)
 - Config trust. A kit that writes `KA__OK` at load time and also keeps a pass-through `builtin()` or `unset()` alive past
@@ -146,6 +168,11 @@ marked "on by default" below. These change behaviour:
   columns (Q2a), and a repo's own git config (`grep.column=true`, `color.grep=always`) silently stops anchored
   `VALUE_RULES` in the audit's value pass (Q2b; `full` isn't affected). On a terminal, `agent-verify --help` lists kit
   modes whose reserved names never run (Q3). All four are in docs/proposals/core-verify-kit-review-s3-r2.md.
+- Guard keys. The change above stops the four keys only. Other repo-config keys still reach steps and can change what
+  a hook answers (`VENDORED_PATHS`, `IDENTIFIER_PATTERNS`: a step's test guard gives "ask" where a direct run refuses).
+  A repo's own `EXTRA_FAST_CMD` can set a guard key for its step (`PROTECTED_TESTS=x <step>`). A kit mode's script gets
+  the guard keys (the driver exports the whole config to it), so anything it starts, a nested `agent-verify` included,
+  records them as inherited and passes them on to its steps.
 - Workspaces. `av_values_init` builds its patterns once per shell, the vendored list included, so in a workspace every repo
   after the first uses the first repo's vendored list, in `full` and in the audit's value pass. This was already so in
   0.3.2 for `full`.

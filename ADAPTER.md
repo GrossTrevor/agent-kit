@@ -201,8 +201,14 @@ keys: `kit-info` doesn't list them, and the adapter setting one is an unknown ke
 
 The four guard keys, `PROTECTED_TESTS`, `BASE_BRANCH`, `SPECS_DIR` and `LOCAL_DB_HOSTS`, are read by the driver and
 its modules like any other key, but they never reach a step command (`EXTRA_FAST_CMD`, a module's plan steps) unless
-agent-verify's own environment held them. A kit hook reads them through `cfg_get`, where an environment value wins, so
-a repo's config can't use a step to change what a hook enforces.
+agent-verify's own environment held them with a non-empty value (this is on by default). A kit hook reads them through
+`cfg_get`, where an environment value wins, so an outer repo's config no longer changes what a hook decides on another
+repo a step works in. This isn't a boundary:
+- Other repo-config keys still reach steps and can change what a hook answers: `VENDORED_PATHS` and
+  `IDENTIFIER_PATTERNS` (known limits for 0.4.1).
+- A repo's own `EXTRA_FAST_CMD` can set a key for its step (`PROTECTED_TESTS=x <step>`).
+- A kit mode's script gets the guard keys (the driver exports the whole config to it), so anything it starts, including
+  a nested `agent-verify`, passes them on to its steps.
 
 ### Reviews
 
