@@ -85,10 +85,14 @@ they weren't run.
 | `VERIFY_STACKS` | none | list: stack modules `agent-verify` runs. A bare name is a core module (`$CORE_HOME/lib/stacks/<name>.sh`); a path (with `@KIT@`, `@CORE@`) is the kit's own. Empty: no module runs, and `fast` says so. A kit's list replaces the default (slot: stack) |
 | `VERIFY_GRAPHS` | none | list: `<stack>|<command>` replaces that module's affected-package graph (slot: graph) |
 | `FORMATTERS` | none | list: modules whose `format` verb the format hook asks, in order. Empty: the hook does nothing (slot: formatter) |
+| `VERIFY_KIT_MODES` | none | list: `<mode>\|<path>[\|user,before-config]`, the kit's own verify modes. `agent-verify <mode> …` runs `<path>` with the rest of its arguments unchanged. See "Kit verify modes" |
+| `TEST_EVIDENCE_EXTRA` | none | list: EREs OR-ed onto the default test-evidence pattern, for runners whose summary it misses. A bad one is warned and left out, and health FAILs. A repo's `TEST_EVIDENCE_REGEX` replaces both |
 | `SCAN_RULE_PACKS` | none | list: semgrep rule pack paths, added after the enabled modules' rules. A missing path fails the run (slot: scanner-rules) |
 | `CLIENT_EXPOSED_PREFIXES` | none | list: env var prefixes a browser bundle exposes, each `^[A-Z][A-Z0-9_]*$`. Flagged when followed by a secret-looking word. Empty: the check doesn't run (slot: client-prefixes) |
 | `VALUE_RULES` | none | list: `<label>\|<ERE>`: risky values in added lines. A match prints the label, never the value |
 | `VALUE_ALLOW` | none | list: strings removed from a line before `VALUE_RULES` match (documented fake values) |
+| `VALUE_EXCLUDE` | none | list: path globs (bash patterns, relative to each repo's root) exempt from `VALUE_RULES` and `IDENTIFIER_PATTERNS` only; the `.env` and client-exposed name checks still apply. Adapter-only |
+| `AUDIT_VALUES` | `off` | `on`: `agent-verify audit` checks tracked files against `VALUE_RULES` and `IDENTIFIER_PATTERNS`, one `values` row a hit, never the value. Anything else is off |
 
 ### Stack modules and slots
 
@@ -112,6 +116,7 @@ a step naming the module and verb. Environment: the exported repo config, `CORE_
 | `packages` | `<dir>\t<name>` per package | 0, 3 |
 | `affected` | `<dir>\t<reason>` per affected package | 0, 3 |
 | `plan <fast\|full\|e2e>` | plan lines | 0, 3 |
+| `plan-root <fast\|full>` | plan lines for the workspace root, run before any repo's (workspace only, cwd and `AV_ROOT` the root) | 0, 3 |
 | `deps-diff <merge-base>` | `<dir>\t<added\|removed\|changed\|new-package>\t<dep>\t<from>\t<to>` | 0, 3 |
 | `rules` | semgrep config paths, one a line | 0, 3 |
 | `scan new` | findings in added lines, `path:line: <rule> <message>` | 0 none, 1 some, 3 |
@@ -125,12 +130,22 @@ Plan lines are tab-separated, and the driver checks them all before running any:
 |---|---|
 | `need\t<tool>` | runs a step `<tool> works` |
 | `step\t<kind>\t<label>\t<dir>\t<command>` | runs `bash -c <command>` in `<root>/<dir>`; `kind` is one of `install typecheck lint test suite property build mutation e2e extra`; SKIP names no `suite` (`SKIP=test` doesn't skip it), and its log is test evidence like `test` |
+| `step\tlint\t<label>\t<dir>\t<command>\tmay-be-missing` | as a `lint` step, except that exit 127 (the tool isn't installed) prints `SKIPPED: not installed`, warns, and counts in the summary instead of failing. Only `lint` steps take the sixth field |
 | `untested\t<package>\t<why>` | a warning, and one untested package |
 | `note\t<text>` / `warn\t<text>` | a note / a warning |
 
 Slots are plain keys with core defaults: the affected-package graph (`VERIFY_GRAPHS`), the formatter (`FORMATTERS`),
 code-scanner rule packs (`SCAN_RULE_PACKS`), stack steps (`VERIFY_STACKS`), client-exposed prefixes
 (`CLIENT_EXPOSED_PREFIXES`) and value rules (`VALUE_RULES`, `VALUE_ALLOW`). Each is empty by default.
+
+**Kit verify modes.** Each `VERIFY_KIT_MODES` item names a mode, an absolute path after `@KIT@` expands, and optional
+flags. Only the first argument dispatches: `agent-verify <mode> …` runs the script from the root with the rest of the
+arguments unchanged, after repo config is approved and loaded, unless the item says `before-config` (which needs
+`user`). Its environment: `ROOT`, `LOGDIR` (created), `CORE_HOME`, `KIT_DIR`, `AV_MODE=<mode>`, `AV_KIT_MODE=1`,
+`MODE` (as `AV_MODE`), `VERBOSE=0`, and the exported repo config (not under `before-config`). It may source
+`$CORE_HOME/lib/verify/run.sh` for `step` and `finish`. A `user` mode is the user's alone: with `CLAUDECODE` set, or
+stdin or stdout not a terminal, it exits 2 before anything runs. No kit mode writes a stamp. A core mode's name, a
+missing or non-executable script, a relative path, a duplicate name or a bad flag fails `kit-info health`.
 
 ### Capability slots
 
