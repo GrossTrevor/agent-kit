@@ -30,3 +30,9 @@ CHANGELOG lines for 0.4.0.
   refuses `install`, `dd of=`, `rsync`, `python`, `"$HOME"/` spellings, doubled slashes and `rm` of a parent directory
   against the directory, and refuses running the record hook through `{`, `!`, `if`, `then`, `eval`, `xargs`, `env`,
   a path-qualified shell or zsh, dash and ksh.
+- Tightened (S2b/S2c, T10), only when `VERIFY_STAMP_TRUSTED` is set: verify prints `fingerprint: <hex>` just before its
+  summary and the record hook records only when it matches the tree and the in-checkout stamp, so a tree swapped after
+  the call is not recorded (a swap while verify runs is still not caught). The installer refuses a non-absolute key; the
+  bash guard and `hw_protected_globs` collapse doubled slashes, the guard covers `$HOME` spellings of a parent `rm`, and
+  its record-hook rule no longer over-reaches onto plain words like `if` or `time` away from a command start.
+- Tightened (S2c review fixes), only when `VERIFY_STAMP_TRUSTED` is set: the printed `fingerprint:` line is the value verify computed when it wrote the stamp, never a re-read of the file, and comes from a reserved driver variable (`AV_STAMP_FP`) that is cleared at start, so a swap after verify's fingerprint is not recorded and no inherited or tree-set value prints; the guard's record-hook rule again refuses `VAR=value`, `nice`, `setsid`, `stdbuf`, `flock`, `ionice`, `chrt`, `taskset`, a case-arm `)` and a blank after a `-c` quote before the hook; `hw_protected_globs` covers a `//` value in both spellings.

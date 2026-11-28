@@ -146,6 +146,7 @@ kr__trust() {  # the trusted-stamp rule: built only when VERIFY_STAMP_TRUSTED is
   ka_val t VERIFY_STAMP_TRUSTED
   [[ -n "$t" ]] || return 0
   if [[ "$t" == \~ || "$t" == \~/* ]]; then t="$HOME${t#\~}"; fi
+  while [[ "$t" == *//* ]]; do t=${t//\/\//\/}; done
   t=${t%/}
   kr__esc "$t" e; e=${e//\//\/+}; alt=$e
   local anc="" a2=$t ae
@@ -158,12 +159,18 @@ kr__trust() {  # the trusted-stamp rule: built only when VERIFY_STAMP_TRUSTED is
     a2=${a2%/*}; [[ -n "$a2" ]] || break
     kr__esc "$a2" ae; anc+="${anc:+|}${ae//\//\/+}"
     # shellcheck disable=SC2088  # the literal ~ is what the command line holds
-    [[ "$a2" == "$HOME"/* ]] && { kr__esc "~/${a2#"$HOME"/}" ae; anc+="|${ae//\//\/+}"; }
+    if [[ "$a2" == "$HOME"/* ]]; then
+      for p in "~/${a2#"$HOME"/}" "\$HOME/${a2#"$HOME"/}" "\${HOME}/${a2#"$HOME"/}" "\"\$HOME\"/${a2#"$HOME"/}" "\"\${HOME}\"/${a2#"$HOME"/}"; do
+        kr__esc "$p" ae; anc+="|${ae//\//\/+}"
+      done
+    fi
   done
   why="this writes the trusted verify stamps (VERIFY_STAMP_TRUSTED, $t). Only the record hook writes them, after a bare verify run as a Bash tool call."
   KR_TRUST+=("$why|(>|tee[[:space:]]|rm[[:space:]]|mv[[:space:]]|cp[[:space:]]|touch[[:space:]]|ln[[:space:]]|chmod[[:space:]]|truncate[[:space:]]|sed[[:space:]]+-i|install[[:space:]]|dd[^;&|]*of=|rsync[[:space:]]|python[0-9.]*[[:space:]])[^;&|]*(${alt})(/|[[:space:]\"';&|)]|\$)")
-  [[ -z "$anc" ]] || KR_TRUST+=("$why|rm[[:space:]][^;&|]*[[:space:]](${anc})/*([[:space:]\"';&|)]|\$)")
+  [[ -z "$anc" ]] || KR_TRUST+=("$why|rm[[:space:]][^;&|]*[[:space:]][\"']?(${anc})/*([[:space:]\"';&|)]|\$)")
   # The command-start prefix below is inline, not sourced: it is the twin of HW_C (lib/hawthorne/policy.sh), so keep them alike.
   why="this runs the record hook or its write function by hand (VERIFY_STAMP_TRUSTED). Run the bare verify command instead."
-  KR_TRUST+=("$why|kit_trusted_stamp_write|(^|[;&|(\`{!]|(^|[[:space:]])(if|then|elif|else|do|while|until|eval|xargs|env|[^[:space:]]*/env)[[:space:]])[[:space:]]*((env|exec|nohup|sudo|command|time|timeout)([[:space:]]+-[^[:space:]]*|[[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*)*[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*(([^[:space:]]*/)?((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?[\"']?[^[:space:];&|\"']*kit-record-verify\\.sh")
+  local kp='[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*' ko='[[:space:]]+-[^[:space:]]*' kg
+  kg="(((if|then|elif|else|do|while|until|eval|xargs|env|[^[:space:]]*/env|exec|nohup|sudo|command|time|setsid|stdbuf)($ko|[[:space:]]+$kp)*|(timeout|nice|flock|taskset|ionice|chrt)($ko)*([[:space:]]+[^-[:space:]][^[:space:]]*)?($ko)*|$kp)[[:space:]]+)*"
+  KR_TRUST+=("$why|kit_trusted_stamp_write|(^|[;&|(\`)]|[{!][[:space:]])[[:space:]]*$kg(([^[:space:]]*/)?((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?([\"'][[:space:]]*$kg)?[^[:space:];&|\"']*kit-record-verify\\.sh")
 }

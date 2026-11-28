@@ -106,6 +106,7 @@ kit_stamp_write() {  # kit_stamp_write <dir>
   mkdir -p "${stamp%/*}" 2>/dev/null || return 1
   tmp="$stamp.tmp.$$"
   { printf '%s\n' "$fp" > "$tmp" && mv -f "$tmp" "$stamp"; } 2>/dev/null || { rm -f "$tmp"; return 1; }
+  KIT_STAMP_FP=$fp  # what verify prints: the value computed here, never a re-read of the stamp file
 }
 kit_stamp_ok() {  # kit_stamp_ok <dir>: the stamp holds exactly this checkout's fingerprint
   local stamp fp lines=() t

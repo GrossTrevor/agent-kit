@@ -86,6 +86,8 @@ None beyond 0.3.2's: the trusted stamp is a file that holds the fingerprint of t
 | the base moves after prep (`moab start` pulls) | preflight from the user's shell runs verify, so it still checks the new base |
 | the payload has no output field | nothing records (T1's probe catches this before any code depends on it) |
 | a forged stamp in the checkout | ignored when the key is set (R7) |
+| the tree is swapped after the call passed | the call's `fingerprint:` line (printed just before the summary, key set only) differs from the tree's; nothing recorded (D-4 A) |
+| the tree is swapped before verify's fingerprint is taken | not detected: the line and the stamp both hold the swapped tree's fingerprint (a swap after it is refused: the line is the value verify computed). Left open; the boundary is the sandbox (ADAPTER.md) |
 
 ## Security and privacy
 - The stamp holds only a hash; the file name is a hash of a path. Nothing about the repo leaks into `~/.config`.
