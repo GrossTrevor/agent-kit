@@ -13,6 +13,9 @@
 #                          only removes escapes, so it can't add a match.
 #                          R17: an extra that isn't a valid ERE is warned once, naming it, and left out whole (its
 #                          literal text counts for nothing); `kit-info health` FAILs it. The other entries still apply.
+#                          Review S3 (F4, F8; D-4 A): an entry that matches an empty line (`.*`, a trailing bar) is bad
+#                          the same way, and the default and each entry are separate grep -e patterns, so one entry's
+#                          back-reference can't shift another's groups.
 #   untested_account       R14: with VERIFY_STACKS empty and changed source, the one warning, every changed source
 #                          file counted in UNTESTED_FILES. Then writes .agent/verify/untested.txt (R17).
 # .agent/verify/untested.txt, rewritten by every fast and full run, read by the change report (T16), line-based:
@@ -30,23 +33,26 @@ UNTESTED_ITEMS=()
 
 # The pattern (core-verify-kit R15, R17): a repo's TEST_EVIDENCE_REGEX replaces everything; else the default, with each
 # valid TEST_EVIDENCE_EXTRA entry (the adapter's, never the environment's) OR-ed on. A bad entry is warned and left out.
-evidence_re() {  # evidence_re: sets EV_RE
-  local list e
-  if [[ -n "${TEST_EVIDENCE_REGEX:-}" ]]; then EV_RE=$TEST_EVIDENCE_REGEX; return 0; fi
-  EV_RE=$TEST_EVIDENCE_DEFAULT
+evidence_re() {  # evidence_re: sets EV_ARGS, the grep -E arguments: one -e <pattern> for the default and for each valid extra
+  local list e rc
+  if [[ -n "${TEST_EVIDENCE_REGEX:-}" ]]; then EV_ARGS=(-e "$TEST_EVIDENCE_REGEX"); return 0; fi
+  EV_ARGS=(-e "$TEST_EVIDENCE_DEFAULT")
   ka_val list TEST_EVIDENCE_EXTRA
   while IFS= read -r e; do
     [[ -n "$e" ]] || continue
-    [[ "" =~ $e ]] 2>/dev/null
-    if (( $? == 2 )); then warn "TEST_EVIDENCE_EXTRA entry '$e' isn't a valid ERE: left out"; continue; fi
-    EV_RE+="|($e)"
+    # Checked as the run uses it (grep -E, a pattern of its own, so one entry can't change another's groups): an entry
+    # that isn't a valid ERE, or that matches an empty line (so any log would count: `.*`, a trailing bar), is left out.
+    printf '\n' | grep -Eq -e "$e" 2>/dev/null; rc=$?
+    if (( rc == 1 )); then EV_ARGS+=(-e "$e"); continue; fi
+    if (( rc == 0 )); then warn "TEST_EVIDENCE_EXTRA entry '$e' matches the empty string, so any log would count: left out"
+    else warn "TEST_EVIDENCE_EXTRA entry '$e' isn't a valid ERE: left out"; fi
   done <<<"$list"
 }
 # A log matches through a copy without ANSI escapes (R16); the log itself keeps them.
 log_shows_results() {  # log_shows_results <log> <tmp>
   [[ -f "$1" ]] || return 1
   sed $'s/\e\\[[0-9;?]*[A-Za-z]//g' "$1" > "$2" 2>/dev/null || return 1
-  grep -Eq -- "$EV_RE" "$2"
+  grep -Eq "${EV_ARGS[@]}" -- "$2"
 }
 
 # Every required log must show results: one package's passing suite doesn't vouch for another that found none.
