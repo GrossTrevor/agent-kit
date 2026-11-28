@@ -99,6 +99,7 @@ kit_stamp_file() {  # kit_stamp_file <dir>
 }
 kit_stamp_write() {  # kit_stamp_write <dir>
   local stamp fp tmp
+  [[ "${AV_KIT_MODE:-}" != 1 ]] || return 1  # a kit verify mode never writes a stamp (core-verify-kit R5)
   stamp=$(kit_stamp_file "$1") || return 1
   # kit_fingerprint can exit 1 with the right hash on stdout (its last path isn't a regular file), so check the output.
   fp=$(kit_scope_fingerprint "$1")
@@ -135,6 +136,7 @@ kit_trusted_stamp_file() {  # kit_trusted_stamp_file <dir>: the path, ~ expanded
 }
 kit_trusted_stamp_write() {  # kit_trusted_stamp_write <dir>: as kit_stamp_write, into that file; the directory is 0700
   local f fp tmp d
+  [[ "${AV_KIT_MODE:-}" != 1 ]] || return 1  # a kit verify mode never writes a stamp (core-verify-kit R5)
   f=$(kit_trusted_stamp_file "$1") || return 1
   if (( $# >= 2 )); then fp=$2; else fp=$(kit_scope_fingerprint "$1"); fi
   [[ "$fp" =~ $KIT_HEX64 ]] || return 1

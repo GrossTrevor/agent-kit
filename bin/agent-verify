@@ -21,19 +21,81 @@
 # shellcheck disable=SC2034,SC2154  # the flags are read by the sourced lib/verify/*.sh; c_dim, c_off and hint come from them
 set -uo pipefail
 
-MODE=fast; VERBOSE=0; ALL=0; ACCEPT=0; ARG=""; mode_set=0
+AV_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
+# shellcheck source=../lib/adapter.sh
+. "$AV_HOME/lib/adapter.sh"
+
+# Kit verify modes (VERIFY_KIT_MODES): km_parse <item> sets KM_N, KM_P, KM_F and KM_ERR (empty when the item is good).
+km_parse() {
+  local it=$1 rest f
+  KM_N="" KM_P="" KM_F="" KM_ERR=""
+  if [[ "$it" != *"|"* ]]; then KM_N=$it; KM_ERR="isn't <mode>|<path>[|<flags>]"; return 1; fi
+  KM_N=${it%%|*}; rest=${it#*|}
+  if [[ "$rest" == *"|"* ]]; then KM_P=${rest%%|*}; KM_F=${rest#*|}; else KM_P=$rest; fi
+  [[ "$KM_N" =~ ^[a-z][a-z0-9-]*$ ]] || { KM_ERR="the mode name must match ^[a-z][a-z0-9-]*\$"; return 1; }
+  [[ -n "$KM_P" ]] || { KM_ERR="no path"; return 1; }
+  [[ "$KM_P" == /* ]] || { KM_ERR="the path $KM_P isn't absolute"; return 1; }
+  [[ -f "$KM_P" && -x "$KM_P" ]] || { KM_ERR="$KM_P isn't an executable file"; return 1; }
+  if [[ "$rest" == *"|"* ]]; then
+    [[ -n "$KM_F" ]] || { KM_ERR="an empty flags field"; return 1; }
+    local -a fl; IFS=, read -ra fl <<<"$KM_F"
+    for f in "${fl[@]}"; do
+      case "$f" in user|before-config) ;; *) KM_ERR="unknown flag '$f' (user, before-config)"; return 1 ;; esac
+    done
+    if [[ ",$KM_F," == *,before-config,* && ",$KM_F," != *,user,* ]]; then KM_ERR="before-config needs user"; return 1; fi
+  fi
+  return 0
+}
+AV_KM=0; AV_KM_ARGS=(); AV_KM_BEFORE=0
+if (( $# )) && [[ "$1" != -* && " fast full e2e formal diff audit paths " != *" $1 "* ]]; then
+  ka_val km_list VERIFY_KIT_MODES
+  km_hits=0 km_p="" km_f="" km_err=""
+  while IFS= read -r km_it; do
+    [[ -n "$km_it" ]] || continue
+    km_parse "$km_it"
+    [[ "$KM_N" =~ ^[a-z][a-z0-9-]*$ && "$KM_N" == "$1" ]] || continue
+    km_hits=$((km_hits + 1)); km_p=$KM_P; km_f=$KM_F; km_err=$KM_ERR
+  done <<<"$km_list"
+  if (( km_hits > 1 )); then echo "agent-verify: kit mode $1 is listed more than once in VERIFY_KIT_MODES (see kit-info health)"; exit 2; fi
+  if (( km_hits == 1 )); then
+    [[ -z "$km_err" ]] || { echo "agent-verify: kit mode $1: $km_err (see kit-info health)"; exit 2; }
+    if [[ ",$km_f," == *,user,* ]] && { [[ -n "${CLAUDECODE+set}" ]] || [[ ! -t 0 ]] || [[ ! -t 1 ]]; }; then
+      echo "agent-verify: $1 is the user's: the user runs agent-verify $1 from their own shell, not an agent or a script"; exit 2
+    fi
+    [[ ",$km_f," != *,before-config,* ]] || AV_KM_BEFORE=1
+    AV_KM=1; AV_KM_PATH=$km_p; MODE=$1; shift; AV_KM_ARGS=("$@"); set --
+  fi
+fi
+av_km_exec() {
+  export ROOT LOGDIR CORE_HOME KIT_DIR AV_MODE="$MODE" AV_KIT_MODE=1 MODE VERBOSE=0
+  exec "$AV_KM_PATH" "${AV_KM_ARGS[@]+"${AV_KM_ARGS[@]}"}"
+}
+
+(( AV_KM )) || MODE=fast
+VERBOSE=0; ALL=0; ACCEPT=0; ARG=""; mode_set=0
 for a in "$@"; do
   case "$a" in
     -v|--verbose) VERBOSE=1 ;;
     --all) ALL=1 ;;
     --accept) ACCEPT=1 ;;
-    -h|--help|help) sed -n '3,20p' "${BASH_SOURCE[0]}"; exit 0 ;;
+    -h|--help|help) sed -n '3,20p' "${BASH_SOURCE[0]}"
+      if [[ -t 1 ]]; then
+        ka_val km_list VERIFY_KIT_MODES
+        if [[ -n "$km_list" ]]; then
+          printf '\nKit modes:\n'
+          while IFS= read -r km_it; do
+            km_parse "$km_it"; [[ "$KM_N" =~ ^[a-z][a-z0-9-]*$ ]] || continue
+            km_f=${KM_F//,/, }; printf '  agent-verify %s%s\n' "$KM_N" "${KM_F:+  ($km_f)}"
+          done <<<"$km_list"
+        fi
+      fi
+      exit 0 ;;
     -*) echo "unknown flag: $a"; exit 2 ;;
     *) if (( mode_set )); then [[ -z "$ARG" ]] || { echo "unexpected argument: $a"; exit 2; }; ARG=$a
        else MODE=$a; mode_set=1; fi ;;
   esac
 done
-case "$MODE" in fast|full|e2e|formal|diff|audit|paths) ;; *) echo "unknown mode: $MODE (see agent-verify --help)"; exit 2 ;; esac
+(( AV_KM )) || case "$MODE" in fast|full|e2e|formal|diff|audit|paths) ;; *) echo "unknown mode: $MODE (see agent-verify --help)"; exit 2 ;; esac
 if [[ -n "$ARG" ]]; then
   case "$MODE" in
     e2e) E2E_FILTER=$ARG ;;
@@ -42,9 +104,6 @@ if [[ -n "$ARG" ]]; then
   esac
 fi
 
-AV_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
-# shellcheck source=../lib/adapter.sh
-. "$AV_HOME/lib/adapter.sh"
 # shellcheck source=../lib/common.sh
 . "$AV_HOME/lib/common.sh"
 # shellcheck source=../lib/kit-common.sh
@@ -56,6 +115,7 @@ ENABLED=0
 if kit_scope "$PWD"; then ROOT=$KS_ROOT; AV_CFG_ROOT=$KS_CFG; ENABLED=1
 else ROOT=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "agent-verify: not inside a git repo"; exit 2; }; AV_CFG_ROOT=$ROOT; fi
 cd "$ROOT" || exit 2
+if (( AV_KM && AV_KM_BEFORE )); then LOGDIR="$ROOT/.agent/logs"; mkdir -p "$LOGDIR"; av_km_exec; fi
 # Ask the kit which copy of each config file to read (kit_config_file), here, before anything reads one: a refusal or
 # an unapproved file (its first line) exits 1 before any step, writing no stamp (core-config-trust R4, R6).
 for r in "$AV_CFG_ROOT" "$ROOT"; do
@@ -87,6 +147,7 @@ for f in "$AV_HOME"/lib/verify/*.sh; do
   . "$f"
 done
 av_load_config "$AV_CFG_ROOT"
+(( ! AV_KM )) || av_km_exec
 SKIP=" ${SKIP:-} ${AGENT_VERIFY_SKIP:-} "
 
 case "$MODE" in fast|full) src=modes ;; *) src=$MODE ;; esac
