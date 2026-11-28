@@ -78,3 +78,22 @@ the line back takes a minute. Confidence: medium.
   What would change it: S2b editing those lines (check with `git apply --check`). If it turns out wrong: revert two
   hunks.
 **Timeline impact:** A: about 5 min at the check-in. C: 0.4.0 slips.
+
+### D-4: Which branch should release-0-4-0's ship branch start from, when `hawthorne next` gives no `from`?            [blocks: release-0-4-0 T2, T3, T4]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Answer (Hawthorne, review in the morning):** Option A. release-0-4-0's plan makes T2 depend on core-verify-kit T4 and T8 and T3/T4 on every S3 task, and campaign.md wants release-check to pass on the stage branch with S1-S3 in it.
+  To reverse: git rebase --onto main ship/core-0-4-0-s3-core-verify-kit ship/core-0-4-0-s3-release-0-4-0, then redo T3's CHANGELOG and MIGRATION lines for core-verify-kit and rerun release-check. (cost: about 30 minutes in the morning, plus a release-check run.)
+**Unblocked:** release-0-4-0 T2, T3, T4
+**Why it matters now:** T2 is next. From main, T2 edits `bin/agent-verify` and `lib/verify/run.sh` without core-verify-kit's changes, T3's CHANGELOG and MIGRATION describe code that isn't on the branch, and T4's release-check builds a 0.4.0 without S3.
+**Context:**
+- `hawthorne next` gives `ship/core-0-4-0-s3-release-0-4-0` with `from: null`; the run's init didn't pass `--from release-0-4-0=...`.
+- release-0-4-0 plan.md T2 "deps: core-verify-kit T4 (`bin/agent-verify`) and T8 (`lib/verify/run.sh`), merged earlier the same night"; T3 deps "every core-config-trust, core-stamp-trust and core-verify-kit task (all merged by then)"; Critical path "T2 also waits on core-verify-kit's T4 and T8".
+- campaign.md S3 exit criteria: "`tools/release-check.sh` passes on the stage branch" and MIGRATION "lists each key and function S1 to S3 added".
+- core-verify-kit's tasks are all built on `ship/core-0-4-0-s3-core-verify-kit`; its wrap-up is partial (D-5 open, filed under T4).
+**Options:**
+  A. Start `ship/core-0-4-0-s3-release-0-4-0` from `ship/core-0-4-0-s3-core-verify-kit`: the release holds S3, and the user merges the two in order (or only the release branch, which contains both).
+  B. Start it from main, as `from: null` reads: the release misses S3, T2 conflicts with core-verify-kit at merge, and T3/T4 describe and build the wrong tree.
+  (C. defer: park release-0-4-0 for the check-in.)
+**Recommendation:** A, because every dependency in the plan assumes it and the branch base is undone by a rebase. Confidence: high.
+  What would change it: if the user meant 0.4.0 to ship without S3. If it turns out wrong: the morning report shows a stacked branch; rebasing the release commits onto main undoes it.
+**Timeline impact:** A: none. B: a merge conflict and a re-cut in the morning. C: release-0-4-0 moves to a later run.
