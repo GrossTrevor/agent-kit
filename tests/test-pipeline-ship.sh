@@ -396,6 +396,7 @@ TABLE=(AGENT_PLANNER AGENT_TEST_WRITER AGENT_IMPLEMENTER AGENT_REVIEWER AGENT_VE
   VERIFY_FAST_MODE VERIFY_FULL_MODE RISK_REPORT_CMD RISK_REPORT_FILE REVIEW_UNIT METRICS_FILE WORKSPACE REVIEW_PATH
   EVIDENCE_PATH TEST_STACK_HINTS WORKTREE_DEPS_NOTE REVIEW_CHECKS ONBOARD_STEPS_FILE TOOLS_CHECK_CMD E2E_FRAMEWORK
   CLIENT_EXPOSED_PREFIXES DENY_COMMANDS_FILE ALLOW_COMMANDS_FILE)
+ADDED_050=(AGENT_IN_WORKTREE AGENT_IN_PLACE AGENT_BY_PLACE SPECS_UNTRACKED HANDOFF_TEMPLATE)  # core-pipeline-places D-2 A: 0.5.0's names, forward check only
 declare -A NEED=(
   [ship]='AGENT_PLANNER AGENT_TEST_WRITER AGENT_IMPLEMENTER AGENT_REVIEWER AGENT_VERIFIER SKILL_SPEC SKILL_SHIP
     SPECS_DIR PROPOSALS_DIR BRANCH_PREFIX ENABLE_MARKER VERIFY_CMD VERIFY_FAST_MODE VERIFY_FULL_MODE RISK_REPORT_CMD
@@ -404,7 +405,7 @@ declare -A NEED=(
     TOOLS_CHECK_CMD E2E_FRAMEWORK DENY_COMMANDS_FILE ALLOW_COMMANDS_FILE')
 for s in "${SK[@]}"; do
   got=$(grep -oE '\{\{[?!]?[A-Z][A-Z0-9_]*\}\}' "$CORE/skills/$s/SKILL.md" | sed -E 's/^\{\{[?!]?//; s/\}\}$//' | LC_ALL=C sort -u)
-  extra=$(LC_ALL=C comm -23 <(printf '%s\n' "$got") <(printf '%s\n' "${TABLE[@]}" | LC_ALL=C sort -u))
+  extra=$(LC_ALL=C comm -23 <(printf '%s\n' "$got") <(printf '%s\n' "${TABLE[@]}" "${ADDED_050[@]}" | LC_ALL=C sort -u))
   eq "$s source: every key it names is in design.md's template-key table (R5)" "$extra" ""
   # shellcheck disable=SC2086  # the list is words
   lack=$(LC_ALL=C comm -13 <(printf '%s\n' "$got") <(printf '%s\n' ${NEED[$s]} | LC_ALL=C sort -u))
