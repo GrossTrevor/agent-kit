@@ -37,9 +37,12 @@ CHANGELOG lines for 0.4.0.
   its record-hook rule no longer over-reaches onto plain words like `if` or `time` away from a command start.
 - Tightened (S2c review fixes), only when `VERIFY_STAMP_TRUSTED` is set: the printed `fingerprint:` line is the value verify computed when it wrote the stamp, never a re-read of the file, and comes from a reserved driver variable (`AV_STAMP_FP`) that is cleared at start, so a swap after verify's fingerprint is not recorded and no inherited or tree-set value prints; the guard's record-hook rule again refuses the hook behind `VAR=value`, `nice`, `setsid`, `stdbuf`, `flock`, `ionice`, `chrt`, `taskset`, a case arm (a `)` after `case ... in`, including `in(`, or after `;;`), a `$(...)` before the hook (any `$(` followed later on the line by a `)`) and a blank after a `-c` quote; other wrapper spellings are not covered (see "Known gaps (0.4.1)" in ADAPTER.md); `hw_protected_globs` covers a `//` value in both spellings.
 - Length cap (S2d fix round 2), only when `VERIFY_STAMP_TRUSTED` is set: the bash guard refuses a command over 131072
-  characters, or with any line over 16384, before any pattern runs, and says it is too long. The record-hook pattern
-  costs more as a line grows, and a PreToolUse hook that times out lets the call through (Claude Code's default is 600 s,
-  per its hooks docs), so the cap keeps the guard from being slowed past that. With the key empty nothing changes.
+  characters, or with any line over 16384, before any pattern runs, and says it is too long. It counts characters in
+  the hook's locale, not bytes. It limits how long one line's patterns can run but is not a bound on the guard's time,
+  and a PreToolUse hook that times out lets the call through (Claude Code's default is 600 s). Measured worst cases
+  under the cap, on a loaded machine: ASCII about 4.8 s per 16 KB line; 65536 one-character lines 70.8 s; a multibyte
+  input of eight 16383-character lines (327 KB) 506 s, the same as main, which has no cap. See "Known gaps (0.4.1)" in
+  ADAPTER.md. With the key empty nothing changes.
   Still open (0.4.1): a `$(` split over lines and a multi-line `case` arm (the guard matches line by line), the 16
   wrapper spellings, `HW_C`, the `rm`-only ancestor rule, case prose refused only when the hook path follows the `)`,
   and an installer field `onFailure: "block"` for the hook entries.
