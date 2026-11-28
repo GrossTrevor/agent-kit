@@ -172,5 +172,8 @@ kr__trust() {  # the trusted-stamp rule: built only when VERIFY_STAMP_TRUSTED is
   why="this runs the record hook or its write function by hand (VERIFY_STAMP_TRUSTED). Run the bare verify command instead."
   local kp='[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*' ko='[[:space:]]+-[^[:space:]]*' kg
   kg="(((if|then|elif|else|do|while|until|eval|xargs|env|[^[:space:]]*/env|exec|nohup|sudo|command|time|setsid|stdbuf)($ko|[[:space:]]+$kp)*|(timeout|nice|flock|taskset|ionice|chrt)($ko)*([[:space:]]+[^-[:space:]][^[:space:]]*)?($ko)*|$kp)[[:space:]]+)*"
-  KR_TRUST+=("$why|kit_trusted_stamp_write|(^|[;&|(\`)]|[{!][[:space:]])[[:space:]]*$kg(([^[:space:]]*/)?((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?([\"'][[:space:]]*$kg)?[^[:space:];&|\"']*kit-record-verify\\.sh")
+  # A ) starts a command only as a case arm: after a "case ... in" on the line (a space or ( may follow in; any later ),
+  # or after ;; ;& ;;& and an arm pattern. An empty-ish $(...) also starts one (so "$() hook" is seen).
+  local kc='case[[:space:]].*[[:space:]]in([[:space:](].*)?\)|;[;&]+[^)]*\)|\$\(.*\)'
+  KR_TRUST+=("$why|kit_trusted_stamp_write|(^|[;&|(\`]|[{!][[:space:]]|$kc)[[:space:]]*$kg(([^[:space:]]*/)?((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?([\"'][[:space:]]*$kg)?[^[:space:];&|\"']*kit-record-verify\\.sh")
 }
