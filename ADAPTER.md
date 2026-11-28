@@ -299,6 +299,14 @@ lowercase hex characters. Anything else counts as no stamp.
   tree swapped after verify's fingerprint is not recorded (the printed value is the one verify computed, not a re-read
   of the stamp file). One window stays open: a swap before verify's fingerprint is taken is recorded as that run's pass.
   Output with the key unset is unchanged.
+- Known gaps (0.4.1). The guard's rule against running the record hook by hand is a pattern on one command line, not a
+  parser. It does not see: wrapper options that take an argument; wrappers given by path; `builtin` or `coproc`;
+  wrappers it doesn't list, such as `unshare`; redirections before the command; `env -u X`. (These are the 16 wrapper
+  spellings the S2c re-review found.) A `)` starts a command only after `case ... in` on the same line or after
+  `;;`, `;&` or `;;&`, so a multi-line `case` whose arm is on its own line is not seen as a case arm: the guard
+  matches line by line. The run guard's `HW_C` (`lib/hawthorne/policy.sh`) also lacks wrappers before a push; its fix
+  needs an edit to the locked `tests/test-contract.sh`, so it is a later task. The ancestor rule (a `rm` of a directory
+  above the trusted directory) covers only `rm`, not `mv` or the like. None of this is a boundary: the sandbox is.
 
 **`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
 the kit hooks here, which the core ships.
