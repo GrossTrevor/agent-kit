@@ -60,3 +60,19 @@ depend on it.
 **Recommendation:** A, because R16 settles it and nothing tonight is blocked. Confidence: high.
   What would change it: the user wanting the mock to show `on`. If it turns out wrong: it's a one-line mock change plus a new test file later.
 **Timeline impact:** none for A. B moves the line to a later night.
+
+### D-4: How does C-19's floor get finished before 0.5.0: merge fix round 3 as built, redo it, or ship with its open findings?            [blocks: core-status-people merge, release-0-5-0's tarball]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-29 by hawthorne
+**Why it matters now:** the floor (`hw_brief_floor`) is on for every kit (D-1 A). On the ship branch it still fails open against main for `Over-confidence: high` and similar spellings (round 3's R3-1), and it falsely refuses ordinary briefs such as `A because B needs a migration` (round 2's finding 2).
+**Context:**
+- Rounds 1-3: docs/proposals/core-status-people-review-s5-r1.md and -r2.md (round 3 is at the end of -r2.md).
+- Fix round 3, a whitelisted key boundary with every value checked, closes R3-1 and R3-2, with 223 new cases, and `tests/run.sh` passes. It is on `worktree-agent-a46d801a7ab87a812` (131cc39), NOT merged. Its implementer hit the test guard on its own just-committed test, then used `git reset --soft HEAD~1` to change it, which works around the HEAD lock. The run doesn't take work done that way.
+- Round 2's findings 2-8 are untouched: 2 is a false refusal, and 3-8 are low.
+- `**Confidence:** high` (bold key) is refused by the lint on the ship branch, as on main. Fix round 3 allows it.
+**Options:**
+  A. Review fix round 3's two commits, then merge it. Fix finding 2 in one more round, then one guard review (round 4). 3-8 become known limits.
+  B. Throw fix round 3 away and redo it cleanly, then the same as A.
+  C. Defer: ship 0.5.0 with R3-1 and finding 2 open. A run can then decide some briefs main refuses.
+**Recommendation:** A, because the branch's code and tests pass; only how a test case was dropped is wrong, and that's quick to review. Confidence: medium.
+  What would change it: a look at c55e0b9 showing the dropped case mattered. Then B. If it turns out wrong: a round 4 review finds it; undoing is a revert of two commits.
+**Timeline impact:** A: about 1.5 h before 0.5.0 is cut. B: about 2 h. C: none now, a 0.5.1 later.
