@@ -32,10 +32,16 @@ Known limits (0.6.0):
   redacted: read the full shas in the run file then.
 - A worktree-mode run never folds: its ship branch holds the tasks' `--no-ff` merges, and the fold refuses a range
   with a merge (D-2 A). The fixups stay on the branch, as in 0.5.0.
-- A worktree made with git's relative-paths option (`git worktree add --relative-paths`, or `worktree.useRelativePaths`)
-  has a relative `gitdir` file, which the fold's back-pointer check reads against its own working directory and
-  refuses as "whose git dir is not its own". The fold doesn't run while such a worktree exists, until it is
-  repaired with absolute paths (`git worktree repair`).
+- The fold reads each worktree's admin dir under the common dir itself (not `worktree list`, and not the worktree's
+  `.git` file), and a relative `gitdir` file (git's `--relative-paths`) is read against that admin dir, so such a
+  worktree folds. It refuses when a worktree's `gitdir` file is missing, its directory is gone, its common dir isn't
+  this repo's or its HEAD can't be read.
+- The fold refuses while `GIT_DIR`, `GIT_COMMON_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`,
+  `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`, `GIT_REPLACE_REF_BASE`, `GIT_GRAFT_FILE` or `GIT_SHALLOW_FILE`
+  is set, and when the repo has a grafts file or is shallow. It reads what holds the range without replace refs.
+- The rebase itself still sees replace refs (the fold doesn't export `GIT_NO_REPLACE_OBJECTS`), so a replace ref can
+  change what the rebase replays. The after-check, which requires the tree to be identical to the pre-fold tree,
+  is what catches a different result: the branch is reset and the fold refused.
 - A fold in which a commit becomes empty is reset and refused: the after-check requires the range's count to drop by
   exactly the number of fixups folded.
 - When the run lock is held as the fold halts with the branch left folded, the halt isn't recorded: the fold exits 3

@@ -881,35 +881,43 @@ hw_fold_halt() {  # hw_fold_halt <repo> <pre> <why>: the reset didn't hold
   return 3
 }
 # hw_fold_held <repo> <ship> <commit>: what holds the commit besides the ship branch (nothing when nothing does); fails
-# when it can't tell. Every ref this checkout sees, each other worktree's HEAD and its own refs (refs/worktree,
-# refs/bisect, refs/rewritten, which for-each-ref here can't see), and a worktree whose directory is gone or whose git
-# dir's gitdir file doesn't point back at it.
+# when it can't tell. It doesn't read a worktree through its directory or `worktree list`: it reads every admin dir
+# under the common dir's worktrees/ itself, whatever its gitdir file says, with git told that dir by --git-dir. Held
+# means: any ref this checkout sees, each other worktree's HEAD, and its own refs (refs/worktree, refs/bisect,
+# refs/rewritten). Refused (held): a worktree whose gitdir file is missing, whose directory is gone, whose common dir
+# isn't this repo's or whose HEAD git can't read; an environment that moves git's dirs (GIT_DIR, GIT_COMMON_DIR,
+# GIT_WORK_TREE, GIT_INDEX_FILE, GIT_OBJECT_DIRECTORY, GIT_ALTERNATE_OBJECT_DIRECTORIES, GIT_NAMESPACE,
+# GIT_REPLACE_REF_BASE, GIT_GRAFT_FILE, GIT_SHALLOW_FILE); a grafts file; a shallow repository. History is read
+# without replace refs. GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT aren't refused: Claude Code's sandbox sets them.
 hw_fold_held() {
-  local r=$1 ship=$2 c=$3 held wt line path="" wh own top gd
-  held=$(git -C "$r" for-each-ref --contains "$c" --format='%(refname)') || return 1
+  local r=$1 ship=$2 c=$3 held v common d g wh own rc
+  for v in GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES \
+           GIT_NAMESPACE GIT_REPLACE_REF_BASE GIT_GRAFT_FILE GIT_SHALLOW_FILE; do
+    [[ -z "${!v+x}" ]] || { printf 'the environment (%s is set)\n' "$v"; return 0; }
+  done
+  common=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir) && [[ -n "$common" && -d "$common" ]] || return 1
+  [[ ! -e "$common/info/grafts" ]] || { printf 'a grafts file (%s)\n' "$common/info/grafts"; return 0; }
+  [[ "$(git -C "$r" rev-parse --is-shallow-repository)" == false ]] || { printf 'a shallow repository\n'; return 0; }
+  held=$(git -C "$r" --no-replace-objects for-each-ref --contains "$c" --format='%(refname)') || return 1
   held=$(grep -vxF "refs/heads/$ship" <<<"$held" || true)
   [[ -z "$held" ]] || { printf '%s\n' "$(head -n 3 <<<"$held" | tr '\n' ' ')"; return 0; }
-  wt=$(git -C "$r" worktree list --porcelain) || return 1
-  [[ -n "$wt" ]] || return 1
-  while IFS= read -r line; do
-    case "$line" in
-      "worktree "*) path=${line#worktree }
-        [[ "$path" -ef "$r" ]] && continue  # this checkout (by identity, not by position in the list)
-        [[ -d "$path" ]] || { printf 'the worktree %s, whose directory is missing\n' "$path"; return 0; }
-        # git must read that directory as itself; otherwise its refs would be read from some other repo (fail-closed)
-        top=$(git -C "$path" rev-parse --show-toplevel 2>/dev/null) && [[ -n "$top" && "$top" -ef "$path" ]] \
-          || { printf 'the worktree %s, which git cannot read as itself\n' "$path"; return 0; }
-        # and its git dir's gitdir file must point back at it (GIT_DIR in the environment, a stale or foreign gitdir: fail-closed)
-        gd=$(git -C "$path" rev-parse --absolute-git-dir 2>/dev/null) && [[ -n "$gd" && -f "$gd/gitdir" ]] \
-          && [[ "$(cat "$gd/gitdir")" -ef "$path/.git" ]] || { printf 'the worktree %s, whose git dir is not its own\n' "$path"; return 0; }
-        own=$(git -C "$path" for-each-ref --contains "$c" --format='%(refname)' refs/worktree refs/bisect refs/rewritten) || return 1
-        [[ -z "$own" ]] || { printf 'the worktree %s (%s)\n' "$path" "$(head -n 3 <<<"$own" | tr '\n' ' ')"; return 0; } ;;
-      "HEAD "*) wh=${line#HEAD }
-        if [[ ! "$path" -ef "$r" ]] && git -C "$r" merge-base --is-ancestor "$c" "$wh" 2>/dev/null; then
-          printf 'the worktree %s\n' "$path"; return 0
-        fi ;;
-    esac
-  done <<<"$wt"
+  [[ -e "$common/worktrees" || -L "$common/worktrees" ]] || return 0
+  [[ -d "$common/worktrees" && ! -L "$common/worktrees" ]] || { printf '%s, which is not a directory\n' "$common/worktrees"; return 0; }
+  for d in "$common/worktrees"/* "$common/worktrees"/.[!.]*; do
+    [[ -e "$d" || -L "$d" ]] || continue  # an unmatched pattern stays literal, with or without nullglob
+    [[ -d "$d" && ! -L "$d" ]] || { printf 'the worktree admin entry %s, which is not a directory\n' "$d"; return 0; }
+    g=$(cat "$d/gitdir" 2>/dev/null) && [[ -n "$g" ]] || { printf 'the worktree %s, whose gitdir file is missing\n' "$d"; return 0; }
+    [[ "$g" == /* ]] || g="$d/$g"  # git reads a relative gitdir file against the admin dir
+    [[ -d "${g%/.git}" ]] || { printf 'the worktree %s, whose directory is missing\n' "${g%/.git}"; return 0; }
+    [[ "$(git --git-dir="$d" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" -ef "$common" ]] \
+      || { printf 'the worktree %s, whose common dir is not this repo'"'"'s\n' "$d"; return 0; }
+    wh=$(git --git-dir="$d" rev-parse --verify -q 'HEAD^{commit}' 2>/dev/null) && [[ -n "$wh" ]] \
+      || { printf 'the worktree %s, whose HEAD git cannot read\n' "$d"; return 0; }
+    git -C "$r" --no-replace-objects merge-base --is-ancestor "$c" "$wh" 2>/dev/null && rc=0 || rc=$?
+    case $rc in 0) printf 'the worktree %s (HEAD)\n' "${g%/.git}"; return 0 ;; 1) ;; *) return 1 ;; esac
+    own=$(git --git-dir="$d" --no-replace-objects for-each-ref --contains "$c" --format='%(refname)' refs/worktree refs/bisect refs/rewritten) || return 1
+    [[ -z "$own" ]] || { printf 'the worktree %s (%s)\n' "${g%/.git}" "$(head -n 3 <<<"$own" | tr '\n' ' ')"; return 0; }
+  done
   return 0
 }
 hw_fold_repo() {  # hw_fold_repo <slug> <ship> <repo>: 0 folded or nothing to fold (or skipped), 3 refused
