@@ -9,11 +9,19 @@ You are the lead: coordination and judgment, not typing code.
 
 {{?WORKSPACE}}This repo is a workspace of several git repos. Every git step below (the clean tree, the branch, the worktrees, the merges, the cleanup) happens in each repo the spec changes, never only at the workspace root.
 
-1. **Preconditions.** `{{SPECS_DIR}}/<slug>/` exists and the user approved it (otherwise /{{SKILL_SPEC}}). The
-   repo is kit-enabled (`{{VERIFY_CMD}} paths`; its base branch must resolve, with no warning). The spec and the
-   kit config (`{{ENABLE_MARKER}}`) are **committed on the base branch** and `git status` is clean: agent
-   worktrees are made from commits, so anything uncommitted is invisible to them. If not, stop and ask the user
-   to commit (or to let you).
+{{!SPECS_UNTRACKED}}1. **Preconditions.** `{{SPECS_DIR}}/<slug>/` exists and the user approved it (otherwise /{{SKILL_SPEC}}). The
+{{!SPECS_UNTRACKED}}   repo is kit-enabled (`{{VERIFY_CMD}} paths`; its base branch must resolve, with no warning). The spec and the
+{{!SPECS_UNTRACKED}}   kit config (`{{ENABLE_MARKER}}`) are **committed on the base branch** and `git status` is clean: agent
+{{!SPECS_UNTRACKED}}   worktrees are made from commits, so anything uncommitted is invisible to them. If not, stop and ask the user
+{{!SPECS_UNTRACKED}}   to commit (or to let you).
+{{?SPECS_UNTRACKED}}1. **Preconditions.** `{{SPECS_DIR}}/<slug>/` exists in the main checkout and the user approved it (otherwise
+{{?SPECS_UNTRACKED}}   /{{SKILL_SPEC}}). Specs are personal in this kit: never commit anything under `{{SPECS_DIR}}/`. Run
+{{?SPECS_UNTRACKED}}   `kit-info specs-ignored`. On exit 1, stop: give the user one numbered step for each repo it prints, appending
+{{?SPECS_UNTRACKED}}   `{{SPECS_DIR}}/` to that repo's `.git/info/exclude` (write an action script when more than one repo needs it).
+{{?SPECS_UNTRACKED}}   The repo is kit-enabled (`{{VERIFY_CMD}} paths`; its base branch must resolve, with no warning). The kit config
+{{?SPECS_UNTRACKED}}   (`{{ENABLE_MARKER}}`) is **committed on the base branch** and `git status` is clean: agent worktrees are made
+{{?SPECS_UNTRACKED}}   from commits, so anything uncommitted is invisible to them. If not, stop and ask the user to commit (or to let
+{{?SPECS_UNTRACKED}}   you).
 {{?WORKSPACE}}   Check this in each repo, and note the base branch of each repo.
    Run `kit-status init <slug>` and `kit-status sync <slug>`.
    **Resuming** (`{{BRANCH_PREFIX}}<slug>` exists, for example after `/decide`): read `kit-status <slug> --json`,
@@ -23,11 +31,14 @@ You are the lead: coordination and judgment, not typing code.
 {{?WORKSPACE}}   Create it in each repo the spec changes, with the same name.
 3. **Plan.** Run `{{AGENT_PLANNER}}` (it files open questions as D-entries and sets the phase to planned). Open
    questions: stop, open with `kit-status <slug> --line` and point the user to `/decide <slug>`. Reject plans
-   where parallel tasks share files. Before any worktree starts, commit `plan.md` and `decisions.md` on
-   `{{BRANCH_PREFIX}}<slug>` (`docs(<slug>): plan`), or the agents won't see them.
+{{!SPECS_UNTRACKED}}   where parallel tasks share files. Before any worktree starts, commit `plan.md` and `decisions.md` on
+{{!SPECS_UNTRACKED}}   `{{BRANCH_PREFIX}}<slug>` (`docs(<slug>): plan`), or the agents won't see them.
+{{?SPECS_UNTRACKED}}   where parallel tasks share files. `plan.md` and `decisions.md` stay in the main checkout and are never
+{{?SPECS_UNTRACKED}}   committed: agents read them there.
 4. **Interface tasks** (shared types, schemas, migrations, shared packages) first, one at a time:
 {{!AGENT_IN_PLACE}}   `{{AGENT_TEST_WRITER}}`, then `{{AGENT_IMPLEMENTER}}`, then merge into `{{BRANCH_PREFIX}}<slug>`.
 {{?AGENT_IN_PLACE}}   `{{AGENT_TEST_WRITER}}`, then `{{AGENT_IMPLEMENTER}}`, in place on `{{BRANCH_PREFIX}}<slug>` as step 5 says.
+{{?SPECS_UNTRACKED}}   Every spawn brief, here and below, names the spec by its absolute path: the main checkout's `{{SPECS_DIR}}/<slug>/`.
 {{!AGENT_IN_PLACE}}5. **Fan out.** For each ready task: `{{AGENT_TEST_WRITER}}`, then `{{AGENT_IMPLEMENTER}}` (worktrees, background,
 {{!AGENT_IN_PLACE}}   at most 5 in flight). Start the next ready task as one finishes. When a test-writer reports a
 {{!AGENT_IN_PLACE}}   behaviour-preserving task, run the mutations it lists yourself, after the implementer's change, in
@@ -75,8 +86,10 @@ You are the lead: coordination and judgment, not typing code.
 10. **Hand-off.** `kit-status set <slug> phase handoff`, then one short message that opens with
     `kit-status <slug> --line`, then the verdict line and the "Needs attention" items; the evidence
     file (`{{EVIDENCE_PATH}}`, where `{branch}` is `{{BRANCH_PREFIX}}<slug>`); what the user must do themselves (migrations, env vars,
-    deploy steps); what you're unsure about; and the steps below. Commit any
-    uncommitted `decisions.md` on `{{BRANCH_PREFIX}}<slug>` first so the {{REVIEW_UNIT}} carries it.
+{{!SPECS_UNTRACKED}}    deploy steps); what you're unsure about; and the steps below. Commit any
+{{!SPECS_UNTRACKED}}    uncommitted `decisions.md` on `{{BRANCH_PREFIX}}<slug>` first so the {{REVIEW_UNIT}} carries it.
+{{?SPECS_UNTRACKED}}    deploy steps); what you're unsure about; and the steps below. `decisions.md` stays in the main
+{{?SPECS_UNTRACKED}}    checkout, never on `{{BRANCH_PREFIX}}<slug>`.
 {{?WORKSPACE}}    Say which repo each step is for, and repeat the push and the {{REVIEW_UNIT}} steps in each repo.
 
 {{?METRICS_FILE}}**Log.** After the hand-off, run `kit-metrics log <slug>`.

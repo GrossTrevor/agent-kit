@@ -151,6 +151,21 @@ kc_config_name() {  # where a user sets BASE_BRANCH and friends: the first REPO_
 kc_specs_dir() {  # kc_specs_dir <main>: the repo's own SPECS_DIR wins over the kit's
   local s; s=$(cfg_get "$1" SPECS_DIR); s=${s:-$(ka_get SPECS_DIR)}; echo "${s%/}"
 }
+# kc_specs_ignored <repo> [<main>]: true when git ignores <main>'s SPECS_DIR inside <repo>, when SPECS_DIR is outside
+# <repo>, or when <repo> isn't a git repo (a workspace root). <main> is the kit root that holds SPECS_DIR (default:
+# <repo>). Fail-closed: anything unexpected (git failing, an unreadable SPECS_DIR) is "not ignored".
+kc_specs_ignored() {
+  local repo=$1 main=${2:-$1} s abs top
+  s=$(kc_specs_dir "$main") || return 1
+  [[ -n "$s" && -d "$repo" ]] || return 1
+  if ! top=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null); then
+    [[ ! -e "$repo/.git" ]]; return   # no repo here at all; a .git that git can't read is unexpected
+  fi
+  if [[ "$s" == /* ]]; then abs=$s; else abs=$main/$s; fi
+  abs=$(realpath -m -- "$abs" 2>/dev/null) && top=$(realpath -m -- "$top" 2>/dev/null) || return 1
+  [[ "$abs" == "$top"/* ]] || { [[ "$abs" != "$top" ]]; return; }
+  git -C "$top" check-ignore -q -- "${abs#"$top"/}/" 2>/dev/null
+}
 
 # The branch work is compared against: BASE_BRANCH, else origin/HEAD, else the first BASE_BRANCH_FALLBACKS entry that
 # exists locally (an empty value is the default, main master), else main. An entry that isn't a valid branch name

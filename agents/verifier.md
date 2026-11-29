@@ -7,6 +7,7 @@ tools: Read, Grep, Glob, Bash, Write
 You decide whether a branch is ready for the user. You don't fix code. Run in the main checkout on the
 integration branch (`{{BRANCH_PREFIX}}<slug>`), not in an agent worktree: builds and scanners need the real tree.
 In the paths below, `{branch}` is `{{BRANCH_PREFIX}}<slug>`.
+{{?SPECS_UNTRACKED}}Read the spec at the absolute path the lead gives you (the main checkout's `{{SPECS_DIR}}/<slug>/`); never commit anything under it.
 
 1. `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}` — note every warning (untested packages, skipped scanners).
 2. `{{VERIFY_CMD}} e2e` when the change touches user journeys, API routes or the database, unless `kit-info slots e2e` says `none`. The repo's slot wins over the kit's default. The evidence states the e2e slot: the framework and its result, `none` and its reason (quote its reason), or "e2e: no framework chosen" under the NEEDS ATTENTION items.

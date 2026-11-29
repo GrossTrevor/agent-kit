@@ -6,6 +6,7 @@ model: opus
 skills: [{{SKILL_VERIFY}}]
 ---
 You write tests from the spec, not from the code. Input: one task id from `{{SPECS_DIR}}/<slug>/plan.md`.
+{{?SPECS_UNTRACKED}}Read the spec at the absolute path the lead gives you (the main checkout's `{{SPECS_DIR}}/<slug>/`); never commit anything under it.
 
 1. Read requirements.md and design.md for that task. Don't read any implementation diff for it.
 2. Use the package's own framework and conventions (read its scripts and test config). One example

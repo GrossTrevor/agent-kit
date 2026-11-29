@@ -144,6 +144,22 @@ hw_spec_cat() {  # hw_spec_cat <slug> <file>: the live copy, wherever it is. A w
   if [[ -f "$MAIN/$rel" ]]; then cat "$MAIN/$rel"; return; fi
   git -C "$MAIN" show "$BASE:$rel" 2>/dev/null
 }
+# Under SPECS_TRACKED=no: the repos (and a workspace's root) where git would see SPECS_DIR, one a line. Nothing under yes.
+hw_specs_unignored() {
+  local r list
+  [[ "$(ka_get SPECS_TRACKED)" == no ]] || return 0
+  list=$(hw_repos) || return 1
+  [[ -n "$list" ]] || return 1   # no repos to check is not "all ignored"
+  if kc_multi; then list=$MAIN$'\n'$list; fi
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    kc_specs_ignored "$r" "$MAIN" || printf '%s\n' "$r"
+  done <<<"$list"
+}
+hw_exclude_file() {  # hw_exclude_file <repo>: the absolute path of its .git/info/exclude
+  local f; f=$(git -C "$1" rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null) || f="$1/.git/info/exclude"
+  printf '%s\n' "$f"
+}
 hw_refs_hash() {
   local r
   while IFS= read -r r; do git -C "$r" for-each-ref --format='%(refname) %(objectname)' refs/remotes; done < <(hw_repos) | sha256sum | cut -d' ' -f1
@@ -169,6 +185,16 @@ cmd_preflight() {
     lab=$(hw_label "$r"); b=$(hw_base_of "$r")
     [[ -n "$(base_ref "$r" "$MAIN")" ]] && check ok "${lab}base branch $b exists" || check bad "${lab}base branch $b doesn't exist: set BASE_BRANCH in $(kc_config_name)"
   done < <(hw_repos)
+  if [[ "$(ka_get SPECS_TRACKED)" == no ]]; then
+    local unig
+    if ! unig=$(hw_specs_unignored); then check bad "SPECS_TRACKED=no: can't list the repos to check that git ignores $SPECS/"
+    elif [[ -z "$unig" ]]; then check ok "SPECS_TRACKED=no: git ignores $SPECS/ wherever a repo holds it"
+    else
+      while IFS= read -r r; do
+        check bad "$(hw_label "$r")$SPECS/ isn't ignored by git (SPECS_TRACKED=no): add $SPECS/ to $(hw_exclude_file "$r"); hawthorne init prints the step"
+      done <<<"$unig"
+    fi
+  fi
   dirty=$(hw_tree_dirty)
   [[ -z "$dirty" ]] && check ok "working tree is clean" || check bad "working tree isn't clean: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"
   while IFS= read -r r; do
@@ -307,6 +333,22 @@ cmd_init() {
   [[ -f "$pf" && "$(head -n1 "$pf")" == "$(kit_fingerprint "$MAIN")" ]] || die "the code hasn't passed preflight as it stands now. First: hawthorne preflight ${slugs[*]}"
   local passed; passed=$(tail -n +2 "$pf")
   for s in "${slugs[@]}"; do grep -qxF -- "$s" <<<"$passed" || die "$s hasn't been through preflight. First: hawthorne preflight ${slugs[*]}"; done
+  # SPECS_TRACKED=no (R12, D-1 A, D-4 A): stop while git can see the specs, with one append step per repo.
+  local unig r q
+  unig=$(hw_specs_unignored) || die "SPECS_TRACKED=no: can't list the repos to check that git ignores $SPECS/"
+  if [[ -n "$unig" ]]; then
+    {
+      say "hawthorne: SPECS_TRACKED=no, but git can see $SPECS/: its untracked spec files would make the tree dirty or get committed. Add it to the exclude file of each repo below, then run hawthorne init again."
+      steps_reset
+      q=$(printf %q "$SPECS/")
+      while IFS= read -r r; do
+        steps_step --suffix "(expect: no output)" "Keep $SPECS/ out of git in $(kc_repo_name "$r" "$MAIN")"
+        printf '%s\n' "printf '%s\\n' $q >> $(printf %q "$(hw_exclude_file "$r")")" | steps_body bash
+      done <<<"$unig"
+      steps_end
+    } >&2
+    exit 2
+  fi
   for s in $(jq -r '[keys[]] | unique | .[]' <<<"$(jq -sc 'add' <<<"$only $ships $froms")"); do
     printf '%s\n' "${slugs[@]}" | grep -qxF -- "$s" || die "--only, --ship and --from name $s, which isn't in this run"
   done
