@@ -549,6 +549,106 @@ write action scripts today: no core script writes under `ACTIONS_DIR` (`grep ACT
 - before committing: every test named in its verify line.
 - risk: low.
 
+### T11: Round 2's fixes: the component walk, a literal check-ignore, the in-place HEAD check (tasks.md T11; S5)
+- verify: `bash tests/test-pipeline-places-review-s4-r2.sh && agent-verify fast`
+- goal: under `SPECS_TRACKED=no`, `kit-info specs-ignored` exits 0 only when git ignores every file under SPECS_DIR,
+  for every path round 2 found (links inside the repo, `link/../specs`, an absolute SPECS_DIR through a linked path to
+  the repo, a `.gitignore` inside, a name starting with `:`). The in-place HEAD check allows a task whose tests are
+  already committed, and a resumed task. Under `SPECS_TRACKED=yes` nothing changes
+- requirements: R25, R26, R27, R28, R29, R30, R31. D-10 A
+- size: M (about 200 lines: a test of about 140; about 45 lines in `lib/common.sh`; about 15 across `bin/kit-info` and
+  `lib/hawthorne/run.sh`; about 8 skill lines; about 4 ADAPTER.md lines; about 12 release-note lines)
+- milestones: M2 (its 2026-11-28 target has passed, so `kit-status` shows it late; the dates are the user's)
+- when: added at S4's check-in (D-10 A), after this plan was written. It runs first in S5, alone in this spec
+  (`--only core-pipeline-places=T11`), on `ship/core-0-4-0-s5-core-pipeline-places`. This spec's wrap-up after it is
+  its one guard review round, with the Codex second opinion (D-10 A: "with a new test file and one guard review").
+  Under campaign D-13 A, only a finding that fails open against main gets a fix; anything else is a 0.5.0 known limit.
+  core-status-people's branch is cut from this one afterwards (core-status-people plan.md, Settled).
+- owns:
+  - tests (test-writer): `tests/test-pipeline-places-review-s4-r2.sh` (new). It copies round 2's cases from the main
+    checkout's `.agent/tmp/review-s4-r2/` (untracked: `repro-specs-links.sh`, `repro-gitignore-inside.sh`,
+    `repro-specs-edges.sh`, `render-c.sh`, `check-fixes.sh`) and never calls them. On scratch repos under `$WORK`
+    (branch `trunk`, `GIT_CEILING_DIRECTORIES=$WORK`, `WORK` in its `pwd -P` spelling), each with a scratch web-mock
+    copy plus `SPECS_TRACKED=no`. "Follow the step" means: append every line `specs-ignored` printed for that repo to
+    its `.git/info/exclude`, then ask again. The cases:
+    - R27, D: `docs/specs` is a link to `../private/specs`. It exits 1, printing `/docs/specs` and `/private/specs/`.
+      After the step: exit 0, and `git status --porcelain --untracked-files=all` is empty;
+    - R27, E: `SPECS_DIR=docs/specs`, and `docs` is a link to `real`. It prints `/docs` and `/real/specs/`, and after
+      the step git sees nothing;
+    - R27, F: `SPECS_DIR=link/../specs`, and `link` is a link to `a/b` (the kernel's path is `a/specs`). It prints
+      `/link` and `/a/specs/`, and after the step git sees nothing;
+    - R27, G: an absolute SPECS_DIR through `$WORK/alias` (a link to the repo), with `docs/specs` a link out of the
+      repo. It exits 1 (today: 0, "outside"), printing `/docs/specs`, and after the step git sees nothing. G2, the
+      control: the same with a relative SPECS_DIR, which already works;
+    - R28, I1 and I2: `docs/specs/.gitignore` holds `*` then `!*.md`, and then `/*` then `!/demo/`, with no exclude
+      line. It exits 1 (today: 0). After the step: exit 0, and git sees nothing under `docs/specs/`;
+    - R28, the other side: with `/docs/specs/` excluded and the directory present, it exits 0 (`check-fixes.sh` 2a).
+      With SPECS_DIR not created yet, the step's line still ends in `/`;
+    - R29, P: `SPECS_DIR=:specs`, with `specs/` already excluded. It exits 1 (today: 0), printing `/:specs/`, and after
+      the step git sees nothing;
+    - R31, finding 5 stays fail-closed: B2 (`docs/sp[e]cs`, with `docs/specs/` excluded) and S (SPECS_DIR inside a
+      submodule) exit 1 before and after the step. That's the limit `release-notes.md` names;
+    - controls, unchanged from S4's merge: the linked worktree (W), a `.git` file pointing nowhere (X, non-zero),
+      `./my specs//` (T, works after the step) and `.` (R, exit 1);
+    - R27's "every line" in hawthorne, on case D's layout in a single-repo scratch, with `tests/stub-claude.sh` as
+      `tests/test-hawthorne-specs-untracked.sh` uses it:
+      - preflight's FAIL line names both lines and the repo's exclude file;
+      - init exits 2 with one numbered step for the repo. Its block is a single line that appends both lines to that
+        exclude file, and the step list passes `steps_lint`. Running the block makes init go on;
+    - R30, on both mocks, for the `none` and `caller` renders of `skills/ship/SKILL.md` and
+      `skills/hawthorne/SKILL.md`:
+      - the in-place check is one sentence, split at ". " as the locked `tests/test-pipeline-places-review-r1.sh`
+        case 8 splits it (`:445-454`). It names `git status --porcelain`, empty, HEAD, `test(<task>)` (`test(<id>)` in
+        ship) and the rendered implementer;
+      - it asks for the `test(<…>)` commit only when the test-writer has just run. It names the task whose tests the
+        plan says are already committed, and the resumed task, and asks that their tests be committed at HEAD
+        (`render-c.sh`);
+    - R31: with `SPECS_TRACKED=yes`, every default render on both mocks still matches
+      `tests/fixtures/render-0.4.0.sha256`, and preflight's and init's output on case D's layout names no exclude file;
+    - the release notes: `docs/specs/core-pipeline-places/release-notes.md` names R27-R30's fixes, and its Known
+      limits names finding 5 (a glob character, and a SPECS_DIR inside a submodule). This case runs only when
+      `$CORE/docs/specs` exists, and otherwise prints `# SKIP` (R24).
+  - code (implementer):
+    - `lib/common.sh`: `kc_specs_exclude` and `kc_specs_ignored` only (`:154-193`). The walk (R27), as the reviewer
+      suggested:
+      - start at the physical `main` for a relative SPECS_DIR, and at `/` for an absolute one;
+      - take each component in turn. `.` is skipped, and `..` goes to the parent of the physical path so far;
+      - a component that is a link, inside the repo's physical top, prints `/<rel>` with no slash. The walk follows it;
+      - the physical end, inside the top, prints `/<rel>/`. The top itself is exit 1, and an end outside the top, with
+        no line printed, is exit 3;
+      - `kc_specs_ignored` asks `GIT_LITERAL_PATHSPECS=1 git check-ignore -q` about every line (R29). It asks about an
+        existing directory without its slash, and one that doesn't exist yet with it (R28). It is true only when
+        every line is ignored, and an error from git reads as "not ignored";
+      - functions only: nothing new runs when the file is sourced, because every hook sources it;
+    - `bin/kit-info`: `cmd_specs_ignored` prints one `<repo><tab><line>` per line (`:561-579`). Its header comment, if
+      the wording changes; the `--help` range only if the header's length changes;
+    - `lib/hawthorne/run.sh`: `hw_exclude_line`, preflight's FAIL text (`:197-204`) and init's step (`:346-357`), only
+      as far as printing every line takes. The step stays one command: one `printf '%s\n'` with each line as its own
+      quoted argument, appended to the exclude file. Nothing else in the file;
+    - `skills/hawthorne/SKILL.md`: the two in-place sentences (`:124-125`, `{{?AGENT_IN_PLACE}}`, and `:130-131`,
+      `{{?AGENT_BY_PLACE}}`), each still one sentence (R30);
+    - `skills/ship/SKILL.md`: the same two sentences (`:58-59`, `:66-67`), and step 1's "the line it prints"
+      (`:19-20`, `{{?SPECS_UNTRACKED}}`), which becomes every line;
+    - `ADAPTER.md`: the `kit-info specs-ignored` paragraph (`:251-254`), for one line per exclude line;
+    - `docs/specs/core-pipeline-places/release-notes.md`: a CHANGELOG line for R27-R30, and finding 5 under Known
+      limits (R31).
+
+    Every skill edit is on a `{{?AGENT_IN_PLACE}}`, `{{?AGENT_BY_PLACE}}` or `{{?SPECS_UNTRACKED}}` line, so no
+    default render changes, and `render-0.4.0.sha256` stays as it is (R31).
+- deps: T10
+- before committing, these locked suites must pass unchanged:
+  - every `tests/test-pipeline-*.sh`: `test-pipeline.sh`, `-agents`, `-isolation`, `-keys`, `-places-review-r1`,
+    `-render`, `-review`, `-rules`, `-ship`, `-ship-handoff`, `-skills` and `-specs-untracked`;
+  - `test-hawthorne-specs-untracked.sh` and `test-kit-info-pipeline-places.sh` (tasks.md names these);
+  - `test-kit-common.sh`, `test-config-trusted.sh` and `test-kit-fail-closed.sh` (they source `lib/common.sh`);
+  - `test-contract.sh`, `test-moab.sh` (slow: start it first) and `test-hawthorne-preflight-stamp.sh`;
+  - every `tests/test-install-*.sh`, `test-install.sh`, `test-slot-templates.sh` and `test-steps-docs.sh` (renders);
+  - `test-release-files.sh` and `test-clean.sh`.
+- risk: medium-high. `lib/common.sh` is sourced by every hook (parse cost only: the change is inside two functions).
+  The check gates preflight and init under `SPECS_TRACKED=no`, and must stay fail-closed: a refusal or an error is
+  "not ignored". It changes nothing under `yes`. Round 1's fix opened finding 1, which is why this fix gets its own
+  guard round.
+
 ## S4's exit criteria, and what proves each
 
 | # | criterion (campaign.md, S4) | proved by |
@@ -607,9 +707,15 @@ Each task figure includes the test-writer, the implementer, the locked suites an
 | T7 | L | T5 | M2 | Personal specs: untracked text, kit-info specs-ignored, preflight and init exclude step |
 | T9 | L | T7 | M2 | Hand-off from a template: steps_from_template in lib/steps.sh, kit-status handoff, ship text |
 | T10 | S | T9 | M2 | Release notes' last lines and a final read of every render |
+| T11 | M | T10 | M2 | Round 2's fixes: kc_specs_exclude component walk, literal check-ignore, in-place HEAD check (D-10 A) |
 
-Critical path: T3 → T5 → T7 → T9 → T10 as `kit-status` computes it (T2 and T3 are both M and both feed T5; checked by
-importing this index into a scratch repo). T3 has no dependency and runs second, so a hook change is known early.
+Critical path: T3 → T5 → T7 → T9 → T10 → T11 as `kit-status` computes it (T2 and T3 are both M and both feed T5;
+checked by importing this index into a scratch repo before T11 was added). T3 has no dependency and runs second, so a
+hook change is known early.
+
+T11 was added at S4's check-in (D-10 A) and runs in S5, not S4: first in that stage, alone in this spec, followed by
+this spec's one guard review round with the Codex second opinion. S4's tables above (exit criteria, Night) are S4's;
+S5's are in core-status-people's plan.md.
 
 ```mermaid
 graph TD
@@ -619,5 +725,7 @@ graph TD
   T7 --> T9["T9 hand-off renderer and verb (L)"]
   T9 --> T10["T10 release notes, final read (S)"]
   T10 --> R["wrap-up: full, review + Codex, C-6 guard round, verifier"]
+  R --> T11["T11 round 2's fixes (M), S5"]
+  T11 --> R2["S5: T11's guard review round + Codex, verifier"]
   B1["brief 1 A: the user's locked-test edit, before prep"] -.-> T5
 ```
