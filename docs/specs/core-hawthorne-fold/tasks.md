@@ -66,3 +66,23 @@ the skill. The review, with repo D-3 A's extra round and the fix round's own rev
   `tests/test-status-handoff.sh` unchanged. Files: `lib/hawthorne/report.sh`, `lib/hawthorne/run.sh` (`hw_render`
   only), `skills/hawthorne/SKILL.md` (the wrap-up lines), `docs/specs/core-hawthorne-fold/release-notes.md`. Verify:
   `bash tests/test-hawthorne-fold-report.sh && agent-verify fast`.
+
+Added at S6's check-in (D-3 A), for S6b (campaign D-16 A): fix round 3, for review-s6-r2b.md's H1 and H3.
+
+- [ ] T9: Tests for H1 and H3 (R4: a commit any worktree holds is refused). On both mocks, with `on` in a scratch
+  copy, built from the main checkout's `.agent/tmp/review-s6-r2b/repro.sh` and `repro-gitdir.sh`. They check:
+  - refused (exit 3, nothing moved): a linked worktree whose own `refs/worktree` ref holds the range's oldest commit,
+    when its `.git` file points at another worktree's git dir (H1 `decoy`) or at the main one (H1 `main`);
+  - refused: the same ref with the worktree intact, when the fold runs with `GIT_DIR=<checkout>/.git` (H3);
+  - the controls still hold: the `.git` file removed is refused (G4), and with every worktree intact and no ref
+    holding the range, the fold folds and the tree is byte-identical;
+  - the refusal's reason names the worktree.
+
+  Files: `tests/test-hawthorne-fold-review-r3.sh` (new, mode 100755). Verify: it fails until T10.
+- [ ] T10: The fix (H1, H3): in `hw_fold_held`, after fix round 2's `--show-toplevel` check, git's own dir for that
+  worktree must be an admin dir whose `gitdir` file points back at `<path>/.git`; otherwise the worktree holds the
+  range ("whose git dir is not its own"). The candidate is `.agent/tmp/review-s6-r2b/candidate-fix.sh` in the main
+  checkout. It fails closed: a worktree made with git's relative-paths option is refused, a known limit for
+  release-notes.md. Before committing, run every `tests/test-hawthorne-fold*.sh` and `tests/test-contract-fold.sh`
+  unchanged. Files: `lib/hawthorne/run.sh` (`hw_fold_held` only), `docs/specs/core-hawthorne-fold/release-notes.md`.
+  Verify: `bash tests/test-hawthorne-fold-review-r3.sh && agent-verify fast`.

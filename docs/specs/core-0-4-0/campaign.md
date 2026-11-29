@@ -210,9 +210,20 @@ Since D-14 A, Sunday day holds two runs, S5b (S5's leftovers and 0.5.0, about 3.
   - the fold works on git 2.43 (`rebase -i` with a no-op sequence editor), and the before and after shas are in the run JSON and the morning report
   - core-hawthorne-fold has a review with the Codex second opinion and one more round; every confirmed finding is fixed with a test, or filed as a brief
 
+### S6b: S6's leftovers: the fold reads only a worktree's own refs (piece f, D-16 A)
+<!-- core-hawthorne-fold D-3 A (T10: fix round 3 for H1 and H3, the git-dir back-pointer check, with its new test
+     file; one guard review, round 4). A day run from main after S6 merges NOT READY (D-16 A, as D-15 A did). Under
+     D-13 A, only a finding that fails open against main gets a fix; anything else is a 0.6.0 known limit. -->
+- Covers: core-hawthorne-fold: T10
+- Depends on: S6
+- Exit criteria:
+  - core-hawthorne-fold T10 is done with its new test file, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - on both mock kits, `hawthorne fold` refuses H1's layouts (a linked worktree whose `.git` file points at another worktree's git dir, or the main one) and H3's (the fold run with `GIT_DIR` set), and still folds when every worktree is intact
+  - core-hawthorne-fold has round 4, a guard review of T10 with the Codex second opinion; every finding that fails open against main is fixed with a test, and any other is a known limit in release-notes.md; the verifier calls core-hawthorne-fold READY, or names what's left
+
 ### S7: Personal enable mode, and release 0.6.0 (piece g: C-13)
 - Covers: core-enable-personal; release-0-6-0
-- Depends on: S6
+- Depends on: S6b
 - Exit criteria:
   - every core-enable-personal and release-0-6-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - on scratch repos, `ENABLE_CORE_FILES=off` writes no root AGENTS.md or CLAUDE.md, and `ENABLE_PRECOMMIT=gitdir` writes no worktree file and leaves the git config unchanged

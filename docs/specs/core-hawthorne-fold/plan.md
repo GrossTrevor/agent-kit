@@ -427,6 +427,50 @@ tightens is fixed"). No brief file is written. They are listed under "Settled" s
 - risk: medium. The report is what the user acts on in the morning; a wrong undo step or a redacted sha would send
   them wrong. The no-fold paths are pinned to locked fixtures.
 
+### T10: Fix round 3: the fold reads only a worktree's own refs (tasks.md T9 + T10; S6b)
+- verify: `bash tests/test-hawthorne-fold-review-r3.sh && agent-verify fast`
+- goal: review-s6-r2b.md's H1 and H3 closed: `hw_fold_held` counts a linked worktree as holding the range unless git's
+  own dir for it is an admin dir whose `gitdir` file points back at `<path>/.git`, so an edited `.git` file or a
+  `GIT_DIR` in the fold's environment is refused, never read as another worktree's refs
+- requirements: R4 (a commit any worktree holds). D-3 A
+- size: S (about 3 lines in `run.sh`, a new test of about 120 lines, one known-limit line)
+- when: added at S6's check-in (D-3 A), the only task in S6b (campaign D-16 A), on main after S6's merge.
+- how: the candidate in the main checkout's `.agent/tmp/review-s6-r2b/candidate-fix.sh` (it patches a scratch copy;
+  the implementer writes the same two lines and the `gd` local into `hw_fold_held` with the file tools). On a scratch
+  copy it gave `repro.sh` 12 of 16 (only H2, a known limit) and `repro-gitdir.sh` 4 of 4, and the fold tests passed.
+- owns:
+  - tests (test-writer): `tests/test-hawthorne-fold-review-r3.sh` (new, mode 100755), on both mocks, built from
+    `repro.sh` (H1 `decoy`, `main`, and the `gone` control) and `repro-gitdir.sh` (H3 and its control), plus an intact
+    worktree that holds nothing, where the fold still folds;
+  - code (implementer): `lib/hawthorne/run.sh` (`hw_fold_held` only); `docs/specs/core-hawthorne-fold/release-notes.md`
+    (one known-limit line: a worktree made with git's relative-paths option has a relative `gitdir` file and is
+    refused, so the fold doesn't run until it's repaired with absolute paths).
+- deps: none (S6 merged)
+- before committing: every `tests/test-hawthorne-fold*.sh`, `tests/test-contract-fold.sh`, `test-contract.sh`,
+  `test-clean.sh`.
+- risk: high. It tightens a guard's refusal, which is the direction that fails closed; a check that can be worded
+  around fails open, which is why round 4 reviews it.
+
+## S6b: the review of T10, and its exit criteria
+
+1. `agent-verify full` on the ship branch, in the background.
+2. **Round 4**: the reviewer with the Codex second opinion on T10, against main after S6's merge. It tries other
+   ways to make `git -C <worktree>` read a git dir that isn't the worktree's own (`GIT_COMMON_DIR`, `GIT_WORK_TREE`,
+   a symlinked admin dir, a `gitdir` file that names a different path to the same `.git`).
+3. Under D-13 A, a finding that fails open against main gets a fix with a test in a new file
+   (`tests/test-hawthorne-fold-review-r4.sh`) and that fix its own review; any other is a known limit in
+   release-notes.md. Capped there: what's left is filed as a brief in `docs/proposals/core-hawthorne-fold-review-s6b.md`.
+4. The verifier, then `hawthorne spec core-hawthorne-fold done`.
+
+| # | criterion (campaign.md, S6b) | proved by |
+|---|---|---|
+| 1 | T10 done with its new test file; `tests/run.sh` passes with shellcheck run | T10's `agent-verify fast`; the lead's `agent-verify full` |
+| 2 | on both mocks, H1's layouts and H3 refused; the fold still folds with every worktree intact | `test-hawthorne-fold-review-r3.sh` |
+| 3 | round 4 with Codex; fail-open findings fixed with a test, others known limits; verifier READY or names what's left | the steps above |
+
+S6b's time, an estimate from S5b's measured figures (T10 S 12 min, its wrap-up about 1.9 h): start 15 min, T10
+20 min, round 4 and a possible fix round with its review about 1.5 h, verifier 15 min: about 2.3 h.
+
 ## The review, and what's after T8 (the stage's, not a task)
 
 1. `agent-verify full` on the ship branch, in the background.
@@ -493,6 +537,7 @@ Each task figure includes the test-writer, the implementer, the locked suites an
 | T4 | M | T2 | M2 | Raw git rebase refused in a run for every kit; hawthorne fold * in the overlay only with on |
 | T6 | L | T2 | M2 | hawthorne fold: the start record, R4's refusals, rebase -i, the identical-tree check, reset, JSON record |
 | T8 | M | T6 | M2 | The fold in the run Markdown and the morning report with an undo step; the skill's lines; known limits |
+| T10 | S | - | M2 | S6b: fix round 3, a worktree's git dir must point back at it (H1, H3), D-3 A |
 
 Critical path: T2 → T6 → T8, then the review. T4 is off it: it shares no file with T6 or T8, so it can park without
 holding them up, but Hawthorne still runs it second, in index order.
