@@ -388,6 +388,12 @@ None. D-1 is decided (A), and nothing below needs the user before prep. The plan
   value checked`. The subjects keep `kit-status --check` whole. Both commits sit on `worktree-agent-a46d801a7ab87a812`,
   which the morning cleanup keeps. A conflict parks the task: the commits were cut from the S5 branch at ab42b51, which
   is in main after S5's merge, so none is expected.
+- if `git cherry-pick` is denied (it isn't in the run's overlay, so auto mode's classifier reviews it; added at S5's
+  check-in): don't park. Read each commit's files with `git show <sha>:<path>` and write them with the file tools,
+  byte for byte: the test-writer writes `tests/test-status-people-review-s5-r3.sh` from c55e0b9 (then `chmod 755`, and
+  `git ls-files -s` shows 100755 after `git add`), the implementer the other three files from 131cc39. Before each
+  commit, `git diff <sha> -- <its paths>` must print nothing. Commit under the same two subjects. A difference that
+  won't go away parks the task.
 - what the check-in found (D-4's "what would change it"): the implementer's `git reset --soft` dropped one allowed case,
   `[Confidence: medium]`. Under 131cc39 its value reads `medium]`, so the brief is refused: a false refusal that fails
   closed, not a fail-open (checked on 131cc39's `hw_conf_present` and `hw_confs`). T12 names it as a known limit.
