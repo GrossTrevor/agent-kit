@@ -32,6 +32,10 @@ Known limits (0.6.0):
   redacted: read the full shas in the run file then.
 - A worktree-mode run never folds: its ship branch holds the tasks' `--no-ff` merges, and the fold refuses a range
   with a merge (D-2 A). The fixups stay on the branch, as in 0.5.0.
+- A worktree made with git's relative-paths option (`git worktree add --relative-paths`, or `worktree.useRelativePaths`)
+  has a relative `gitdir` file, which the fold's back-pointer check reads against its own working directory and
+  refuses as "whose git dir is not its own". The fold doesn't run while such a worktree exists, until it is
+  repaired with absolute paths (`git worktree repair`).
 - A fold in which a commit becomes empty is reset and refused: the after-check requires the range's count to drop by
   exactly the number of fixups folded.
 - When the run lock is held as the fold halts with the branch left folded, the halt isn't recorded: the fold exits 3
