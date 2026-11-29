@@ -80,3 +80,22 @@ depend on it.
 **Recommendation:** A, because the branch's code and tests pass; only how a test case was dropped is wrong, and that's quick to review. Confidence: medium.
   What would change it: a look at c55e0b9 showing the dropped case mattered. Then B. If it turns out wrong: a round 4 review finds it; undoing is a revert of two commits.
 **Timeline impact:** A: about 1.5 h before 0.5.0 is cut. B: about 2 h. C: none now, a 0.5.1 later.
+
+### D-5: Do R5-1 and R5-2 (two-choice Recommendations that round 4's floor decides and main refuses) get one more tightening fix before S5b merges, or become 0.5.0 known limits?   [blocks: core-status-people S5b merge, release-0-5-0 T2]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (Hawthorne, review in the morning):** Option A. R5-1 is a regression round 4 made and the fix only tightens the floor; leaving it would loosen a guard vs main, which must park.
+  To reverse: revert the round-5 fix's feat(T12) commit on ship/core-0-4-0-s5b-core-status-people and add the two forms to the release notes' Known limits. (cost: one revert and a release-notes edit, about 15 minutes; the new test file stays (it would then fail, so it would need the user's OK to retire).)
+**Unblocked:** core-status-people S5b merge, release-0-5-0 T2
+**Why it matters now:** D-13 A gives a fail-open vs main one tightening fix, and round 4 was that fix. Its letter check opened R5-1 (`A, I or B`), and R5-2 (`A or OPTION B`) is still open, so a run can record "A" when the brief never chose.
+**Context:**
+- Main 38b791d refuses both (whole-line scan, `main:lib/hawthorne/run.sh:644`); 6b7cc36 refused R5-1; 0.4.0 decides both, so R11 holds (`docs/proposals/core-status-people-review-s5b-r5.md`, R5-1 and R5-2).
+- `.agent/tmp/review-s5b-r5/fix-candidate-r5.sh` (about 12 lines) refuses all 10 forms, keeps every T12, R4-2 and R4-3 case and every allowed twin in the s5b-r4 test, and refuses nothing main decides that HEAD doesn't already refuse.
+- Delegation rules: "how a review finding that only tightens is fixed" may be decided; anything that loosens a guard must park, and B leaves the guard looser than main.
+- AGENTS.md: every guard fix round so far has found new spellings; budget one more round per review.
+**Options:**
+  A. A fix round: the candidate, a new test file on both mocks, release notes for R5-3 to R5-5, then a round-6 review. About 1-1.5 h.
+  B. Known limits: name both forms in the notes and add a skill line, "one letter, then `because`". About 15 min. The gap stays open against main.
+  (C. defer: the same as B for 0.5.0.)
+**Recommendation:** A, because R5-1 is a regression that round 4 made, and the fix only narrows. Confidence: medium.
+  What would change it: no time before release-0-5-0 T2, then B. If it turns out wrong: round 6 finds another spelling; undoing it is one revert.
+**Timeline impact:** A: S5b's merge moves about 1.5 h, and S6 moves with it. B: about 15 min.
