@@ -1,0 +1,236 @@
+The morning report's "## Morning actions" section as 0.4.0 renders it (core-pipeline-places R17), read by
+tests/test-status-handoff.sh. Each "@@ <mock>" line starts that mock's section, which runs to the next "@@ " line or
+the end of the file, byte for byte, trailing blank lines included. Lines before the first "@@ " line are commentary.
+How it is made: morning_section in tests/test-status-handoff.sh builds a scratch run on each mock (a hand-written run
+file: spec alpha with an evidence path and a quoted title, spec beta without evidence, every task done, ship and task
+branches made with git; the web repo has a remote, and in the workspace src/pkga has one and src/pkgb doesn't), runs
+bin/hawthorne report there, keeps the lines from "## Morning actions" up to the next "## " heading, and replaces the
+test's temporary directory ($WORK, also in its pwd -P spelling) by @WORK@. SHOW_MORNING=1 prints what a run computes,
+in this format. Taken from the code as it was when T9 started, before the renderer moved into lib/steps.sh. A later
+spec that changes the morning report's output updates this file in the same commit. Synthetic data only.
+@@ web
+## Morning actions
+
+Hawthorne pushed nothing, opened nothing, merged nothing and deployed nothing. These are yours, in order. Read the evidence file first.
+Blocks with `#` lines are for bash; in zsh, run `setopt interactivecomments` first.
+
+### alpha
+Evidence: `.agent/evidence/ship/alpha.md`
+
+---
+
+**Step 1 — Send ship/alpha for review**
+```bash
+git switch ship/alpha
+git push -u origin ship/alpha
+gh pr create --base trunk --head ship/alpha --title "Alpha quoted HOME tick change" --body-file .agent/evidence/ship/alpha.md
+```
+
+---
+
+**Step 2 — Record that the PR is open**
+```bash
+kit-status mark alpha pr-open
+```
+
+---
+
+**Step 3 — Once it's merged, record it**
+```bash
+kit-status mark alpha merged
+```
+
+---
+
+**Step 4 — Once it's deployed, record it** (optional: skip if you don't deploy this)
+The kit doesn't know this repo's deploy command or stages: see the evidence file, and put the stage's name in place of `<stage>`.
+```bash
+kit-status mark alpha deployed <stage>
+```
+
+---
+
+### beta
+
+---
+
+**Step 5 — Send ship/beta for review**
+```bash
+git switch ship/beta
+git push -u origin ship/beta
+gh pr create --base trunk --head ship/beta --title "Beta change" --fill
+```
+
+---
+
+**Step 6 — Record that the PR is open**
+```bash
+kit-status mark beta pr-open
+```
+
+---
+
+**Step 7 — Once it's merged, record it**
+```bash
+kit-status mark beta merged
+```
+
+---
+
+**Step 8 — Once it's deployed, record it** (optional: skip if you don't deploy this)
+The kit doesn't know this repo's deploy command or stages: see the evidence file, and put the stage's name in place of `<stage>`.
+```bash
+kit-status mark beta deployed <stage>
+```
+
+---
+
+### Clean up merged worktree branches
+
+---
+
+**Step 9 — Remove the night's merged worktrees and branches**
+```bash
+git worktree prune && git branch -D task/alpha-T1 task/beta-T1
+```
+
+---
+
+@@ workspace
+## Morning actions
+
+Hawthorne pushed nothing, opened nothing, merged nothing and deployed nothing. These are yours, in order. Read the evidence file first.
+Blocks with `#` lines are for bash; in zsh, run `setopt interactivecomments` first.
+
+### alpha
+Evidence: `.agent/evidence/feature/alpha.md`
+
+---
+
+**Step 1 — Go to src/pkga**
+```bash
+cd @WORK@/mws/src/pkga
+```
+
+---
+
+**Step 2 — Send feature/alpha in src/pkga for review**
+```bash
+git switch feature/alpha
+wsctl review create --repo src/pkga --branch feature/alpha --onto trunk --title "Alpha quoted HOME tick change"
+# attach .agent/evidence/feature/alpha.md to the CR
+```
+
+---
+
+**Step 3 — Go to src/pkgb**
+```bash
+cd @WORK@/mws/src/pkgb
+```
+
+---
+
+**Step 4 — Read the change**
+This repo has no remote, so the review is yours, locally: read .agent/evidence/feature/alpha.md, then the change.
+```bash
+git diff trunk...feature/alpha
+```
+
+---
+
+**Step 5 — Merge it into trunk**
+```bash
+git switch trunk && git merge --no-ff --no-edit feature/alpha
+```
+
+---
+
+**Step 6 — Go back to the workspace root**
+```bash
+cd @WORK@/mws
+```
+
+---
+
+**Step 7 — Record that the CR is open**
+```bash
+kit-status mark alpha pr-open
+```
+
+---
+
+**Step 8 — Once it's merged, record it**
+```bash
+kit-status mark alpha merged
+```
+
+---
+
+**Step 9 — Once it's deployed, record it** (optional: skip if you don't deploy this)
+The kit doesn't know this repo's deploy command or stages: see the evidence file, and put the stage's name in place of `<stage>`.
+```bash
+kit-status mark alpha deployed <stage>
+```
+
+---
+
+### beta
+
+---
+
+**Step 10 — Go to src/pkga**
+```bash
+cd @WORK@/mws/src/pkga
+```
+
+---
+
+**Step 11 — Send feature/beta in src/pkga for review**
+```bash
+git switch feature/beta
+wsctl review create --repo src/pkga --branch feature/beta --onto trunk --title "Beta change"
+```
+
+---
+
+**Step 12 — Go back to the workspace root**
+```bash
+cd @WORK@/mws
+```
+
+---
+
+**Step 13 — Record that the CR is open**
+```bash
+kit-status mark beta pr-open
+```
+
+---
+
+**Step 14 — Once it's merged, record it**
+```bash
+kit-status mark beta merged
+```
+
+---
+
+**Step 15 — Once it's deployed, record it** (optional: skip if you don't deploy this)
+The kit doesn't know this repo's deploy command or stages: see the evidence file, and put the stage's name in place of `<stage>`.
+```bash
+kit-status mark beta deployed <stage>
+```
+
+---
+
+### Clean up merged worktree branches
+
+---
+
+**Step 16 — Remove the night's merged worktrees and branches**
+```bash
+git -C src/pkga worktree prune && git -C src/pkga branch -D task/alpha-T1 task/beta-T1
+git -C src/pkgb worktree prune && git -C src/pkgb branch -D task/alpha-T2
+```
+
+---
+
