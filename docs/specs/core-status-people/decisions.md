@@ -41,3 +41,22 @@ depend on it.
 **Recommendation:** A, because R3 is the requirement, the plan's case is explicit, and the change only widens parsing that no guard reads. Confidence: high.
   What would change it: a reason to keep legacy names to R1's characters (none is in the spec). If it turns out wrong: an old entry with an odd name reads as decided; narrowing the ERE later is one line plus the test case.
 **Timeline impact:** A: none. B: T4, T6 and T8 wait for a check-in, about one night.
+
+### D-3: Does the committed workspace mock get `CHECK_WORKSPACE_REPOS=on` (plan.md T6), though it would fail the locked T4 test?            [blocks: T6]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (Hawthorne, review in the morning):** Option A. R16's own clause says a mock value that would change a locked test's result goes in a scratch copy, and the `on` line would fail three cases of the locked T4 test; every `on` case runs on scratch copies.
+  To reverse: append `CHECK_WORKSPACE_REPOS=on` to tests/mocks/workspace/kit/adapter.conf after the user edits tests/test-status-answer-label.sh's workspace expectations at a check-in, and add the mock case in a new test file. (cost: one mock line, one locked-test edit by the user and a small new test file, on a later night.)
+**Unblocked:** T6
+**Why it matters now:** T6's implementer is told to append the line. With T6's code in, that fails 3 cases of the locked `tests/test-status-answer-label.sh`, so T6 can't pass its before-commit suites.
+**Context:**
+- That test compares `--check answer-demo` on the committed workspace mock, and copies of it, byte for byte with `tests/fixtures/status-decisions-0.4.0.txt:844-846`, which holds the "git checks not run" note (`:239-240`, `:258`, `:266`). Under `on`, R7 drops the note.
+- Reproduced on a throwaway core with a reference patch plus the mock line: 197/200, the 3 failures being the dropped note. Without the line: 200/200. `test-kit-common.sh`, `test-verify-workspace.sh` and `test-status-decision-unblocked.sh` pass either way.
+- R16: "A mock value that would change a locked test's result goes in a scratch copy." T2 did the same for `USER_LABEL`. The plan's Settled list missed this, because T4's test came after it.
+- `tests/test-status-check-workspace.sh` runs every `on` case on scratch copies, and leaves out the mock case.
+**Options:**
+  A. Leave the mock unchanged (R16's scratch-copy clause). No locked edit. The mock doesn't show `on`.
+  B. Append the line, with the user's approved edit to the T4 test at a check-in. Costs a night, and that edit can't be made tonight.
+  (C. defer: the default is A.)
+**Recommendation:** A, because R16 settles it and nothing tonight is blocked. Confidence: high.
+  What would change it: the user wanting the mock to show `on`. If it turns out wrong: it's a one-line mock change plus a new test file later.
+**Timeline impact:** none for A. B moves the line to a later night.
