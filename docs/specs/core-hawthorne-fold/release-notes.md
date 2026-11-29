@@ -17,8 +17,10 @@ CHANGELOG lines for 0.6.0.
 Known limits (0.6.0):
 
 - The raw-rebase refusal misses the spellings `HW_GIT` shares with the push entry: a quoted `-C "a b"` path,
-  `/usr/bin/git`, and a user's own git alias. None of them loosens anything against 0.5.0, which allowed a rebase
-  anywhere but the base; widening `HW_GIT` would change the other entries too.
+  `/usr/bin/git`, a quoted `"git"`, a user's own git alias, the pager flags `git -P` and `git -p`, and a
+  space-separated `--git-dir <x>` or `--work-tree <x>` before the subcommand (`HW_GIT` knows only `-c`, `-C <x>` and
+  `--long[=x]`). None of them loosens anything against 0.5.0, which allowed a rebase anywhere but the base; widening
+  `HW_GIT` would change the other entries too.
 - The morning report shows short shas, so redaction can't turn the undo step into `[id]`. In a repo of more than
   about four million objects a short sha can have twelve or more characters, and one that is all digits can still be
   redacted: read the full shas in the run file then.

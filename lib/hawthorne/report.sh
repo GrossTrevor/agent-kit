@@ -107,8 +107,9 @@ hw_tpl_missing() {  # prose in the spec's section, after its steps, when a repo'
 # prose follows a step's block. A spec with no folds prints nothing. Shas are short: a full one can hold the twelve
 # digits redact_ids replaces.
 hw_fold_actions() {  # hw_fold_actions <slug>
-  local slug=$1 recs repo ship before after n outcome reason r path lab sb sa
-  local -a steps=()
+  local slug=$1 recs repo ship before after n outcome reason r path lab sb sa i now on
+  local -a steps=() cand=()
+  local -A last=()
   recs=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | (.folds // [])[]
     | [(.repo // "."), (.branch // ""), (.before // ""), (.after // ""), (.fixups // 0 | tostring), (.outcome // ""),
        ((.reason // "") | tostring | gsub("[\u0000-\u001f\u007f]"; " "))] | join("\u001f")') || return 0
@@ -124,21 +125,36 @@ hw_fold_actions() {  # hw_fold_actions <slug>
       if [[ -n "$path" ]] && sb=$(git -C "$path" rev-parse --short "$before" 2>/dev/null) && [[ -n "$sb" ]] \
         && sa=$(git -C "$path" rev-parse --short "$after" 2>/dev/null) && [[ -n "$sa" ]]; then
         say "Folded: $lab\`$ship\` $sb → $sa, $n fixups." | hw_clean
-        steps+=("$repo"$'\x1f'"$path"$'\x1f'"$ship"$'\x1f'"$sb")
+        cand+=("$repo"$'\x1f'"$path"$'\x1f'"$ship"$'\x1f'"$sb"$'\x1f'"$after"$'\x1f'"$sa"); last[$repo]=$(( ${#cand[@]} - 1 ))
       else
         # No short sha to print, so no undo step: the run file holds the full ones.
         say "Folded: $lab\`$ship\`, $n fixups. The report couldn't read the shas; the undo is in the run file." | hw_clean
       fi
-    else
+    elif [[ -z "$after" || "$after" == "$before" ]]; then
       say "Fold refused$(if [[ -n "$lab" ]]; then echo " in $repo"; fi): $reason; the fixups are still on \`$ship\`." | hw_clean
+    else
+      sa=$(git -C "${path:-.}" rev-parse --short "$after" 2>/dev/null) || sa=${after:0:7}
+      say "Fold refused$(if [[ -n "$lab" ]]; then echo " in $repo"; fi): $reason; \`$ship\` was left at $sa, not at its pre-fold sha." | hw_clean
     fi
   done <<<"$recs"
+  # An undo step only for each repo's newest fold, and only while the branch is still where that fold left it
+  for i in "${!cand[@]}"; do
+    IFS=$'\x1f' read -r repo path ship sb after sa <<<"${cand[$i]}"
+    [[ "${last[$repo]}" == "$i" ]] || continue
+    now=$(git -C "$path" rev-parse --verify -q "refs/heads/$ship" 2>/dev/null) || now=""
+    if [[ -n "$now" && "$now" == "$after" ]]; then steps+=("${cand[$i]}"); continue; fi
+    on=""
+    if [[ -n "$now" ]] && git -C "$path" merge-base --is-ancestor "$after" "$now" 2>/dev/null; then
+      on=" ($(git -C "$path" rev-list --count "$after..$now" 2>/dev/null) commits on top)"
+    fi
+    say "\`$ship\`$(if kc_multi; then echo " in $repo"; fi) has moved since the fold$on, so there's no step to undo it: the fold started at $sb." | hw_clean
+  done
   local s
   for s in "${steps[@]+"${steps[@]}"}"; do
-    IFS=$'\x1f' read -r repo path ship sb <<<"$s"
+    IFS=$'\x1f' read -r repo path ship sb after sa <<<"$s"
     hw_cmd_step --suffix '(optional: only to undo the fold, before you push)' \
-      "Undo the fold of $ship$(if kc_multi; then echo " in $repo"; fi)" "git -C $(printf '%q' "$path") branch -f $ship $sb" \
-      "If git says \`$ship\` is checked out, switch that checkout to its base first."
+      "Undo the fold of $ship$(if kc_multi; then echo " in $repo"; fi)" "git -C $(printf '%q' "$path") branch -f $(printf '%q' "$ship") $(printf '%q' "$sb")" \
+      "Only while \`$ship\` is still at $sa. If git says \`$ship\` is checked out, switch that checkout to its base first."
   done
 }
 hw_section_actions() {

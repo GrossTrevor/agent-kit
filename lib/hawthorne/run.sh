@@ -830,7 +830,8 @@ hw_repo_dirty() {  # hw_repo_dirty <repo>: hw_tree_dirty's read, for that repo o
   git -C "$1" status --porcelain -z --untracked-files=all > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
   while IFS= read -r -d '' e; do
     p=${e:3}
-    [[ -e "$1/$p" && ! -f "$1/$p" && ! -L "$1/$p" ]] && continue
+    # A sandbox mask is always untracked (??): any tracked change, a submodule's included, counts
+    [[ "${e:0:2}" == '??' && -e "$1/$p" && ! -f "$1/$p" && ! -L "$1/$p" ]] && continue
     printf '%s\n' "$p"
   done < "$tmp"
   rm -f "$tmp"
@@ -855,11 +856,13 @@ hw_fold_refuse() {  # hw_fold_refuse <reason> [<before> [<after>]]: print, recor
       after: (if $aft == "" then null else $aft end), fixups: 0, outcome: "refused", reason: $why}')"
   return 3
 }
+hw_fold_inprogress() { local s f; for s in rebase-merge rebase-apply; do f=$(git -C "$1" rev-parse --path-format=absolute --git-path "$s" 2>/dev/null) || return 0; [[ -e "$f" ]] && return 0; done; return 1; }
 hw_fold_back() {  # hw_fold_back <repo> <pre> <tree>: abort and reset; 0 only when HEAD is the ship branch at pre, tree as before
   local r=$1 pre=$2 tree=$3 ok=0 busy
-  if [[ -e "$(git -C "$r" rev-parse --path-format=absolute --git-path rebase-merge 2>/dev/null)" || -e "$(git -C "$r" rev-parse --path-format=absolute --git-path rebase-apply 2>/dev/null)" ]]; then
-    git -C "$r" rebase --abort >/dev/null 2>&1 || ok=1
-  fi
+  if hw_fold_inprogress "$r"; then git -C "$r" rebase --abort >/dev/null 2>&1 || return 1; fi
+  hw_fold_inprogress "$r" && return 1
+  # The reset only ever runs on the ship branch: when HEAD is anywhere else, nothing is reset and the caller halts
+  [[ "$(git -C "$r" symbolic-ref -q HEAD 2>/dev/null)" == "refs/heads/$FOLD_SHIP" ]] || return 1
   git -C "$r" reset -q --hard "$pre" >/dev/null 2>&1 || ok=1
   [[ "$(git -C "$r" symbolic-ref -q HEAD 2>/dev/null)" == "refs/heads/$FOLD_SHIP" ]] || ok=1
   [[ "$(git -C "$r" rev-parse --verify -q "refs/heads/$FOLD_SHIP" 2>/dev/null)" == "$pre" ]] || ok=1
@@ -868,14 +871,40 @@ hw_fold_back() {  # hw_fold_back <repo> <pre> <tree>: abort and reset; 0 only wh
   return $ok
 }
 hw_fold_halt() {  # hw_fold_halt <repo> <pre> <why>: the reset didn't hold
-  local now; now=$(git -C "$1" rev-parse --verify -q "refs/heads/$FOLD_SHIP" 2>/dev/null || echo unknown)
-  hw_fold_refuse "$3; the reset to $2 didn't hold: $FOLD_SHIP is at $now" "$2" "$now"
-  cmd_halt other --detail "$FOLD_NAME $FOLD_SHIP at $now, wanted $2"
+  local now h; now=$(git -C "$1" rev-parse --verify -q "refs/heads/$FOLD_SHIP" 2>/dev/null || echo unknown)
+  h=$(git -C "$1" symbolic-ref -q --short HEAD 2>/dev/null) || h=detached
+  ( hw_fold_refuse "$3; the reset to $2 didn't hold: $FOLD_SHIP is at $now, and HEAD is on $h" "$2" "$now" )
+  cmd_halt other --detail "$FOLD_NAME $FOLD_SHIP at $now, wanted $2; HEAD is on $h"
   FOLD_HALTED=1  # cmd_fold folds no further repo after a halt
   return 3
 }
+# hw_fold_held <repo> <ship> <commit>: what holds the commit besides the ship branch (nothing when nothing does); fails
+# when it can't tell. Every ref this checkout sees, each other worktree's HEAD and its own refs (refs/worktree,
+# refs/bisect, refs/rewritten, which for-each-ref here can't see), and a worktree whose directory is gone.
+hw_fold_held() {
+  local r=$1 ship=$2 c=$3 held wt line path="" wh own
+  held=$(git -C "$r" for-each-ref --contains "$c" --format='%(refname)') || return 1
+  held=$(grep -vxF "refs/heads/$ship" <<<"$held" || true)
+  [[ -z "$held" ]] || { printf '%s\n' "$(head -n 3 <<<"$held" | tr '\n' ' ')"; return 0; }
+  wt=$(git -C "$r" worktree list --porcelain) || return 1
+  [[ -n "$wt" ]] || return 1
+  while IFS= read -r line; do
+    case "$line" in
+      "worktree "*) path=${line#worktree }
+        [[ "$path" -ef "$r" ]] && continue  # this checkout (by identity, not by position in the list)
+        [[ -d "$path" ]] || { printf 'the worktree %s, whose directory is missing\n' "$path"; return 0; }
+        own=$(git -C "$path" for-each-ref --contains "$c" --format='%(refname)' refs/worktree refs/bisect refs/rewritten) || return 1
+        [[ -z "$own" ]] || { printf 'the worktree %s (%s)\n' "$path" "$(head -n 3 <<<"$own" | tr '\n' ' ')"; return 0; } ;;
+      "HEAD "*) wh=${line#HEAD }
+        if [[ ! "$path" -ef "$r" ]] && git -C "$r" merge-base --is-ancestor "$c" "$wh" 2>/dev/null; then
+          printf 'the worktree %s\n' "$path"; return 0
+        fi ;;
+    esac
+  done <<<"$wt"
+  return 0
+}
 hw_fold_repo() {  # hw_fold_repo <slug> <ship> <repo>: 0 folded or nothing to fold (or skipped), 3 refused
-  local slug=$1 ship=$2 r=$3 start base head busy dirty merges oldest held wt line path wh n i j t s total older
+  local slug=$1 ship=$2 r=$3 start base head busy dirty merges oldest held line n i j t s total older
   FOLD_SLUG=$slug FOLD_SHIP=$ship FOLD_NAME=$(hw_fold_name "$r") FOLD_START="" FOLD_LAB=$(hw_label "$r")
   # 1. the ship branch exists
   if ! git -C "$r" rev-parse --verify -q "refs/heads/$ship^{commit}" >/dev/null; then
@@ -906,21 +935,8 @@ hw_fold_repo() {  # hw_fold_repo <slug> <ship> <repo>: 0 folded or nothing to fo
   [[ -z "$merges" ]] || { hw_fold_refuse "the range holds a merge commit ($(head -c 12 <<<"$merges"))"; return 3; }
   # 8. nothing else holds a commit of the range
   oldest=$(head -n1 <<<"$subj"); oldest=${oldest%% *}
-  held=$(git -C "$r" for-each-ref --contains "$oldest" --format='%(refname)') || { hw_fold_refuse "can't list the refs"; return 3; }
-  held=$(grep -vxF "refs/heads/$ship" <<<"$held" || true)
-  [[ -z "$held" ]] || { hw_fold_refuse "the range is held by $(head -n 3 <<<"$held" | tr '\n' ' ')"; return 3; }
-  wt=$(git -C "$r" worktree list --porcelain) || { hw_fold_refuse "can't list the worktrees"; return 3; }
-  path=""
-  while IFS= read -r line; do
-    case "$line" in
-      "worktree "*) path=${line#worktree } ;;
-      "HEAD "*) wh=${line#HEAD }
-        # every worktree but this checkout (by identity, not by position in the list)
-        if [[ ! "$path" -ef "$r" ]] && git -C "$r" merge-base --is-ancestor "$oldest" "$wh" 2>/dev/null; then
-          hw_fold_refuse "the range is held by the worktree $path"; return 3
-        fi ;;
-    esac
-  done <<<"$wt"
+  held=$(hw_fold_held "$r" "$ship" "$oldest") || { hw_fold_refuse "can't list the refs and worktrees that might hold the range"; return 3; }
+  [[ -z "$held" ]] || { hw_fold_refuse "the range is held by $held"; return 3; }
   # 9. subjects
   local -a shas=() subs=()
   while IFS= read -r line; do shas+=("${line%% *}"); subs+=("${line#* }"); done <<<"$subj"
@@ -929,6 +945,8 @@ hw_fold_repo() {  # hw_fold_repo <slug> <ship> <repo>: 0 folded or nothing to fo
     s=${subs[$i]}
     case "$s" in
       squash!*|amend!*) hw_fold_refuse "'$s' is a squash! or amend! commit: only fixup! is folded"; return 3 ;;
+      # git skips every space after the prefix, so check 9 would aim it elsewhere than git does
+      "fixup! "[[:space:]]*) hw_fold_refuse "'$s' has more than one space after fixup!"; return 3 ;;
       "fixup! "*) ;;
       fixup!*) hw_fold_refuse "'$s' has no space after fixup!"; return 3 ;;
       *) continue ;;
@@ -949,10 +967,12 @@ hw_fold_repo() {  # hw_fold_repo <slug> <ship> <repo>: 0 folded or nothing to fo
   local pre tree after atree left log rrc before cnt anc
   pre=$(git -C "$r" rev-parse --verify -q "refs/heads/$ship") && tree=$(git -C "$r" rev-parse --verify -q "$pre^{tree}") || { hw_fold_refuse "can't read $ship"; return 3; }
   before=$(git -C "$r" rev-list --count "$start..refs/heads/$ship") || { hw_fold_refuse "can't count the commits in $start..$ship"; return 3; }
+  # The first write comes before the rebase: a lock or write that fails dies here, with nothing changed
+  st_update 'note($t)' --arg t "$slug fold of $ship in $FOLD_NAME starting at $pre"
   log=$(GIT_SEQUENCE_EDITOR=: GIT_EDITOR=: git -C "$r" rebase -i --autosquash --no-update-refs "$start" 2>&1) && rrc=0 || rrc=$?
   if (( rrc != 0 )); then
     hw_fold_back "$r" "$pre" "$tree" || { hw_fold_halt "$r" "$pre" "the rebase stopped"; return 3; }
-    hw_fold_refuse "the rebase stopped ($(tail -n1 <<<"$log")); $ship is back at $pre" "$pre"; return 3
+    ( hw_fold_refuse "the rebase stopped ($(tail -n1 <<<"$log")); $ship is back at $pre" "$pre" ); return 3
   fi
   after=$(git -C "$r" rev-parse --verify -q "refs/heads/$ship") || after=""
   atree=$(git -C "$r" rev-parse --verify -q "refs/heads/$ship^{tree}") || atree=""
@@ -960,15 +980,21 @@ hw_fold_repo() {  # hw_fold_repo <slug> <ship> <repo>: 0 folded or nothing to fo
   left=$(git -C "$r" log --format=%s "$start..refs/heads/$ship" 2>/dev/null) && left=$(grep -c '^fixup!' <<<"$left" || true) || left=""
   cnt=$(git -C "$r" rev-list --count "$start..refs/heads/$ship" 2>/dev/null) || cnt=""
   anc=ok; git -C "$r" merge-base --is-ancestor "$start" "refs/heads/$ship" 2>/dev/null || anc=""
-  if [[ -z "$after" || -z "$atree" || "$atree" != "$tree" || "$left" != 0 || "$cnt" != "$((before - n))" || -z "$anc" \
+  # Check 8 again: a ref or worktree that came to hold a pre-fold commit during the fold (a hook) is a difference
+  held=$(hw_fold_held "$r" "$ship" "$oldest") || held="(can't tell)"
+  if [[ -z "$after" || -z "$atree" || "$atree" != "$tree" || "$left" != 0 || "$cnt" != "$((before - n))" || -z "$anc" || -n "$held" \
         || "$(git -C "$r" symbolic-ref -q HEAD 2>/dev/null)" != "refs/heads/$ship" ]]; then
     local stat; stat=$(git -C "$r" diff --stat "$pre" "${after:-HEAD}" 2>&1)
-    hw_fold_back "$r" "$pre" "$tree" || { hw_fold_halt "$r" "$pre" "the fold changed the tree"; return 3; }
+    hw_fold_back "$r" "$pre" "$tree" || { hw_fold_halt "$r" "$pre" "the fold changed the tree, left a fixup! or was held"; return 3; }
     say "$stat"
-    hw_fold_refuse "the fold changed the tree or left a fixup!, so $ship is back at $pre: $(tr '\n' ' ' <<<"$stat")" "$pre" "$after"; return 3
+    # The branch is back at pre, so the record's after is pre's too (the report reads a different after as "left there")
+    ( hw_fold_refuse "the fold changed the tree, left a fixup! or was held$(if [[ -n "$held" ]]; then echo " (by $held)"; fi), so $ship is back at $pre: $(tr '\n' ' ' <<<"$stat")" "$pre" ); return 3
   fi
-  hw_fold_record "$slug" "$(jq -cn --arg r "$FOLD_NAME" --arg b "$ship" --arg st "$start" --arg pre "$pre" --arg aft "$after" --argjson n "$n" \
-    '{repo: $r, branch: $b, start: $st, before: $pre, after: $aft, fixups: $n, outcome: "folded", reason: null}')"
+  if ! ( hw_fold_record "$slug" "$(jq -cn --arg r "$FOLD_NAME" --arg b "$ship" --arg st "$start" --arg pre "$pre" --arg aft "$after" --argjson n "$n" \
+    '{repo: $r, branch: $b, start: $st, before: $pre, after: $aft, fixups: $n, outcome: "folded", reason: null}')" ); then
+    hw_fold_back "$r" "$pre" "$tree" || { hw_fold_halt "$r" "$pre" "the fold couldn't be recorded"; return 3; }
+    ( hw_fold_refuse "the fold couldn't be recorded, so $ship is back at $pre" "$pre" ); return 3
+  fi
   say "${FOLD_LAB}folded $n fixups on $ship: $(git -C "$r" rev-parse --short "$pre") -> $(git -C "$r" rev-parse --short "$after")"
   return 0
 }
