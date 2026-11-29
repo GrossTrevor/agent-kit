@@ -34,3 +34,6 @@ Known limits (0.6.0):
   with a merge (D-2 A). The fixups stay on the branch, as in 0.5.0.
 - A fold in which a commit becomes empty is reset and refused: the after-check requires the range's count to drop by
   exactly the number of fixups folded.
+- When the run lock is held as the fold halts with the branch left folded, the halt isn't recorded: the fold exits 3
+  and prints a "halted" line with both shas, but the run file keeps only the note naming the pre-fold sha, and the
+  morning report doesn't show the fold.
