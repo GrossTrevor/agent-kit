@@ -34,7 +34,7 @@ def report($since; $today; $seen):
           (.milestones[] | select(.state == "missed") | "\($t): the \(.target) target for \(.name | clean) has passed" + (if (.left | length) > 0 then " with \(n_of(.left | length; "task")) left" else "; the tasks are done, but it isn't marked reached" end)),
           (.tasks[] | select(.eff == "blocked" and .reason) | "\($t): blocked on \(.goal | clean): \(.reason | clean)"),
           (.history[] | select(.what == "target" and (.at | since_ok($since))) | "\($t): the target for \(.name | clean) moved from \(.from // "none") to \(.to // "none")") )] as $risks
-  | [$active[] | (.title | clean) as $t | .open_decisions[] | "\($t): \(.question | clean)"] as $help
+  | [$active[] | (.title | clean) as $t | .open_decisions[] | "\($t): \(.question | clean)" + (if .ask != null then " (for \(.ask | clean) to answer)" else "" end)] as $help
   | [$views[] | select(.active or (.milestones | any(.done_at and (.done_at | since_ok($since))))) | (.title | clean) as $t | .milestones[]
       | "| \($t) | \(.name | clean) | \(.target // "none") | "
         + (if .done_at then "done \(.done_at[:10])" elif .forecast then "\(.forecast.date) (estimate)" else "no estimate yet" end) + " | "
