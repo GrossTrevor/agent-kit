@@ -46,3 +46,12 @@ kit_test_globs() {  # kit_test_globs <root>; MOCK_TEST_GLOBS lines: <root> <exit
   done < "$MOCK_TEST_GLOBS"
   return "${first:-3}"
 }
+
+# kit_isolation (0.5.0): a repo with a .demo/in-place marker must run its tasks in place. AGENT_ISOLATION stays
+# worktree here, so nothing calls it unless a test sets caller on a scratch copy. MOCK_CALL_LOG, when set, gets one
+# line per call.
+kit_isolation() {  # kit_isolation <root>
+  [[ -z "${MOCK_CALL_LOG:-}" ]] || printf 'kit_isolation %s\n' "${1:-}" >> "$MOCK_CALL_LOG"
+  if [[ -e "${1:-}/.demo/in-place" ]]; then echo none; else echo worktree; fi
+  return 0
+}

@@ -13,6 +13,9 @@
 #   kit-info credentials <hours>     OK, EXPIRED or UNKNOWN (the kit has no check): exit 0, 1 or 3. Never a guess.
 #   kit-info root                    the kit root for this directory (a repo, or a workspace)
 #   kit-info repos                   the git repos the kit works on here
+#   kit-info isolation [<dir>]       where agents run for <dir>'s repo (default: here): worktree, or none (in place)
+#   kit-info specs-ignored [<dir>]   exit 0 when git ignores SPECS_DIR in every repo here, or it's outside them; else 1,
+#                                    printing each repo that would see it, a tab, and the line its exclude file needs
 #   kit-info render <template> [<out>]   fill {{KEY}}; a line starting {{?KEY}} stays only if KEY is set, {{!KEY}} only if not
 #   kit-info forbidden               what a Hawthorne run may never do: the core's list, then the kit's additions
 #   kit-info guards                  the shell and test guards' compiled rules, as core|kit<TAB>list<TAB>label<TAB>value
@@ -361,7 +364,13 @@ cmd_health() {
     *) hline FAIL adapter "PREFLIGHT_VERIFY must be run or stamp, not '$(ka_get PREFLIGHT_VERIFY)'" ;;
   esac
   health_stamp_trusted
+  health_isolation
+  case "$(ka_get SPECS_TRACKED)" in yes|no) ;; *) hline FAIL adapter "SPECS_TRACKED must be yes or no, not '$(ka_get SPECS_TRACKED)'" ;; esac
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
+  if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
+    if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"
+    elif [[ ! -r "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) can't be read: kit-status handoff refuses until it can"; fi
+  fi
   a=$(ka_get GUARD_HOOK); [[ -z "$a" || -x "$a" ]] || hline FAIL adapter "GUARD_HOOK $a isn't an executable file: a run's overlay can't be checked against it"
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
@@ -497,10 +506,84 @@ cmd_credentials() {
   esac
 }
 
+# ---- isolation ---------------------------------------------------------------------------------------
+# ki_iso_ask <root>: asks the kit's kit_isolation about <root>. KI_ISO is the answer (worktree or none), or empty
+# when the function failed or printed something else; KI_ISO_RC and KI_ISO_OUT (on one line) say what it did.
+ki_iso_ask() {
+  local out rc
+  if out=$(ka_call kit_isolation "$1"); then rc=0; else rc=$?; fi
+  KI_ISO_RC=$rc; KI_ISO_OUT=${out//$'\n'/ }; KI_ISO=""
+  if (( rc == 0 )) && [[ "$out" == worktree || "$out" == none ]]; then KI_ISO=$out
+  elif (( rc == 3 )); then KI_ISO=worktree; fi
+}
+# kit-info isolation [<dir>]: worktree or none for <dir>'s repo. Only caller asks the kit, and a function that fails
+# or answers anything else gives none, with a warning: in place can't lose the test guard's HEAD lock.
+cmd_isolation() {
+  local dir=${1:-$PWD} mode root
+  (( $# <= 1 )) || die "usage: kit-info isolation [<dir>]"
+  ka_val mode AGENT_ISOLATION
+  case "$mode" in
+    worktree|none) echo "$mode"; return 0 ;;
+    caller) ;;
+    *) printf "kit-info: AGENT_ISOLATION is '%s', not worktree, none or caller: running in place\n" "$mode" >&2
+       echo none; return 0 ;;
+  esac
+  [[ -d "$dir" ]] || die "isolation: $dir isn't a directory"
+  if ! root=$(repo_root "$dir"); then root=$(cd "$dir" && pwd -P) || die "isolation: can't read $dir"; fi
+  ka_has kit_isolation || { echo worktree; return 0; }
+  ki_iso_ask "$root"
+  if [[ -n "$KI_ISO" ]]; then echo "$KI_ISO"; return 0; fi
+  printf 'kit-info: kit_isolation %s: exit %s (%s): running in place\n' "$root" "$KI_ISO_RC" "$KI_ISO_OUT" >&2
+  echo none
+}
+# health_isolation: AGENT_ISOLATION's value, and under caller the function, asked once about the kit root.
+health_isolation() {
+  local mode root
+  ka_val mode AGENT_ISOLATION
+  case "$mode" in
+    worktree|none) return 0 ;;
+    caller) ;;
+    *) hline FAIL adapter "AGENT_ISOLATION must be worktree, none or caller, not '$mode'"; return 0 ;;
+  esac
+  if ! ka_has kit_isolation; then
+    hline FAIL adapter "AGENT_ISOLATION=caller needs kit_isolation in adapter.sh, which isn't defined: every task would run in a worktree"
+    return 0
+  fi
+  if root=$(kc_find_root "$PWD"); then root=$(kc_main "$root")
+  elif ! root=$(repo_root "$PWD"); then root=$PWD; fi
+  ki_iso_ask "$root"
+  if [[ -n "$KI_ISO" ]]; then hline PASS isolation "kit_isolation $root: $KI_ISO"
+  else hline FAIL isolation "kit_isolation $root: exit $KI_ISO_RC ($KI_ISO_OUT): kit-info isolation runs every task in place until it's fixed"; fi
+}
+
+# ---- specs-ignored -----------------------------------------------------------------------------------
+# kit-info specs-ignored [<dir>]: whatever SPECS_TRACKED says, every repo of the kit root for <dir> (and a workspace's
+# root) must ignore SPECS_DIR or not hold it (kc_specs_ignored). Prints each repo that doesn't, a tab, and the line its
+# .git/info/exclude needs (kc_specs_exclude: relative to that repo), and exits 1. A repo it can't work out a line for
+# gets "?" there, and still counts.
+cmd_specs_ignored() {
+  local dir=${1:-$PWD} root main r bad=0 list line
+  (( $# <= 1 )) || die "usage: kit-info specs-ignored [<dir>]"
+  [[ -d "$dir" ]] || die "specs-ignored: $dir isn't a directory"
+  root=$(kc_find_root "$dir") || die "not inside a kit-enabled repo or workspace ($(ka_get ENABLE_MARKER))"
+  main=$(kc_main "$root")
+  list=$(kc_repos "$main") || die "specs-ignored: can't list the repos of $main"
+  [[ -n "$list" ]] || die "specs-ignored: no repos found under $main"
+  if kc_multi; then list=$main$'\n'$list; fi
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    kc_specs_ignored "$r" "$main" && continue
+    line=$(kc_specs_exclude "$r" "$main") && [[ -n "$line" ]] || line="?"
+    printf '%s\t%s\n' "$r" "$line"; bad=1
+  done <<<"$list"
+  return "$bad"
+}
+
 # ---- render ------------------------------------------------------------------------------------------
 is_derived() {
   case "$1" in
     CORE_VERSION|WORKSPACE|REVIEW_PATH|EVIDENCE_PATH|DENY_COMMANDS_FILE|ALLOW_COMMANDS_FILE) return 0 ;;
+    AGENT_IN_WORKTREE|AGENT_IN_PLACE|AGENT_BY_PLACE|SPECS_UNTRACKED) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -510,6 +593,11 @@ render_value() {
     WORKSPACE) if kc_multi; then echo yes; fi ;;  # for {{?WORKSPACE}} lines: set only in a multi-repo workspace
     REVIEW_PATH) ka_get REVIEW_PATHS | head -n1 ;;
     EVIDENCE_PATH) ka_get EVIDENCE_PATHS | head -n1 ;;
+    # For {{?…}} and {{!…}} lines: each is set (yes) for one value of its key, and empty otherwise.
+    AGENT_IN_WORKTREE) [[ "$(ka_get AGENT_ISOLATION)" != worktree ]] || echo yes ;;
+    AGENT_IN_PLACE) [[ "$(ka_get AGENT_ISOLATION)" != none ]] || echo yes ;;
+    AGENT_BY_PLACE) [[ "$(ka_get AGENT_ISOLATION)" != caller ]] || echo yes ;;
+    SPECS_UNTRACKED) [[ "$(ka_get SPECS_TRACKED)" != no ]] || echo yes ;;
     DENY_COMMANDS_FILE|ALLOW_COMMANDS_FILE)
       local m n=${1%_COMMANDS_FILE}; m=$(ka_get ENABLE_MARKER)
       n=${n,,}-commands
@@ -551,7 +639,7 @@ cmd_render() {
 
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,25p' "$0" ;;
+  -h|--help|help) sed -n '3,28p' "$0" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;
   get) [[ -n "${2:-}" ]] || die "usage: kit-info get <KEY>"; ka_get "$2" ;;
@@ -560,6 +648,8 @@ case "${1:-}" in
   root) kc_find_root "$PWD" || die "not inside a kit-enabled repo or workspace ($(ka_get ENABLE_MARKER))" ;;
   repos) r=$(kc_find_root "$PWD") || die "not inside a kit-enabled repo or workspace"; kc_repos "$(kc_main "$r")" ;;
   render) shift; cmd_render "$@" ;;
+  isolation) shift; cmd_isolation "$@" ;;
+  specs-ignored) shift; kc_trust_prime_here "${1:-$PWD}" || die "$KC_TRUST_WHY"; cmd_specs_ignored "$@" ;;
   forbidden)
     # shellcheck source=../lib/hawthorne/policy.sh
     . "$CORE_HOME/lib/hawthorne/policy.sh"

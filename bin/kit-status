@@ -9,6 +9,7 @@
 #   kit-status --check [<slug>]         status file vs. git and files; exit 1 on a mismatch
 #   kit-status --report [--since <date>] [--no-record]   plain-language update to paste for a manager
 #   kit-status campaign [<name>] [--json|--line]          Moab campaigns: stages, days, forecast, what's waiting
+#   kit-status handoff <slug>           the kit's hand-off steps (HANDOFF_TEMPLATE), numbered; per repo in a workspace
 # The user reports what agents never do:
 #   kit-status mark <slug> pr-open|merged|closed [--at <date>]
 #   kit-status mark <slug> deployed <stage> [--at <date>]
@@ -39,13 +40,15 @@ SLIB="$CORE_HOME/lib/status"
 . "$CORE_HOME/lib/adapter.sh"
 # shellcheck source-path=SCRIPTDIR source=../lib/common.sh
 . "$CORE_HOME/lib/common.sh"
-for m in store write decisions render check report campaign; do
+# shellcheck source-path=SCRIPTDIR source=../lib/steps.sh
+. "$CORE_HOME/lib/steps.sh"
+for m in store write decisions render check report campaign handoff; do
   # shellcheck source=/dev/null
   . "$SLIB/$m.sh"
 done
 
 case "${1:-}" in
-  -h|--help|help) sed -n '2,33p' "$0"; exit 0 ;;
+  -h|--help|help) sed -n '2,34p' "$0"; exit 0 ;;
 esac
 
 # The SessionStart line stays silent wherever the kit isn't on: outside git, or in a repo not enabled.
@@ -68,6 +71,7 @@ case "${1:-}" in
   mark) shift; cmd_mark "$@" ;;
   decision) shift; cmd_decision "$@" ;;
   campaign) shift; cmd_campaign "$@" ;;
+  handoff) shift; cmd_handoff "$@" ;;
   -*) die "unknown flag: $1 (see kit-status --help)" ;;
   *) cmd_detail "$@" ;;
 esac

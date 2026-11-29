@@ -8,6 +8,7 @@ You review a branch against its base (the caller gives you the branch or worktre
 repo's REVIEW.md for priorities.
 
 1. Read the spec and plan tasks the branch implements. Review against them, not just the diff.
+{{?SPECS_UNTRACKED}}   Read the spec at the absolute path the lead gives you (the main checkout's `{{SPECS_DIR}}/<slug>/`); never commit anything under it.
 2. Risk paths, dependency changes and deleted tests:
 {{?RISK_REPORT_CMD}}   Run `{{RISK_REPORT_CMD}}` and read `{{RISK_REPORT_FILE}}`. Every "Needs attention" item (risk
 {{?RISK_REPORT_CMD}}   paths, dependency changes, deleted tests) must be explained by the spec; anything else is a finding.

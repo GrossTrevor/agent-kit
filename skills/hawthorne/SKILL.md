@@ -15,15 +15,19 @@ be allowed) are enforced there and in hooks, so read what it prints and do what 
 Interactive, about ten minutes, on the base branch. Goal: nothing is left to ask at 3am.
 
 1. **Preconditions.** When `kit-info get PREFLIGHT_VERIFY` is `stamp`, first run `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}` as a bare Bash tool call, so preflight finds its trusted stamp. `hawthorne preflight <slug...>`. A spec with no plan: run `{{AGENT_PLANNER}}` now, because its open
-   questions belong here (commit `plan.md` on the base branch, or on `{{BRANCH_PREFIX}}<slug>` if that exists, with the user's OK; a
-   commit prompts the user, and that's fine at this stage). Fix what failed, or give it to the user as a step (CORE-RULES, Copy-ready steps), and rerun until it
+{{!SPECS_UNTRACKED}}   questions belong here (commit `plan.md` on the base branch, or on `{{BRANCH_PREFIX}}<slug>` if that exists, with the user's OK; a
+{{!SPECS_UNTRACKED}}   commit prompts the user, and that's fine at this stage). Fix what failed, or give it to the user as a step (CORE-RULES, Copy-ready steps), and rerun until it
+{{?SPECS_UNTRACKED}}   questions belong here (specs are personal in this kit: `plan.md` stays in the main checkout's `{{SPECS_DIR}}/<slug>/`, never
+{{?SPECS_UNTRACKED}}   committed). A FAIL naming `.git/info/exclude` means git can see the specs: give the user the step `hawthorne init` prints.
+{{?SPECS_UNTRACKED}}   Fix what failed, or give it to the user as a step (CORE-RULES, Copy-ready steps), and rerun until it
    passes. Stop if the user doesn't want to fix something. `init` refuses until preflight has passed on the code as it stands, and
    commits that only touch docs, like answered decisions, don't undo that.
 2. **Questions.** `hawthorne questions <slug...>` lists every open D-entry, planner question, unclear spec item and
    unfiled proposal. Read the specs yourself as well, looking for what an implementer would have to guess. Check
    `kit-status decision list <slug>` first: decided stays decided. File each new one as a decision brief with
    `kit-status decision add`, then walk the user through them the way `/decide` does (one at a time, brief first, then the
-   question tool). Commit the answered `decisions.md` before the run: worktrees only see commits.
+{{!SPECS_UNTRACKED}}   question tool). Commit the answered `decisions.md` before the run: worktrees only see commits.
+{{?SPECS_UNTRACKED}}   question tool). The answered `decisions.md` stays in the main checkout, uncommitted: agents get its absolute path.
 3. **Delegation rules.** Agree them with the user and Write them to `.agent/tmp/hawthorne-delegation.md`:
    ```
    ## May decide
@@ -106,21 +110,39 @@ It prints JSON, with an `action`:
 
 **`task`** (`spec`, `ship`, `task`, `goal`, `verify`, `attempt`, `of`, `resuming`):
 1. `git switch <ship>`. Create it the first time: `git switch -c <ship> <from>` when `next` gives a `from` (a stacked campaign
-   stage), else `git switch -c <ship> <base>`. Worktrees start from the branch you're on, so this is how a task sees the tasks it depends on.
+{{!AGENT_IN_PLACE}}   stage), else `git switch -c <ship> <base>`. Worktrees start from the branch you're on, so this is how a task sees the tasks it depends on.
+{{?AGENT_IN_PLACE}}   stage), else `git switch -c <ship> <base>`. Every task runs on `<ship>` itself, so this is how it sees the tasks it depends on.
 {{?WORKSPACE}}   In this workspace each repo has its own branches: do this, and every git step below, in the repo the task works in
 {{?WORKSPACE}}   (`git -C <repo> ...`), and in each repo a task touches. `hawthorne task ... done` finds the branch in whichever repo has it.
 2. `hawthorne task <spec> <task> start`.
 3. Read the task in `plan.md`. Unless the plan says its tests are already committed, run `{{AGENT_TEST_WRITER}}` for it, then
    `{{AGENT_IMPLEMENTER}}`, each in the foreground. If `resuming` is true, look at what's on its branch first.
+{{?SPECS_UNTRACKED}}   Each spawn brief names the spec by its absolute path: the main checkout's `{{SPECS_DIR}}/<spec>/`.
+{{?AGENT_IN_PLACE}}   Both run in place, one at a time: in the main checkout of each repo the task changes, on `<ship>`, never in a
+{{?AGENT_IN_PLACE}}   worktree. `{{AGENT_TEST_WRITER}}` commits `test(<task>)` on `<ship>` before `{{AGENT_IMPLEMENTER}}` starts, so
+{{?AGENT_IN_PLACE}}   the test guard's HEAD lock covers its tests.
+{{?AGENT_IN_PLACE}}   Before `{{AGENT_IMPLEMENTER}}` starts, check that `git status --porcelain` is empty and HEAD is the
+{{?AGENT_IN_PLACE}}   test-writer's `test(<task>)` commit: a test file left uncommitted isn't locked.
+{{?AGENT_BY_PLACE}}   Before each spawn, run `kit-info isolation <the root of the repo the task changes>`. On `worktree`, pass
+{{?AGENT_BY_PLACE}}   `isolation: worktree` on the spawn, and go on as below. On `none`, run that task in place: in the repo's main
+{{?AGENT_BY_PLACE}}   checkout on `<ship>`, `{{AGENT_TEST_WRITER}}` commits `test(<task>)` before `{{AGENT_IMPLEMENTER}}` starts; step 5
+{{?AGENT_BY_PLACE}}   has nothing to merge, and step 6 is `hawthorne task <spec> <task> done --branch <ship> ...`.
+{{?AGENT_BY_PLACE}}   In place, before `{{AGENT_IMPLEMENTER}}` starts, check that `git status --porcelain` is empty and HEAD is the
+{{?AGENT_BY_PLACE}}   test-writer's `test(<task>)` commit: a test file left uncommitted isn't locked.
 4. A subagent that comes back with a question, proposal or blocked command: **decide or park**, below.
-5. Merge the task's branches into `<ship>` with `git merge --no-ff <branch>`, then run its verify command, plus
+{{!AGENT_IN_PLACE}}5. Merge the task's branches into `<ship>` with `git merge --no-ff <branch>`, then run its verify command, plus
+{{?AGENT_IN_PLACE}}5. There is nothing to merge: the task committed on `<ship>`. Run its verify command, plus
    `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`, on `<ship>`.
-6. Passed: `hawthorne task <spec> <task> done --branch <branch> --verify-line '<VERIFY summary line, pasted>'`.
-   Commit `decisions.md` on `<ship>` if it changed.
+{{!AGENT_IN_PLACE}}6. Passed: `hawthorne task <spec> <task> done --branch <branch> --verify-line '<VERIFY summary line, pasted>'`.
+{{?AGENT_IN_PLACE}}6. Passed: `hawthorne task <spec> <task> done --branch <ship> --verify-line '<VERIFY summary line, pasted>'`.
+{{!SPECS_UNTRACKED}}   Commit `decisions.md` on `<ship>` if it changed.
+{{?SPECS_UNTRACKED}}   `decisions.md` stays in the main checkout, uncommitted, whatever changed in it.
 7. Failed: `hawthorne task <spec> <task> fail --log <.agent/logs/... path>`, then do what it prints. `RETRY` means go again
    with the failure in hand; `PARK` means it's parked and you move on. Never loop past what it says, and don't stop short of
-   it either: a failing test is not a question, even one that looks impossible. The limit decides. Undo a failed merge
-   with `git merge --abort`, or start the retry from a new worktree.
+{{!AGENT_IN_PLACE}}   it either: a failing test is not a question, even one that looks impossible. The limit decides. Undo a failed merge
+{{!AGENT_IN_PLACE}}   with `git merge --abort`, or start the retry from a new worktree.
+{{?AGENT_IN_PLACE}}   it either: a failing test is not a question, even one that looks impossible. The limit decides. A retry starts
+{{?AGENT_IN_PLACE}}   on `<ship>` from what the failed attempt committed: look at it first.
    A failure that isn't about this task (dependency install, a tool or daemon down): add `--infra <short-name>`, using the same
    name each time. The second task with that name stops the run. If `{{VERIFY_CMD}}` itself is broken, rather than failing (no
    VERIFY summary line, a usage error, a tool it says is broken): `hawthorne halt verify-broken --detail '<what you saw>'`.

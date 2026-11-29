@@ -120,6 +120,9 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `TEST_EVIDENCE_EXTRA` (0.4.0) | (none) | kit | optional: EREs for its test runners' summaries that the default evidence pattern misses |
 | `VALUE_EXCLUDE` (0.4.0) | (none) | kit | optional: path globs (generated files) exempt from `VALUE_RULES` and `IDENTIFIER_PATTERNS` only |
 | `AUDIT_VALUES` (0.4.0) | `off` | core | `on` makes `agent-verify audit` check tracked files against `VALUE_RULES` and `IDENTIFIER_PATTERNS` |
+| `AGENT_ISOLATION` (0.5.0) | `worktree` | kit | optional: `none` when its repos can't build in a git worktree, so tasks run in place one at a time; `caller` to ask `kit_isolation` per repo |
+| `SPECS_TRACKED` (0.5.0) | `yes` | kit | optional: `no` when its specs are personal (never committed, read from the main checkout) |
+| `HANDOFF_TEMPLATE` (0.5.0) | (none) | kit | optional: a file of hand-off steps (the morning-actions syntax) when its review system has no push |
 | `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`; health WARNs when the Stop-gate variable or the allow-test-edits file is missing from the lists (it doesn't check `AGENT_VERIFY_SKIP`, but list it anyway) |
 
 ## New adapter.sh functions
@@ -134,6 +137,8 @@ install or hint applies.
   reads (ADAPTER.md, "Approved config"). Only a kit that approves those files defines it.
 - `kit_test_globs <root>` (0.4.0): prints test-file globs for that root, which the test guard adds to the globs in
   force. Exit 3 adds nothing; a crash protects every file under the root.
+- `kit_isolation <root>` (0.5.0): prints `worktree` or `none` for a repo, read by `kit-info isolation` only under
+  `AGENT_ISOLATION=caller`. Exit 3 means `worktree`; anything else means `none`, with a warning.
 
 ## Renamed commands
 The core's agents and skills now install under generic names. A kit that set one of these keys to keep its old,
@@ -151,6 +156,7 @@ kit-prefixed name deletes its override (the line in `kit/adapter.conf`) to take 
 | `AGENT_IMPLEMENTER` | `implementer` | often kit-prefixed |
 | `AGENT_REVIEWER` | `reviewer` | often kit-prefixed |
 | `AGENT_VERIFIER` | `verifier` | often kit-prefixed |
+| `AGENT_ISOLATION` (0.5.0; not a name) | `worktree` | new in 0.5.0, not a rename: where the test-writer and implementer run (see New adapter keys); nothing to delete |
 
 `agent-verify` keeps its name. The installer prunes the files it installed under the old names, unless they were
 edited. Those it lists on every install until you remove them.

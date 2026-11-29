@@ -219,8 +219,9 @@ repo a step works in. This isn't a boundary:
 | `REVIEW_PATHS` | `.agent/review/{branch}.md` | list: where the reviewer writes its verdict (first line `approve`, `fix-needed` or `spec-question`) |
 | `EVIDENCE_PATHS` | `.agent/evidence/{branch}.md` | list: where the verifier writes evidence (first line `READY` or `NOT READY`); the first that exists wins |
 | `EVIDENCE_DOCUMENTED` | none | the evidence path your docs name, when the verifier may write another; `--check` notes the difference |
+| `HANDOFF_TEMPLATE` | none | a file (`@KIT@` and `@CORE@` expand) of the steps /ship's hand-off gives the user, printed by `kit-status handoff <slug>` in place of the built-in push and browser steps. It uses the morning-actions syntax and variables below. **Text for the human; nothing ever runs it.** Empty: the built-in steps |
 
-`{slug}` and `{branch}` (`<BRANCH_PREFIX><slug>`) are filled in. The morning-actions template takes:
+`{slug}` and `{branch}` (`<BRANCH_PREFIX><slug>`) are filled in. The morning-actions template (and `HANDOFF_TEMPLATE`'s) takes:
 
 - `{{SHIP}}`, `{{BASE}}`, `{{SLUG}}`, `{{TITLE}}` (quotes, `$`, backticks and backslashes removed), `{{EVIDENCE}}`,
   `{{EVIDENCE_Q}}` (shell-quoted), `{{REPO}}` (the repo's path in a workspace, `.` otherwise), `{{REVIEW_UNIT}}`.
@@ -243,8 +244,19 @@ The `kit-status mark` lines that follow are the core's.
 | `REVIEW_CHECKS` | `authorization gaps (client and server side)`, `data loss in migrations`, `injection`, `secrets in output or logs`, `cross-package breakage`, `races`, `tests that assert implementation details` | list the kit adds to: what the reviewer checks for |
 | `ONBOARD_STEPS_FILE` | empty | a file of onboarding steps the onboard template includes (`{{?…}}` lines) |
 | `TOOLS_CHECK_CMD` | empty | the command the onboard template runs to check the kit's tools (`{{?…}}` and `{{!…}}` lines) |
+| `AGENT_ISOLATION` | `worktree` | where the test-writer and implementer run: `worktree` (each task in its own git worktree), `none` (in place, in the main checkout of each repo, one task at a time) or `caller` (the skills run `kit-info isolation <dir>` before each spawn, which asks `kit_isolation`) |
+| `SPECS_TRACKED` | `yes` | `no`: specs are personal. /ship reads them from the main checkout's `SPECS_DIR`, never commits them, and `kit-info specs-ignored` checks that git ignores them |
 
-These are read at render time, by `kit-info render`, and by no hook.
+These are read at render time, by `kit-info render`, and by no hook. `kit-info isolation [<dir>]` also reads
+`AGENT_ISOLATION`, and `hawthorne preflight` and `hawthorne init` read `SPECS_TRACKED`. `kit-info specs-ignored [<dir>]`
+checks whatever `SPECS_TRACKED` says: on exit 1 it prints each repo that would see `SPECS_DIR`, a tab, and the line
+that repo's `.git/info/exclude` needs, relative to the repo (`/docs/specs/`, or `/docs/specs` with no slash when it is
+a symlink, which git never matches to a directory pattern).
+
+The templates test these through derived names, which `kit-info render` knows and which aren't adapter keys (an
+adapter line setting one is an unknown key): `AGENT_IN_WORKTREE` (set when `AGENT_ISOLATION=worktree`),
+`AGENT_IN_PLACE` (`none`), `AGENT_BY_PLACE` (`caller`) and `SPECS_UNTRACKED` (`SPECS_TRACKED=no`). Each is `yes` or
+empty, for `{{?…}}` and `{{!…}}` lines.
 
 ### A run's overlay
 
@@ -456,6 +468,7 @@ Known limits of the load check. The checks are tighter than 0.3.2 in the cases t
 | `kit_list_repos` | prints the workspace's repos, one a line, absolute or relative to the root. Replaces `WORKSPACE_REPOS` |
 | `kit_config_file <path> <config\|deny\|allow>` | says which copy of a repo config or policy file the core reads: exit 0 printing an approved copy's absolute path, 1 for nothing, 2 for an unapproved config file (agent-verify refuses with its first line), 3 for the file itself; anything else refuses. See "Approved config" under Kit hooks. Undefined: every file is read as it is, and nothing is called |
 | `kit_test_globs <root>` | prints globs, one a line and relative to `<root>`, of test files the test guard protects there, added to the globs in force (never replacing them). Blank and `#` lines are skipped. Exit 3 adds nothing; any other nonzero exit, or a crash, protects every file under `<root>`, and `kit-info health` FAILs for it. Undefined: nothing is called |
+| `kit_isolation <root>` | says where a task that changes the repo at `<root>` runs, for `AGENT_ISOLATION=caller` (`kit-info isolation` calls it; no other value does): exit 0 printing `worktree` or `none` is that answer, and exit 3 means `worktree`. Anything else, or other output, means `none` with a warning on stderr (in place can't lose the test guard's HEAD lock), and `kit-info health` FAILs. Undefined: `worktree`, and health FAILs `caller` |
 | `kit_tool_hint <tool>` | prints one line saying how to install a missing tool the kit's modules need, and exits 3 for a tool that isn't the kit's. Undefined: the core prints a generic line |
 | `kit_overlay_candidates` | prints `rule body<TAB>example command<TAB>why` lines for this repo, such as its package manager's test commands. They go through the same checks as every other rule |
 

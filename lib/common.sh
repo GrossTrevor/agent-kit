@@ -151,6 +151,47 @@ kc_config_name() {  # where a user sets BASE_BRANCH and friends: the first REPO_
 kc_specs_dir() {  # kc_specs_dir <main>: the repo's own SPECS_DIR wins over the kit's
   local s; s=$(cfg_get "$1" SPECS_DIR); s=${s:-$(ka_get SPECS_DIR)}; echo "${s%/}"
 }
+# kc_specs_exclude <repo> [<main>]: the .git/info/exclude line that keeps <main>'s SPECS_DIR out of git in <repo>,
+# relative to <repo> and anchored: /docs/specs/ for a directory, and the first symlink on the way with no trailing
+# slash (/docs/specs), since git sees a link as a file and never matches a directory pattern to it. <main> is the kit
+# root that holds SPECS_DIR (default: <repo>). Exit 0 printing it; 3 printing nothing when SPECS_DIR is outside <repo>
+# or <repo> isn't a git repo (a workspace root); 1 when anything is unexpected (git failing, a path it can't resolve).
+# The repo's top is physical; SPECS_DIR is resolved without following its own links, so a link inside the repo that
+# points out of it still counts as inside, where git sees it.
+kc_specs_exclude() {
+  local repo=$1 main=${2:-$1} s abs phys top rel acc part
+  s=$(kc_specs_dir "$main") || return 1
+  [[ -n "$s" && -d "$repo" ]] || return 1
+  if ! top=$(git -C "$repo" rev-parse --show-toplevel 2>/dev/null); then
+    [[ ! -e "$repo/.git" ]] && return 3; return 1   # no repo here at all; a .git that git can't read is unexpected
+  fi
+  top=$(realpath -e -- "$top" 2>/dev/null) && [[ -n "$top" ]] || return 1
+  if [[ "$s" != /* ]]; then main=$(realpath -e -- "$main" 2>/dev/null) && [[ -n "$main" ]] || return 1; s=$main/$s; fi
+  abs=$(realpath -m -s -- "$s" 2>/dev/null) && phys=$(realpath -m -- "$s" 2>/dev/null) || return 1
+  if [[ "$abs" == "$top"/* ]]; then rel=${abs#"$top"/}
+  elif [[ "$phys" == "$top"/* ]]; then rel=${phys#"$top"/}
+  elif [[ "$abs" == "$top" || "$phys" == "$top" ]]; then return 1   # SPECS_DIR is the repo itself
+  else return 3; fi
+  [[ -n "$rel" ]] || return 1
+  acc=""
+  while IFS= read -r -d / part; do
+    acc+=${acc:+/}$part
+    if [[ -L "$top/$acc" ]]; then printf '/%s\n' "$acc"; return 0; fi
+  done <<<"$rel/"
+  printf '/%s/\n' "$rel"
+}
+# kc_specs_ignored <repo> [<main>]: true when git ignores <main>'s SPECS_DIR inside <repo>, when SPECS_DIR is outside
+# <repo>, or when <repo> isn't a git repo (a workspace root). Fail-closed: anything unexpected (git failing, an
+# unreadable SPECS_DIR) is "not ignored". It asks git about the path kc_specs_exclude names, so a link is asked about
+# as the link itself.
+kc_specs_ignored() {
+  local line rc top
+  line=$(kc_specs_exclude "$@"); rc=$?
+  (( rc == 3 )) && return 0
+  (( rc == 0 )) && [[ "$line" == /?* ]] || return 1
+  top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || return 1
+  git -C "$top" check-ignore -q -- "${line#/}" 2>/dev/null
+}
 
 # The branch work is compared against: BASE_BRANCH, else origin/HEAD, else the first BASE_BRANCH_FALLBACKS entry that
 # exists locally (an empty value is the default, main master), else main. An entry that isn't a valid branch name

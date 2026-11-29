@@ -48,6 +48,7 @@ E2E_FRAMEWORK
 E2E_FRAMEWORK_DIRS	$CORE/lib/slots/e2e
 REVIEW_UNIT	PR
 MORNING_ACTIONS_TEMPLATE	$CORE/templates/morning-actions.txt
+HANDOFF_TEMPLATE
 REVIEW_PATHS	.agent/review/{branch}.md
 EVIDENCE_PATHS	.agent/evidence/{branch}.md
 EVIDENCE_DOCUMENTED
@@ -56,6 +57,8 @@ WORKTREE_DEPS_NOTE
 REVIEW_CHECKS	authorization gaps (client and server side) ;; data loss in migrations ;; injection ;; secrets in output or logs ;; cross-package breakage ;; races ;; tests that assert implementation details
 ONBOARD_STEPS_FILE
 TOOLS_CHECK_CMD
+AGENT_ISOLATION	worktree
+SPECS_TRACKED	yes
 OVERLAY_ALLOW_CANDIDATES
 OVERLAY_FORBIDDEN
 OVERLAY_FORBIDDEN_SUMMARY

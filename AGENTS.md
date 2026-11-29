@@ -27,8 +27,8 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   (`lib/hawthorne/policy.sh`) is there for that.
 - **New adapter keys** get a default, a row in ADAPTER.md, a case in `tests/test-kit-info.sh`, and a value in at least
   one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently.
-- Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,29`, `kit-status` `2,33`,
-  `kit-info` `3,25`, `kit-metrics` `3,13`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
+- Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,29`, `kit-status` `2,34`,
+  `kit-info` `3,28`, `kit-metrics` `3,13`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
 - **A review's fix round gets its own review** before the merge when it touches a guard, a hook or the installer.
   Fix rounds there have loosened what they fixed more than once (a pre-commit fix that failed open, a glob bound copied
   into e2e discovery, guard rounds that each found new spellings), so budget one more round per review.
