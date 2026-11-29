@@ -18,7 +18,7 @@ behaviour:
   which prints `worktree` or `none` for the place. With no `kit_isolation`, `caller` prints `worktree`.
 - **New adapter key `SPECS_TRACKED`** (C-7; default `yes`, as 0.4.0): `no` makes specs personal. /ship reads them from
   the main checkout's `SPECS_DIR` and never commits them, and the new `kit-info specs-ignored [<dir>]` checks that git
-  ignores them in every repo.
+  ignores them in every repo. While git can still see them, `hawthorne preflight` FAILs and `hawthorne init` stops.
 - **New adapter key `HANDOFF_TEMPLATE`** (C-8; default empty, and /ship's hand-off is 0.4.0's): a file of hand-off steps
   in the morning-actions syntax, printed by the new `kit-status handoff <slug>` in place of the built-in push and
   browser steps. Text for the human; nothing runs it.

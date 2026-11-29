@@ -354,7 +354,8 @@ What a kit does to use them:
 What behaves differently, in brief (CHANGELOG.md has each in full):
 - `hawthorne decide` refuses an answer unless the brief's confidence is high or medium, the answer is the brief's own
   recommendation, it is not the deferral, and the header carries no `[ask: <who>]` naming someone else. It applies to
-  every kit and has no key to turn it off. A refusal exits 3 and records no answer; a brief it had to file first stays in the log as an open entry.
+  every kit and has no key to turn it off. A refusal exits 3 and records no answer; a brief it had to file first stays
+  in the log as an open entry.
 - `kit-status` leaves an `[ask: <who>]` tag out of the question text, and an open entry that names someone other than
   the user (or `USER_LABEL`) is no longer counted as "waiting on you".
 - `kit-status decision add` accepts `Confidence: High` in any case and the bold key `**Confidence:** high`.
