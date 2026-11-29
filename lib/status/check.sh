@@ -10,22 +10,46 @@ now_epoch() { jq -n --arg n "$(now_ts)" '$n | fromdateiso8601'; }
 rank_of() { jq -r -L "$SLIB" 'include "view"; .phase | phase_rank' "$1"; }
 
 # Captured first and then grepped: `git log | grep -q` under pipefail fails when grep exits early (SIGPIPE).
-task_evidence() {  # task_evidence <slug> <task id> <branch or -> <created>: is there real work behind this task?
-  local slug=$1 id=$2 branch=$3 created=$4 base into subjects re
-  base=$(base_ref "$MAIN"); into=$base
-  has_branch "$PREFIX$slug" && into="$PREFIX$slug"
+cwr_on() { [[ "$(ka_get CHECK_WORKSPACE_REPOS)" == on ]]; }
+rhas() { git -C "$1" rev-parse --verify -q "refs/heads/$2" >/dev/null; }  # rhas <repo> <branch>
+ws_repos() { local x; x=$(kc_repos "$MAIN") || return 1; printf '%s\n' "$x"; }
+task_evidence() {  # task_evidence <slug> <task id> <branch or -> <created> [<repo>]: is there real work behind this task?
+  local slug=$1 id=$2 branch=$3 created=$4 g=${5:-$MAIN} base into subjects re
+  base=$(base_ref "$g" "$MAIN"); into=$base
+  rhas "$g" "$PREFIX$slug" && into="$PREFIX$slug"
   [[ -n "$into" ]] || return 1
   # An unmerged branch: its own commits. Measured from ship/<slug>, because a branch cut from it inherits its history.
-  if [[ "$branch" != - ]] && has_branch "$branch" \
-     && (( $(git -C "$MAIN" rev-list --count "$into..$branch" 2>/dev/null || echo 0) > 0 )); then return 0; fi
+  if [[ "$branch" != - ]] && rhas "$g" "$branch" \
+     && (( $(git -C "$g" rev-list --count "$into..$branch" 2>/dev/null || echo 0) > 0 )); then return 0; fi
   # Worktree branches are deleted after merging, so subjects are the lasting trace: feat(T3): … or the merge itself.
   re="^[a-z]+\\(${id//./\\.}\\)"
   [[ "$branch" != - ]] && re="$re|^Merge branch '${branch//./\\.}'"
-  if [[ "$into" == "$PREFIX$slug" && -n "$base" ]]; then subjects=$(git -C "$MAIN" log --format=%s "$base..$into" 2>/dev/null)
-  else subjects=$(git -C "$MAIN" log --format=%s --since="$created" "$into" 2>/dev/null); fi
+  if [[ "$into" == "$PREFIX$slug" && -n "$base" ]]; then subjects=$(git -C "$g" log --format=%s "$base..$into" 2>/dev/null)
+  else subjects=$(git -C "$g" log --format=%s --since="$created" "$into" 2>/dev/null); fi
   grep -Eq "$re" <<<"$subjects" && return 0
   # After the merge, ship/<slug> has nothing left beyond the base: look at the base itself.
-  [[ -n "$base" ]] && subjects=$(git -C "$MAIN" log --format=%s --since="$created" "$base" 2>/dev/null) && grep -Eq "$re" <<<"$subjects"
+  [[ -n "$base" ]] && subjects=$(git -C "$g" log --format=%s --since="$created" "$base" 2>/dev/null) && grep -Eq "$re" <<<"$subjects"
+}
+evidence_any() {  # evidence_any <task_evidence args>: in a workspace, in any repo
+  local r rs
+  if main_is_repo; then task_evidence "$@"; return; fi
+  rs=$(ws_repos) || return 1
+  while IFS= read -r r; do [[ -n "$r" ]] && task_evidence "$@" "$r" && return 0; done <<<"$rs"
+  return 1
+}
+check_branches_ws() {  # check_branches_ws <slug>: the ship branch in every repo plan.md names, or in none
+  local slug=$1 plan rs r n have="" miss=""
+  plan=$(spec_cat "$slug" plan.md 2>/dev/null || true)
+  [[ -n "$plan" ]] || return 0
+  rs=$(ws_repos) || return 0
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    n=$(kc_repo_name "$r" "$MAIN")
+    [[ "$plan" == *"$n/"* ]] || continue
+    if rhas "$r" "$PREFIX$slug"; then have+=", $n"; else miss+=", $n"; fi
+  done <<<"$rs"
+  [[ -n "$have" && -n "$miss" ]] && mismatch "$PREFIX$slug is in ${have#, } but not in ${miss#, }, which the plan also touches"
+  return 0
 }
 
 check_tasks() {  # check_tasks <slug> <view file>
@@ -36,7 +60,7 @@ check_tasks() {  # check_tasks <slug> <view file>
   while IFS=$'\t' read -r id status eff branch ticked has_box age dep_bad; do
     [[ -n "$id" ]] || continue
     if [[ "$status" == "done" ]]; then
-      if ! task_evidence "$slug" "$id" "$branch" "$created"; then
+      if ! evidence_any "$slug" "$id" "$branch" "$created"; then
         if [[ "$ticked" == true ]]; then cnote "$id is marked done with no commits found; it is ticked in tasks.md, so it may have been done outside the pipeline"
         elif (( merged )); then cnote "$id: can't confirm from git after the merge (squashed, or branches deleted)"
         elif [[ "$branch" == - ]]; then mismatch "$id marked done, but no branch was recorded and no commit named '($id)' exists on $PREFIX$slug"
@@ -84,9 +108,20 @@ check_phase() {
   local slug=$1 v=$2 phase rank base ship=0 ahead=0 all_ext rv ev rfirst efirst
   phase=$(jq -r .phase "$v")
   rank=$(rank_of "$v")
-  base=$(base_ref "$MAIN")
   has_branch "$PREFIX$slug" && ship=1
-  (( ship )) && [[ -n "$base" ]] && ahead=$(git -C "$MAIN" rev-list --count "$base..$PREFIX$slug" 2>/dev/null || echo 0)
+  if main_is_repo; then
+    base=$(base_ref "$MAIN")
+    (( ship )) && [[ -n "$base" ]] && ahead=$(git -C "$MAIN" rev-list --count "$base..$PREFIX$slug" 2>/dev/null || echo 0)
+  else
+    local r rs a
+    rs=$(ws_repos) || rs=""
+    while IFS= read -r r; do
+      [[ -n "$r" ]] || continue
+      rhas "$r" "$PREFIX$slug" || continue
+      base=$(base_ref "$r" "$MAIN"); [[ -n "$base" ]] || continue
+      a=$(git -C "$r" rev-list --count "$base..$PREFIX$slug" 2>/dev/null || echo 0); ahead=$((ahead + a))
+    done <<<"$rs"
+  fi
   all_ext=$(jq -r '(.tasks | length) > 0 and (.tasks | all(.eff != "done" or .external))' "$v")
   (( rank >= 1 )) && ! spec_has "$slug" requirements.md && mismatch "phase is $phase, but requirements.md isn't in the checkout, on $PREFIX$slug or on the base branch"
   (( rank >= 2 )) && ! spec_has "$slug" plan.md && [[ "$all_ext" != true ]] && mismatch "phase is $phase, but there's no plan.md"
@@ -162,7 +197,8 @@ check_one() {
   fi
   view_json "$slug" > "$v" || return 0
   check_sources "$slug" "$v"
-  if ! kc_multi; then check_tasks "$slug" "$v"; check_phase "$slug" "$v"; fi
+  if ! kc_multi; then check_tasks "$slug" "$v"; check_phase "$slug" "$v"
+  elif cwr_on; then check_phase "$slug" "$v"; check_tasks "$slug" "$v"; check_branches_ws "$slug"; fi
   check_decisions "$slug" "$v"
   check_verify "$slug" "$v"
 }
@@ -179,10 +215,13 @@ cmd_check() {
       check_one "$s"; count=$((count + 1))
     done
     CHECK_SLUG=repo
-    for s in $(untracked_specs); do cnote "$s has a spec but no status file (kit-status init $s && kit-status sync $s)"; done
+    for s in $(untracked_specs); do
+      if cwr_on && spec_has "$s" plan.md; then mismatch "$s has plan.md but no status file (kit-status init $s && kit-status sync $s)"
+      else cnote "$s has a spec but no status file (kit-status init $s && kit-status sync $s)"; fi
+    done
   fi
   CHECK_SLUG=repo; local vc; vc=$(ka_get VERIFY_CMD)
-  kc_multi && cnote "git checks not run in multi-repo-workspace mode: task commits, branches and merges are for you to confirm"
+  kc_multi && ! cwr_on && cnote "git checks not run in multi-repo-workspace mode: task commits, branches and merges are for you to confirm"
   if [[ -n "$(ka_get VERIFY_STAMP)" ]]; then
     stamp="$MAIN/$(ka_get VERIFY_STAMP)"
     if [[ -f "$stamp" ]]; then
