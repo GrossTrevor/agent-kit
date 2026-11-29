@@ -271,3 +271,25 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: a kit syncing from main before S5b merges.
   If it turns out wrong: revert the merges (campaign.md Rollback).
 **Timeline impact:** none for A. B: a stacked review and branch switches, about 20 min.
+
+### D-16: If core-hawthorne-fold D-3 is A, where does fix round 3 (H1, H3) run before 0.6.0: a day run S6b now, or inside S7 tonight?            [blocks: S6's merge, S7 prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-29 by claude · **Decided:** 2026-11-29
+**Answer (user):** A, at S6's check-in, 2026-11-29: S6 merges NOT READY now; a day run S6b from main holds core-hawthorne-fold D-3's fix round 3 and its own review; S7 runs tonight after S6b's check-in.
+**Unblocked:** S6's merge, S7 prep
+**Why it matters now:** S7 depends on S6 and cuts 0.6.0, which ships the fold. Tonight's prep can't start until this is placed.
+**Context:**
+- S6 ended 4/4, exit criteria 1-5 pass, verifier NOT READY on H1/H3 only (moab checkin, review-s6-r2b.md).
+- S2b, S2c, S2d and S5b each ran a fix round as its own stage, from main after the stage merged NOT READY (D-12 A, D-15 A).
+- S5 spilled when it held feature work plus a release (D-14); S7 already holds both.
+- release-0-6-0 D-1 A: a fail-open finding still open parks T2 and T3, the release.
+- Budget: day 4 of 16, 10/11 stages done, about $38 and 0.3 days a stage (moab checkin).
+**Options:**
+  A. S6b: merge S6 NOT READY now, add S6b (core-hawthorne-fold fix task, its own review) to campaign.md, run it from
+     main as a day run today, then S7 tonight. Costs one stage, about $38; a check-in between.
+  B. Inside S7: add the fix task to S7's Covers ahead of release T2 and T3; S7 stacks on S6 or runs after it merges.
+     No extra stage, but S7 grows, and if the fix parks, the release parks too.
+  C. Defer: S6 and S7 wait.
+**Recommendation:** A, because it matches four earlier fix stages and keeps S7 from spilling as S5 did. Confidence: medium.
+  What would change it: no time for a day run today, then B.
+  If it turns out wrong: S7 runs a night later; nothing to undo.
+**Timeline impact:** A: finish moves to about 2026-12-01. B: none unless S7 spills (then one night). C: open-ended.

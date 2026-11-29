@@ -46,3 +46,27 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: the work kit's D-9 repos run in worktree mode.
   If it turns out wrong: the fixups stay unfolded there; B can come in 0.6.1.
 **Timeline impact:** A none. B: about 1 h more in S6.
+
+### D-3: Do H1 and H3 (the fold misreads a worktree's own refs) get a fix round 3 before S6 merges, or ship as a 0.6.0 known limit?            [blocks: S6's merge, exit criterion 5, the verifier]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-29 by reviewer · **Decided:** 2026-11-29
+**Answer (user):** A, at S6's check-in, 2026-11-29: fix round 3 before S6's work ships: the gitdir back-pointer candidate, a new tests/test-hawthorne-fold-review-r3.sh, then its own review; runs as S6b (core-0-4-0 D-16 A).
+**Unblocked:** S6's merge, exit criterion 5, the verifier
+**Why it matters now:** both fail open against main (8d2bc36): `hawthorne fold` exits 0 and rewrites a commit a
+linked worktree's own `refs/worktree` ref holds. Plan step 5 capped fix rounds at 2, so a third needs you.
+**Context:**
+- H1: a worktree whose `.git` file points at another gitdir passes fix round 2's `--show-toplevel` check
+  (`lib/hawthorne/run.sh:898-901`). Repro `.agent/tmp/review-s6-r2b/repro.sh`, both mocks.
+- H3: the same with an intact worktree when the fold runs with `GIT_DIR` set, a prefix the run's guard allows
+  (`repro-gitdir.sh`). Found by Codex.
+- Both need a deliberate act, the class of G4, which fix round 2 fixed (review-s6-r2.md).
+- A two-line candidate (`candidate-fix.sh`, a gitdir back-pointer check) closes both on a scratch copy; fold tests pass.
+- Campaign D-13 A: a finding that fails open against main gets a fix.
+**Options:**
+  A. Fix round 3: the candidate, a new `tests/test-hawthorne-fold-review-r3.sh`, then its own review (AGENTS.md).
+     Fails closed; more spellings may turn up.
+  B. Ship with the known limit worded in review-s6-r2b.md: no code change, a fail-open stays in 0.6.0.
+  C. Defer: S6 stays unmerged and exit criterion 5 open.
+**Recommendation:** A, because G4 was fixed under the same rule and the fix is small and fails closed. Confidence: medium.
+  What would change it: ruling a hand-edited `.git` file or a `GIT_DIR` prefix outside the run's model (as G3), then B.
+  If it turns out wrong: a later review finds another spelling; undo is a revert.
+**Timeline impact:** A: about 1 h before S6 merges (fix, its own review, verifier). B: none. C: S6 and 0.6.0 wait.
