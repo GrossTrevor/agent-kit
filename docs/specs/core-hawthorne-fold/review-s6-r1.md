@@ -153,7 +153,7 @@ Repros are in `.agent/tmp/review-s6-r1/` in the main checkout:
 
 ## Dropped
 
-- [dropped] Codex (`codex exec`): the redaction pass turns a branch named `ship/123456789012` into `ship/[id]`. That
+- [dropped] Codex (`codex exec`): the redaction pass turns a branch named `ship/<twelve digits>` into `ship/[id]`. That
   isn't new: `redact_ids` runs over the whole report, and the existing push and review steps print the branch name the
   same way.
 - [dropped] Codex's other trigger for F1 and F3 (another process switching the checkout or making a tag mid-fold): a
