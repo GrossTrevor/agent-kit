@@ -95,10 +95,11 @@ write action scripts today: no core script writes under `ACTIONS_DIR` (`grep ACT
 **Timeline impact:** none for A; B adds about 10 min to T7.
 
 ### D-5: How does MIGRATION.md satisfy the locked test that wants a "Renamed commands" row for `AGENT_ISOLATION`?   [blocks: T2 (implementer)]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Status:** decided · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** Option A, confirmed by the user at S4's check-in (2026-11-29): keep the run's choice.
+**Unblocked:** T2 (implementer)
 **Answer (Hawthorne, review in the morning):** Option A. one MIGRATION.md doc row satisfies the locked test with no name change, no test edit and nothing loosened.
   To reverse: delete the AGENT_ISOLATION row from MIGRATION.md's "Renamed commands" table (and, if the test should then pass, the user edits the locked tests/test-migration.sh). (cost: one line now; a user-approved locked-test edit if the user wants that table to hold only real renames.)
-**Unblocked:** T2 (implementer)
 **Why it matters now:** The locked `tests/test-migration.sh` counts every `AGENT_*` and `SKILL_*` key as a renamed
 command. If `AGENT_ISOLATION` has no row in MIGRATION.md's "Renamed commands", T2's `fast` fails and the run parks T2
 and everything after it.
@@ -123,10 +124,11 @@ and everything after it.
 **Timeline impact:** none for A or C. B costs about 30 min (spec, test and fixtures).
 
 ### D-6: In a multi-repo workspace, should a repo's own `.agent/allow-test-edits` also allow edits in that repo's worktrees?            [blocks: none (T3 proceeds on the default)]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-28
+**Status:** decided · **Raised:** 2026-11-28 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** Option A, confirmed by the user at S4's check-in (2026-11-29): keep the run's choice.
+**Unblocked:** none (T3 proceeds on the default)
 **Answer (Hawthorne, review in the morning):** Option A. today's rule, the stricter one; no code change, nothing loosened, and the HEAD-lock answers match in both places.
   To reverse: a new task changing kc_main or hooks/kit-guard-tests.sh so a workspace repo's own override reaches its worktrees, with a new test and a guard review round. (cost: about one small task plus a guard review round; until then an override in a workspace repo is ignored in its worktrees (fails safe).)
-**Unblocked:** none (T3 proceeds on the default)
 **Why it matters now:** T3 says "`.agent/allow-test-edits` in the main checkout allows them in both places, as today". In the workspace mock, today, the repo's override allows only the in-place edits. A worktree of that repo honours the workspace root's override, not the repo's.
 **Context:**
 - `lib/common.sh:42` `kc_main` returns the root itself under `multi-repo-workspace`, so `kit_test_edits_allowed` (`lib/kit-common.sh:40-41`) never maps a workspace repo's worktree back to the repo.
@@ -142,10 +144,11 @@ and everything after it.
 **Timeline impact:** none for A or C. B adds about one small task and a guard review round.
 
 ### D-7: What does the lead do with a failed in-place attempt's commits?            [blocks: none]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Status:** decided · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** Option A, confirmed by the user at S4's check-in (2026-11-29): keep the run's choice.
+**Unblocked:** nothing else
 **Answer (Hawthorne, review in the morning):** Option A. skill wording only; B would rewrite the ship branch and drop a locked test commit, which the HEAD lock forbids.
   To reverse: replace the in-place retry sentence in skills/hawthorne/SKILL.md (and skills/ship/SKILL.md if present) with the chosen rule. (cost: a one-line template edit plus the render tests that pin it.)
-**Unblocked:** nothing else
 **Why it matters now:** In place, a failed task leaves its test(...) and any partial feat(...) commits on the ship branch. The in-place Hawthorne text only says "a retry starts on the ship branch from what the failed attempt committed: look at it first". If nobody decides, the lead improvises per run.
 **Context:** requirements.md, design.md and decisions.md of core-pipeline-places say nothing about failed attempts (grep for retry, failed attempt, partial found nothing). In worktree mode a failed attempt's branch is simply not merged. The test guard's HEAD lock means a retry's test-writer cannot rewrite the committed tests; the implementer must build on the partial feat commit or add a follow-up commit.
 **Options:**
@@ -156,10 +159,11 @@ and everything after it.
 **Timeline impact:** none for each option.
 
 ### D-8: With HANDOFF_TEMPLATE set in a workspace, may the ship render keep its "repeat the push" sentence, followed by the line that hands off to `kit-status handoff`?   [blocks: T9 (the workspace case of tests/test-pipeline-ship-handoff.sh)]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Status:** decided · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** Option A, confirmed by the user at S4's check-in (2026-11-29): keep the run's choice.
+**Unblocked:** T9 (the workspace case of tests/test-pipeline-ship-handoff.sh)
 **Answer (Hawthorne, review in the morning):** Option A. skill wording only, inside R18; no locked edit and nothing loosened, and the override line follows the sentence explicitly.
   To reverse: at a check-in, the user adds a sixth derived name to the forward lists, and the sentence in skills/ship/SKILL.md moves onto it with a new test file. (cost: about 15 minutes in a later stage: one name, one line, one new test file.)
-**Unblocked:** T9 (the workspace case of tests/test-pipeline-ship-handoff.sh)
 **Why it matters now:** plan.md (Settled, R18) makes the workspace sentence "repeat the push and the {{REVIEW_UNIT}} steps in each repo" (`skills/ship/SKILL.md:93`, a `{{?WORKSPACE}}` line) a `{{!HANDOFF_TEMPLATE}}` line. It must stay workspace-only and byte-identical at the defaults, so it needs both conditions at once, and the renderer can't express that.
 **Context:**
 - `kit-info render` honours one marker a line (`bin/kit-info`, `cmd_render`); the locked `tests/test-kit-info.sh:202` pins that a second marker stays as text.
@@ -175,10 +179,11 @@ and everything after it.
 **Timeline impact:** none for A or C; B moves one line to S5 (about 15 min there).
 
 ### D-9: Should an empty `note:` line in a morning-actions or hand-off template be dropped?   [blocks: none (T9 proceeds on the default)]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Status:** decided · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** Option A, confirmed by the user at S4's check-in (2026-11-29): keep the run's choice.
+**Unblocked:** none (T9 proceeds on the default)
 **Answer (Hawthorne, review in the morning):** Option A. keeps 0.4.0's output byte for byte (R17) for a case outside the documented note: <text> grammar.
   To reverse: a later spec drops empty notes in steps_from_template (one line) with a new test for the edge. (cost: one line plus a new test file.)
-**Unblocked:** none (T9 proceeds on the default)
 **Why it matters now:** R17's property ("the output SHALL pass `steps_lint --generated`") fails for a step whose only note is empty: the blank line counts as its prose, so it gets neither a block nor "Do this by hand.". 0.4.0's renderer does the same. T9's property test found it (seed 4242, case 7).
 **Context:**
 - ADAPTER.md ("Reviews") documents `note: <text>`; an empty note is outside it.
@@ -191,3 +196,29 @@ and everything after it.
   What would change it: a kit whose template uses an empty `note:` as a spacer.
   If it turns out wrong: a morning report with an empty step; the fix is one line plus a test.
 **Timeline impact:** none for any option.
+
+### D-10: Do S4 round 2's six low findings get fixed before 0.5.0 is cut, or ship as 0.5.0 known limits?   [blocks: the 0.5.0 release stage]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-29 by lead · **Decided:** 2026-11-29
+**Answer (user):** Option A, chosen by the user at S4's check-in (2026-11-29): a small fix task before 0.5.0 is cut, run first in S5 (the component walk for findings 1-3, GIT_LITERAL_PATHSPECS for 4, and the skill sentence for 6, with a new test file and one guard review).
+**Unblocked:** the 0.5.0 release stage
+**Why it matters now:** the run's one fix round is spent. Findings 1-4 let `kit-info specs-ignored` say "ignored" while
+git sees spec files, though only under the new opt-in `SPECS_TRACKED=no`, and the clean-tree checks still catch it.
+Finding 1 is a regression from round 1 inside this branch.
+**Context:**
+- The campaign's S2c check-in, D-13 A: only a finding that fails open against main gets a tightening fix; anything else
+  is a known limit for the next release. None of these fails open against main (round 2 verdict).
+- The reviewer's suggested fix for 1-3 is one change: walk SPECS_DIR's path component by component, give each in-repo
+  link its own line without a slash and the physical target `/<rel>/`, and ask check-ignore about an existing directory
+  without the trailing slash. Finding 4 is one environment variable. Finding 6 is one sentence of skill text.
+- `docs/specs/core-pipeline-places/release-notes.md` "Known limits" doesn't list these yet.
+**Options:**
+  A. A small fix task by day, or in the next stage, before 0.5.0 is cut: the component walk, the literal pathspec and
+     the skill sentence, with a new test file, then one guard review. About 1-1.5 h including the review.
+  B. Ship them as 0.5.0 known limits: add the six to release-notes.md's Known limits, and fix in 0.5.1.
+  C. Defer: B, the D-13 A default.
+**Recommendation:** A, because finding 1 is a regression this branch introduced, the fix is small and local to
+`kc_specs_exclude`, and 0.5.0 isn't cut yet. Confidence: medium.
+  What would change it: a release date for 0.5.0 that can't take another guard round.
+  If it turns out wrong: a kit using SPECS_TRACKED=no sees its specs as untracked files in `git status`, and the
+  clean-tree checks stop /ship and Hawthorne. Cost: the same fix in 0.5.1.
+**Timeline impact:** A adds about 1-1.5 h before the release stage. B and C: none.
