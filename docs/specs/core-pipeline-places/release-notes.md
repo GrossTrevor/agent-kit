@@ -14,10 +14,20 @@ CHANGELOG lines for 0.5.0.
   browser steps. Text for the human; nothing runs it.
 - Templates test the new keys through four derived names, `AGENT_IN_WORKTREE`, `AGENT_IN_PLACE`, `AGENT_BY_PLACE` and
   `SPECS_UNTRACKED`, which `kit-info render` knows and which aren't adapter keys.
+- `kit-info specs-ignored` walks `SPECS_DIR` a component at a time (R27, R28, R29, R30): every `link` on the way
+  inside the repo gets its own exclude line, beside the end's, so print and append every line; a `.gitignore` inside
+  `SPECS_DIR` no longer counts as the directory being ignored; each line is asked about as a literal pathspec
+  (`GIT_LITERAL_PATHSPECS` is refused by `git check-ignore`, so the path gets a `./` in front), so a name such as
+  `:specs` is no pathspec magic; and the in-place check before an implementer starts asks for the
+  `test(<id>)` commit only when the test-writer just ran, so a task whose tests are already committed, and a resumed
+  task, pass when they are committed at HEAD.
 
 ## Known limits
 
 What the night found and decided to leave.
+
+- Finding 5: a glob character in `SPECS_DIR` (`docs/sp[e]cs`) and a `SPECS_DIR` inside a submodule stay "not ignored"
+  after the step. It fails closed: `kit-info specs-ignored` exits 1 and the user checks that repo by hand.
 
 - `kit-info render` can't stack conditions, so the three /ship SKILL lines that need a workspace and in-place together
   stay in the workspace `none` render.

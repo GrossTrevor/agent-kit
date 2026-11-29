@@ -249,9 +249,10 @@ The `kit-status mark` lines that follow are the core's.
 
 These are read at render time, by `kit-info render`, and by no hook. `kit-info isolation [<dir>]` also reads
 `AGENT_ISOLATION`, and `hawthorne preflight` and `hawthorne init` read `SPECS_TRACKED`. `kit-info specs-ignored [<dir>]`
-checks whatever `SPECS_TRACKED` says: on exit 1 it prints each repo that would see `SPECS_DIR`, a tab, and the line
-that repo's `.git/info/exclude` needs, relative to the repo (`/docs/specs/`, or `/docs/specs` with no slash when it is
-a symlink, which git never matches to a directory pattern).
+checks whatever `SPECS_TRACKED` says: on exit 1 it prints each repo that would see `SPECS_DIR`, a tab, and a line
+that repo's `.git/info/exclude` needs, one output line per exclude line (append every line), relative to the repo
+(`/docs/specs/`, and `/docs/specs` with no slash for each symlink on the way, which git never matches to a
+directory pattern, so a link into `/private/specs/` prints both).
 
 The templates test these through derived names, which `kit-info render` knows and which aren't adapter keys (an
 adapter line setting one is an unknown key): `AGENT_IN_WORKTREE` (set when `AGENT_ISOLATION=worktree`),
