@@ -466,7 +466,10 @@ cmd_task() {
   require_main_checkout; hw_run ""; hw_task_exists "$slug" "$id"
   case "$action" in
     start)
-      st_update '.tasks |= map(if .slug == $s and .id == $i then .status = "running" | .started = (.started // $at) else . end) | note("\($s)/\($i) started")' --arg s "$slug" --arg i "$id"
+      local sj; sj=$(hw_start_lookup "$slug") || sj='{"starts": {}, "notes": []}'
+      st_update '.tasks |= map(if .slug == $s and .id == $i then .status = "running" | .started = (.started // $at) else . end)
+        | .specs |= map(if .slug == $s then .starts = (($sj.starts | map_values(. + {at: $at})) + (.starts // {})) else . end)
+        | reduce $sj.notes[] as $n (.; note($n)) | note("\($s)/\($i) started")' --arg s "$slug" --arg i "$id" --argjson sj "$sj"
       hw_kit_task "$slug" task "$id" start --owner hawthorne
       say "$slug/$id running" ;;
     done) task_done "$slug" "$id" "$@" ;;
@@ -787,4 +790,206 @@ cmd_halt() {
   require_main_checkout; hw_run ""
   st_update '.stop_reason = (.stop_reason // $w) | .stop_detail = (.stop_detail // (if $d == "" then null else $d end)) | note("halted: \($w) \($d)")' --arg w "$why" --arg d "$detail"
   say "halted: $why. Commit what passed and end your turn."
+}
+
+# ---- The fold (RUN_FOLD_FIXUPS=on) -----------------------------------------------------------------------
+hw_fold_name() { if kc_multi; then kc_repo_name "$1" "$MAIN"; else echo .; fi; }  # the repo's key in .starts and --repo
+# hw_start_lookup <slug>: {starts: {<repo>: {branch, sha}}, notes: [...]} for each repo with no start yet: the ship
+# branch's sha, else the from branch's, else the base's. A failed lookup records nothing and adds a note.
+hw_start_lookup() {
+  local slug=$1 ship from have list r name sha starts='{}' notes='[]' b
+  ship=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .ship // empty'); ship=${ship:-$PREFIX$slug}
+  from=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .from // empty')
+  have=$(st -c --arg s "$slug" '[.specs[] | select(.slug == $s) | .starts // {}] | .[0] // {}') || return 1
+  list=$(hw_repos) || return 1
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    name=$(hw_fold_name "$r")
+    jq -e --arg n "$name" 'has($n)' <<<"$have" >/dev/null && continue
+    sha=""
+    if ! sha=$(git -C "$r" rev-parse --verify -q "refs/heads/$ship^{commit}"); then
+      sha=""
+      if [[ -n "$from" ]]; then sha=$(git -C "$r" rev-parse --verify -q "refs/heads/$from^{commit}") || sha=""; fi
+      if [[ -z "$sha" ]]; then b=$(base_ref "$r" "$MAIN"); [[ -z "$b" ]] || sha=$(git -C "$r" rev-parse --verify -q "$b^{commit}") || sha=""; fi
+    fi
+    if [[ -n "$sha" ]]; then starts=$(jq -c --arg n "$name" --arg b "$ship" --arg h "$sha" '.[$n] = {branch: $b, sha: $h}' <<<"$starts")
+    else notes=$(jq -c --arg t "$slug: no start recorded in $name (no $ship, from or base sha): the fold refuses there" '. + [$t]' <<<"$notes"); fi
+  done <<<"$list"
+  jq -cn --argjson s "$starts" --argjson n "$notes" '{starts: $s, notes: $n}'
+}
+hw_repo_dirty() {  # hw_repo_dirty <repo>: hw_tree_dirty's read, for that repo only; fails when git can't say
+  local tmp e p; tmp=$(mktemp) || return 1
+  git -C "$1" status --porcelain -z --untracked-files=all > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+  while IFS= read -r -d '' e; do
+    p=${e:3}
+    [[ -e "$1/$p" && ! -f "$1/$p" && ! -L "$1/$p" ]] && continue
+    printf '%s\n' "$p"
+  done < "$tmp"
+  rm -f "$tmp"
+}
+hw_repo_busy() {  # hw_repo_busy <repo>: the first operation in progress, or nothing; fails when git can't say
+  local s f
+  for s in rebase-merge rebase-apply MERGE_HEAD CHERRY_PICK_HEAD REVERT_HEAD sequencer BISECT_LOG; do
+    f=$(git -C "$1" rev-parse --path-format=absolute --git-path "$s" 2>/dev/null) && [[ -n "$f" ]] || return 1
+    [[ -e "$f" ]] && { echo "$s"; return 0; }
+  done
+  return 0
+}
+hw_fold_record() {  # hw_fold_record <slug> <json>
+  st_update '.specs |= map(if .slug == $s then .folds = ((.folds // []) + [$f + {at: $at}]) else . end)
+    | note("\($s) fold \($f.outcome) in \($f.repo)\(if $f.reason then ": \($f.reason)" else "" end)")' --arg s "$1" --argjson f "$2"
+}
+FOLD_SLUG="" FOLD_NAME="" FOLD_SHIP="" FOLD_START="" FOLD_LAB="" FOLD_HALTED=0
+hw_fold_refuse() {  # hw_fold_refuse <reason> [<before> [<after>]]: print, record, return 3
+  say "${FOLD_LAB}fold refused: $1"
+  hw_fold_record "$FOLD_SLUG" "$(jq -cn --arg r "$FOLD_NAME" --arg b "$FOLD_SHIP" --arg st "$FOLD_START" --arg why "$1" --arg pre "${2:-}" --arg aft "${3:-}" \
+    '{repo: $r, branch: $b, start: (if $st == "" then null else $st end), before: (if $pre == "" then null else $pre end),
+      after: (if $aft == "" then null else $aft end), fixups: 0, outcome: "refused", reason: $why}')"
+  return 3
+}
+hw_fold_back() {  # hw_fold_back <repo> <pre> <tree>: abort and reset; 0 only when HEAD is the ship branch at pre, tree as before
+  local r=$1 pre=$2 tree=$3 ok=0 busy
+  if [[ -e "$(git -C "$r" rev-parse --path-format=absolute --git-path rebase-merge 2>/dev/null)" || -e "$(git -C "$r" rev-parse --path-format=absolute --git-path rebase-apply 2>/dev/null)" ]]; then
+    git -C "$r" rebase --abort >/dev/null 2>&1 || ok=1
+  fi
+  git -C "$r" reset -q --hard "$pre" >/dev/null 2>&1 || ok=1
+  [[ "$(git -C "$r" symbolic-ref -q HEAD 2>/dev/null)" == "refs/heads/$FOLD_SHIP" ]] || ok=1
+  [[ "$(git -C "$r" rev-parse --verify -q "refs/heads/$FOLD_SHIP" 2>/dev/null)" == "$pre" ]] || ok=1
+  [[ "$(git -C "$r" rev-parse --verify -q "refs/heads/$FOLD_SHIP^{tree}" 2>/dev/null)" == "$tree" ]] || ok=1
+  busy=$(hw_repo_busy "$r") && [[ -z "$busy" ]] || ok=1
+  return $ok
+}
+hw_fold_halt() {  # hw_fold_halt <repo> <pre> <why>: the reset didn't hold
+  local now; now=$(git -C "$1" rev-parse --verify -q "refs/heads/$FOLD_SHIP" 2>/dev/null || echo unknown)
+  hw_fold_refuse "$3; the reset to $2 didn't hold: $FOLD_SHIP is at $now" "$2" "$now"
+  cmd_halt other --detail "$FOLD_NAME $FOLD_SHIP at $now, wanted $2"
+  FOLD_HALTED=1  # cmd_fold folds no further repo after a halt
+  return 3
+}
+hw_fold_repo() {  # hw_fold_repo <slug> <ship> <repo>: 0 folded or nothing to fold (or skipped), 3 refused
+  local slug=$1 ship=$2 r=$3 start base head busy dirty merges oldest held wt line path wh n i j t s total older
+  FOLD_SLUG=$slug FOLD_SHIP=$ship FOLD_NAME=$(hw_fold_name "$r") FOLD_START="" FOLD_LAB=$(hw_label "$r")
+  # 1. the ship branch exists
+  if ! git -C "$r" rev-parse --verify -q "refs/heads/$ship^{commit}" >/dev/null; then
+    if kc_multi; then return 0; fi
+    hw_fold_refuse "there is no branch $ship"; return 3
+  fi
+  # 2. a recorded start
+  start=$(st -r --arg s "$slug" --arg n "$FOLD_NAME" '[.specs[] | select(.slug == $s) | .starts[$n].sha // empty] | .[0] // empty')
+  [[ "$start" =~ ^[0-9a-f]{40}([0-9a-f]{24})?$ ]] || { hw_fold_refuse "the run recorded no start for $ship here"; return 3; }
+  FOLD_START=$start
+  # 3. the start is an ancestor of the ship branch
+  git -C "$r" merge-base --is-ancestor "$start" "refs/heads/$ship" 2>/dev/null || { hw_fold_refuse "the recorded start $start isn't an ancestor of $ship"; return 3; }
+  # 4. anything to fold
+  local subj; subj=$(git -C "$r" log --reverse --format='%H %s' "$start..refs/heads/$ship") || { hw_fold_refuse "can't read the commits in $start..$ship"; return 3; }
+  if ! grep -q '^[0-9a-f]* fixup!' <<<"$subj"; then say "${FOLD_LAB}nothing to fold on $ship"; return 0; fi
+  # 5. HEAD is the ship branch, and it isn't the base
+  head=$(git -C "$r" symbolic-ref -q HEAD 2>/dev/null) || head=""
+  [[ "$head" == "refs/heads/$ship" ]] || { hw_fold_refuse "$ship isn't checked out here (HEAD is ${head:-detached})"; return 3; }
+  if kc_multi; then base=$(hw_base_of "$r"); else base=$BASE; fi
+  [[ "$ship" != "$base" ]] || { hw_fold_refuse "$ship is the base branch"; return 3; }
+  # 6. a clean tree, nothing in progress
+  dirty=$(hw_repo_dirty "$r") || { hw_fold_refuse "can't read the tree's state"; return 3; }
+  [[ -z "$dirty" ]] || { hw_fold_refuse "the tree isn't clean: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"; return 3; }
+  busy=$(hw_repo_busy "$r") || { hw_fold_refuse "can't tell whether an operation is in progress"; return 3; }
+  [[ -z "$busy" ]] || { hw_fold_refuse "an operation is in progress ($busy)"; return 3; }
+  # 7. no merge in the range (D-2 A)
+  merges=$(git -C "$r" rev-list --merges "$start..refs/heads/$ship") || { hw_fold_refuse "can't list merges"; return 3; }
+  [[ -z "$merges" ]] || { hw_fold_refuse "the range holds a merge commit ($(head -c 12 <<<"$merges"))"; return 3; }
+  # 8. nothing else holds a commit of the range
+  oldest=$(head -n1 <<<"$subj"); oldest=${oldest%% *}
+  held=$(git -C "$r" for-each-ref --contains "$oldest" --format='%(refname)') || { hw_fold_refuse "can't list the refs"; return 3; }
+  held=$(grep -vxF "refs/heads/$ship" <<<"$held" || true)
+  [[ -z "$held" ]] || { hw_fold_refuse "the range is held by $(head -n 3 <<<"$held" | tr '\n' ' ')"; return 3; }
+  wt=$(git -C "$r" worktree list --porcelain) || { hw_fold_refuse "can't list the worktrees"; return 3; }
+  path=""
+  while IFS= read -r line; do
+    case "$line" in
+      "worktree "*) path=${line#worktree } ;;
+      "HEAD "*) wh=${line#HEAD }
+        # every worktree but this checkout (by identity, not by position in the list)
+        if [[ ! "$path" -ef "$r" ]] && git -C "$r" merge-base --is-ancestor "$oldest" "$wh" 2>/dev/null; then
+          hw_fold_refuse "the range is held by the worktree $path"; return 3
+        fi ;;
+    esac
+  done <<<"$wt"
+  # 9. subjects
+  local -a shas=() subs=()
+  while IFS= read -r line; do shas+=("${line%% *}"); subs+=("${line#* }"); done <<<"$subj"
+  n=0
+  for i in "${!subs[@]}"; do
+    s=${subs[$i]}
+    case "$s" in
+      squash!*|amend!*) hw_fold_refuse "'$s' is a squash! or amend! commit: only fixup! is folded"; return 3 ;;
+      "fixup! "*) ;;
+      fixup!*) hw_fold_refuse "'$s' has no space after fixup!"; return 3 ;;
+      *) continue ;;
+    esac
+    t=${s#fixup! }
+    case "$t" in fixup!*|squash!*|amend!*) hw_fold_refuse "'$s' is a nested fixup"; return 3 ;; esac
+    total=0 older=0
+    for j in "${!subs[@]}"; do
+      [[ "${subs[$j]}" == "$t" ]] || continue
+      total=$((total + 1)); (( j < i )) && older=$((older + 1))
+    done
+    (( total > 0 )) || { hw_fold_refuse "'$s': no commit '$t' in the range since the start"; return 3; }
+    (( total == 1 )) || { hw_fold_refuse "'$s': $total commits '$t' in the range"; return 3; }
+    (( older == 1 )) || { hw_fold_refuse "'$s' is older than '$t'"; return 3; }
+    n=$((n + 1))
+  done
+  # The fold, then the proof
+  local pre tree after atree left log rrc before cnt anc
+  pre=$(git -C "$r" rev-parse --verify -q "refs/heads/$ship") && tree=$(git -C "$r" rev-parse --verify -q "$pre^{tree}") || { hw_fold_refuse "can't read $ship"; return 3; }
+  before=$(git -C "$r" rev-list --count "$start..refs/heads/$ship") || { hw_fold_refuse "can't count the commits in $start..$ship"; return 3; }
+  log=$(GIT_SEQUENCE_EDITOR=: GIT_EDITOR=: git -C "$r" rebase -i --autosquash --no-update-refs "$start" 2>&1) && rrc=0 || rrc=$?
+  if (( rrc != 0 )); then
+    hw_fold_back "$r" "$pre" "$tree" || { hw_fold_halt "$r" "$pre" "the rebase stopped"; return 3; }
+    hw_fold_refuse "the rebase stopped ($(tail -n1 <<<"$log")); $ship is back at $pre" "$pre"; return 3
+  fi
+  after=$(git -C "$r" rev-parse --verify -q "refs/heads/$ship") || after=""
+  atree=$(git -C "$r" rev-parse --verify -q "refs/heads/$ship^{tree}") || atree=""
+  # Every read must succeed and agree; an empty or failed read is a difference (capture first, then compare)
+  left=$(git -C "$r" log --format=%s "$start..refs/heads/$ship" 2>/dev/null) && left=$(grep -c '^fixup!' <<<"$left" || true) || left=""
+  cnt=$(git -C "$r" rev-list --count "$start..refs/heads/$ship" 2>/dev/null) || cnt=""
+  anc=ok; git -C "$r" merge-base --is-ancestor "$start" "refs/heads/$ship" 2>/dev/null || anc=""
+  if [[ -z "$after" || -z "$atree" || "$atree" != "$tree" || "$left" != 0 || "$cnt" != "$((before - n))" || -z "$anc" \
+        || "$(git -C "$r" symbolic-ref -q HEAD 2>/dev/null)" != "refs/heads/$ship" ]]; then
+    local stat; stat=$(git -C "$r" diff --stat "$pre" "${after:-HEAD}" 2>&1)
+    hw_fold_back "$r" "$pre" "$tree" || { hw_fold_halt "$r" "$pre" "the fold changed the tree"; return 3; }
+    say "$stat"
+    hw_fold_refuse "the fold changed the tree or left a fixup!, so $ship is back at $pre: $(tr '\n' ' ' <<<"$stat")" "$pre" "$after"; return 3
+  fi
+  hw_fold_record "$slug" "$(jq -cn --arg r "$FOLD_NAME" --arg b "$ship" --arg st "$start" --arg pre "$pre" --arg aft "$after" --argjson n "$n" \
+    '{repo: $r, branch: $b, start: $st, before: $pre, after: $aft, fixups: $n, outcome: "folded", reason: null}')"
+  say "${FOLD_LAB}folded $n fixups on $ship: $(git -C "$r" rev-parse --short "$pre") -> $(git -C "$r" rev-parse --short "$after")"
+  return 0
+}
+cmd_fold() {
+  local slug="" only="" ship list r rc=0 names=""
+  while (( $# )); do
+    case "$1" in
+      --repo) only=${2:-}; [[ -n "$only" ]] || die "--repo needs a repo's name"; shift 2 ;;
+      -*) die "unknown flag: $1" ;;
+      *) [[ -z "$slug" ]] || die "usage: hawthorne fold <slug> [--repo <r>]"; slug=$1; shift ;;
+    esac
+  done
+  [[ "$(ka_get RUN_FOLD_FIXUPS)" == on ]] || die "fold is off for this kit (RUN_FOLD_FIXUPS isn't on): nothing was changed"
+  [[ -n "$slug" ]] || die "usage: hawthorne fold <slug> [--repo <r>]"
+  require_main_checkout; hw_run ""
+  st -e --arg s "$slug" 'any(.specs[]; .slug == $s)' >/dev/null || die "this run has no spec $slug"
+  ship=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .ship // empty'); [[ -n "$ship" ]] || die "the run names no ship branch for $slug"
+  list=$(hw_repos) || die "can't list the repos"
+  [[ -n "$list" ]] || die "no repos to fold in"
+  local -a repos=()
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    names+=" $(hw_fold_name "$r")"
+    [[ -z "$only" || "$(hw_fold_name "$r")" == "$only" ]] && repos+=("$r")
+  done <<<"$list"
+  (( ${#repos[@]} )) || die "--repo $only: no such repo (repos:$names)"
+  for r in "${repos[@]}"; do
+    hw_fold_repo "$slug" "$ship" "$r" || rc=3
+    (( FOLD_HALTED == 0 )) || break
+  done
+  exit "$rc"
 }
