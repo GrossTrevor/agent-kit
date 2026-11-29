@@ -12,7 +12,7 @@ a kit that sets none keeps working, apart from the decide floor (C-19) below, wh
 behaviour:
 
 **Pipeline places**
-- **New adapter key `AGENT_ISOLATION`** (C-6; default `worktree`, which renders every agent and skill as 0.4.0 does):
+- **New adapter key `AGENT_ISOLATION`** (C-6; default `worktree`, under which this key changes no render; the decide and hawthorne skills change for C-19 below):
   `worktree`, `none` or `caller`. `none` runs each task in place, in the main checkout of each repo, one at a time;
   `caller` asks a new optional adapter.sh function, `kit_isolation <root>`, through the new `kit-info isolation [<dir>]`,
   which prints `worktree` or `none` for the place. With no `kit_isolation`, `caller` prints `worktree`.
@@ -36,7 +36,7 @@ behaviour:
 - **The decide floor** (C-19): `hawthorne decide` is a tightening for every kit, with no key to turn it off. It refuses
   an answer unless the brief's confidence is high or medium, the answer is the brief's own recommendation, it is never
   the deferral, and the header carries no `[ask: <who>]` naming someone else. It checks the brief file and, for a brief
-  already logged, the logged entry too; a refusal exits 3 and changes nothing.
+  already logged, the logged entry too; a refusal exits 3 and records no answer; a brief it had to file first stays in the log as an open entry.
 - **The `[ask: <who>]` tag** (C-19): a decision header may carry `[ask: <who>]`. `kit-status` leaves it out of the
   question text, and an open entry that names someone other than the user (or `USER_LABEL`) is not counted as "waiting
   on you"; the outputs say `get D-<n> answered by <who>` instead.
@@ -44,7 +44,8 @@ behaviour:
   writes for the person who answered. It is written into the spec's tracked `decisions.md`, so pick a name you are
   happy to publish. `kit-info health` FAILs a value outside `^[A-Za-z][A-Za-z0-9._-]{0,31}$`.
 - **New adapter key `CHECK_WORKSPACE_REPOS`** (C-12; default `off`, as 0.4.0): `on` makes `kit-status --check` run its
-  git checks in each repo of a multi-repo workspace. `kit-info health` FAILs anything but `off` or `on`.
+  git checks in each repo of a multi-repo workspace. With `on`, a spec with `plan.md` and no status file is a MISMATCH
+  (`--check` exits 1) instead of a note, in a single repo too. `kit-info health` FAILs anything but `off` or `on`.
 - `kit-status decision add` now accepts `Confidence: High` (and `Medium`, `Low`) in any case; the `Confidence:` line is
   still required. It also accepts the bold key, `**Confidence:** high`.
 
@@ -64,15 +65,16 @@ behaviour:
   `tests/test-pipeline-agents.sh` each add five template names (`AGENT_IN_WORKTREE`, `AGENT_IN_PLACE`,
   `AGENT_BY_PLACE`, `SPECS_UNTRACKED`, `HANDOFF_TEMPLATE`) to the names their forward check allows (core-pipeline-places
   D-2 A). Status and people made no locked-test edit. Additions only: `tests/fixtures/kit-info-defaults.tsv` and
-  `kit-info-full.tsv` gain a row for each new key, and the mock kits' adapter files gain the new keys and function.
+  `kit-info-full.tsv` gain a row for each new key, and the web mock's adapter.conf gains `SPECS_TRACKED` and `USER_LABEL`, and the workspace mock's gains
+  `AGENT_ISOLATION` and `kit_isolation`.
 
 **Known limits** (accepted for 0.5.0)
 - Pipeline places. Finding 5: a `[` or `\` glob character in `SPECS_DIR` (`docs/sp[e]cs`) and a `SPECS_DIR` inside a
   submodule stay "not ignored" after the step. It fails closed: `kit-info specs-ignored` exits 1 and the user checks
   that repo by hand. A `*` or `?` is different: the check passes, and the printed line also hides sibling paths it
   matches (`docs/spacs/`). Escape them in the exclude file by hand.
-- Pipeline places, open before the S5 guard round's fixes (docs/proposals/core-pipeline-places-review-s5-t11.md): a
-  chain of links (`docs/specs` to `../bridge`, which links to `private/specs`) gives the middle link no exclude line, so
+- Pipeline places, from the S5 guard review of T11 (docs/proposals/core-pipeline-places-review-s5-t11.md, D-11 A),
+  still open in 0.5.0: a chain of links (`docs/specs` to `../bridge`, which links to `private/specs`) gives the middle link no exclude line, so
   git still shows `bridge` after the step; a newline in a directory or link target name splits or drops a printed line,
   and the check can pass while git shows spec files; a `SPECS_DIR` that is a regular file passes the check while git
   shows it.
@@ -102,10 +104,11 @@ behaviour:
 - A reason that mentions another option is decided (`A because B needs a migration`, `plan B`, `B-tree`, `A because
   C-19's floor …` all leave the recommendation as A). Only a second option letter of the brief, joined to the leading
   one by `or` or `and` (in any case), `/`, `+`, `&`, `,`, `;` or `|`, is refused (`A or B`, `A/B`, `A OR B`, `Option A
-  or Option B`, `A, B`, `A & C`, `**A** or **B**`). Every capital in a joined run is checked, so `A or X or B`, `A or
+  or Option B`, `A or OPTION B`, `A, B`, `A & C`), with markdown, quotes or spaces around either letter (`**A** or
+  **B**`). Every capital in a joined run is checked, so `A or X or B`, `A or
   X2 or B`, `A, 2, B` and `A, I or B` are refused; a capital that isn't one of the brief's options (`A, I think, …`) is
   not a second choice unless another joined capital follows it. `A or A` is not a second choice. A capital followed by a
-  digit counts as a letter, so `A or B2` and `A, C-19 says so` are refused: the floor can't tell them from a second
+  digit counts as a letter, so `A or B2` is refused. `A, C-19 says so` is refused too when the brief has a C: the floor can't tell it from a second
   choice, so it fails closed. Write `A because C-19 says so`. A capital right after a digit or a space, without a
   separator (`A or X2B`, `A or X B`), isn't joined, so that brief is decided as A.
 - `or` or `and` with a letter glued on still reads as a separator, so `A orB`, `A, 2 orB` and `A, 2andB` are refused (it
