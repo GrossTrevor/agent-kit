@@ -9,4 +9,10 @@ CHANGELOG lines for 0.5.0.
   its git checks in each repo of a multi-repo workspace. `kit-info health` FAILs anything but `off` or `on`.
 - The decide floor (C-19; 0.5.0): `hawthorne decide` is a tightening for every kit, with no key to turn it off. It
   refuses an answer unless the brief's confidence is high or medium, the answer is the brief's own recommendation,
-  it is never the deferral, and the header carries no `[ask: <who>]` naming someone else.
+  it is never the deferral, and the header carries no `[ask: <who>]` naming someone else. It checks the brief file
+  and, for a brief already logged, the logged entry too; a refusal exits 3 and changes nothing.
+- The `[ask: <who>]` tag (C-19; 0.5.0): a decision header may carry `[ask: <who>]`. `kit-status` leaves it out of the
+  question text, and an open entry that names someone other than the user (or `USER_LABEL`) is not counted as
+  "waiting on you"; the outputs say `get D-<n> answered by <who>` instead.
+- `kit-status decision add` now accepts `Confidence: High` (and `Medium`, `Low`) in any case; the `Confidence:` line
+  is still required.

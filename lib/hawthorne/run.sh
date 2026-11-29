@@ -568,6 +568,38 @@ hw_brief_reversible() {  # hw_brief_reversible <brief text>: is its heading mark
   done <<<"$1"
   return 1
 }
+# The rest of the floor (C-19, D-1 A: every kit): high or medium confidence, the brief's own recommendation, never the
+# deferral, never a question for someone else. Prints the reason and returns 1 on the first rule that fails.
+hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
+  local line head="" conf="" rec="" next=0 inopts=0 defer=" " ask="" o="" ul lc
+  ul=$(ka_get USER_LABEL)  # the same fallback as dec_user_label (lib/status/decisions.sh): a bad label means "user"
+  [[ "$ul" =~ ^[A-Za-z][A-Za-z0-9._-]{0,31}$ ]] || ul=user
+  [[ "$2" =~ ([A-Z]) ]] && o=${BASH_REMATCH[1]}
+  while IFS= read -r line; do
+    if [[ -z "$head" && "$line" == "### D-"* ]]; then head=$line; continue; fi
+    if (( next )); then
+      next=0; [[ -z "$conf" && "$line" =~ Confidence:[[:space:]]*([A-Za-z]+) ]] && conf=${BASH_REMATCH[1]}
+    fi
+    if [[ "$line" == '**Options:**'* ]]; then inopts=1; continue; fi
+    if [[ "$line" == '**'* ]]; then inopts=0; fi
+    if (( inopts )); then
+      lc=${line,,}
+      if [[ "$line" =~ ^[[:space:]]*\(([A-Z])\. ]]; then defer+="${BASH_REMATCH[1]} "
+      elif [[ "$lc" =~ ^[[:space:]]*([a-z])\.[[:space:]]+defer ]]; then defer+="${BASH_REMATCH[1]^^} "; fi
+    fi
+    if [[ -z "$rec" && "$line" =~ ^\*\*Recommendation:\*\*[^A-Z]*([A-Z]) ]]; then
+      rec=${BASH_REMATCH[1]}; next=1
+      [[ "$line" =~ Confidence:[[:space:]]*([A-Za-z]+) ]] && { conf=${BASH_REMATCH[1]}; next=0; }
+    fi
+  done <<<"$1"
+  [[ "$head" =~ \[ask:[[:space:]]*([^]]*[^][:space:]])[[:space:]]*\] ]] && ask=${BASH_REMATCH[1]}
+  conf=${conf,,}
+  if [[ "$conf" != high && "$conf" != medium ]]; then echo "confidence is ${conf:-missing}: only high or medium is decided overnight"; return 1; fi
+  if [[ -z "$o" || "$o" != "$rec" ]]; then echo "option ${o:-none} isn't the brief's recommendation (${rec:-none})"; return 1; fi
+  if [[ "$defer" == *" $o "* ]]; then echo "option $o is the deferral: leave it open"; return 1; fi
+  if [[ -n "$ask" && "$ask" != user && "$ask" != "$ul" ]]; then echo "the brief asks $ask, not you"; return 1; fi
+  return 0
+}
 
 # Prints the D-id for this brief. A lead that already filed it with kit-status gets its open entry back, rather than a dead end;
 # a question that's been answered stays answered.
@@ -607,6 +639,10 @@ cmd_decide() {
   field() { sed -nE "s/^$1:[[:space:]]*(.*)$/\1/p" "$afile" | head -n1; }
   opt=$(field Option); why=$(field Why); rev=$(field Reverse); cost=$(field Cost)
   [[ -n "$opt" && -n "$why" && -n "$rev" && -n "$cost" ]] || die "the answer file needs four lines: Option:, Why:, Reverse:, Cost:"
+  local floor
+  if ! floor=$(hw_brief_floor "$(cat "$brief")" "$opt"); then
+    say "OUTSIDE THE RULES: $floor. Park the task with this brief: hawthorne task <slug> <id> park --kind decision --brief-file $brief"; exit 3
+  fi
   local d tmp
   d=$(hw_file_brief "$slug" "$brief") || exit 2
   # An entry already in the log keeps its own reversibility: rewording a brief mustn't lift the floor.
@@ -614,6 +650,9 @@ cmd_decide() {
   local entry; entry=$(hw_kit decision show "$slug" "$d")
   if ! hw_brief_reversible "$entry"; then
     say "OUTSIDE THE RULES: $d isn't marked [reversible: yes] in the log. Park the task with this brief: hawthorne task <slug> <id> park --kind decision --d $d"; exit 3
+  fi
+  if ! floor=$(hw_brief_floor "$entry" "$opt"); then
+    say "OUTSIDE THE RULES: $d in the log: $floor. Park the task with this brief: hawthorne task <slug> <id> park --kind decision --d $d"; exit 3
   fi
   tmp=$(mktemp); printf 'Option %s. %s\nTo reverse: %s (cost: %s)\n' "$opt" "$why" "$rev" "$cost" > "$tmp"
   if ! hw_kit decision answer "$slug" "$d" --status decided-by-hawthorne --answer-file "$tmp" >/dev/null; then rm -f "$tmp"; die "couldn't record the answer to $d"; fi

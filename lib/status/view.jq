@@ -197,6 +197,6 @@ def view:
       active: (if $s.phase == "closed" then false
                elif ($s.phase == "merged" or $s.phase == "deployed") and ($s.stages | length) > 0 and (($s.stages - ($s.deployed | keys)) | length) == 0 then false
                else true end),
-      next: next_action($s; $open; $tasks; $ready; $i.files; $i.review; $i.evidence; $i.names),
+      next: next_action($s; ($open | map(select(.ask == null))); $tasks; $ready; $i.files; $i.review; $i.evidence; $i.names),
       review: $i.review, evidence: $i.evidence, files: $i.files, metrics_rows: $i.metrics_rows
     };

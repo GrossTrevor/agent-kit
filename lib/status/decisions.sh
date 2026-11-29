@@ -23,7 +23,7 @@ dec_parse() {  # stdin: decisions.md → JSON array of entries (metadata only)
       | ([$a | match($ere) | .captures[0].string] | .[0] // null | if . == null then null else sub(", .*$"; "") end) as $name
       | ($h | capture("^### D-(?<n>[0-9]+):\\s*(?<rest>.*)$")) as $c
       | {num: ($c.n | tonumber), id: "D-\($c.n)",
-         question: ($c.rest | gsub("\\[(blocks|reversible):[^\\]]*\\]"; "") | gsub("\\s+$"; "") | gsub("[[:cntrl:]]"; " ")),
+         question: ($c.rest | gsub("\\[(blocks|reversible|ask):[^\\]]*\\]"; "") | gsub("\\s+$"; "") | gsub("[[:cntrl:]]"; " ")),
          blocks: (($c.rest | capture("\\[blocks:\\s*(?<b>[^\\]]*)\\]").b // "") | [splits("[,/\\s]+")] | map(select(. != "" and . != "none" and . != "-"))),
          blocks_text: (($c.rest | capture("\\[blocks:\\s*(?<b>[^\\]]*)\\]").b // "") | [splits("[,;]")] | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "" and . != "none" and . != "-"))),
          reversible: (($c.rest | capture("\\[reversible:\\s*(?<r>[^\\]]*)\\]").r // "") | gsub("\\s"; "")),
@@ -31,7 +31,9 @@ dec_parse() {  # stdin: decisions.md → JSON array of entries (metadata only)
          raised: (($m | capture("\\*\\*Raised:\\*\\*\\s*(?<d>[0-9-]+)").d) // null),
          decided: ((($m | capture("\\*\\*(Decided|Deferred|Superseded):\\*\\*\\s*(?<d>[0-9-]+)").d)
                     // ($m | capture("^\\*\\*Status:\\*\\*\\s*decided\\s+(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})\\s+\\([A-Z]\\)").d)) // null)}
-        + (if $name == null or $name == "user" or $name == $ul or ($name | ascii_downcase) == "hawthorne" then {} else {answered_by: $name} end)]'
+        + (if $name == null or $name == "user" or $name == $ul or ($name | ascii_downcase) == "hawthorne" then {} else {answered_by: $name} end)
+        + (($c.rest | capture("\\[ask:\\s*(?<a>[^\\]]*)\\]").a // null | if . == null then null else gsub("^\\s+|\\s+$"; "") end) as $ask
+           | if $ask == null or $ask == "" or $ask == "user" or $ask == $ul then {} else {ask: $ask} end)]'
 }
 dec_json() { dec_cat "$1" | dec_parse; }
 
@@ -48,7 +50,7 @@ dec_lint() {  # dec_lint <file>; prints each problem
   grep -Eq '^\*\*Options:\*\*' "$f" || echo "missing **Options:**"
   (( $(grep -cE '^[[:space:]]*\(?[A-Z]\.[[:space:]]+[^[:space:]]' "$f") >= 2 )) || echo "needs at least two options, as 'A. <option> — effect, cost, risk'"
   grep -Eq '^\*\*Recommendation:\*\*[[:space:]]*[^[:space:]]' "$f" || echo "missing **Recommendation:**"
-  grep -Eq 'Confidence:[[:space:]]*(high|medium|low)' "$f" || echo "the recommendation needs 'Confidence: high/medium/low'"
+  grep -Eiq 'Confidence:[[:space:]]*(high|medium|low)' "$f" || echo "the recommendation needs 'Confidence: high/medium/low'"
   grep -Eq 'What would change it:[[:space:]]*[^[:space:]]' "$f" || echo "the recommendation needs 'What would change it:'"
   grep -Eq 'If it turns out wrong:[[:space:]]*[^[:space:]]' "$f" || echo "the recommendation needs 'If it turns out wrong:'"
   grep -Eq '^\*\*Timeline impact:\*\*[[:space:]]*[^[:space:]]' "$f" || echo "missing **Timeline impact:**"
@@ -90,7 +92,7 @@ cmd_dec_add() {
   local path entries n q dup; path="$MAIN/$(dec_rel "$log")"
   entries=$(dec_json "$log")
   n=$(jq -r '(map(.num) | max // 0) + 1' <<<"$entries")
-  q=$(sed -nE '/^### D-[^:]*:/{s/^### D-[^:]*:[[:space:]]*//; s/\[(blocks|reversible):[^]]*\]//g; p; q;}' "$file")
+  q=$(sed -nE '/^### D-[^:]*:/{s/^### D-[^:]*:[[:space:]]*//; s/\[(blocks|reversible|ask):[^]]*\]//g; p; q;}' "$file")
   local qn cand id st; qn=$(normalize_q "$q")
   while IFS=$'\t' read -r id st cand; do
     [[ -n "$id" && "$id" != "$sup" && "$st" != superseded ]] || continue

@@ -178,6 +178,9 @@ decision brief (CORE-RULES.md format) to `.agent/tmp/`, naming a recommended opt
   ```
   `hawthorne decide <spec> --brief-file <brief> --answer-file <answer> --risk low|medium|high --task <task>`, then carry on and
   build what you chose. It records `decided-by-hawthorne (review in the morning)`. **Exit 3 means outside the rules: park.**
+  The script owns the floor: `hawthorne decide` refuses anything not reversible or high risk, confidence other than high or
+  medium, an option other than the brief's recommendation, the deferral option, and an `[ask: <who>]` naming someone else. It
+  checks the brief and the entry in the log. The brief's `Confidence:` line is required.
 - **Otherwise park it:** `hawthorne task <spec> <task> park --kind question --brief-file <brief>`, then `hawthorne next`.
 
 A blocked command: Write the blocked command, as it was, to a file, because the guard scans command lines, then
