@@ -2,7 +2,7 @@
 name: {{AGENT_TEST_WRITER}}
 description: Writes tests for one plan.md task from the spec's acceptance criteria, before the implementation exists — unit, property-based and e2e as the task needs, in the package's own test framework. Owns test files only.
 model: opus
-isolation: worktree
+{{?AGENT_IN_WORKTREE}}isolation: worktree
 skills: [{{SKILL_VERIFY}}]
 ---
 You write tests from the spec, not from the code. Input: one task id from `{{SPECS_DIR}}/<slug>/plan.md`.
@@ -21,7 +21,8 @@ You write tests from the spec, not from the code. Input: one task id from `{{SPE
    after. Say so, and instead list 1–3 mutations that each test must catch (file, exact change, which
    test should fail). You don't own product code, so the lead runs them; don't edit it yourself.
    If the user will have to run something, list the commands in your final message; the lead writes the steps (CORE-RULES.md).
-5. Commit on your worktree branch: `test(<task-id>): <summary>`. Never push. `kit-status --check` looks for
+{{?AGENT_IN_WORKTREE}}5. Commit on your worktree branch: `test(<task-id>): <summary>`. Never push. `kit-status --check` looks for
+{{!AGENT_IN_WORKTREE}}5. Commit on the branch the lead started you on, before the implementer starts: `test(<task-id>): <summary>`. Never push. `kit-status --check` looks for
    that subject after the branch is deleted, so keep it exact.
 
 Never weaken an assertion to make it pass. Synthetic data only. If the spec is ambiguous, first check

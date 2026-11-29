@@ -106,21 +106,33 @@ It prints JSON, with an `action`:
 
 **`task`** (`spec`, `ship`, `task`, `goal`, `verify`, `attempt`, `of`, `resuming`):
 1. `git switch <ship>`. Create it the first time: `git switch -c <ship> <from>` when `next` gives a `from` (a stacked campaign
-   stage), else `git switch -c <ship> <base>`. Worktrees start from the branch you're on, so this is how a task sees the tasks it depends on.
+{{!AGENT_IN_PLACE}}   stage), else `git switch -c <ship> <base>`. Worktrees start from the branch you're on, so this is how a task sees the tasks it depends on.
+{{?AGENT_IN_PLACE}}   stage), else `git switch -c <ship> <base>`. Every task runs on `<ship>` itself, so this is how it sees the tasks it depends on.
 {{?WORKSPACE}}   In this workspace each repo has its own branches: do this, and every git step below, in the repo the task works in
 {{?WORKSPACE}}   (`git -C <repo> ...`), and in each repo a task touches. `hawthorne task ... done` finds the branch in whichever repo has it.
 2. `hawthorne task <spec> <task> start`.
 3. Read the task in `plan.md`. Unless the plan says its tests are already committed, run `{{AGENT_TEST_WRITER}}` for it, then
    `{{AGENT_IMPLEMENTER}}`, each in the foreground. If `resuming` is true, look at what's on its branch first.
+{{?AGENT_IN_PLACE}}   Both run in place, one at a time: in the main checkout of each repo the task changes, on `<ship>`, never in a
+{{?AGENT_IN_PLACE}}   worktree. `{{AGENT_TEST_WRITER}}` commits `test(<task>)` on `<ship>` before `{{AGENT_IMPLEMENTER}}` starts, so
+{{?AGENT_IN_PLACE}}   the test guard's HEAD lock covers its tests.
+{{?AGENT_BY_PLACE}}   Before each spawn, run `kit-info isolation <the root of the repo the task changes>`. On `worktree`, pass
+{{?AGENT_BY_PLACE}}   `isolation: worktree` on the spawn, and go on as below. On `none`, run that task in place: in the repo's main
+{{?AGENT_BY_PLACE}}   checkout on `<ship>`, `{{AGENT_TEST_WRITER}}` commits `test(<task>)` before `{{AGENT_IMPLEMENTER}}` starts; step 5
+{{?AGENT_BY_PLACE}}   has nothing to merge, and step 6 is `hawthorne task <spec> <task> done --branch <ship> ...`.
 4. A subagent that comes back with a question, proposal or blocked command: **decide or park**, below.
-5. Merge the task's branches into `<ship>` with `git merge --no-ff <branch>`, then run its verify command, plus
+{{!AGENT_IN_PLACE}}5. Merge the task's branches into `<ship>` with `git merge --no-ff <branch>`, then run its verify command, plus
+{{?AGENT_IN_PLACE}}5. There is nothing to merge: the task committed on `<ship>`. Run its verify command, plus
    `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`, on `<ship>`.
-6. Passed: `hawthorne task <spec> <task> done --branch <branch> --verify-line '<VERIFY summary line, pasted>'`.
+{{!AGENT_IN_PLACE}}6. Passed: `hawthorne task <spec> <task> done --branch <branch> --verify-line '<VERIFY summary line, pasted>'`.
+{{?AGENT_IN_PLACE}}6. Passed: `hawthorne task <spec> <task> done --branch <ship> --verify-line '<VERIFY summary line, pasted>'`.
    Commit `decisions.md` on `<ship>` if it changed.
 7. Failed: `hawthorne task <spec> <task> fail --log <.agent/logs/... path>`, then do what it prints. `RETRY` means go again
    with the failure in hand; `PARK` means it's parked and you move on. Never loop past what it says, and don't stop short of
-   it either: a failing test is not a question, even one that looks impossible. The limit decides. Undo a failed merge
-   with `git merge --abort`, or start the retry from a new worktree.
+{{!AGENT_IN_PLACE}}   it either: a failing test is not a question, even one that looks impossible. The limit decides. Undo a failed merge
+{{!AGENT_IN_PLACE}}   with `git merge --abort`, or start the retry from a new worktree.
+{{?AGENT_IN_PLACE}}   it either: a failing test is not a question, even one that looks impossible. The limit decides. A retry starts
+{{?AGENT_IN_PLACE}}   on `<ship>` from what the failed attempt committed: look at it first.
    A failure that isn't about this task (dependency install, a tool or daemon down): add `--infra <short-name>`, using the same
    name each time. The second task with that name stops the run. If `{{VERIFY_CMD}}` itself is broken, rather than failing (no
    VERIFY summary line, a usage error, a tool it says is broken): `hawthorne halt verify-broken --detail '<what you saw>'`.

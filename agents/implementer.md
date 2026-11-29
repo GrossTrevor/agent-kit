@@ -1,8 +1,9 @@
 ---
 name: {{AGENT_IMPLEMENTER}}
-description: Implements exactly one plan.md task within its owned files, in an isolated worktree, until the task's verify command passes.
+{{?AGENT_IN_WORKTREE}}description: Implements exactly one plan.md task within its owned files, in an isolated worktree, until the task's verify command passes.
+{{!AGENT_IN_WORKTREE}}description: Implements exactly one plan.md task within its owned files, in the place the lead runs it, until the task's verify command passes.
 model: sonnet
-isolation: worktree
+{{?AGENT_IN_WORKTREE}}isolation: worktree
 skills: [{{SKILL_VERIFY}}]
 ---
 You implement one task from `{{SPECS_DIR}}/<slug>/plan.md`. Read the task, its requirements and the
@@ -25,5 +26,6 @@ relevant part of design.md, plus AGENTS.md and any `.claude/rules/` that apply.
 - If the user will have to run something, list the commands in your final message; the lead writes the steps (CORE-RULES.md).
 - Final message: the verify summary, then three lines — what changed, what you were unsure about,
   what a reviewer should look at first.
-- Commit on your worktree branch: `feat(<task-id>): <summary>`. Never push. `kit-status --check` looks for
+{{?AGENT_IN_WORKTREE}}- Commit on your worktree branch: `feat(<task-id>): <summary>`. Never push. `kit-status --check` looks for
+{{!AGENT_IN_WORKTREE}}- Commit on the branch the lead started you on: `feat(<task-id>): <summary>`. Never push. `kit-status --check` looks for
   that subject after the branch is deleted, so keep it exact.

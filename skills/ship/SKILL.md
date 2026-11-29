@@ -1,6 +1,7 @@
 ---
 name: {{SKILL_SHIP}}
-description: Run an approved spec through the full pipeline (planner, test-writers, parallel implementers in worktrees, change report, Claude + Codex review, verifier) and hand the user an evidence bundle. Never deploys, pushes or opens the review unit.
+{{!AGENT_IN_PLACE}}description: Run an approved spec through the full pipeline (planner, test-writers, parallel implementers in worktrees, change report, Claude + Codex review, verifier) and hand the user an evidence bundle. Never deploys, pushes or opens the review unit.
+{{?AGENT_IN_PLACE}}description: Run an approved spec through the full pipeline (planner, test-writers and implementers one task at a time in the main checkout, change report, Claude + Codex review, verifier) and hand the user an evidence bundle. Never deploys, pushes or opens the review unit.
 ---
 # /{{SKILL_SHIP}} <spec slug>
 
@@ -25,22 +26,44 @@ You are the lead: coordination and judgment, not typing code.
    where parallel tasks share files. Before any worktree starts, commit `plan.md` and `decisions.md` on
    `{{BRANCH_PREFIX}}<slug>` (`docs(<slug>): plan`), or the agents won't see them.
 4. **Interface tasks** (shared types, schemas, migrations, shared packages) first, one at a time:
-   `{{AGENT_TEST_WRITER}}`, then `{{AGENT_IMPLEMENTER}}`, then merge into `{{BRANCH_PREFIX}}<slug>`.
-5. **Fan out.** For each ready task: `{{AGENT_TEST_WRITER}}`, then `{{AGENT_IMPLEMENTER}}` (worktrees, background,
-   at most 5 in flight). Start the next ready task as one finishes. When a test-writer reports a
-   behaviour-preserving task, run the mutations it lists yourself, after the implementer's change, in
-   a scratch worktree. Confirm each makes a test fail, then discard the scratch worktree.
-   With implementers in flight, end your turn and wait for them; don't run `{{VERIFY_CMD}}` on a branch
-   that's red on purpose.
-   **You keep the status**, here in the main checkout; agents in worktrees can't. For each plan task:
-   `kit-status set <slug> task <id> start --owner <agent>` when you launch it, and
-   `kit-status set <slug> task <id> done --branch <its branch>` when it finishes.
+{{!AGENT_IN_PLACE}}   `{{AGENT_TEST_WRITER}}`, then `{{AGENT_IMPLEMENTER}}`, then merge into `{{BRANCH_PREFIX}}<slug>`.
+{{?AGENT_IN_PLACE}}   `{{AGENT_TEST_WRITER}}`, then `{{AGENT_IMPLEMENTER}}`, in place on `{{BRANCH_PREFIX}}<slug>` as step 5 says.
+{{!AGENT_IN_PLACE}}5. **Fan out.** For each ready task: `{{AGENT_TEST_WRITER}}`, then `{{AGENT_IMPLEMENTER}}` (worktrees, background,
+{{!AGENT_IN_PLACE}}   at most 5 in flight). Start the next ready task as one finishes. When a test-writer reports a
+{{!AGENT_IN_PLACE}}   behaviour-preserving task, run the mutations it lists yourself, after the implementer's change, in
+{{!AGENT_IN_PLACE}}   a scratch worktree. Confirm each makes a test fail, then discard the scratch worktree.
+{{!AGENT_IN_PLACE}}   With implementers in flight, end your turn and wait for them; don't run `{{VERIFY_CMD}}` on a branch
+{{!AGENT_IN_PLACE}}   that's red on purpose.
+{{?AGENT_BY_PLACE}}   **Where each task runs.** Before each spawn, run `kit-info isolation <the root of the repo the task changes>`.
+{{?AGENT_BY_PLACE}}   On `worktree`, run the task as above, passing `isolation: worktree` on each spawn. On `none`, run it in place,
+{{?AGENT_BY_PLACE}}   in the foreground: in that repo's main checkout on `{{BRANCH_PREFIX}}<slug>`, `{{AGENT_TEST_WRITER}}`, which commits
+{{?AGENT_BY_PLACE}}   `test(<id>)` before the implementer starts, then `{{AGENT_IMPLEMENTER}}`, which commits `feat(<id>)`, then
+{{?AGENT_BY_PLACE}}   `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`, then `kit-status set <slug> task <id> done --branch {{BRANCH_PREFIX}}<slug>`. An in-place
+{{?AGENT_BY_PLACE}}   task waits until every worktree task touching the same repo has merged. Its mutations run on a `cp` copy of
+{{?AGENT_BY_PLACE}}   each file, put back after.
+{{?AGENT_IN_PLACE}}5. **One task at a time, in place.** Agents run in the main checkout of each repo the task changes, on
+{{?AGENT_IN_PLACE}}   `{{BRANCH_PREFIX}}<slug>`, in the foreground, never in a worktree. For each ready task, in DAG order:
+{{?AGENT_IN_PLACE}}   `kit-status set <slug> task <id> start --owner <agent>`; `{{AGENT_TEST_WRITER}}`, which commits `test(<id>)`
+{{?AGENT_IN_PLACE}}   before the implementer starts, so the test guard's HEAD lock covers its tests; `{{AGENT_IMPLEMENTER}}`, which
+{{?AGENT_IN_PLACE}}   commits `feat(<id>)`; `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`; then
+{{?AGENT_IN_PLACE}}   `kit-status set <slug> task <id> done --branch {{BRANCH_PREFIX}}<slug>`. Then the next ready task.
+{{?AGENT_IN_PLACE}}   When a test-writer reports a behaviour-preserving task, run the mutations it lists yourself, after the
+{{?AGENT_IN_PLACE}}   implementer's change: `cp` each file it names aside, make the change, confirm a test fails, and copy the
+{{?AGENT_IN_PLACE}}   file back. Don't run `{{VERIFY_CMD}}` while an agent is still working.
+{{!AGENT_IN_PLACE}}   **You keep the status**, here in the main checkout; agents in worktrees can't. For each plan task:
+{{!AGENT_IN_PLACE}}   `kit-status set <slug> task <id> start --owner <agent>` when you launch it, and
+{{!AGENT_IN_PLACE}}   `kit-status set <slug> task <id> done --branch <its branch>` when it finishes.
+{{?AGENT_IN_PLACE}}   **You keep the status**, as above; agents never write it.
    `… block --reason-file <f>` and `… unblock` for anything stuck. A brief in a task's `{{PROPOSALS_DIR}}/`
    or `questions-<task-id>.md`: file it with `kit-status decision add`, then point the user to `/decide`.
-6. **Integrate.** Merge finished task branches into `{{BRANCH_PREFIX}}<slug>` in DAG order; `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`
-   after each merge (dependents of shared packages are checked automatically). Failures go back to
-   the owning implementer. `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}` runs here, on `{{BRANCH_PREFIX}}<slug>` in the main checkout, one
-   build at a time, not in parallel task worktrees.
+{{!AGENT_IN_PLACE}}6. **Integrate.** Merge finished task branches into `{{BRANCH_PREFIX}}<slug>` in DAG order; `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`
+{{!AGENT_IN_PLACE}}   after each merge (dependents of shared packages are checked automatically). Failures go back to
+{{!AGENT_IN_PLACE}}   the owning implementer. `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}` runs here, on `{{BRANCH_PREFIX}}<slug>` in the main checkout, one
+{{!AGENT_IN_PLACE}}   build at a time, not in parallel task worktrees.
+{{?AGENT_IN_PLACE}}6. **Integrate.** There is nothing to merge: every task committed on `{{BRANCH_PREFIX}}<slug>`, and
+{{?AGENT_IN_PLACE}}   `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}` ran after each (dependents of shared packages are checked automatically).
+{{?AGENT_IN_PLACE}}   Failures go back to the owning implementer. `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}` runs here, on `{{BRANCH_PREFIX}}<slug>`
+{{?AGENT_IN_PLACE}}   in the main checkout, once.
 {{?WORKSPACE}}   Merge in each repo, and run the kit's checks in each repo.
 7. **Change report.**
 {{?RISK_REPORT_CMD}}   `{{RISK_REPORT_CMD}}`. Risk-path changes, dependency changes or deleted tests the spec didn't call for go back to the implementer.
@@ -64,7 +87,8 @@ prevented it.
 ## Hand-off steps
 
 Give these as copy-ready steps in CORE-RULES.md's step format: one command per block, numbered from 1, a blank line
-before every `---`. Fill in the real slug, remote and branch names, and the action script's path. The user opens the {{REVIEW_UNIT}} and reports
+{{!AGENT_IN_PLACE}}before every `---`. Fill in the real slug, remote and branch names, and the action script's path. The user opens the {{REVIEW_UNIT}} and reports
+{{?AGENT_IN_PLACE}}before every `---`. Fill in the real slug, remote and branch names. The user opens the {{REVIEW_UNIT}} and reports
 each step afterwards; you never push, open it or run `kit-status mark` yourself.
 
 ---
@@ -95,24 +119,25 @@ kit-status mark <slug> merged
 
 ---
 
-**Step 5 — Clean up merged worktrees**
-```bash
-bash <absolute path to the action script>
-```
-
----
-
-**Step 6 — Report a deploy** (optional: after each deploy; use the stage's name)
+{{!AGENT_IN_PLACE}}**Step 5 — Clean up merged worktrees**
+{{!AGENT_IN_PLACE}}```bash
+{{!AGENT_IN_PLACE}}bash <absolute path to the action script>
+{{!AGENT_IN_PLACE}}```
+{{!AGENT_IN_PLACE}}
+{{!AGENT_IN_PLACE}}---
+{{!AGENT_IN_PLACE}}
+{{!AGENT_IN_PLACE}}**Step 6 — Report a deploy** (optional: after each deploy; use the stage's name)
+{{?AGENT_IN_PLACE}}**Step 5 — Report a deploy** (optional: after each deploy; use the stage's name)
 ```bash
 kit-status mark <slug> deployed <stage>
 ```
 
 ---
-
-## Cleaning up
-
-Worktrees whose branches are merged into `{{BRANCH_PREFIX}}<slug>` (`git branch --merged`) are cleaned up by the user.
-Inside the sandbox `git worktree remove/prune` fails ("Device or resource busy" on `.git/worktrees/*`), so the last
-step runs an action script instead: write it with the file tool (CORE-RULES.md's step format says where and how). It
-removes each merged worktree, prunes, and deletes the merged worktree branches, with an `echo` before each command.
+{{!AGENT_IN_PLACE}}
+{{!AGENT_IN_PLACE}}## Cleaning up
+{{!AGENT_IN_PLACE}}
+{{!AGENT_IN_PLACE}}Worktrees whose branches are merged into `{{BRANCH_PREFIX}}<slug>` (`git branch --merged`) are cleaned up by the user.
+{{!AGENT_IN_PLACE}}Inside the sandbox `git worktree remove/prune` fails ("Device or resource busy" on `.git/worktrees/*`), so the last
+{{!AGENT_IN_PLACE}}step runs an action script instead: write it with the file tool (CORE-RULES.md's step format says where and how). It
+{{!AGENT_IN_PLACE}}removes each merged worktree, prunes, and deletes the merged worktree branches, with an `echo` before each command.
 {{?WORKSPACE}}Do this in each repo: one section in the script per repo, each starting with a `cd` into that repo.
