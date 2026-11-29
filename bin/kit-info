@@ -14,6 +14,8 @@
 #   kit-info root                    the kit root for this directory (a repo, or a workspace)
 #   kit-info repos                   the git repos the kit works on here
 #   kit-info isolation [<dir>]       where agents run for <dir>'s repo (default: here): worktree, or none (in place)
+#   kit-info specs-ignored [<dir>]   exit 0 when git ignores SPECS_DIR in every repo here, or it's outside them; else 1,
+#                                    printing each repo that would see it
 #   kit-info render <template> [<out>]   fill {{KEY}}; a line starting {{?KEY}} stays only if KEY is set, {{!KEY}} only if not
 #   kit-info forbidden               what a Hawthorne run may never do: the core's list, then the kit's additions
 #   kit-info guards                  the shell and test guards' compiled rules, as core|kit<TAB>list<TAB>label<TAB>value
@@ -363,6 +365,7 @@ cmd_health() {
   esac
   health_stamp_trusted
   health_isolation
+  case "$(ka_get SPECS_TRACKED)" in yes|no) ;; *) hline FAIL adapter "SPECS_TRACKED must be yes or no, not '$(ka_get SPECS_TRACKED)'" ;; esac
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   a=$(ka_get GUARD_HOOK); [[ -z "$a" || -x "$a" ]] || hline FAIL adapter "GUARD_HOOK $a isn't an executable file: a run's overlay can't be checked against it"
   while IFS= read -r line; do
@@ -549,6 +552,26 @@ health_isolation() {
   else hline FAIL isolation "kit_isolation $root: exit $KI_ISO_RC ($KI_ISO_OUT): kit-info isolation runs every task in place until it's fixed"; fi
 }
 
+# ---- specs-ignored -----------------------------------------------------------------------------------
+# kit-info specs-ignored [<dir>]: whatever SPECS_TRACKED says, every repo of the kit root for <dir> (and a workspace's
+# root) must ignore SPECS_DIR or not hold it (kc_specs_ignored). Prints each repo that doesn't, and exits 1.
+cmd_specs_ignored() {
+  local dir=${1:-$PWD} root main r bad=0 list
+  (( $# <= 1 )) || die "usage: kit-info specs-ignored [<dir>]"
+  [[ -d "$dir" ]] || die "specs-ignored: $dir isn't a directory"
+  root=$(kc_find_root "$dir") || die "not inside a kit-enabled repo or workspace ($(ka_get ENABLE_MARKER))"
+  main=$(kc_main "$root")
+  list=$(kc_repos "$main") || die "specs-ignored: can't list the repos of $main"
+  [[ -n "$list" ]] || die "specs-ignored: no repos found under $main"
+  if kc_multi; then list=$main$'\n'$list; fi
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    kc_specs_ignored "$r" "$main" && continue
+    printf '%s\n' "$r"; bad=1
+  done <<<"$list"
+  return "$bad"
+}
+
 # ---- render ------------------------------------------------------------------------------------------
 is_derived() {
   case "$1" in
@@ -609,7 +632,7 @@ cmd_render() {
 
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,26p' "$0" ;;
+  -h|--help|help) sed -n '3,28p' "$0" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;
   get) [[ -n "${2:-}" ]] || die "usage: kit-info get <KEY>"; ka_get "$2" ;;
@@ -619,6 +642,7 @@ case "${1:-}" in
   repos) r=$(kc_find_root "$PWD") || die "not inside a kit-enabled repo or workspace"; kc_repos "$(kc_main "$r")" ;;
   render) shift; cmd_render "$@" ;;
   isolation) shift; cmd_isolation "$@" ;;
+  specs-ignored) shift; kc_trust_prime_here "${1:-$PWD}" || die "$KC_TRUST_WHY"; cmd_specs_ignored "$@" ;;
   forbidden)
     # shellcheck source=../lib/hawthorne/policy.sh
     . "$CORE_HOME/lib/hawthorne/policy.sh"

@@ -15,15 +15,19 @@ be allowed) are enforced there and in hooks, so read what it prints and do what 
 Interactive, about ten minutes, on the base branch. Goal: nothing is left to ask at 3am.
 
 1. **Preconditions.** When `kit-info get PREFLIGHT_VERIFY` is `stamp`, first run `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}` as a bare Bash tool call, so preflight finds its trusted stamp. `hawthorne preflight <slug...>`. A spec with no plan: run `{{AGENT_PLANNER}}` now, because its open
-   questions belong here (commit `plan.md` on the base branch, or on `{{BRANCH_PREFIX}}<slug>` if that exists, with the user's OK; a
-   commit prompts the user, and that's fine at this stage). Fix what failed, or give it to the user as a step (CORE-RULES, Copy-ready steps), and rerun until it
+{{!SPECS_UNTRACKED}}   questions belong here (commit `plan.md` on the base branch, or on `{{BRANCH_PREFIX}}<slug>` if that exists, with the user's OK; a
+{{!SPECS_UNTRACKED}}   commit prompts the user, and that's fine at this stage). Fix what failed, or give it to the user as a step (CORE-RULES, Copy-ready steps), and rerun until it
+{{?SPECS_UNTRACKED}}   questions belong here (specs are personal in this kit: `plan.md` stays in the main checkout's `{{SPECS_DIR}}/<slug>/`, never
+{{?SPECS_UNTRACKED}}   committed). A FAIL naming `.git/info/exclude` means git can see the specs: give the user the step `hawthorne init` prints.
+{{?SPECS_UNTRACKED}}   Fix what failed, or give it to the user as a step (CORE-RULES, Copy-ready steps), and rerun until it
    passes. Stop if the user doesn't want to fix something. `init` refuses until preflight has passed on the code as it stands, and
    commits that only touch docs, like answered decisions, don't undo that.
 2. **Questions.** `hawthorne questions <slug...>` lists every open D-entry, planner question, unclear spec item and
    unfiled proposal. Read the specs yourself as well, looking for what an implementer would have to guess. Check
    `kit-status decision list <slug>` first: decided stays decided. File each new one as a decision brief with
    `kit-status decision add`, then walk the user through them the way `/decide` does (one at a time, brief first, then the
-   question tool). Commit the answered `decisions.md` before the run: worktrees only see commits.
+{{!SPECS_UNTRACKED}}   question tool). Commit the answered `decisions.md` before the run: worktrees only see commits.
+{{?SPECS_UNTRACKED}}   question tool). The answered `decisions.md` stays in the main checkout, uncommitted: agents get its absolute path.
 3. **Delegation rules.** Agree them with the user and Write them to `.agent/tmp/hawthorne-delegation.md`:
    ```
    ## May decide
@@ -126,7 +130,8 @@ It prints JSON, with an `action`:
    `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`, on `<ship>`.
 {{!AGENT_IN_PLACE}}6. Passed: `hawthorne task <spec> <task> done --branch <branch> --verify-line '<VERIFY summary line, pasted>'`.
 {{?AGENT_IN_PLACE}}6. Passed: `hawthorne task <spec> <task> done --branch <ship> --verify-line '<VERIFY summary line, pasted>'`.
-   Commit `decisions.md` on `<ship>` if it changed.
+{{!SPECS_UNTRACKED}}   Commit `decisions.md` on `<ship>` if it changed.
+{{?SPECS_UNTRACKED}}   `decisions.md` stays in the main checkout, uncommitted, whatever changed in it.
 7. Failed: `hawthorne task <spec> <task> fail --log <.agent/logs/... path>`, then do what it prints. `RETRY` means go again
    with the failure in hand; `PARK` means it's parked and you move on. Never loop past what it says, and don't stop short of
 {{!AGENT_IN_PLACE}}   it either: a failing test is not a question, even one that looks impossible. The limit decides. Undo a failed merge
