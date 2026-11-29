@@ -96,7 +96,8 @@ None.
     with defaults; "New functions, commands and tags"; "What a kit does to use them" (a `HANDOFF_TEMPLATE` file,
     `.git/info/exclude` for personal specs, `kit_isolation` for `caller`); "What behaves differently" (C-19's floor
     first).
-- deps: T1
+- deps: T1. Since S5's check-in (release D-1 A, campaign D-14 A): it runs in S5b, after core-status-people T12 and
+  its round-4 guard review, with that spec's release notes as they stand then.
 - before committing:
   - read every release-notes bullet against the entry, and keep each one's behaviour (R3);
   - diff `KA_KEYS` and `KA_FUNCTIONS` against `git show 47e2c77:lib/adapter.sh`, and find each new one in MIGRATION's

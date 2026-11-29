@@ -8,7 +8,10 @@
      takes Sunday night's spare; S3 to S7 each move one run later. Re-planned again 2026-11-27 at S2b's check-in to
      D-11 A and D-12 A: S2b's leftovers run as S2c, a second Friday day run, after S2b merges; S3 stays Friday night.
      Re-planned again 2026-11-27 at S2c's check-in to D-13 A: S2c's fix-round review findings (core-stamp-trust D-6 B,
-     core-config-trust D-10 A) run as S2d, a third Friday day run, after S2c merges; S3 stays Friday night, later. -->
+     core-config-trust D-10 A) run as S2d, a third Friday day run, after S2c merges; S3 stays Friday night, later.
+     Re-planned again 2026-11-29 at S5's check-in to D-14 A and D-15 A: S5's leftovers (core-status-people D-4 A, and
+     release-0-5-0 T2 and T3 under its D-1 A) run as S5b, a short Sunday day run, after S5 merges NOT READY; S6 runs
+     Sunday day after S5b's merge, and S7 Sunday night. -->
 
 
 ## Goal
@@ -31,6 +34,7 @@ Sunday night is the one spare run. Since D-10 A it is S2b's: Friday day S2b (S2'
 0.4.0), Saturday day S4, Saturday night S5 (with 0.5.0), Sunday day S6, Sunday night S7 (with 0.6.0), and no spare run.
 Since D-11 A, Friday day holds two runs, S2b and then S2c (S2b's leftovers); the rest is unchanged. Since D-13 A, a
 third, S2d (S2c's review leftovers, about 2.5-3 h), runs Friday afternoon, and S3 starts Friday night after its merge.
+Since D-14 A, Sunday day holds two runs, S5b (S5's leftovers and 0.5.0, about 3.5 h) and then S6; S7 stays Sunday night.
 
 ## Definition of done
 - `tests/run.sh` passes on main with every stage merged, and shellcheck ran (no "NOT RUN" line).
@@ -38,7 +42,7 @@ third, S2d (S2c's review leftovers, about 2.5-3 h), runs Friday afternoon, and S
 - `kit-status <slug> --line` shows every task done for core-config-trust, core-stamp-trust, core-verify-kit, core-pipeline-places, core-status-people, core-hawthorne-fold, core-enable-personal, release-0-4-0, release-0-5-0 and release-0-6-0.
 - `kit-status --check` reports no mismatch for any of those specs, and each spec that touches a guard, a hook or the installer has a review with the Codex second opinion and one more round, with no confirmed finding left open.
 - Every new adapter key and function has a default, a row in `lib/adapter.sh` and ADAPTER.md, a line in `tests/fixtures/kit-info-*.tsv` and a value in at least one mock kit, and `tests/test-kit-info.sh` passes.
-- With every new key at its default, both mock kits behave as on 0.3.2: every test file that existed at 0.3.2 passes unchanged. The stated exceptions are C-19's decide floor (it only tightens), named in CHANGELOG, and the user's approved locked-test edits: `tests/run.sh` runs in parallel (D-5 A), three tests carry a shellcheck SC2329 directive (D-6 A), and R41's allowed list names the two new functions (core-config-trust D-2 A).
+- With every new key at its default, both mock kits behave as on 0.3.2: every test file that existed at 0.3.2 passes unchanged. The stated exceptions are C-19's decide floor (it only tightens), named in CHANGELOG, C-9's refusal of raw `git rebase` in a run for every kit (it only tightens; core-hawthorne-fold brief 1 A), named in CHANGELOG, and the user's approved locked-test edits: `tests/run.sh` runs in parallel (D-5 A), three tests carry a shellcheck SC2329 directive (D-6 A), and R41's allowed list names the two new functions (core-config-trust D-2 A).
 - `tools/release-check.sh` passed on the release commit of 0.4.0, 0.5.0 and 0.6.0, and `tools/make-release.sh` built each one's tarball. `VERSION` on main is 0.6.0.
 - CHANGELOG.md has `## 0.4.0`, `## 0.5.0` and `## 0.6.0` entries naming every behaviour change, and MIGRATION.md has a section per release listing each new key and function with its default.
 
@@ -183,9 +187,22 @@ third, S2d (S2c's review leftovers, about 2.5-3 h), runs Friday afternoon, and S
   - `VERSION` is 0.5.0, CHANGELOG.md's first heading is `## 0.5.0 (<date>)` and names every behaviour change (C-19's floor among them), and MIGRATION.md's 0.5.0 section lists each key and function S4 and S5 added, with its default
   - `tools/release-check.sh` passes on the stage branch, and `tools/make-release.sh` builds the 0.5.0 tarball
 
+### S5b: S5's leftovers: the decide floor's last fixes, and release 0.5.0 (piece e, D-14 A)
+<!-- core-status-people D-4 A (T10: fix round 3 as built; T12: round 2's finding 2; one guard review, round 4) and
+     release-0-5-0 D-1 A (T2 and T3 after it). Runs from main after S5 merges NOT READY (D-15 A, as D-12 A did). Under
+     D-13 A, only a finding that fails open against main gets a fix; anything else is a 0.5.0 known limit. -->
+- Covers: core-status-people: T10 T12; release-0-5-0: T2 T3
+- Depends on: S5
+- Exit criteria:
+  - core-status-people T10 and T12 are done, each with its new test file, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - `hawthorne decide` refuses round 3's R3-1 forms (`Over-confidence: high`, `over_confidence: high`, `2confidence: high`, an accented letter before the key, each with no real Confidence field) on both mock kits, and decides round 2's finding 2 forms (`A because B needs a migration`, `C-19`, `plan B`, `B-tree`) while still refusing `A or B`, `A/B` and `A, B`
+  - core-status-people has round 4, a guard review of T10 and T12 with the Codex second opinion; every finding that fails open against main is fixed with a test, and any other is a known limit in release-notes.md; the verifier calls core-status-people READY, or names what's left
+  - `VERSION` is 0.5.0, CHANGELOG.md's first heading is `## 0.5.0 (<date>)` and names every behaviour change (C-19's floor among them), and MIGRATION.md's 0.5.0 section lists each key and function S4 and S5 added, with its default
+  - `tools/release-check.sh` passes on the stage branch, and `tools/make-release.sh` builds the 0.5.0 tarball
+
 ### S6: The overnight fixup fold (piece f: C-9, as repo D-3 A)
 - Covers: core-hawthorne-fold
-- Depends on: S5
+- Depends on: S5b
 - Exit criteria:
   - every core-hawthorne-fold task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - on both mock kits, `hawthorne fold` folds `fixup!` commits and the tree is byte-identical before and after; it refuses the base, a dirty tree, a commit on a remote-tracking ref or another local ref, and a commit older than the branch's recorded start; a conflict or a tree difference aborts and resets to the recorded pre-fold sha; it's off by default
@@ -209,7 +226,7 @@ third, S2d (S2c's review leftovers, about 2.5-3 h), runs Friday afternoon, and S
 | risk | likelihood | impact | mitigation |
 |---|---|---|---|
 | A stage is too big for one run: `agent-verify fast` grows with every test file | high | medium | Parallel `tests/run.sh` (D-5 A: ~4 min measured, not ~30); one piece a run; the planner's estimate at prep; the check-in splits what's left into a new stage, never a longer run. Run the next task's test-writer while fast runs (S4a lesson) |
-| A stage spills past its run, and the deadline slips (D-4 A has one spare run, Sunday night) | medium | high | The first spill takes Sunday night: S2's did, as S2b (D-10 A). S2b's own spill ran the same day, as S2c (D-11 A), and S2c's as S2d (D-13 A). The next one merges 0.5.0 into 0.6.0 (D-4 option C) and, if needed, moves C-18 out of S3; both are re-plans at a check-in |
+| A stage spills past its run, and the deadline slips (D-4 A has one spare run, Sunday night) | medium | high | The first spill takes Sunday night: S2's did, as S2b (D-10 A). S2b's own spill ran the same day, as S2c (D-11 A), and S2c's as S2d (D-13 A), and S5's as S5b (D-14 A). The next one merges 0.5.0 into 0.6.0 (D-4 option C) or moves S7 to Monday and, if needed, moves C-18 out of S3; both are re-plans at a check-in |
 | R40 (`tests/test-kit-rules.sh`) or a timing test flakes under parallel load | medium | low | Both machine-sensitive files run alone after the parallel batch; `TEST_JOBS=1` restores the serial run |
 | Guard review rounds keep finding new spellings (core-workflow: every guard review needed another round) | high | medium | One more round is budgeted for a, b, C-2, C-6, C-19, f and g; once nothing loosens against main, spellings become recorded known limits; at most one capped round more, as S2g |
 | A new key's default changes 0.3.2 behaviour on a mock kit | medium | high | Each stage has a "behaves as 0.3.2" exit check; every 0.3.2 test file is locked and must pass unchanged |
@@ -247,6 +264,8 @@ A run that used `hawthorne fold` recorded each branch's pre-fold sha, and a rese
 - Campaign D-11 (decided, A): S2b's leftovers (core-stamp-trust T10, core-config-trust T14) run as S2c, by day, before S3.
 - Campaign D-12 (decided, A): S2b's two branches merge into main before S2c, NOT READY, as S2's did.
 - Campaign D-13 (decided, A): S2c's fix-round review leftovers (core-stamp-trust D-6 B as T11, core-config-trust D-10 A as T15) run as S2d, by day, before S3; S2c merges first, NOT READY.
+- Campaign D-14 (decided, A): S5's leftovers (core-status-people D-4 A as T10 and T12, release-0-5-0 T2 and T3 under its D-1 A) run as S5b, a short Sunday day run, then S6 the same day and S7 Sunday night.
+- Campaign D-15 (decided, A): S5's three branches merge into main before S5b, core-status-people NOT READY, as D-12 A did.
 - Campaign D-3 (decided, C): 16 days and 8 h a night, with no dollar caps.
 - Repo D-3 (decided, A): `hawthorne fold` overnight, opt-in by `RUN_FOLD_FIXUPS`, with the plan's checks and the audit's four additions. S6 follows it.
 - Repo D-2 (decided, A) shipped in 0.3.1 as C-25. Repo D-1 (decided, A: `- Stack:` bullets) is out of scope here.
