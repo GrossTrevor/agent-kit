@@ -34,13 +34,19 @@ def block:
   "\(.slug)  \(phase_text)  \(bar(.counts.done; .counts.total)) \(tally)  last activity \(.last_activity)",
   ((.tasks | map(select(.eff == "in_progress")) | select(length > 0)) | "  in progress: " + (map("\(.id) \(.goal | clean)") | join("; "))),
   ((.tasks | map(select(.eff == "blocked")) | select(length > 0)) | "  blocked: " + (map("\(.id) — \(why)") | join("; "))),
-  ((.open_decisions | select(length > 0)) | "  decisions: \(length) open, waiting on you: " + (map(.id) | join(", "))),
+  ((.open_decisions | select(length > 0)) | (map(select(.ask == null) | .id) | join(", ")) as $mine
+     | "  decisions: \(length) open"
+     + (if $mine != "" then ", waiting on you: " + $mine else "" end)
+     + (map(select(.ask != null) | "; get \(.id) answered by \(.ask | clean)") | join(""))),
   ((.next_milestone | select(. != null)) | "  next milestone: " + ms_line),
   "  next: \(.next.owner) — \(.next.action | clean)";
 
 def line:
-  "\(.slug): \(phase_text) · \(tally)"
-  + (if (.open_decisions | length) > 0 then " · \(plural(.open_decisions | length; "decision")) waiting on you" else "" end)
+  (.open_decisions | map(select(.ask == null))) as $mine
+  | (.open_decisions | map(select(.ask != null))) as $theirs
+  | "\(.slug): \(phase_text) · \(tally)"
+  + (if ($mine | length) > 0 then " · \(plural($mine | length; "decision")) waiting on you" else "" end)
+  + ($theirs | map(" · get \(.id) answered by \(.ask | clean)") | join(""))
   + (if .counts.blocked > 0 then " · \(.counts.blocked) blocked" else "" end)
   + (if .next_milestone then " · \(.next_milestone.id) \(.next_milestone.target // "no target") \(.next_milestone.state | if . == "unknown" then "no estimate" else gsub("-"; " ") end)" else "" end)
   + " · next: \(.next.owner) — \(.next.action | clean)";
@@ -60,7 +66,8 @@ def detail:
   "  forecast basis: \(.throughput.note)" + (if .metrics_rows > 0 then "; \(plural(.metrics_rows; "spec")) logged in kit-metrics" else "" end),
   "",
   "Decisions:",
-  (if (.decisions | length) == 0 then "  none" else (.decisions[] | "  \(.id)  \(.status)  [blocks: \(.blocks | join(", "))]  \(.question | clean)") end),
+  (if (.decisions | length) == 0 then "  none" else (.decisions[] | "  \(.id)  \(.status)  [blocks: \(.blocks | join(", "))]  \(.question | clean)"
+     + (if .status == "open" and .ask != null then "  (get \(.id) answered by \(.ask | clean))" else "" end)) end),
   "",
   "Files:",
   "  review: \(.review.path)\(if .review.first == "" then " (not written yet)" else ": \(.review.first | clean), \(.review.confirmed) confirmed" end)",

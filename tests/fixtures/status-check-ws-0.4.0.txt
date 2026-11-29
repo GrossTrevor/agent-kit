@@ -1,0 +1,20 @@
+kit-status --check in a multi-repo workspace as 0.4.0 prints it (core-status-people R6: CHECK_WORKSPACE_REPOS unset or
+off), read by tests/test-status-check-workspace.sh (T6). Lines before the first "@@ " line are commentary. Each
+"@@ off/<output> exit=<n> $ <command>" line starts one output, which runs, stdout then stderr, to the next "@@ " line,
+byte for byte. How it is made: a scratch copy of the workspace mock with no CHECK_WORKSPACE_REPOS line, on a scratch
+workspace (specs/ at the root, three repos src/pkga, src/pkgb and src/pkgc on branch trunk). The spec ws-demo has
+requirements.md and a plan whose tasks own files in src/pkga/ and src/pkgb/; it is init'ed, synced and set in-progress,
+with T1 done (feat(T1) on feature/ws-demo in src/pkga, the only repo with that branch), T2 marked done with no commit,
+and T3 pending. The spec ws-later has plan.md and no status file. KIT_STATUS_NOW=2026-11-20T09:00:00Z and git's dates
+are fixed, and each command runs from the root. The scratch root is written @ROOT@, the test's temporary directory
+@WORK@ and the core's directory @CORE@.
+Regenerate, from the repo root: bash tests/test-status-check-workspace.sh --render > tests/fixtures/status-check-ws-0.4.0.txt
+Taken from the code as it was when core-status-people T6 started. A later spec that changes one of these outputs on
+purpose updates this file in the same commit. Synthetic data only.
+@@ off/check-all exit=0 $ kit-status --check
+note      repo: ws-later has a spec but no status file (kit-status init ws-later && kit-status sync ws-later)
+note      repo: git checks not run in multi-repo-workspace mode: task commits, branches and merges are for you to confirm
+CHECK: 0 mismatches, 2 notes (1 spec)
+@@ off/check-slug exit=0 $ kit-status --check ws-demo
+note      repo: git checks not run in multi-repo-workspace mode: task commits, branches and merges are for you to confirm
+CHECK: 0 mismatches, 1 note (1 spec)

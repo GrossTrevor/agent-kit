@@ -568,6 +568,86 @@ hw_brief_reversible() {  # hw_brief_reversible <brief text>: is its heading mark
   done <<<"$1"
   return 1
 }
+# The rest of the floor (C-19, D-1 A: every kit): high or medium confidence, the brief's own recommendation, never the
+# deferral, never a question for someone else. Prints the reason and returns 1 on the first rule that fails.
+# An option is one capital letter: "B", "Option B" and "(B)" all name B, and a field naming a second option is refused.
+hw_letter() {  # hw_letter <text>: the one option letter the text opens with, or nothing
+  local re='^[[:space:]*(]*([Oo]ption[[:space:]]+)?[(]?([A-Z])([^A-Za-z0-9]|$)'
+  [[ "$1" =~ $re ]] && printf '%s' "${BASH_REMATCH[2]}"
+  return 0
+}
+hw_confs() {  # hw_confs <line>: each "Confidence:" value on it (any case, bold allowed) up to . ; or , lowercased, one per line
+  local s=$1 v re='(^|[^A-Za-z])[Cc][Oo][Nn][Ff][Ii][Dd][Ee][Nn][Cc][Ee][*]*:[*]*[[:space:]]*([^.;,]*)(.*)$'
+  while [[ "$s" =~ $re ]]; do  # the key follows the line start or a non-letter: Overconfidence: is not it
+    v=${BASH_REMATCH[2]}; s=${BASH_REMATCH[3]}
+    v=${v,,}; v=${v//\*/}; v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
+    printf '%s\n' "${v:-missing}"
+  done
+}
+hw_names_other() {  # hw_names_other <text> <letters> <the chosen letter>: does the text name another of the brief's options?
+  local x re
+  for x in $2; do
+    [[ "$x" == "$3" ]] && continue
+    re="(^|[^A-Za-z])${x}([^A-Za-z]|\$)"
+    [[ "$1" =~ $re ]] && return 0
+  done
+  return 1
+}
+hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
+  local LC_ALL=C  # R1's labels and the option letters are ASCII, whatever the locale
+  local line head="" next=0 inopts=0 defer=" " letters=" " ask="" o="" ul lc l t rest nrec=0 recs="" rectext="" confs="" tag
+  local ore='^[[:space:]]*([-*+][[:space:]]+)?([*][*])?([(])?([*][*])?([A-Z])([*][*])?[.):]'
+  local dre='^[[:space:]*_(]*defer'
+  local tre='\[[[:space:]]*[Aa][Ss][Kk][[:space:]]*:[[:space:]]*([^]]*[^][:space:]])[[:space:]]*\]'
+  ul=$(ka_get USER_LABEL)  # the same fallback as dec_user_label (lib/status/decisions.sh): a bad label means "user"
+  [[ "$ul" =~ ^[A-Za-z][A-Za-z0-9._-]{0,31}$ ]] || ul=user
+  o=$(hw_letter "$2")
+  while IFS= read -r line; do
+    if [[ -z "$head" && "$line" == "### D-"* ]]; then head=$line; continue; fi
+    if (( next )); then next=0; confs+=$(hw_confs "$line")$'\n'; fi
+    if [[ "$line" == '**Options:**'* ]]; then inopts=1; continue; fi
+    if [[ "$line" == '**'* ]]; then inopts=0; fi
+    if (( inopts )) && [[ "$line" =~ $ore ]]; then
+      l=${BASH_REMATCH[5]}; letters+="$l "
+      rest=${line#"${BASH_REMATCH[0]}"}; lc=${rest,,}
+      # The deferral is a parenthesised option, or one whose text starts "defer" (bullets and markdown aside).
+      if [[ -n "${BASH_REMATCH[3]}" || "$lc" =~ $dre ]]; then defer+="$l "; fi
+    fi
+    if [[ "$line" =~ ^\*\*Recommendation:\*\*(.*)$ ]]; then
+      t=${BASH_REMATCH[1]}; nrec=$((nrec + 1)); rectext+="$t"$'\n'
+      l=$(hw_letter "$t"); recs+="${l:--} "
+      confs+=$(hw_confs "$line")$'\n'; next=1
+    fi
+  done <<<"$1"
+  # Every [ask:] tag in the heading, in any case, with spaces inside the bracket: one naming someone else is a refusal.
+  rest=$head
+  while [[ "$rest" =~ $tre ]]; do
+    tag=${BASH_REMATCH[1]}; rest=${rest#*"${BASH_REMATCH[0]}"}
+    [[ -z "$ask" && "$tag" != user && "$tag" != "$ul" ]] && ask=$tag
+  done
+  # Confidence: every value, on the recommendation and the line after it, is exactly high or medium, and they agree.
+  local cv="" bad="" c n=0
+  while IFS= read -r c; do
+    [[ -n "$c" ]] || continue
+    n=$((n + 1))
+    if [[ "$c" != high && "$c" != medium ]]; then bad=$c; break; fi
+    if [[ -n "$cv" && "$cv" != "$c" ]]; then bad="unclear (both $cv and $c)"; break; fi
+    cv=$c
+  done <<<"$confs"
+  (( n )) || bad=missing
+  if [[ -n "$bad" ]]; then echo "confidence is $bad: only high or medium is decided overnight"; return 1; fi
+  local rec=${recs%% *} r
+  for r in $recs; do
+    [[ "$r" == "$rec" ]] || { echo "the brief has $nrec recommendations that don't agree (${recs% })"; return 1; }
+  done
+  if [[ -z "$o" || "$o" != "$rec" ]]; then echo "option ${o:-none} isn't the brief's recommendation (${rec/#-/none})"; return 1; fi
+  if [[ "$letters" != *" $o "* ]] || hw_names_other "$2" "$letters" "$o" || hw_names_other "$rectext" "$letters" "$o"; then
+    echo "option $o: the answer or the recommendation names no option of the brief, or more than one"; return 1
+  fi
+  if [[ "$defer" == *" $o "* ]]; then echo "option $o is the deferral: leave it open"; return 1; fi
+  if [[ -n "$ask" ]]; then echo "the brief asks $ask, not you"; return 1; fi
+  return 0
+}
 
 # Prints the D-id for this brief. A lead that already filed it with kit-status gets its open entry back, rather than a dead end;
 # a question that's been answered stays answered.
@@ -607,6 +687,10 @@ cmd_decide() {
   field() { sed -nE "s/^$1:[[:space:]]*(.*)$/\1/p" "$afile" | head -n1; }
   opt=$(field Option); why=$(field Why); rev=$(field Reverse); cost=$(field Cost)
   [[ -n "$opt" && -n "$why" && -n "$rev" && -n "$cost" ]] || die "the answer file needs four lines: Option:, Why:, Reverse:, Cost:"
+  local floor
+  if ! floor=$(hw_brief_floor "$(cat "$brief")" "$opt"); then
+    say "OUTSIDE THE RULES: $floor. Park the task with this brief: hawthorne task <slug> <id> park --kind decision --brief-file $brief"; exit 3
+  fi
   local d tmp
   d=$(hw_file_brief "$slug" "$brief") || exit 2
   # An entry already in the log keeps its own reversibility: rewording a brief mustn't lift the floor.
@@ -614,6 +698,9 @@ cmd_decide() {
   local entry; entry=$(hw_kit decision show "$slug" "$d")
   if ! hw_brief_reversible "$entry"; then
     say "OUTSIDE THE RULES: $d isn't marked [reversible: yes] in the log. Park the task with this brief: hawthorne task <slug> <id> park --kind decision --d $d"; exit 3
+  fi
+  if ! floor=$(hw_brief_floor "$entry" "$opt"); then
+    say "OUTSIDE THE RULES: $d in the log: $floor. Park the task with this brief: hawthorne task <slug> <id> park --kind decision --d $d"; exit 3
   fi
   tmp=$(mktemp); printf 'Option %s. %s\nTo reverse: %s (cost: %s)\n' "$opt" "$why" "$rev" "$cost" > "$tmp"
   if ! hw_kit decision answer "$slug" "$d" --status decided-by-hawthorne --answer-file "$tmp" >/dev/null; then rm -f "$tmp"; die "couldn't record the answer to $d"; fi

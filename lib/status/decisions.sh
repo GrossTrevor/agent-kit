@@ -9,21 +9,34 @@ dec_cat() {
   if [[ "$1" == repo ]]; then local f; f="$MAIN/$(dec_rel repo)"; [[ -f "$f" ]] && cat "$f"; return 0; fi
   spec_cat "$1" decisions.md 2>/dev/null || true
 }
+# R3, D-2 A: a label R1 allows, or the legacy "<name, may hold spaces>, <anything without )>" form. Group 1 is the whole label.
+# The letters are spelled out: a range like A-Z widens under some locales (en_US.UTF-8 takes 'é'), and R1 means ASCII.
+# The legacy name is anything before the first ', ' that holds no ( ) or ,: "O'Connor" and "José" read as names.
+DEC_ALPHA='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+DEC_ANSWER_ERE="^\\*\\*Answer \\(([$DEC_ALPHA][${DEC_ALPHA}0-9._-]{0,31}|[^[:space:],()][^,()]*, [^)]*)\\):\\*\\*"
+DEC_LABEL_ERE="^[$DEC_ALPHA][${DEC_ALPHA}0-9._-]{0,31}\$"
+dec_user_label() { local l; l=$(ka_get USER_LABEL); [[ "$l" =~ $DEC_LABEL_ERE ]] || l=user; printf '%s\n' "$l"; }
 dec_parse() {  # stdin: decisions.md → JSON array of entries (metadata only)
-  awk 'function flush() { if (head != "") print head "\t" meta }
-       /^### D-[0-9]+:/ { flush(); head = $0; gsub(/\t/, " ", head); meta = ""; next }
+  awk 'function flush() { if (head != "") print head "\t" meta "\t" ans }
+       /^### D-[0-9]+:/ { flush(); head = $0; gsub(/\t/, " ", head); meta = ""; ans = ""; next }
        head != "" && meta == "" && /^\*\*Status:\*\*/ { meta = $0; gsub(/\t/, " ", meta) }
+       head != "" && ans == "" && /^\*\*Answer \(/ { ans = $0; gsub(/\t/, " ", ans) }
        END { flush() }' \
-  | jq -Rn '[inputs | split("\t") | .[0] as $h | (.[1] // "") as $m
+  | jq -Rn --arg ere "$DEC_ANSWER_ERE" --arg ul "$(dec_user_label)" '[inputs | split("\t") | .[0] as $h | (.[1] // "") as $m | (.[2] // "") as $a
+      | ([$a | match($ere) | .captures[0].string] | .[0] // null | if . == null then null else sub(", .*$"; "") end) as $name
       | ($h | capture("^### D-(?<n>[0-9]+):\\s*(?<rest>.*)$")) as $c
       | {num: ($c.n | tonumber), id: "D-\($c.n)",
-         question: ($c.rest | gsub("\\[(blocks|reversible):[^\\]]*\\]"; "") | gsub("\\s+$"; "") | gsub("[[:cntrl:]]"; " ")),
+         question: ($c.rest | gsub("\\[(blocks|reversible):[^\\]]*\\]"; "") | gsub("\\[\\s*ask\\s*:[^\\]]*\\]"; ""; "i") | gsub("\\s+$"; "") | gsub("[[:cntrl:]]"; " ")),
          blocks: (($c.rest | capture("\\[blocks:\\s*(?<b>[^\\]]*)\\]").b // "") | [splits("[,/\\s]+")] | map(select(. != "" and . != "none" and . != "-"))),
          blocks_text: (($c.rest | capture("\\[blocks:\\s*(?<b>[^\\]]*)\\]").b // "") | [splits("[,;]")] | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "" and . != "none" and . != "-"))),
          reversible: (($c.rest | capture("\\[reversible:\\s*(?<r>[^\\]]*)\\]").r // "") | gsub("\\s"; "")),
          status: (($m | capture("^\\*\\*Status:\\*\\*\\s*(?<s>[a-z-]+)").s) // ""),
          raised: (($m | capture("\\*\\*Raised:\\*\\*\\s*(?<d>[0-9-]+)").d) // null),
-         decided: (($m | capture("\\*\\*(Decided|Deferred|Superseded):\\*\\*\\s*(?<d>[0-9-]+)").d) // null)}]'
+         decided: ((($m | capture("\\*\\*(Decided|Deferred|Superseded):\\*\\*\\s*(?<d>[0-9-]+)").d)
+                    // ($m | capture("^\\*\\*Status:\\*\\*\\s*decided\\s+(?<d>[0-9]{4}-[0-9]{2}-[0-9]{2})\\s+\\([A-Z]\\)").d)) // null)}
+        + (if $name == null or $name == "user" or $name == $ul or ($name | ascii_downcase) == "hawthorne" then {} else {answered_by: $name} end)
+        + ([$c.rest | match("\\[\\s*ask\\s*:\\s*(?<a>[^\\]]*)\\]"; "gi") | .captures[0].string | gsub("^\\s+|\\s+$"; "")
+            | select(. != "" and . != "user" and . != $ul)] | if length == 0 then {} else {ask: .[0]} end)]'
 }
 dec_json() { dec_cat "$1" | dec_parse; }
 
@@ -40,7 +53,7 @@ dec_lint() {  # dec_lint <file>; prints each problem
   grep -Eq '^\*\*Options:\*\*' "$f" || echo "missing **Options:**"
   (( $(grep -cE '^[[:space:]]*\(?[A-Z]\.[[:space:]]+[^[:space:]]' "$f") >= 2 )) || echo "needs at least two options, as 'A. <option> — effect, cost, risk'"
   grep -Eq '^\*\*Recommendation:\*\*[[:space:]]*[^[:space:]]' "$f" || echo "missing **Recommendation:**"
-  grep -Eq 'Confidence:[[:space:]]*(high|medium|low)' "$f" || echo "the recommendation needs 'Confidence: high/medium/low'"
+  LC_ALL=C grep -Eiq '(^|[^A-Za-z])Confidence:[[:space:]]*(high|medium|low)' "$f" || echo "the recommendation needs 'Confidence: high/medium/low'"
   grep -Eq 'What would change it:[[:space:]]*[^[:space:]]' "$f" || echo "the recommendation needs 'What would change it:'"
   grep -Eq 'If it turns out wrong:[[:space:]]*[^[:space:]]' "$f" || echo "the recommendation needs 'If it turns out wrong:'"
   grep -Eq '^\*\*Timeline impact:\*\*[[:space:]]*[^[:space:]]' "$f" || echo "missing **Timeline impact:**"
@@ -82,7 +95,7 @@ cmd_dec_add() {
   local path entries n q dup; path="$MAIN/$(dec_rel "$log")"
   entries=$(dec_json "$log")
   n=$(jq -r '(map(.num) | max // 0) + 1' <<<"$entries")
-  q=$(sed -nE '/^### D-[^:]*:/{s/^### D-[^:]*:[[:space:]]*//; s/\[(blocks|reversible):[^]]*\]//g; p; q;}' "$file")
+  q=$(sed -nE '/^### D-[^:]*:/{s/^### D-[^:]*:[[:space:]]*//; s/\[(blocks|reversible|ask):[^]]*\]//g; s/\[[[:space:]]*[Aa][Ss][Kk][[:space:]]*:[^]]*\]//g; p; q;}' "$file")
   local qn cand id st; qn=$(normalize_q "$q")
   while IFS=$'\t' read -r id st cand; do
     [[ -n "$id" && "$id" != "$sup" && "$st" != superseded ]] || continue
@@ -165,7 +178,8 @@ cmd_dec_answer() {
     decided-by-hawthorne) [[ "$status" != decided-by-hawthorne ]] || die "$id was already decided by Hawthorne. It's the user's to confirm or change now." ;;
   esac
   # Continuation lines are indented, so an answer can't fake an entry heading or status line.
-  local block label="Answer (user)" meta="**Decided:** $at" unblocked
+  local block label meta="**Decided:** $at" unblocked
+  label="Answer ($(dec_user_label))"
   [[ "$status" == deferred-with-default ]] && { label="Deferred (user)"; meta="**Deferred:** $at"; }
   [[ "$status" == superseded ]] && { label="Superseded (user)"; meta="**Superseded:** $at"; }
   # An overnight run's answer, inside the rules the user set. It stays visibly not theirs until the user confirms or changes it.

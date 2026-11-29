@@ -366,6 +366,8 @@ cmd_health() {
   health_stamp_trusted
   health_isolation
   case "$(ka_get SPECS_TRACKED)" in yes|no) ;; *) hline FAIL adapter "SPECS_TRACKED must be yes or no, not '$(ka_get SPECS_TRACKED)'" ;; esac
+  [[ "$(ka_get USER_LABEL)" =~ ^[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0-9._-]{0,31}$ ]] || hline FAIL adapter "USER_LABEL must start with a letter and hold only letters, digits, . _ and -, at most 32 characters, not '$(ka_get USER_LABEL)'"
+  case "$(ka_get CHECK_WORKSPACE_REPOS)" in off|on) ;; *) hline FAIL adapter "CHECK_WORKSPACE_REPOS must be off or on, not '$(ka_get CHECK_WORKSPACE_REPOS)'" ;; esac
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
     if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"

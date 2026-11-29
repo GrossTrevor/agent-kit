@@ -75,6 +75,8 @@ KA_KEYS=(
   "TOOLS_CHECK_CMD|s||the command the onboard skill's template runs to check the kit's tools (empty: none; read at render time)"
   "AGENT_ISOLATION|s|worktree|worktree, none or caller: where the test-writer and implementer run"
   "SPECS_TRACKED|s|yes|no: specs are personal, read from the main checkout and never committed"
+  "USER_LABEL|s|user|the name kit-status writes for the person who answers a decision (letters, digits, . _ -; starts with a letter; at most 32)"
+  "CHECK_WORKSPACE_REPOS|s|off|on: kit-status --check also runs its git checks in each repo of a workspace (off or on)"
   "OVERLAY_ALLOW_CANDIDATES|l||a rule body, an example command and why, separated by bars: offered to a run's overlay"
   "OVERLAY_FORBIDDEN|l||a label, a bar, then cmd:<words> or re:<ERE>: added to the core's list, which nothing removes from"
   "OVERLAY_FORBIDDEN_SUMMARY|s||prose for the hawthorne skill: what the kit forbids beyond the core, ending ', '"

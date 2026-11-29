@@ -106,7 +106,7 @@ def milestone_view($tasks; $tp; $today):
     };
 
 # ---- The single next action, and who owns it -----------------------------------------------------
-def next_action($s; $open; $tasks; $ready; $files; $review; $evidence; $names):
+def next_action($s; $open; $theirs; $tasks; $ready; $files; $review; $evidence; $names):
   ($s.slug) as $slug
   | ($tasks | map(select(.eff == "in_progress"))) as $doing
   | ($tasks | map(select(.eff == "blocked"))) as $blocked
@@ -116,6 +116,9 @@ def next_action($s; $open; $tasks; $ready; $files; $review; $evidence; $names):
     elif ($open | length) > 0 then
       {owner: "you", action: "/decide \($slug) (\($open | length) open, first \($open[0].id))",
        plain: "Waiting on \($open | length) decision\(if ($open | length) == 1 then "" else "s" end) from me."}
+    # R13: from hand-off on, --check flags an open entry, so say whose answer it waits on rather than "open the PR".
+    elif ($theirs | length) > 0 and ($s.phase | phase_rank) >= 6 then
+      {owner: "you", action: "get \($theirs[0].id) answered by \($theirs[0].ask)", plain: "Waiting on \($theirs[0].ask) for \($theirs[0].id)."}
     elif $s.phase == "drafting" then
       (if ($files.requirements and $files.design and $files.tasks) then
          {owner: "you", action: "read the spec and approve it (the agent then runs kit-status set \($slug) phase approved)", plain: "Spec is written and waiting on my approval."}
@@ -197,6 +200,6 @@ def view:
       active: (if $s.phase == "closed" then false
                elif ($s.phase == "merged" or $s.phase == "deployed") and ($s.stages | length) > 0 and (($s.stages - ($s.deployed | keys)) | length) == 0 then false
                else true end),
-      next: next_action($s; $open; $tasks; $ready; $i.files; $i.review; $i.evidence; $i.names),
+      next: next_action($s; ($open | map(select(.ask == null))); ($open | map(select(.ask != null))); $tasks; $ready; $i.files; $i.review; $i.evidence; $i.names),
       review: $i.review, evidence: $i.evidence, files: $i.files, metrics_rows: $i.metrics_rows
     };

@@ -1,0 +1,903 @@
+kit-status's decision outputs as 0.4.0 renders them (core-status-people R2, R12), read by
+tests/test-status-answer-label.sh (T4) and later core-status-people tests (T8). Lines before the first "@@ " line are
+commentary. "@@ log" holds the fixed log. Each "@@ <mock>/<output> exit=<n> $ <command>" line starts one output, which
+runs, stdout then stderr, to the next "@@ " line, byte for byte. How it is made: on a scratch checkout of each mock
+(the web mock: one repo on branch trunk; the workspace mock: specs/ at a workspace root with src/pkga), the spec
+answer-demo (requirements.md, a three-task plan, and the fixed log as its decisions.md: one open entry, one answered by
+the user, one by Hawthorne, one deferred) is init'ed and synced with KIT_STATUS_NOW=2026-11-20T09:00:00Z and git's
+dates fixed, then each command runs from the root. The last output is the log after answering D-1. The scratch root
+is written @ROOT@, the test's temporary directory @WORK@ and the core's directory @CORE@.
+Regenerate, from the repo root: bash tests/test-status-answer-label.sh --render > tests/fixtures/status-decisions-0.4.0.txt
+Taken from the code as it was when core-status-people T4 started. A later spec that changes one of these outputs on
+purpose updates this file in the same commit. Synthetic data only.
+@@ log
+# Decisions — answer-demo
+
+Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide answer-demo`.
+
+### D-1: Which layout does T2 use?  [blocks: T2]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-18 by planner
+**Why it matters now:** T2 lays out the files, and moving them later means rework.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. the flat layout — small, nothing ruled out
+  B. the nested layout — larger, scales further
+**Recommendation:** B because it scales. Confidence: medium.
+  What would change it: a smaller scope. If it turns out wrong: move the files back.
+**Timeline impact:** none.
+
+### D-2: Which name does T1 use?  [blocks: T1]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-16 by planner · **Decided:** 2026-11-17
+**Answer (user):** A, the short name.
+**Unblocked:** T1
+**Why it matters now:** T1 names the module.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. the short name — cheap
+  B. the long name — clearer
+**Recommendation:** A because it is cheaper. Confidence: high.
+  What would change it: a clash. If it turns out wrong: rename it.
+**Timeline impact:** none.
+
+### D-3: Does T3 keep the old flag?  [blocks: T3]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-16 by planner · **Decided:** 2026-11-18
+**Answer (Hawthorne, review in the morning):** A, keep it, inside the rules.
+  Removing it would break the synthetic callers.
+**Unblocked:** T3
+**Why it matters now:** T3 touches the flag.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. keep it — nothing to do
+  B. drop it — a migration
+**Recommendation:** A because it costs nothing. Confidence: high.
+  What would change it: nothing. If it turns out wrong: drop it later.
+**Timeline impact:** none.
+
+### D-4: Is a migration guide needed?  [blocks: review]  [reversible: yes]
+**Status:** deferred-with-default · **Raised:** 2026-11-16 by planner · **Deferred:** 2026-11-18
+**Deferred (user):** the default: no guide.
+**Unblocked:** nothing else
+**Why it matters now:** review reads the guide.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. no guide — nothing to write
+  B. a guide — an hour
+**Recommendation:** A because nothing migrates. Confidence: high.
+  What would change it: a breaking change. If it turns out wrong: write one.
+**Timeline impact:** none.
+@@ web/detail exit=0 $ kit-status answer-demo
+answer-demo — answer-demo
+Phase: spec drafting    Progress: 0/3 tasks    Last activity: today
+Next: you — /decide answer-demo (1 open, first D-1)
+
+Tasks, in DAG order:
+  pending  T1  S  name the synthetic module
+  blocked  T2  M  lay out the synthetic files  after T1
+           why: waiting on D-1
+  pending  T3  S  keep the synthetic flag
+Critical path: T1 → T2 (3 points left)
+
+Milestones:
+  none set
+  forecast basis: no forecast: only 0 tasks finished over 0 days in the last 28 days; it takes 5 over 3
+
+Decisions:
+  D-2  decided  [blocks: T1]  Which name does T1 use?
+  D-1  open  [blocks: T2]  Which layout does T2 use?
+  D-3  decided-by-hawthorne  [blocks: T3]  Does T3 keep the old flag?
+  D-4  deferred-with-default  [blocks: review]  Is a migration guide needed?
+
+Files:
+  review: .agent/review/ship/answer-demo.md (not written yet)
+  evidence: .agent/evidence/ship/answer-demo.md (not written yet)
+@@ web/line exit=0 $ kit-status answer-demo --line
+answer-demo: spec drafting · 0/3 tasks · 1 decision waiting on you · 1 blocked · next: you — /decide answer-demo (1 open, first D-1)
+@@ web/json exit=0 $ kit-status answer-demo --json
+{
+  "schema": 1,
+  "slug": "answer-demo",
+  "title": "answer-demo",
+  "phase": "drafting",
+  "created": "2026-11-20T09:00:00Z",
+  "updated": "2026-11-20T09:00:00Z",
+  "milestones": [],
+  "stages": [],
+  "deployed": {},
+  "tasks": [
+    {
+      "status": "pending",
+      "reason": null,
+      "owner": null,
+      "branch": null,
+      "started": null,
+      "finished": null,
+      "id": "T1",
+      "size": "S",
+      "deps": [],
+      "milestones": [],
+      "goal": "name the synthetic module",
+      "ticked": false,
+      "has_box": false,
+      "waiting": [],
+      "external": false,
+      "eff": "pending"
+    },
+    {
+      "status": "pending",
+      "reason": null,
+      "owner": null,
+      "branch": null,
+      "started": null,
+      "finished": null,
+      "id": "T2",
+      "size": "M",
+      "deps": [
+        "T1"
+      ],
+      "milestones": [],
+      "goal": "lay out the synthetic files",
+      "ticked": false,
+      "has_box": false,
+      "waiting": [
+        "D-1"
+      ],
+      "external": false,
+      "eff": "blocked"
+    },
+    {
+      "status": "pending",
+      "reason": null,
+      "owner": null,
+      "branch": null,
+      "started": null,
+      "finished": null,
+      "id": "T3",
+      "size": "S",
+      "deps": [],
+      "milestones": [],
+      "goal": "keep the synthetic flag",
+      "ticked": false,
+      "has_box": false,
+      "waiting": [],
+      "external": false,
+      "eff": "pending"
+    }
+  ],
+  "links": {
+    "decisions_open": [
+      "D-1"
+    ],
+    "review": null,
+    "evidence": null
+  },
+  "history": [
+    {
+      "at": "2026-11-20T09:00:00Z",
+      "by": "init",
+      "what": "phase",
+      "to": "drafting"
+    }
+  ],
+  "ready": [
+    "T1",
+    "T3"
+  ],
+  "decisions": [
+    {
+      "num": 2,
+      "id": "D-2",
+      "question": "Which name does T1 use?",
+      "blocks": [
+        "T1"
+      ],
+      "blocks_text": [
+        "T1"
+      ],
+      "reversible": "yes",
+      "status": "decided",
+      "raised": "2026-11-16",
+      "decided": "2026-11-17",
+      "rank": 2
+    },
+    {
+      "num": 1,
+      "id": "D-1",
+      "question": "Which layout does T2 use?",
+      "blocks": [
+        "T2"
+      ],
+      "blocks_text": [
+        "T2"
+      ],
+      "reversible": "yes",
+      "status": "open",
+      "raised": "2026-11-18",
+      "decided": null,
+      "rank": 2.001
+    },
+    {
+      "num": 3,
+      "id": "D-3",
+      "question": "Does T3 keep the old flag?",
+      "blocks": [
+        "T3"
+      ],
+      "blocks_text": [
+        "T3"
+      ],
+      "reversible": "yes",
+      "status": "decided-by-hawthorne",
+      "raised": "2026-11-16",
+      "decided": "2026-11-18",
+      "rank": 2.002
+    },
+    {
+      "num": 4,
+      "id": "D-4",
+      "question": "Is a migration guide needed?",
+      "blocks": [
+        "review"
+      ],
+      "blocks_text": [
+        "review"
+      ],
+      "reversible": "yes",
+      "status": "deferred-with-default",
+      "raised": "2026-11-16",
+      "decided": "2026-11-18",
+      "rank": 3
+    }
+  ],
+  "open_decisions": [
+    {
+      "num": 1,
+      "id": "D-1",
+      "question": "Which layout does T2 use?",
+      "blocks": [
+        "T2"
+      ],
+      "blocks_text": [
+        "T2"
+      ],
+      "reversible": "yes",
+      "status": "open",
+      "raised": "2026-11-18",
+      "decided": null,
+      "rank": 2.001
+    }
+  ],
+  "next_milestone": null,
+  "critical": {
+    "len": 3,
+    "path": [
+      "T1",
+      "T2"
+    ]
+  },
+  "throughput": {
+    "ok": false,
+    "tasks": 0,
+    "days": 0,
+    "note": "no forecast: only 0 tasks finished over 0 days in the last 28 days; it takes 5 over 3"
+  },
+  "counts": {
+    "total": 3,
+    "done": 0,
+    "in_progress": 0,
+    "blocked": 1,
+    "pending": 2,
+    "external": 0,
+    "unmatched_ticked": 0
+  },
+  "last_activity": "today",
+  "active": true,
+  "next": {
+    "owner": "you",
+    "action": "/decide answer-demo (1 open, first D-1)",
+    "plain": "Waiting on 1 decision from me."
+  },
+  "review": {
+    "path": ".agent/review/ship/answer-demo.md",
+    "first": "",
+    "confirmed": 0
+  },
+  "evidence": {
+    "path": ".agent/evidence/ship/answer-demo.md",
+    "first": ""
+  },
+  "files": {
+    "requirements": true,
+    "plan": true
+  },
+  "metrics_rows": 0
+}
+@@ web/list exit=0 $ kit-status decision list answer-demo
+answer-demo D-2  decided  [blocks: T1]  [reversible: yes]  Which name does T1 use?
+answer-demo D-1  open  [blocks: T2]  [reversible: yes]  Which layout does T2 use?
+answer-demo D-3  decided-by-hawthorne  [blocks: T3]  [reversible: yes]  Does T3 keep the old flag?
+answer-demo D-4  deferred-with-default  [blocks: review]  [reversible: yes]  Is a migration guide needed?
+@@ web/list-json exit=0 $ kit-status decision list answer-demo --json
+[
+  {
+    "num": 2,
+    "id": "D-2",
+    "question": "Which name does T1 use?",
+    "blocks": [
+      "T1"
+    ],
+    "blocks_text": [
+      "T1"
+    ],
+    "reversible": "yes",
+    "status": "decided",
+    "raised": "2026-11-16",
+    "decided": "2026-11-17",
+    "rank": 2,
+    "spec": "answer-demo"
+  },
+  {
+    "num": 1,
+    "id": "D-1",
+    "question": "Which layout does T2 use?",
+    "blocks": [
+      "T2"
+    ],
+    "blocks_text": [
+      "T2"
+    ],
+    "reversible": "yes",
+    "status": "open",
+    "raised": "2026-11-18",
+    "decided": null,
+    "rank": 2.001,
+    "spec": "answer-demo"
+  },
+  {
+    "num": 3,
+    "id": "D-3",
+    "question": "Does T3 keep the old flag?",
+    "blocks": [
+      "T3"
+    ],
+    "blocks_text": [
+      "T3"
+    ],
+    "reversible": "yes",
+    "status": "decided-by-hawthorne",
+    "raised": "2026-11-16",
+    "decided": "2026-11-18",
+    "rank": 2.002,
+    "spec": "answer-demo"
+  },
+  {
+    "num": 4,
+    "id": "D-4",
+    "question": "Is a migration guide needed?",
+    "blocks": [
+      "review"
+    ],
+    "blocks_text": [
+      "review"
+    ],
+    "reversible": "yes",
+    "status": "deferred-with-default",
+    "raised": "2026-11-16",
+    "decided": "2026-11-18",
+    "rank": 3,
+    "spec": "answer-demo"
+  }
+]
+@@ web/show exit=0 $ kit-status decision show answer-demo D-1
+### D-1: Which layout does T2 use?  [blocks: T2]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-18 by planner
+**Why it matters now:** T2 lays out the files, and moving them later means rework.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. the flat layout — small, nothing ruled out
+  B. the nested layout — larger, scales further
+**Recommendation:** B because it scales. Confidence: medium.
+  What would change it: a smaller scope. If it turns out wrong: move the files back.
+**Timeline impact:** none.
+@@ web/report exit=0 $ kit-status --report
+## Project update, 2026-11-20
+Covers everything so far.
+
+**Done**
+- answer-demo: decision made on "Which name does T1 use?"
+- answer-demo: decision made overnight, to be reviewed, on "Does T3 keep the old flag?"
+- answer-demo: took the default on "Is a migration guide needed?"
+
+**In progress**
+- answer-demo: writing the spec, 0 of 3 tasks done
+
+**Next**
+- answer-demo: Waiting on 1 decision from me.
+
+**Risks to dates**
+- None known.
+
+**Decisions or help needed**
+- answer-demo: Which layout does T2 use?
+
+**Dates**
+No target dates set.
+
+Not enough history yet to estimate dates (0 tasks finished recently).
+@@ web/check exit=0 $ kit-status --check answer-demo
+note      repo: no passing mock-verify run in this checkout yet
+CHECK: 0 mismatches, 1 note (1 spec)
+@@ web/answered-log exit=0 $ kit-status decision answer answer-demo D-1 --status decided --answer-file <f> --at 2026-11-19
+# Decisions — answer-demo
+
+Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide answer-demo`.
+
+### D-1: Which layout does T2 use?  [blocks: T2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-18 by planner · **Decided:** 2026-11-19
+**Answer (user):** B, the nested layout, answered in the fixture.
+**Unblocked:** T2
+**Why it matters now:** T2 lays out the files, and moving them later means rework.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. the flat layout — small, nothing ruled out
+  B. the nested layout — larger, scales further
+**Recommendation:** B because it scales. Confidence: medium.
+  What would change it: a smaller scope. If it turns out wrong: move the files back.
+**Timeline impact:** none.
+
+### D-2: Which name does T1 use?  [blocks: T1]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-16 by planner · **Decided:** 2026-11-17
+**Answer (user):** A, the short name.
+**Unblocked:** T1
+**Why it matters now:** T1 names the module.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. the short name — cheap
+  B. the long name — clearer
+**Recommendation:** A because it is cheaper. Confidence: high.
+  What would change it: a clash. If it turns out wrong: rename it.
+**Timeline impact:** none.
+
+### D-3: Does T3 keep the old flag?  [blocks: T3]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-16 by planner · **Decided:** 2026-11-18
+**Answer (Hawthorne, review in the morning):** A, keep it, inside the rules.
+  Removing it would break the synthetic callers.
+**Unblocked:** T3
+**Why it matters now:** T3 touches the flag.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. keep it — nothing to do
+  B. drop it — a migration
+**Recommendation:** A because it costs nothing. Confidence: high.
+  What would change it: nothing. If it turns out wrong: drop it later.
+**Timeline impact:** none.
+
+### D-4: Is a migration guide needed?  [blocks: review]  [reversible: yes]
+**Status:** deferred-with-default · **Raised:** 2026-11-16 by planner · **Deferred:** 2026-11-18
+**Deferred (user):** the default: no guide.
+**Unblocked:** nothing else
+**Why it matters now:** review reads the guide.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. no guide — nothing to write
+  B. a guide — an hour
+**Recommendation:** A because nothing migrates. Confidence: high.
+  What would change it: a breaking change. If it turns out wrong: write one.
+**Timeline impact:** none.
+@@ workspace/detail exit=0 $ kit-status answer-demo
+answer-demo — answer-demo
+Phase: spec drafting    Progress: 0/3 tasks    Last activity: today
+Next: you — /decide answer-demo (1 open, first D-1)
+
+Tasks, in DAG order:
+  pending  T1  S  name the synthetic module
+  blocked  T2  M  lay out the synthetic files  after T1
+           why: waiting on D-1
+  pending  T3  S  keep the synthetic flag
+Critical path: T1 → T2 (3 points left)
+
+Milestones:
+  none set
+  forecast basis: no forecast: only 0 tasks finished over 0 days in the last 28 days; it takes 5 over 3
+
+Decisions:
+  D-2  decided  [blocks: T1]  Which name does T1 use?
+  D-1  open  [blocks: T2]  Which layout does T2 use?
+  D-3  decided-by-hawthorne  [blocks: T3]  Does T3 keep the old flag?
+  D-4  deferred-with-default  [blocks: review]  Is a migration guide needed?
+
+Files:
+  review: .agent/review/feature/answer-demo.md (not written yet)
+  evidence: .agent/evidence/feature/answer-demo.md (not written yet)
+@@ workspace/line exit=0 $ kit-status answer-demo --line
+answer-demo: spec drafting · 0/3 tasks · 1 decision waiting on you · 1 blocked · next: you — /decide answer-demo (1 open, first D-1)
+@@ workspace/json exit=0 $ kit-status answer-demo --json
+{
+  "schema": 1,
+  "slug": "answer-demo",
+  "title": "answer-demo",
+  "phase": "drafting",
+  "created": "2026-11-20T09:00:00Z",
+  "updated": "2026-11-20T09:00:00Z",
+  "milestones": [],
+  "stages": [],
+  "deployed": {},
+  "tasks": [
+    {
+      "status": "pending",
+      "reason": null,
+      "owner": null,
+      "branch": null,
+      "started": null,
+      "finished": null,
+      "id": "T1",
+      "size": "S",
+      "deps": [],
+      "milestones": [],
+      "goal": "name the synthetic module",
+      "ticked": false,
+      "has_box": false,
+      "waiting": [],
+      "external": false,
+      "eff": "pending"
+    },
+    {
+      "status": "pending",
+      "reason": null,
+      "owner": null,
+      "branch": null,
+      "started": null,
+      "finished": null,
+      "id": "T2",
+      "size": "M",
+      "deps": [
+        "T1"
+      ],
+      "milestones": [],
+      "goal": "lay out the synthetic files",
+      "ticked": false,
+      "has_box": false,
+      "waiting": [
+        "D-1"
+      ],
+      "external": false,
+      "eff": "blocked"
+    },
+    {
+      "status": "pending",
+      "reason": null,
+      "owner": null,
+      "branch": null,
+      "started": null,
+      "finished": null,
+      "id": "T3",
+      "size": "S",
+      "deps": [],
+      "milestones": [],
+      "goal": "keep the synthetic flag",
+      "ticked": false,
+      "has_box": false,
+      "waiting": [],
+      "external": false,
+      "eff": "pending"
+    }
+  ],
+  "links": {
+    "decisions_open": [
+      "D-1"
+    ],
+    "review": null,
+    "evidence": null
+  },
+  "history": [
+    {
+      "at": "2026-11-20T09:00:00Z",
+      "by": "init",
+      "what": "phase",
+      "to": "drafting"
+    }
+  ],
+  "ready": [
+    "T1",
+    "T3"
+  ],
+  "decisions": [
+    {
+      "num": 2,
+      "id": "D-2",
+      "question": "Which name does T1 use?",
+      "blocks": [
+        "T1"
+      ],
+      "blocks_text": [
+        "T1"
+      ],
+      "reversible": "yes",
+      "status": "decided",
+      "raised": "2026-11-16",
+      "decided": "2026-11-17",
+      "rank": 2
+    },
+    {
+      "num": 1,
+      "id": "D-1",
+      "question": "Which layout does T2 use?",
+      "blocks": [
+        "T2"
+      ],
+      "blocks_text": [
+        "T2"
+      ],
+      "reversible": "yes",
+      "status": "open",
+      "raised": "2026-11-18",
+      "decided": null,
+      "rank": 2.001
+    },
+    {
+      "num": 3,
+      "id": "D-3",
+      "question": "Does T3 keep the old flag?",
+      "blocks": [
+        "T3"
+      ],
+      "blocks_text": [
+        "T3"
+      ],
+      "reversible": "yes",
+      "status": "decided-by-hawthorne",
+      "raised": "2026-11-16",
+      "decided": "2026-11-18",
+      "rank": 2.002
+    },
+    {
+      "num": 4,
+      "id": "D-4",
+      "question": "Is a migration guide needed?",
+      "blocks": [
+        "review"
+      ],
+      "blocks_text": [
+        "review"
+      ],
+      "reversible": "yes",
+      "status": "deferred-with-default",
+      "raised": "2026-11-16",
+      "decided": "2026-11-18",
+      "rank": 3
+    }
+  ],
+  "open_decisions": [
+    {
+      "num": 1,
+      "id": "D-1",
+      "question": "Which layout does T2 use?",
+      "blocks": [
+        "T2"
+      ],
+      "blocks_text": [
+        "T2"
+      ],
+      "reversible": "yes",
+      "status": "open",
+      "raised": "2026-11-18",
+      "decided": null,
+      "rank": 2.001
+    }
+  ],
+  "next_milestone": null,
+  "critical": {
+    "len": 3,
+    "path": [
+      "T1",
+      "T2"
+    ]
+  },
+  "throughput": {
+    "ok": false,
+    "tasks": 0,
+    "days": 0,
+    "note": "no forecast: only 0 tasks finished over 0 days in the last 28 days; it takes 5 over 3"
+  },
+  "counts": {
+    "total": 3,
+    "done": 0,
+    "in_progress": 0,
+    "blocked": 1,
+    "pending": 2,
+    "external": 0,
+    "unmatched_ticked": 0
+  },
+  "last_activity": "today",
+  "active": true,
+  "next": {
+    "owner": "you",
+    "action": "/decide answer-demo (1 open, first D-1)",
+    "plain": "Waiting on 1 decision from me."
+  },
+  "review": {
+    "path": ".agent/review/feature/answer-demo.md",
+    "first": "",
+    "confirmed": 0
+  },
+  "evidence": {
+    "path": ".agent/evidence/feature/answer-demo.md",
+    "first": ""
+  },
+  "files": {
+    "requirements": true,
+    "plan": true
+  },
+  "metrics_rows": 0
+}
+@@ workspace/list exit=0 $ kit-status decision list answer-demo
+answer-demo D-2  decided  [blocks: T1]  [reversible: yes]  Which name does T1 use?
+answer-demo D-1  open  [blocks: T2]  [reversible: yes]  Which layout does T2 use?
+answer-demo D-3  decided-by-hawthorne  [blocks: T3]  [reversible: yes]  Does T3 keep the old flag?
+answer-demo D-4  deferred-with-default  [blocks: review]  [reversible: yes]  Is a migration guide needed?
+@@ workspace/list-json exit=0 $ kit-status decision list answer-demo --json
+[
+  {
+    "num": 2,
+    "id": "D-2",
+    "question": "Which name does T1 use?",
+    "blocks": [
+      "T1"
+    ],
+    "blocks_text": [
+      "T1"
+    ],
+    "reversible": "yes",
+    "status": "decided",
+    "raised": "2026-11-16",
+    "decided": "2026-11-17",
+    "rank": 2,
+    "spec": "answer-demo"
+  },
+  {
+    "num": 1,
+    "id": "D-1",
+    "question": "Which layout does T2 use?",
+    "blocks": [
+      "T2"
+    ],
+    "blocks_text": [
+      "T2"
+    ],
+    "reversible": "yes",
+    "status": "open",
+    "raised": "2026-11-18",
+    "decided": null,
+    "rank": 2.001,
+    "spec": "answer-demo"
+  },
+  {
+    "num": 3,
+    "id": "D-3",
+    "question": "Does T3 keep the old flag?",
+    "blocks": [
+      "T3"
+    ],
+    "blocks_text": [
+      "T3"
+    ],
+    "reversible": "yes",
+    "status": "decided-by-hawthorne",
+    "raised": "2026-11-16",
+    "decided": "2026-11-18",
+    "rank": 2.002,
+    "spec": "answer-demo"
+  },
+  {
+    "num": 4,
+    "id": "D-4",
+    "question": "Is a migration guide needed?",
+    "blocks": [
+      "review"
+    ],
+    "blocks_text": [
+      "review"
+    ],
+    "reversible": "yes",
+    "status": "deferred-with-default",
+    "raised": "2026-11-16",
+    "decided": "2026-11-18",
+    "rank": 3,
+    "spec": "answer-demo"
+  }
+]
+@@ workspace/show exit=0 $ kit-status decision show answer-demo D-1
+### D-1: Which layout does T2 use?  [blocks: T2]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-18 by planner
+**Why it matters now:** T2 lays out the files, and moving them later means rework.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. the flat layout — small, nothing ruled out
+  B. the nested layout — larger, scales further
+**Recommendation:** B because it scales. Confidence: medium.
+  What would change it: a smaller scope. If it turns out wrong: move the files back.
+**Timeline impact:** none.
+@@ workspace/report exit=0 $ kit-status --report
+## Project update, 2026-11-20
+Covers everything so far.
+
+**Done**
+- answer-demo: decision made on "Which name does T1 use?"
+- answer-demo: decision made overnight, to be reviewed, on "Does T3 keep the old flag?"
+- answer-demo: took the default on "Is a migration guide needed?"
+
+**In progress**
+- answer-demo: writing the spec, 0 of 3 tasks done
+
+**Next**
+- answer-demo: Waiting on 1 decision from me.
+
+**Risks to dates**
+- None known.
+
+**Decisions or help needed**
+- answer-demo: Which layout does T2 use?
+
+**Dates**
+No target dates set.
+
+Not enough history yet to estimate dates (0 tasks finished recently).
+@@ workspace/check exit=0 $ kit-status --check answer-demo
+note      repo: git checks not run in multi-repo-workspace mode: task commits, branches and merges are for you to confirm
+CHECK: 0 mismatches, 1 note (1 spec)
+@@ workspace/answered-log exit=0 $ kit-status decision answer answer-demo D-1 --status decided --answer-file <f> --at 2026-11-19
+# Decisions — answer-demo
+
+Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide answer-demo`.
+
+### D-1: Which layout does T2 use?  [blocks: T2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-18 by planner · **Decided:** 2026-11-19
+**Answer (user):** B, the nested layout, answered in the fixture.
+**Unblocked:** T2
+**Why it matters now:** T2 lays out the files, and moving them later means rework.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. the flat layout — small, nothing ruled out
+  B. the nested layout — larger, scales further
+**Recommendation:** B because it scales. Confidence: medium.
+  What would change it: a smaller scope. If it turns out wrong: move the files back.
+**Timeline impact:** none.
+
+### D-2: Which name does T1 use?  [blocks: T1]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-16 by planner · **Decided:** 2026-11-17
+**Answer (user):** A, the short name.
+**Unblocked:** T1
+**Why it matters now:** T1 names the module.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. the short name — cheap
+  B. the long name — clearer
+**Recommendation:** A because it is cheaper. Confidence: high.
+  What would change it: a clash. If it turns out wrong: rename it.
+**Timeline impact:** none.
+
+### D-3: Does T3 keep the old flag?  [blocks: T3]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-16 by planner · **Decided:** 2026-11-18
+**Answer (Hawthorne, review in the morning):** A, keep it, inside the rules.
+  Removing it would break the synthetic callers.
+**Unblocked:** T3
+**Why it matters now:** T3 touches the flag.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. keep it — nothing to do
+  B. drop it — a migration
+**Recommendation:** A because it costs nothing. Confidence: high.
+  What would change it: nothing. If it turns out wrong: drop it later.
+**Timeline impact:** none.
+
+### D-4: Is a migration guide needed?  [blocks: review]  [reversible: yes]
+**Status:** deferred-with-default · **Raised:** 2026-11-16 by planner · **Deferred:** 2026-11-18
+**Deferred (user):** the default: no guide.
+**Unblocked:** nothing else
+**Why it matters now:** review reads the guide.
+**Context:** a scratch spec in a test (synthetic).
+**Options:**
+  A. no guide — nothing to write
+  B. a guide — an hour
+**Recommendation:** A because nothing migrates. Confidence: high.
+  What would change it: a breaking change. If it turns out wrong: write one.
+**Timeline impact:** none.

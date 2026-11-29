@@ -59,6 +59,8 @@ ONBOARD_STEPS_FILE
 TOOLS_CHECK_CMD
 AGENT_ISOLATION	worktree
 SPECS_TRACKED	yes
+USER_LABEL	user
+CHECK_WORKSPACE_REPOS	off
 OVERLAY_ALLOW_CANDIDATES	demo-metrics log *|demo-metrics log x|metrics
 OVERLAY_FORBIDDEN	releasing a widget|cmd:widget release ;; touching the vault|re:(^|[[:space:]])vault[[:space:]]+write
 OVERLAY_FORBIDDEN_SUMMARY	widget releases,

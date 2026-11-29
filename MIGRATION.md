@@ -122,6 +122,8 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `AUDIT_VALUES` (0.4.0) | `off` | core | `on` makes `agent-verify audit` check tracked files against `VALUE_RULES` and `IDENTIFIER_PATTERNS` |
 | `AGENT_ISOLATION` (0.5.0) | `worktree` | kit | optional: `none` when its repos can't build in a git worktree, so tasks run in place one at a time; `caller` to ask `kit_isolation` per repo |
 | `SPECS_TRACKED` (0.5.0) | `yes` | kit | optional: `no` when its specs are personal (never committed, read from the main checkout) |
+| `USER_LABEL` (0.5.0) | `user` | kit | optional: the name written as `**Answer (<label>):**` when a decision is answered (letters, digits, `.`, `_`, `-`; at most 32) |
+| `CHECK_WORKSPACE_REPOS` (0.5.0) | `off` | kit | optional: `on` makes `kit-status --check` run its git checks in each repo of a multi-repo workspace |
 | `HANDOFF_TEMPLATE` (0.5.0) | (none) | kit | optional: a file of hand-off steps (the morning-actions syntax) when its review system has no push |
 | `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`; health WARNs when the Stop-gate variable or the allow-test-edits file is missing from the lists (it doesn't check `AGENT_VERIFY_SKIP`, but list it anyway) |
 
