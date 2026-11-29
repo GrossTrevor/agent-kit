@@ -23,7 +23,9 @@ Known limits (0.5.0):
   markdown aside). `C. Wait` and `C. Leave it open` are not read as the deferral. Write it `(C. defer — …)`.
 - The floor reads the option as one letter (`B`, `Option B`, `(B)`), the confidence as exactly `high` or `medium`, and
   every `[ask: <who>]` tag in the header, in any case. An Option field or confidence it can't read, it refuses. A
-  Recommendation is refused only for the second-choice forms listed below; other text after the letter is a reason.
+  Recommendation is refused for the second-choice forms listed below, when the floor can't read a leading letter
+  (`either A or B works`, `"A" or "B"`), or when two Recommendation lines disagree; other text after the letter is a
+  reason.
 - The `Confidence:` key counts only after a line start, whitespace, or one of `*`, `(`, `[`, `>` (with one `_` after
   it). `Over-confidence:` and `Self-confidence:` are not the field, but the floor still reads their value and refuses a
   low one. A space-like character other than ASCII whitespace after the colon (an EM SPACE, say) is not read as
@@ -46,10 +48,12 @@ Known limits (0.5.0):
   `A, I or B` are refused; a capital that isn't one of the brief's options (`A, I think, …`) is not a second choice
   unless another joined capital follows it. `A or A` is not a second choice. A capital followed by a digit counts as
   a letter, so `A or B2` is refused, and `A, C-19 says so` is refused too: the floor can't tell it from a second
-  choice, so it fails closed. Write `A because C-19 says so`.
+  choice, so it fails closed. Write `A because C-19 says so`. A digit inside a joined run doesn't end the check, so
+  `A or X2 or B` and `A, 2, B` are refused as well.
 - A separator broken by an invisible character (a zero width space inside `or`, say) is not read as one, so that brief
   is decided as A, like the lookalike-letter line above.
 - A second option joined by any other word (`A vs B`, `A then B`, `A, or perhaps B`) is decided as A. Write one letter,
   then `because`.
+- A Recommendation line of 100 KB or more takes seconds to check (about 10 s at 100 KB), and a timeout writes nothing.
 - With `CHECK_WORKSPACE_REPOS=on`, a repo counts as touched when the plan names a path that starts with the repo's path
   (`src/app/`, not `src/web/src/app/`). A sentence in the plan's prose that names a repo's path counts too.
