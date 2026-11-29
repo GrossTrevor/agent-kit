@@ -127,7 +127,7 @@ check_decisions() {
     [[ -n "$id" ]] || continue
     case "$st" in
       open) (( rank >= 6 )) && mismatch "$id is still open at phase $(jq -r .phase "$v")" ;;
-      decided) grep -Eq '^\*\*Answer \([A-Za-z]+\):\*\*' <<<"$(cmd_dec_show "$slug" "$id")" || mismatch "$id is decided, but has no recorded answer" ;;
+      decided) grep -Eq -e "$DEC_ANSWER_ERE" -e '^\*\*Status:\*\*[[:space:]]*decided[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+\([A-Z]\)' <<<"$(cmd_dec_show "$slug" "$id")" || mismatch "$id is decided, but has no recorded answer" ;;
       deferred-with-default) grep -Eq '^\*\*Deferred \([A-Za-z]+\):\*\*' <<<"$(cmd_dec_show "$slug" "$id")" || mismatch "$id is deferred, but records no default" ;;
       decided-by-hawthorne) grep -q '^\*\*Answer (Hawthorne' <<<"$(cmd_dec_show "$slug" "$id")" || mismatch "$id is decided by Hawthorne, but has no recorded answer" ;;
       superseded) ;;

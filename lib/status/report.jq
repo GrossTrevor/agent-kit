@@ -23,7 +23,7 @@ def report($since; $today; $seen):
           (.history[] | select(.what == "deployed" and (.at | since_ok($since))) | "\($t): deployed to \(.stage | clean) on \(.at[:10])"),
           (.milestones[] | select(.done_at and (.done_at | since_ok($since))) | "\($t): reached \(.name | clean) on \(.done_at[:10])"),
           (.decisions[] | select(.decided and .status != "superseded" and ((.decided + "T23:59:59Z") | since_ok($since)))
-             | if .status == "decided" then "\($t): decision made on \"\(.question | clean)\"" elif .status == "decided-by-hawthorne" then "\($t): decision made overnight, to be reviewed, on \"\(.question | clean)\"" else "\($t): took the default on \"\(.question | clean)\"" end) )] as $done
+             | if .status == "decided" then "\($t): decision made" + (if .answered_by then " by \(.answered_by | clean)" else "" end) + " on \"\(.question | clean)\"" elif .status == "decided-by-hawthorne" then "\($t): decision made overnight, to be reviewed, on \"\(.question | clean)\"" else "\($t): took the default on \"\(.question | clean)\"" end) )] as $done
   | [$active[] | (.title | clean) as $t
       | select(.phase != "merged" and .phase != "deployed")
       | "\($t): \(.phase | phase_plain), \(.counts.done) of \(n_of(.counts.total; "task")) done"
