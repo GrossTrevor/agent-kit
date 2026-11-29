@@ -154,3 +154,40 @@ and everything after it.
   C. defer — option A stays.
 **Recommendation:** A because B conflicts with the HEAD lock. Confidence: medium. What would change it: a spec rule on history cleanliness. If it turns out wrong: the failed commits are visible in the ship branch log; squash at review.
 **Timeline impact:** none for each option.
+
+### D-8: With HANDOFF_TEMPLATE set in a workspace, may the ship render keep its "repeat the push" sentence, followed by the line that hands off to `kit-status handoff`?   [blocks: T9 (the workspace case of tests/test-pipeline-ship-handoff.sh)]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (Hawthorne, review in the morning):** Option A. skill wording only, inside R18; no locked edit and nothing loosened, and the override line follows the sentence explicitly.
+  To reverse: at a check-in, the user adds a sixth derived name to the forward lists, and the sentence in skills/ship/SKILL.md moves onto it with a new test file. (cost: about 15 minutes in a later stage: one name, one line, one new test file.)
+**Unblocked:** T9 (the workspace case of tests/test-pipeline-ship-handoff.sh)
+**Why it matters now:** plan.md (Settled, R18) makes the workspace sentence "repeat the push and the {{REVIEW_UNIT}} steps in each repo" (`skills/ship/SKILL.md:93`, a `{{?WORKSPACE}}` line) a `{{!HANDOFF_TEMPLATE}}` line. It must stay workspace-only and byte-identical at the defaults, so it needs both conditions at once, and the renderer can't express that.
+**Context:**
+- `kit-info render` honours one marker a line (`bin/kit-info`, `cmd_render`); the locked `tests/test-kit-info.sh:202` pins that a second marker stays as text.
+- A sixth derived name ("workspace and no template") fails the locked forward check, `ADDED_050` in `tests/test-pipeline-ship.sh:399`. D-2 allowed five.
+- R18 keeps the defaults byte-identical (T5's fixture), so the sentence can't be reworded.
+**Options:**
+  A. Keep the sentence. Put a `{{?HANDOFF_TEMPLATE}}` line right after it, saying `kit-status handoff <slug>` replaces the push and review steps, one group per repo. The test checks that order. No locked edit.
+  B. The user adds a sixth derived name to the forward lists at a check-in, and the sentence moves onto it. The text is clean, and this one line waits a night.
+  C. Defer: A.
+**Recommendation:** A, because it keeps T9 whole tonight and loosens nothing. The line that overrides it is explicit. Confidence: medium.
+  What would change it: the user wanting no render that holds the push sentence alongside the override.
+  If it turns out wrong: a reviewer reading the workspace render flags it. B is one name, one line and a new test file.
+**Timeline impact:** none for A or C; B moves one line to S5 (about 15 min there).
+
+### D-9: Should an empty `note:` line in a morning-actions or hand-off template be dropped?   [blocks: none (T9 proceeds on the default)]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (Hawthorne, review in the morning):** Option A. keeps 0.4.0's output byte for byte (R17) for a case outside the documented note: <text> grammar.
+  To reverse: a later spec drops empty notes in steps_from_template (one line) with a new test for the edge. (cost: one line plus a new test file.)
+**Unblocked:** none (T9 proceeds on the default)
+**Why it matters now:** R17's property ("the output SHALL pass `steps_lint --generated`") fails for a step whose only note is empty: the blank line counts as its prose, so it gets neither a block nor "Do this by hand.". 0.4.0's renderer does the same. T9's property test found it (seed 4242, case 7).
+**Context:**
+- ADAPTER.md ("Reviews") documents `note: <text>`; an empty note is outside it.
+- R17 also keeps the morning output byte-identical to 0.4.0's for the same template. Dropping empty notes changes it only for templates that hold one; neither mock's does.
+**Options:**
+  A. Keep 0.4.0's behaviour. The property samples only the documented grammar, and the test says so.
+  B. Drop empty notes in `steps_from_template` (about one line), with a new test for that edge.
+  C. Defer: A.
+**Recommendation:** A tonight, B in a later spec, because it is a corner outside the documented syntax and R17's byte-identity holds as written. Confidence: medium.
+  What would change it: a kit whose template uses an empty `note:` as a spacer.
+  If it turns out wrong: a morning report with an empty step; the fix is one line plus a test.
+**Timeline impact:** none for any option.
