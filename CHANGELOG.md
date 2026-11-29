@@ -1,5 +1,126 @@
 # Changelog
 
+## 0.5.0 (2026-11-29)
+
+Two changes for kits whose repos or review systems differ from the core's defaults: where agents run and whether specs
+are committed (pipeline places), and who answers a decision and how the floor treats a run's choices (status and
+people). The interface it adds is 5 adapter keys (`AGENT_ISOLATION`, `SPECS_TRACKED`, `HANDOFF_TEMPLATE`, `USER_LABEL`,
+`CHECK_WORKSPACE_REPOS`), 1 adapter.sh function (`kit_isolation`), 3 commands (`kit-info isolation`, `kit-info
+specs-ignored`, `kit-status handoff`) and 1 decision-header tag (`[ask: <who>]`). Each defaults to 0.4.0's behaviour, so
+a kit that sets none keeps working, apart from the decide floor (C-19) below, which tightens every kit.
+[MIGRATION.md](MIGRATION.md) has the section `## 0.4.0 to 0.5.0`, with each key, function and command. These change
+behaviour:
+
+**Pipeline places**
+- **New adapter key `AGENT_ISOLATION`** (C-6; default `worktree`, which renders every agent and skill as 0.4.0 does):
+  `worktree`, `none` or `caller`. `none` runs each task in place, in the main checkout of each repo, one at a time;
+  `caller` asks a new optional adapter.sh function, `kit_isolation <root>`, through the new `kit-info isolation [<dir>]`,
+  which prints `worktree` or `none` for the place. With no `kit_isolation`, `caller` prints `worktree`.
+- **New adapter key `SPECS_TRACKED`** (C-7; default `yes`, as 0.4.0): `no` makes specs personal. /ship reads them from
+  the main checkout's `SPECS_DIR` and never commits them, and the new `kit-info specs-ignored [<dir>]` checks that git
+  ignores them in every repo.
+- **New adapter key `HANDOFF_TEMPLATE`** (C-8; default empty, and /ship's hand-off is 0.4.0's): a file of hand-off steps
+  in the morning-actions syntax, printed by the new `kit-status handoff <slug>` in place of the built-in push and
+  browser steps. Text for the human; nothing runs it.
+- Templates test the new keys through four derived names, `AGENT_IN_WORKTREE`, `AGENT_IN_PLACE`, `AGENT_BY_PLACE` and
+  `SPECS_UNTRACKED`, which `kit-info render` knows and which aren't adapter keys.
+- `kit-info specs-ignored` walks `SPECS_DIR` a component at a time (R27, R28, R29, R30): every `link` on the way inside
+  the repo gets its own exclude line, beside the end's, so print and append every line; a `.gitignore` inside
+  `SPECS_DIR` no longer counts as the directory being ignored; each line is asked about as a literal pathspec
+  (`GIT_LITERAL_PATHSPECS` is refused by `git check-ignore`, so the path gets a `./` in front), so a name such as
+  `:specs` is no pathspec magic; and the in-place check before an implementer starts asks for the `test(<id>)` commit
+  only when the test-writer just ran, so a task whose tests are already committed, and a resumed task, pass when they
+  are committed at HEAD.
+
+**Status and people**
+- **The decide floor** (C-19): `hawthorne decide` is a tightening for every kit, with no key to turn it off. It refuses
+  an answer unless the brief's confidence is high or medium, the answer is the brief's own recommendation, it is never
+  the deferral, and the header carries no `[ask: <who>]` naming someone else. It checks the brief file and, for a brief
+  already logged, the logged entry too; a refusal exits 3 and changes nothing.
+- **The `[ask: <who>]` tag** (C-19): a decision header may carry `[ask: <who>]`. `kit-status` leaves it out of the
+  question text, and an open entry that names someone other than the user (or `USER_LABEL`) is not counted as "waiting
+  on you"; the outputs say `get D-<n> answered by <who>` instead.
+- **New adapter key `USER_LABEL`** (C-11; default `user`, e.g. `demo-user`): the name `kit-status decision answer`
+  writes for the person who answered. It is written into the spec's tracked `decisions.md`, so pick a name you are
+  happy to publish. `kit-info health` FAILs a value outside `^[A-Za-z][A-Za-z0-9._-]{0,31}$`.
+- **New adapter key `CHECK_WORKSPACE_REPOS`** (C-12; default `off`, as 0.4.0): `on` makes `kit-status --check` run its
+  git checks in each repo of a multi-repo workspace. `kit-info health` FAILs anything but `off` or `on`.
+- `kit-status decision add` now accepts `Confidence: High` (and `Medium`, `Low`) in any case; the `Confidence:` line is
+  still required. It also accepts the bold key, `**Confidence:** high`.
+
+**Tests and tooling**
+- Tests: a contract test per change, in new files: core-pipeline-places (`tests/test-kit-info-pipeline-places.sh`,
+  `tests/test-pipeline-isolation.sh`, `tests/test-pipeline-specs-untracked.sh`, `tests/test-pipeline-ship-handoff.sh`,
+  `tests/test-hawthorne-specs-untracked.sh`, `tests/test-kit-guard-tests-inplace.sh`,
+  `tests/test-pipeline-places-review-r1.sh`, `tests/test-pipeline-places-review-s4-r2.sh`) and core-status-people
+  (`tests/test-kit-info-status-people.sh`, `tests/test-status-answer-label.sh`, `tests/test-status-ask-tag.sh`,
+  `tests/test-status-check-workspace.sh`, `tests/test-status-handoff.sh`, `tests/test-hawthorne-decide-floor.sh`,
+  `tests/test-status-people-review-s5-r1.sh`, `tests/test-status-people-review-s5-r2.sh`,
+  `tests/test-status-people-review-s5-r3.sh`, `tests/test-status-people-review-s5b.sh`,
+  `tests/test-status-people-review-s5b-r4.sh`, `tests/test-status-people-review-s5b-r5.sh`,
+  `tests/test-status-people-review-s5b-r6.sh`), with new fixtures (`tests/fixtures/morning-actions-0.4.0.txt`,
+  `render-0.4.0.sha256`, `status-check-ws-0.4.0.txt`, `status-decisions-0.4.0.txt`) and `tests/mocks/web/kit/handoff.txt`.
+  Locked tests changed at the user's approval: `tests/test-pipeline.sh`, `tests/test-pipeline-ship.sh` and
+  `tests/test-pipeline-agents.sh` each add five template names (`AGENT_IN_WORKTREE`, `AGENT_IN_PLACE`,
+  `AGENT_BY_PLACE`, `SPECS_UNTRACKED`, `HANDOFF_TEMPLATE`) to the names their forward check allows (core-pipeline-places
+  D-2 A). Status and people made no locked-test edit. Additions only: `tests/fixtures/kit-info-defaults.tsv` and
+  `kit-info-full.tsv` gain a row for each new key, and the mock kits' adapter files gain the new keys and function.
+
+**Known limits** (accepted for 0.5.0)
+- Pipeline places. Finding 5: a `[` or `\` glob character in `SPECS_DIR` (`docs/sp[e]cs`) and a `SPECS_DIR` inside a
+  submodule stay "not ignored" after the step. It fails closed: `kit-info specs-ignored` exits 1 and the user checks
+  that repo by hand. A `*` or `?` is different: the check passes, and the printed line also hides sibling paths it
+  matches (`docs/spacs/`). Escape them in the exclude file by hand.
+- Pipeline places, open before the S5 guard round's fixes (docs/proposals/core-pipeline-places-review-s5-t11.md): a
+  chain of links (`docs/specs` to `../bridge`, which links to `private/specs`) gives the middle link no exclude line, so
+  git still shows `bridge` after the step; a newline in a directory or link target name splits or drops a printed line,
+  and the check can pass while git shows spec files; a `SPECS_DIR` that is a regular file passes the check while git
+  shows it.
+- `kit-info render` can't stack conditions, so the three /ship SKILL lines that need a workspace and in-place together
+  stay in the workspace `none` render. For the same reason, the `none` render keeps three worktree reasons that need
+  specs and isolation together: the actions stay right, the reasons don't hold in place (/ship's step 1 "agent
+  worktrees are made from commits", its step 3 "Before any worktree starts", and /hawthorne prep's step 2 "worktrees
+  only see commits").
+- In a workspace with `HANDOFF_TEMPLATE` set, the "repeat the push" sentence stays, followed by the line naming
+  `kit-status handoff` (D-8 A). An empty `note:` line in a hand-off template behaves as in 0.4.0 (D-9 A). In a
+  workspace, a repo's own `.agent/allow-test-edits` covers in-place edits only; the workspace root's covers both (D-6
+  A). An in-place retry builds on the failed attempt's commits (D-7 A).
+- The decide floor reads a deferral only as a parenthesised option, or one whose text starts "defer" (in any case,
+  bullets and markdown aside). `C. Wait` and `C. Leave it open` are not read as the deferral. Write it `(C. defer — …)`.
+  A deferral written in inline code or quotes (`` `Defer` ``, `"Defer"`) is not read either. Write it plainly.
+- The floor reads the option as one letter (`B`, `Option B`, `(B)`), the confidence as exactly `high` or `medium`, and
+  every `[ask: <who>]` tag in the header, in any case. An Option field or confidence it can't read, it refuses. A
+  Recommendation is refused for the second-choice forms below, when the floor can't read a leading letter (`either A or
+  B works`, `"A" or "B"`), or when two Recommendation lines disagree; other text after the letter is a reason.
+- The `Confidence:` key counts only after a line start, whitespace, or one of `*`, `(`, `[`, `>` (with one `_` after
+  it). `Over-confidence:` and `Self-confidence:` are not the field, but the floor still reads their value and refuses a
+  low one. A space-like character other than ASCII whitespace after the colon (an EM SPACE, say) is not read as space,
+  so the brief is refused. The floor reads the confidence only on the Recommendation line and the line after it.
+  `[Confidence: medium]` is the field, but it is refused because its value reads `medium]`; `[Confidence: medium.]` is
+  decided. `smaller.Confidence: high` is not read as the field, so the confidence is missing and the brief is refused.
+  `Confidence: high — the tests pin it.` is refused: end the value with a period, `Confidence: high.`.
+- A reason that mentions another option is decided (`A because B needs a migration`, `plan B`, `B-tree`, `A because
+  C-19's floor …` all leave the recommendation as A). Only a second option letter of the brief, joined to the leading
+  one by `or` or `and` (in any case), `/`, `+`, `&`, `,`, `;` or `|`, is refused (`A or B`, `A/B`, `A OR B`, `Option A
+  or Option B`, `A, B`, `A & C`, `**A** or **B**`). Every capital in a joined run is checked, so `A or X or B`, `A or
+  X2 or B`, `A, 2, B` and `A, I or B` are refused; a capital that isn't one of the brief's options (`A, I think, …`) is
+  not a second choice unless another joined capital follows it. `A or A` is not a second choice. A capital followed by a
+  digit counts as a letter, so `A or B2` and `A, C-19 says so` are refused: the floor can't tell them from a second
+  choice, so it fails closed. Write `A because C-19 says so`. A capital right after a digit or a space, without a
+  separator (`A or X2B`, `A or X B`), isn't joined, so that brief is decided as A.
+- `or` or `and` with a letter glued on still reads as a separator, so `A orB`, `A, 2 orB` and `A, 2andB` are refused (it
+  fails closed). Put a space after the word. A separator broken by an invisible character (a zero width space inside
+  `or`, say) is not read as one, so that brief is decided as A. A second option joined by any other word (`A vs B`, `A
+  then B`, `A, or perhaps B`) is decided as A. Write one letter, then `because`.
+- An `[ask:]` tag spelled with a lookalike non-ASCII letter (a KELVIN SIGN K, say) is routed by the status views but not
+  refused by the floor. The session-start line and `/decide` don't yet route an `[ask: <who>]` entry to the person it
+  names.
+- The digits in `USER_LABEL` depend on the locale: health can pass `P²` under a UTF-8 locale.
+- A Recommendation line of 100 KB or more takes seconds to check (about 10 s at 100 KB). A timeout leaves the brief
+  unanswered, though it may already be filed as an open entry.
+- With `CHECK_WORKSPACE_REPOS=on`, a repo counts as touched when the plan names a path that starts with the repo's path
+  (`src/app/`, not `src/web/src/app/`). A sentence in the plan's prose that names a repo's path counts too.
+
 ## 0.4.0 (2026-11-28)
 
 Three changes to who the core trusts and what `agent-verify` can run for a kit: a kit can approve a repo's config files,
