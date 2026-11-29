@@ -26,8 +26,16 @@ CHANGELOG lines for 0.5.0.
 
 What the night found and decided to leave.
 
-- Finding 5: a glob character in `SPECS_DIR` (`docs/sp[e]cs`) and a `SPECS_DIR` inside a submodule stay "not ignored"
-  after the step. It fails closed: `kit-info specs-ignored` exits 1 and the user checks that repo by hand.
+- Finding 5: a `[` or `\` glob character in `SPECS_DIR` (`docs/sp[e]cs`) and a `SPECS_DIR` inside a submodule stay
+  "not ignored" after the step. It fails closed: `kit-info specs-ignored` exits 1 and the user checks that repo by
+  hand. A `*` or `?` is different: the check passes, and the printed line also hides sibling paths it matches
+  (`docs/spacs/`). Escape them in the exclude file by hand.
+- From S5's guard round on these fixes (docs/proposals/core-pipeline-places-review-s5-t11.md), each as open before that round's fixes (S4's code):
+  - a chain of links (`docs/specs` to `../bridge`, which links to `private/specs`) gives the middle link no exclude
+    line, so git still shows `bridge` after the step;
+  - a newline in a directory or link target name splits or drops a printed line, and the check can pass while git
+    shows spec files;
+  - a `SPECS_DIR` that is a regular file passes the check while git shows it.
 
 - `kit-info render` can't stack conditions, so the three /ship SKILL lines that need a workspace and in-place together
   stay in the workspace `none` render.
