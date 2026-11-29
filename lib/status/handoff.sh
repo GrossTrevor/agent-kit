@@ -13,6 +13,7 @@ cmd_handoff() {
   tpl=$(ka_get HANDOFF_TEMPLATE)
   [[ -n "$tpl" ]] || die "HANDOFF_TEMPLATE is empty: this kit has no hand-off template, so /$(ka_get SKILL_SHIP) gives its built-in steps"
   [[ -f "$tpl" ]] || die "HANDOFF_TEMPLATE names $tpl, which doesn't exist (see kit-info health)"
+  [[ -r "$tpl" ]] || die "HANDOFF_TEMPLATE names $tpl, which can't be read (see kit-info health)"
   store_exists "$slug" || { say_err "no status for '$slug' — run: kit-status init $slug"; exit 1; }
   v=$(view_json "$slug") || exit 2
   title=$(jq -r '.title // ""' <<<"$v" | ho_clean)
