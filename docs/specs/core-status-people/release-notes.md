@@ -27,5 +27,18 @@ Known limits (0.5.0):
   it). `Over-confidence:` and `Self-confidence:` are not the field, but the floor still reads their value and refuses a
   low one. A space-like character other than ASCII whitespace after the colon (an EM SPACE, say) is not read as
   space, so the value is missing and the brief is refused.
+- The floor reads the confidence only on the Recommendation line and the line after it, not further down.
+- Where the Confidence field starts is a short list of boundaries. `[Confidence: medium]` and `smaller.Confidence: high`
+  are refused: the floor can't tell them from the field, so it fails closed.
+- A deferral written in inline code or quotes (`` `Defer` ``, `"Defer"`) is not read as the deferral. Write it plainly.
+- An `[ask:]` tag spelled with a lookalike non-ASCII letter (a KELVIN SIGN K, say) is routed by the status views but not
+  refused by the floor.
+- The digits in `USER_LABEL` depend on the locale: health can pass `P²` under a UTF-8 locale.
+- The session-start line and `/decide` don't yet route an `[ask: <who>]` entry to the person it names.
+- `Confidence: high — the tests pin it.` is refused. End the value with a period: `Confidence: high.`.
+- A reason that mentions another option is decided: `A because B needs a migration`, `plan B`, `C-19` and `B-tree` all
+  leave the recommendation as A (or B, C). Only a second choice joined to the leading letter is refused (`A or B`,
+  `A/B`, `A and B`, `Option A or Option B`, `A, B`, `A & C`). One written in markdown, such as `**A** or **B**`, is
+  not caught: it is decided as A.
 - With `CHECK_WORKSPACE_REPOS=on`, a repo counts as touched when the plan names a path that starts with the repo's path
   (`src/app/`, not `src/web/src/app/`). A sentence in the plan's prose that names a repo's path counts too.
