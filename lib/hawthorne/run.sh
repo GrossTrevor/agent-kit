@@ -577,9 +577,9 @@ hw_letter() {  # hw_letter <text>: the one option letter the text opens with, or
   return 0
 }
 hw_confs() {  # hw_confs <line>: each "Confidence:" value on it (any case, bold allowed) up to . ; or , lowercased, one per line
-  local s=$1 v re='[Cc][Oo][Nn][Ff][Ii][Dd][Ee][Nn][Cc][Ee][*]*:[*]*[[:space:]]*([^.;,]*)(.*)$'
-  while [[ "$s" =~ $re ]]; do
-    v=${BASH_REMATCH[1]}; s=${BASH_REMATCH[2]}
+  local s=$1 v re='(^|[^A-Za-z])[Cc][Oo][Nn][Ff][Ii][Dd][Ee][Nn][Cc][Ee][*]*:[*]*[[:space:]]*([^.;,]*)(.*)$'
+  while [[ "$s" =~ $re ]]; do  # the key follows the line start or a non-letter: Overconfidence: is not it
+    v=${BASH_REMATCH[2]}; s=${BASH_REMATCH[3]}
     v=${v,,}; v=${v//\*/}; v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
     printf '%s\n' "${v:-missing}"
   done
