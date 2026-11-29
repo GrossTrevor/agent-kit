@@ -61,6 +61,7 @@ HW_FORBIDDEN=(
   "changing git config, remotes or raw refs|${HW_C}${HW_GIT}(config|remote|update-ref|filter-branch|replace)${HW_E}"
   "skipping git hooks|(^|[[:space:]])--no-verify${HW_E}|core\\.hooksPath|${HW_C}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]-[a-zA-Z]*n[a-zA-Z]*${HW_E}"
   "amending a commit|${HW_C}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]--amend${HW_E}"
+  "rewriting history (use hawthorne fold)|${HW_C}${HW_GIT}rebase${HW_E}"
   "opening or changing a PR or CR|${HW_C}(gh|glab|hub)${HW_E}"
   "deploying|${HW_C}(vercel|netlify|railway|firebase|fly|flyctl|wrangler|heroku|supabase|serverless|sls|cdk|sam|pulumi|terraform|kubectl|helm|ansible-playbook)${HW_E}"
   "publishing|${HW_C}(npm|pnpm|yarn|bun)[[:space:]]+(npm[[:space:]]+)?publish${HW_E}|${HW_C}(twine|gem[[:space:]]+push|cargo[[:space:]]+publish|docker[[:space:]]+push)${HW_E}"
