@@ -154,6 +154,10 @@ It prints JSON, with an `action`:
 {{!RISK_REPORT_CMD}}- `complete: true`: on `<ship>`, follow `/{{SKILL_SHIP}}`'s review and verify steps: `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}`,
   `{{AGENT_REVIEWER}}`, `{{AGENT_VERIFIER}}`. Send confirmed findings back to an implementer once. Then `hawthorne spec <spec> done --verify-line
   '<full summary>' --evidence <the evidence file>`.
+{{?FOLD_FIXUPS}}  This kit folds fixups: the review's fix round commits each fix as `git commit -m 'fixup! <subject of the commit it
+{{?FOLD_FIXUPS}}  fixes>'`. Run `hawthorne fold <spec>` after the last fix round and before `{{AGENT_VERIFIER}}`, so the evidence
+{{?FOLD_FIXUPS}}  names the folded shas. On exit 3, keep the fixups, say so in the evidence and carry on: a refused fold is not a
+{{?FOLD_FIXUPS}}  park. On a halt, stop.
 {{?RISK_REPORT_CMD}}- `complete: false` (some tasks parked): `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`, `{{RISK_REPORT_CMD}}`, then `hawthorne spec <spec> done
 {{!RISK_REPORT_CMD}}- `complete: false` (some tasks parked): `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`, then `hawthorne spec <spec> done
   --verify-line '<summary>' --partial`. No review or verifier: the work isn't finished.
