@@ -573,7 +573,9 @@ hw_brief_reversible() {  # hw_brief_reversible <brief text>: is its heading mark
 # An option is one capital letter: "B", "Option B" and "(B)" all name B. The answer's Option field is scanned in full and
 # is refused if it names a second option; a Recommendation is refused only for a second option letter of the brief joined
 # to its leading letter by or/and (any case) or one of / + & , ; | (markdown or quotes around either letter), so a reason
-# that mentions another option ("A because B needs a migration") or a capital that isn't an option is decided.
+# that mentions another option ("A because B needs a migration") or a capital that isn't an option is decided. Every
+# capital in a joined run is checked ("A or X or B"), the Option prefix in any case ("A or OPTION B"), and the leading
+# letter repeated ("A or A") isn't a second choice.
 hw_letter() {  # hw_letter <text>: the one option letter the text opens with, or nothing
   local re='^[[:space:]*(]*([Oo]ption[[:space:]]+)?[(]?([A-Z])([^A-Za-z0-9]|$)'
   [[ "$1" =~ $re ]] && printf '%s' "${BASH_REMATCH[2]}"
@@ -607,8 +609,9 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   local line head="" next=0 inopts=0 defer=" " letters=" " ask="" o="" ul lc l t rest nrec=0 recs="" confs="" tag present=0
   local ore='^[[:space:]]*([-*+][[:space:]]+)?([*][*])?([(])?([*][*])?([A-Z])([*][*])?[.):]'
   local dre='^[[:space:]*_(]*defer' joined=0
-  local sep='([Oo][Rr]|[Aa][Nn][Dd]|/|\+|&|,|;|\|)' jre rtexts=() rt
-  jre="^[[:space:]*(]*([Oo]ption[[:space:]]+)?[(]?[A-Z][^A-Za-z0-9]*(${sep}[^A-Za-z0-9]*)+([Oo]ption[^A-Za-z0-9]+)?([A-Z])([^A-Za-z0-9]|\$)"
+  local sep='([Oo][Rr]|[Aa][Nn][Dd]|/|\+|&|,|;|\|)' re1 re2 rtexts=() rt s lead
+  re1='^[[:space:]*(]*([Oo]ption[[:space:]]+)?[(]?([A-Z])'
+  re2="^[^A-Za-z0-9]*(${sep}[^A-Za-z0-9]*)+([Oo][Pp][Tt][Ii][Oo][Nn][Ss]?[^A-Za-z0-9]+)?([A-Z])([^A-Za-z]|\$)"
   local tre='\[[[:space:]]*[Aa][Ss][Kk][[:space:]]*:[[:space:]]*([^]]*[^][:space:]])[[:space:]]*\]'
   ul=$(ka_get USER_LABEL)  # the same fallback as dec_user_label (lib/status/decisions.sh): a bad label means "user"
   [[ "$ul" =~ ^[A-Za-z][A-Za-z0-9._-]{0,31}$ ]] || ul=user
@@ -632,8 +635,16 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
     fi
   done <<<"$1"
   # A second choice joined to the leading letter counts only when that letter is one of the brief's options.
+  # Walk every capital in the joined run: the first that is another of the brief's options is a second choice; a
+  # non-option capital is stepped over only when another separator chain follows it; the leading letter repeated isn't.
   for rt in "${rtexts[@]}"; do
-    if [[ "$rt" =~ $jre && "$letters" == *" ${BASH_REMATCH[5]} "* ]]; then joined=1; fi
+    [[ "$rt" =~ $re1 ]] || continue
+    lead=${BASH_REMATCH[2]}; s=${rt:${#BASH_REMATCH[0]}}
+    while [[ "$s" =~ $re2 ]]; do
+      l=${BASH_REMATCH[4]}
+      if [[ "$l" != "$lead" && "$letters" == *" $l "* ]]; then joined=1; break; fi
+      s=${s:${#BASH_REMATCH[0]}-${#BASH_REMATCH[5]}}
+    done
   done
   # Every [ask:] tag in the heading, in any case, with spaces inside the bracket: one naming someone else is a refusal.
   rest=$head
