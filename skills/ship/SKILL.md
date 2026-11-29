@@ -91,6 +91,9 @@ You are the lead: coordination and judgment, not typing code.
 {{?SPECS_UNTRACKED}}    deploy steps); what you're unsure about; and the steps below. `decisions.md` stays in the main
 {{?SPECS_UNTRACKED}}    checkout, never on `{{BRANCH_PREFIX}}<slug>`.
 {{?WORKSPACE}}    Say which repo each step is for, and repeat the push and the {{REVIEW_UNIT}} steps in each repo.
+{{?HANDOFF_TEMPLATE}}    This kit has its own hand-off steps: run `kit-status handoff <slug>` (it only reads) and give the user its
+{{?HANDOFF_TEMPLATE}}    steps as printed, in place of the push and the {{REVIEW_UNIT}} steps; in a workspace it already prints one
+{{?HANDOFF_TEMPLATE}}    group per repo that has `{{BRANCH_PREFIX}}<slug>`. Number the steps after them on from its last step.
 
 {{?METRICS_FILE}}**Log.** After the hand-off, run `kit-metrics log <slug>`.
 
@@ -103,18 +106,23 @@ Give these as copy-ready steps in CORE-RULES.md's step format: one command per b
 {{!AGENT_IN_PLACE}}before every `---`. Fill in the real slug, remote and branch names, and the action script's path. The user opens the {{REVIEW_UNIT}} and reports
 {{?AGENT_IN_PLACE}}before every `---`. Fill in the real slug, remote and branch names. The user opens the {{REVIEW_UNIT}} and reports
 each step afterwards; you never push, open it or run `kit-status mark` yourself.
+{{?HANDOFF_TEMPLATE}}Step 1 here stands for the steps `kit-status handoff <slug>` prints: give them in its place, as printed.
 
 ---
 
-**Step 1 — Push the integration branch** (expect: `branch '{{BRANCH_PREFIX}}<slug>' set up to track` the remote branch)
-```bash
-git push -u origin {{BRANCH_PREFIX}}<slug>
-```
+{{!HANDOFF_TEMPLATE}}**Step 1 — Push the integration branch** (expect: `branch '{{BRANCH_PREFIX}}<slug>' set up to track` the remote branch)
+{{!HANDOFF_TEMPLATE}}```bash
+{{!HANDOFF_TEMPLATE}}git push -u origin {{BRANCH_PREFIX}}<slug>
+{{!HANDOFF_TEMPLATE}}```
+{{?HANDOFF_TEMPLATE}}**Step 1 — Send `{{BRANCH_PREFIX}}<slug>` for review, the kit's way**
+{{?HANDOFF_TEMPLATE}}The steps `kit-status handoff <slug>` printed, as printed. Number the steps below on from its last one.
 
 ---
 
-**Step 2 — Open the {{REVIEW_UNIT}}**
-Open it from `{{BRANCH_PREFIX}}<slug>` to the base branch in the browser, and paste the hand-off message as its description.
+{{!HANDOFF_TEMPLATE}}**Step 2 — Open the {{REVIEW_UNIT}}**
+{{!HANDOFF_TEMPLATE}}Open it from `{{BRANCH_PREFIX}}<slug>` to the base branch in the browser, and paste the hand-off message as its description.
+{{?HANDOFF_TEMPLATE}}**Step 2 — Describe the {{REVIEW_UNIT}}**
+{{?HANDOFF_TEMPLATE}}Paste the hand-off message as its description, unless the kit's steps already gave it one.
 
 ---
 

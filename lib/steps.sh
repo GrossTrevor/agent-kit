@@ -23,6 +23,7 @@
 #                                    <text> after the closing `**`), then each prose line
 # steps_body <lang>                  prints a <lang> fence (bash or text) around stdin
 # steps_end                          prints "", "---", "": closes the list
+# steps_from_template <tpl> <slug> <title> <ship> <base> <evidence|-> <repo> <unit>  a template as steps; 2 if no file
 # The emitters keep STEPS_N in the caller's shell, so call them directly, never inside $(...).
 #
 # The checker is one awk program under LC_ALL=C, so the em dash matches as bytes in any locale. The pattern reaches awk
@@ -131,4 +132,54 @@ steps_body() {
 
 steps_end() {
   printf '\n---\n\n'
+}
+
+# The morning-actions template syntax (ADAPTER.md, "Reviews"), filled in, as steps: text for the human; nothing runs it.
+# A `step: <title>` line starts a step (an empty title takes the default one), a `note: <text>` line is prose (the
+# step's, or, in a workspace, before the first step, held and printed under that step's header; in a single repo it is
+# the caller's section's), and any other line is a command line of the current step. A step with no commands and no
+# note gets a line saying to do it by hand. A template with no `step:` line is one step with the default title.
+# The caller strips ANSI sequences from <title>; quotes, $, backticks and backslashes go here.
+steps_from_template() {
+  local tpl=${1-} slug=${2-} ship=${4-} base=${5-} ev=${6-} repo=${7-} unit=${8-}
+  local t evq="" dflt line title h buf="" open=0 prose=0
+  local -a held=()
+  [[ -f "$tpl" ]] || return 2
+  t=$(printf '%s' "${3-}" | tr -d '\042\044\140\134'); [[ "$ev" == - ]] || printf -v evq '%q' "$ev"
+  if [[ "$repo" == . ]]; then dflt="Send $ship for review"; else dflt="Send $ship in $repo for review"; fi
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    case "$line" in
+      "{{?EVIDENCE}}"*) [[ "$ev" != - ]] || continue; line=${line#"{{?EVIDENCE}}"} ;;
+      "{{!EVIDENCE}}"*) [[ "$ev" == - ]] || continue; line=${line#"{{!EVIDENCE}}"} ;;
+    esac
+    line=${line//"{{SHIP}}"/"$ship"}; line=${line//"{{BASE}}"/"$base"}; line=${line//"{{SLUG}}"/"$slug"}
+    line=${line//"{{TITLE}}"/"$t"}; line=${line//"{{EVIDENCE_Q}}"/"$evq"}; line=${line//"{{EVIDENCE}}"/"${ev#-}"}
+    line=${line//"{{REPO}}"/"$repo"}; line=${line//"{{REVIEW_UNIT}}"/"$unit"}
+    case "$line" in
+      "step:"*)
+        # Close the open step: its commands as a block, or the by-hand line.
+        if [[ -n "$buf" ]]; then steps_body bash <<<"${buf%$'\n'}"
+        elif (( open && !prose )); then printf '%s\n' "Do this by hand."; fi
+        buf=""
+        title=${line#step:}; title=${title# }; [[ -n "$title" ]] || title=$dflt
+        steps_step "$title"; open=1; prose=0
+        for h in ${held[@]+"${held[@]}"}; do printf '%s\n' "$h"; prose=1; done; held=() ;;
+      "note:"*) title=${line#note:}; title=${title# }
+        if (( open )); then printf '%s\n' "$title"; prose=1
+        elif [[ "$repo" == . ]]; then printf '%s\n' "$title"; else held+=("$title"); fi ;;
+      *) [[ -n "${line//[[:space:]]/}" ]] || continue
+        if (( ! open )); then
+          steps_step "$dflt"; open=1
+          for h in ${held[@]+"${held[@]}"}; do printf '%s\n' "$h"; prose=1; done; held=()
+        fi
+        buf+="$line"$'\n' ;;
+    esac
+  done < "$tpl"
+  if (( ! open && ${#held[@]} )); then
+    steps_step "$dflt"; open=1
+    for h in "${held[@]}"; do printf '%s\n' "$h"; prose=1; done
+  fi
+  if [[ -n "$buf" ]]; then steps_body bash <<<"${buf%$'\n'}"
+  elif (( open && !prose )); then printf '%s\n' "Do this by hand."; fi
+  return 0
 }
