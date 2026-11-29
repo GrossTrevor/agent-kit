@@ -15,21 +15,23 @@ CHANGELOG lines for 0.5.0.
   question text, and an open entry that names someone other than the user (or `USER_LABEL`) is not counted as
   "waiting on you"; the outputs say `get D-<n> answered by <who>` instead.
 - `kit-status decision add` now accepts `Confidence: High` (and `Medium`, `Low`) in any case; the `Confidence:` line
-  is still required.
+  is still required. It also accepts the bold key, `**Confidence:** high`.
 
 Known limits (0.5.0):
 
 - The floor reads a deferral only as a parenthesised option, or one whose text starts "defer" (in any case, bullets and
   markdown aside). `C. Wait` and `C. Leave it open` are not read as the deferral. Write it `(C. defer — …)`.
 - The floor reads the option as one letter (`B`, `Option B`, `(B)`), the confidence as exactly `high` or `medium`, and
-  every `[ask: <who>]` tag in the header, in any case. Anything else it can't read, it refuses.
+  every `[ask: <who>]` tag in the header, in any case. An Option field or confidence it can't read, it refuses. A
+  Recommendation is refused only for the second-choice forms listed below; other text after the letter is a reason.
 - The `Confidence:` key counts only after a line start, whitespace, or one of `*`, `(`, `[`, `>` (with one `_` after
   it). `Over-confidence:` and `Self-confidence:` are not the field, but the floor still reads their value and refuses a
   low one. A space-like character other than ASCII whitespace after the colon (an EM SPACE, say) is not read as
-  space, so the value is missing and the brief is refused.
+  space, so the floor reads the value as the EM SPACE plus `high`, which isn't `high`, and the brief is refused.
 - The floor reads the confidence only on the Recommendation line and the line after it, not further down.
-- Where the Confidence field starts is a short list of boundaries. `[Confidence: medium]` and `smaller.Confidence: high`
-  are refused: the floor can't tell them from the field, so it fails closed.
+- Where the Confidence field starts is a short list of boundaries. `[Confidence: medium]` is the field, but it is
+  refused because its value reads `medium]`; `[Confidence: medium.]` is decided (the period rule below).
+  `smaller.Confidence: high` is refused: the floor can't tell it from the field, so it fails closed.
 - A deferral written in inline code or quotes (`` `Defer` ``, `"Defer"`) is not read as the deferral. Write it plainly.
 - An `[ask:]` tag spelled with a lookalike non-ASCII letter (a KELVIN SIGN K, say) is routed by the status views but not
   refused by the floor.
@@ -37,8 +39,11 @@ Known limits (0.5.0):
 - The session-start line and `/decide` don't yet route an `[ask: <who>]` entry to the person it names.
 - `Confidence: high — the tests pin it.` is refused. End the value with a period: `Confidence: high.`.
 - A reason that mentions another option is decided: `A because B needs a migration`, `plan B`, `C-19` and `B-tree` all
-  leave the recommendation as A (or B, C). Only a second choice joined to the leading letter is refused (`A or B`,
-  `A/B`, `A and B`, `Option A or Option B`, `A, B`, `A & C`). One written in markdown, such as `**A** or **B**`, is
-  not caught: it is decided as A.
+  leave the recommendation as A (or B, C). Only a second option letter of the brief, joined to the leading one by `or`
+  or `and` (in any case), `/`, `+`, `&`, `,`, `;` or `|`, is refused (`A or B`, `A/B`, `a OR b`, `Option A or Option B`,
+  `A, B`, `A & C`), with markdown, quotes or spaces around either letter (`**A** or **B**`). A capital that isn't one of
+  the brief's options (`A, I think, …`) is not a second choice.
+- A second option joined by any other word (`A vs B`, `A then B`, `A, or perhaps B`) is decided as A. Write one letter,
+  then `because`.
 - With `CHECK_WORKSPACE_REPOS=on`, a repo counts as touched when the plan names a path that starts with the repo's path
   (`src/app/`, not `src/web/src/app/`). A sentence in the plan's prose that names a repo's path counts too.
