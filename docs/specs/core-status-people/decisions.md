@@ -23,3 +23,21 @@ depend on it.
   What would change it: a kit whose briefs never carry a Confidence line.
   If it turns out wrong: B's key, one line and one case.
 **Timeline impact:** none for any option.
+
+### D-2: May the legacy answer form's name hold a space (`**Answer (Pat Q, via chat):**`), as R3 and the plan's T4 case say, though design §1's pattern doesn't allow it?            [blocks: T4]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (Hawthorne, review in the morning):** Option A. R3 lets the legacy form's name be anything before the first ", ", the plan's T4 case asks for `Pat Q, via chat`, and only parsing widens (no guard reads these lines).
+  To reverse: narrow the shared answer ERE in lib/status/decisions.sh back to design §1's and drop the case (a locked-test edit the user makes at a check-in). (cost: one line of code plus a test edit at a check-in; entries with spaced legacy names would read as unanswered again.)
+**Unblocked:** T4
+**Why it matters now:** T4's committed test, which is locked, reads `**Answer (Pat Q, via chat):**` as decided, following the plan's case list. Design §1's pattern would leave it "decided, but has no recorded answer", so the task can't pass on the design as written.
+**Context:**
+- R3 (requirements.md:39-43) accepts `**Answer (<name>, <anything without ")">):**` as the legacy form and doesn't limit `<name>` to R1's pattern. It also says accepting more widens only parsing: no guard reads these lines.
+- Design §1 (design.md:11) uses `^\*\*Answer \(([A-Za-z][A-Za-z0-9._-]{0,31})(, [^)]*)?\):\*\*`: no space in a name.
+- plan.md T4's R3 case names `**Answer (Pat Q, via chat):**`. The test's reference ERE is `^\*\*Answer \(([A-Za-z][A-Za-z0-9._-]{0,31}|[A-Za-z][A-Za-z0-9 ._-]*, [^)]*)\):\*\*`, and the name is the text before the first `, `.
+- The R3 "other side" cases (`()`, `(9x)`, an unclosed parenthesis) still read as not answered under it.
+**Options:**
+  A. Follow R3 and the plan: the legacy form's name may hold spaces; a bare label still follows R1. Design §1's line is amended to match in the morning. No other effect.
+  B. Follow design §1: drop the case. That needs an edit to the locked test, which the user would make at a check-in, and the task parks until then.
+**Recommendation:** A, because R3 is the requirement, the plan's case is explicit, and the change only widens parsing that no guard reads. Confidence: high.
+  What would change it: a reason to keep legacy names to R1's characters (none is in the spec). If it turns out wrong: an old entry with an odd name reads as decided; narrowing the ERE later is one line plus the test case.
+**Timeline impact:** A: none. B: T4, T6 and T8 wait for a check-in, about one night.
