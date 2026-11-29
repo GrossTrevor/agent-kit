@@ -25,10 +25,11 @@ depend on it.
 **Timeline impact:** none for any option.
 
 ### D-2: May the legacy answer form's name hold a space (`**Answer (Pat Q, via chat):**`), as R3 and the plan's T4 case say, though design §1's pattern doesn't allow it?            [blocks: T4]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Status:** decided · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** Kept at S5's check-in, 2026-11-29: A, as the run decided.
+**Unblocked:** T4
 **Answer (Hawthorne, review in the morning):** Option A. R3 lets the legacy form's name be anything before the first ", ", the plan's T4 case asks for `Pat Q, via chat`, and only parsing widens (no guard reads these lines).
   To reverse: narrow the shared answer ERE in lib/status/decisions.sh back to design §1's and drop the case (a locked-test edit the user makes at a check-in). (cost: one line of code plus a test edit at a check-in; entries with spaced legacy names would read as unanswered again.)
-**Unblocked:** T4
 **Why it matters now:** T4's committed test, which is locked, reads `**Answer (Pat Q, via chat):**` as decided, following the plan's case list. Design §1's pattern would leave it "decided, but has no recorded answer", so the task can't pass on the design as written.
 **Context:**
 - R3 (requirements.md:39-43) accepts `**Answer (<name>, <anything without ")">):**` as the legacy form and doesn't limit `<name>` to R1's pattern. It also says accepting more widens only parsing: no guard reads these lines.
@@ -43,10 +44,11 @@ depend on it.
 **Timeline impact:** A: none. B: T4, T6 and T8 wait for a check-in, about one night.
 
 ### D-3: Does the committed workspace mock get `CHECK_WORKSPACE_REPOS=on` (plan.md T6), though it would fail the locked T4 test?            [blocks: T6]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Status:** decided · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** Kept at S5's check-in, 2026-11-29: A, as the run decided.
+**Unblocked:** T6
 **Answer (Hawthorne, review in the morning):** Option A. R16's own clause says a mock value that would change a locked test's result goes in a scratch copy, and the `on` line would fail three cases of the locked T4 test; every `on` case runs on scratch copies.
   To reverse: append `CHECK_WORKSPACE_REPOS=on` to tests/mocks/workspace/kit/adapter.conf after the user edits tests/test-status-answer-label.sh's workspace expectations at a check-in, and add the mock case in a new test file. (cost: one mock line, one locked-test edit by the user and a small new test file, on a later night.)
-**Unblocked:** T6
 **Why it matters now:** T6's implementer is told to append the line. With T6's code in, that fails 3 cases of the locked `tests/test-status-answer-label.sh`, so T6 can't pass its before-commit suites.
 **Context:**
 - That test compares `--check answer-demo` on the committed workspace mock, and copies of it, byte for byte with `tests/fixtures/status-decisions-0.4.0.txt:844-846`, which holds the "git checks not run" note (`:239-240`, `:258`, `:266`). Under `on`, R7 drops the note.
@@ -62,7 +64,9 @@ depend on it.
 **Timeline impact:** none for A. B moves the line to a later night.
 
 ### D-4: How does C-19's floor get finished before 0.5.0: merge fix round 3 as built, redo it, or ship with its open findings?            [blocks: core-status-people merge, release-0-5-0's tarball]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-29 by hawthorne
+**Status:** decided · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** A. Checked at the check-in: the implementer's reset dropped only the allowed case [Confidence: medium], which 131cc39 refuses on its value (fails closed, not open). Fix round 3 lands as T10 and round 2's finding 2 as T12 in S5b, with one guard review (round 4); findings 3-8 and R3-3 are known limits.
+**Unblocked:** core-status-people merge, release-0-5-0's tarball
 **Why it matters now:** the floor (`hw_brief_floor`) is on for every kit (D-1 A). On the ship branch it still fails open against main for `Over-confidence: high` and similar spellings (round 3's R3-1), and it falsely refuses ordinary briefs such as `A because B needs a migration` (round 2's finding 2).
 **Context:**
 - Rounds 1-3: docs/proposals/core-status-people-review-s5-r1.md and -r2.md (round 3 is at the end of -r2.md).

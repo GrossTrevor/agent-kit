@@ -3,7 +3,9 @@
 Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide release-0-5-0`.
 
 ### D-1: Does 0.5.0's CHANGELOG and MIGRATION (T2) wait for core-status-people D-4, or get written now with the floor's open findings as known limits?            [blocks: T2, T3]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-29 by hawthorne
+**Status:** decided · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** A: T2 and T3 run in S5b, after core-status-people T12 and its round-4 guard review (campaign D-14 A).
+**Unblocked:** T2, T3
 **Why it matters now:** the release notes for C-19's decide floor depend on D-4. That floor is on for every kit (D-1 A). Round 3's R3-1 still fails open against main on the ship branch. Fix round 3 is unmerged, and round 2's findings 2-8 are open. Writing the CHANGELOG now would presuppose D-4's answer.
 **Context:**
 - core-status-people's verifier: NOT READY on R3-1 (.agent/evidence/ship/core-0-4-0-s5-core-status-people.md).

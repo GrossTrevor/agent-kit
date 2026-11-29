@@ -224,10 +224,11 @@ Finding 1 is a regression from round 1 inside this branch.
 **Timeline impact:** A adds about 1-1.5 h before the release stage. B and C: none.
 
 ### D-11: Do S5's four low guard-review findings on T11 ship as 0.5.0 known limits, or get fixed before 0.5.0 is cut?   [blocks: core-pipeline-places verified, S5 exit 1, release-0-5-0]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Status:** decided · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** Kept at S5's check-in, 2026-11-29: A, as the run decided.
+**Unblocked:** core-pipeline-places verified, S5 exit 1, release-0-5-0
 **Answer (Hawthorne, review in the morning):** Option A. plan.md's T11 (approved at S4's check-in) applies D-13 A to this review: only a finding that fails open against main gets a fix, and none does; all four are in release-notes.md's Known limits.
   To reverse: answer this D-n again with B (--supersedes) and add a small fix task to core-pipeline-places before release-0-5-0 is cut, or in 0.5.1. (cost: one small task, about 1-1.5 h with a new test file and one guard review.)
-**Unblocked:** core-pipeline-places verified, S5 exit 1, release-0-5-0
 **Why it matters now:** campaign.md S5's first exit criterion wants every confirmed finding "fixed with a test or filed as a brief". These four are neither: the reviewer applied campaign D-13 A, which you decided for S2d's leftovers, so the verifier calls the spec NOT READY until you choose.
 **Context:**
 - All low, none fails open against main, only with the opt-in `SPECS_TRACKED=no` (.agent/review/ship/core-0-4-0-s5-core-pipeline-places.md):
