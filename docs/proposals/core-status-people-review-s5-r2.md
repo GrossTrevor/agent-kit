@@ -247,3 +247,140 @@ and share one review. Confidence: medium.
   What would change it: no time left in S5 (then B). If it turns out wrong: the review finds the new pattern too loose,
   and it falls back to B's skill line.
 **Timeline impact:** A: S5's merge moves about 2.5 h. B: about 1.5 h. C: about 4 h.
+
+## Round 3: fix round 2 (finding 1's left boundary)
+
+Scope: only the merge at 193fadf (`git diff HEAD^1 HEAD`): the test 46f44d8 (`tests/test-status-people-review-s5-r2.sh`)
+and the fix 65865af (`hw_confs` in `lib/hawthorne/run.sh:580`, `dec_lint` in `lib/status/decisions.sh:56`). It was
+checked on three trees: HEAD, HEAD^1 (b3a1b41) and main (0fc8911), each from `git archive` under `$TMPDIR`. Findings
+2-8 above were left for the user on purpose, and this round doesn't re-report them.
+
+**Verdict: fix-needed.** Finding 1 is closed for one case only: an ASCII letter right before the key (`Overconfidence:`,
+`xConfidence:`, `**Overconfidence:**`). A hyphen, an underscore, a digit or a non-ASCII letter still counts as a
+boundary. So `Self-confidence: high`, with no real `Confidence:` field, is still decided. Main refuses that brief, so it
+is the same R11 fail-open as finding 1, in other spellings. The group renumbering is correct. The stub's brief and the
+CORE-RULES format still pass. `LC_ALL=C` only narrows the lint.
+
+Repros: untracked, written with the file tools, under `.agent/tmp/review-s5-csp-r3/`. Each takes a core dir.
+- `floor-r3.sh`: 55 cases. `hawthorne decide` runs end to end on a scratch web-mock run (floor-repro.sh's setup,
+  branch trunk), then `kit-status decision add` runs for the lint alone, under C and en_US.UTF-8. I ran it on all three
+  trees.
+- `locale-r3.sh`: what `LC_ALL=C` changes (EM SPACE, NBSP, U+0130, U+0131). Run on all three trees.
+- `fix-candidate-r3.sh`: R3-1's candidate boundary, as a unit test next to HEAD's regex. It changes no product code.
+
+### R3-1. A hyphen, underscore, digit or non-ASCII letter before the key still makes a word count as the field (high: R11)
+- **Where:** `lib/hawthorne/run.sh:580` and `lib/status/decisions.sh:56`. In both, the boundary `(^|[^A-Za-z])` counts
+  everything except an ASCII letter. Under `LC_ALL=C` that includes `-`, `_`, digits and every byte of a UTF-8 letter.
+- **Classification:** **fails open vs main**. Main's lint is case-sensitive, so it refuses every one of these (exit 2).
+  It isn't loosened vs HEAD^1: HEAD^1 decided all of them as well. Finding 1 is only partly closed.
+- **Repro:** `floor-r3.sh` section 1. The recommendation line holds only the word under test, with `Option: A`:
+
+  | text | main | HEAD^1 | HEAD |
+  |---|---|---|---|
+  | `Overconfidence: high` (finding 1) | 2 | 0 | 3 |
+  | `Over-confidence: high` | 2 | 0 | **0** |
+  | `over_confidence: high` | 2 | 0 | **0** |
+  | `Self-confidence: high` | 2 | 0 | **0** |
+  | `low-confidence: high` | 2 | 0 | **0** |
+  | `2confidence: high` | 2 | 0 | **0** |
+  | `Sur<e-acute>confidence: high` (C and en_US.UTF-8) | 2 | 0 | **0** |
+  | `Over-confidence: high` at the start of the next line | 2 | 0 | **0** |
+
+  Each 0 on HEAD is `D-n decided-by-hawthorne`. The lint alone (`decision add`) accepts each one on HEAD, under both
+  locales. Codex found the digit and accented forms too (`ISO9000Confidence: high`, `MéfiancéConfidence: high`).
+- **Fix:** whitelist the boundary instead of excluding letters. The key counts only after the line start or one of
+  these: whitespace, `*`, `(`, `[`, `>`, a double or single quote, a backtick, `~`, `|`, `.`, `;`, `,`, `:`, `!`, `?`
+  or `/`. Any of them may be followed by one `_` (italics). Use the same set in both files, and keep the group
+  numbers, as in `fix-candidate-r3.sh`:
+  ```bash
+  S='][:space:]*(>"'\''`~|.;,:!?/['   # the boundary set: "]" first and "[" last inside [...]
+  re="(^_?|[${S}]_?)[Cc][Oo][Nn][Ff][Ii][Dd][Ee][Nn][Cc][Ee][*]*:[*]*[[:space:]]*([^.;,]*)(.*)\$"   # hw_confs
+  LC_ALL=C grep -Eiq "(^_?|[${S}]_?)Confidence[*]*:[*]*[[:space:]]*(high|medium|low)" "$f"         # dec_lint
+  ```
+  - The lint's `[*]*` around the colon also fixes R3-2.
+  - `fix-candidate-r3.sh` covers 27 lines. With the candidate, every form in the table reads nothing (missing). These
+    still read the same as on HEAD: the four allowed forms the r2 test pins, `**Confidence:** high`, `> Confidence:`,
+    `- Confidence:` and `smaller.Confidence: high`. So do its six multi-value and hedge lines.
+  - One side effect: `Confidence: high, Self-confidence: low` then reads only `high`. That's the hyphen twin of the
+    `overconfidence: low` narrowing (R3-dropped 1), and main decides it too, so R11 holds.
+- **Test (a new file; the r2 file is locked now):** refuse each form in the table, both on the recommendation line and
+  on the next line, and as `decision add`. Allow `**Confidence:** high` and `_Confidence: medium_`.
+- **Source:** claude; codex for the digit and accented forms.
+
+### R3-2. `**Confidence:** high`, the bold-key form, is refused by the lint (low: false refusal, known limit)
+- **Where:** `lib/status/decisions.sh:56`. The lint wants `Confidence:` followed directly by spaces and the value. It
+  has no `[*]*` after the colon, which `hw_confs` has.
+- **Classification:** **false refusal**, and the same on main and HEAD^1. It fails closed, and this fix didn't change
+  it. The plain CORE-RULES form passes. But round 2's fix asked for "Allowed: `**Confidence:** high`". The r2 test pins
+  `**Confidence: high**` instead, so the gap went unnoticed.
+- **Repro:** `floor-r3.sh`:
+  - `**Confidence:** medium` alone on the line after the recommendation: decide exits 2 ("this brief is not complete")
+    on all three trees;
+  - `decision add` with `**Confidence:** low.` exits 2 on all three, under both locales.
+- **Fix:** R3-1's lint pattern (`Confidence[*]*:[*]*`). Or, without that change, file it as a known limit: "write
+  Confidence: plain, not bold".
+- **Source:** claude.
+
+### R3-3. Under a UTF-8 locale, the lint now refuses a Unicode space after the key (low: false refusal, lint only)
+- **Where:** `lib/status/decisions.sh:56`. `LC_ALL=C` makes `[[:space:]]` and `-i` ASCII-only.
+- **Classification:** **false refusal vs main and HEAD^1**, for `kit-status decision add` alone. `hawthorne decide` is
+  unchanged: its floor already ran under `LC_ALL=C` and refused this on HEAD^1 (exit 3). The input is exotic, and the
+  refusal fails closed.
+- **Repro:** `locale-r3.sh`, under en_US.UTF-8 with `Confidence:<U+2003 EM SPACE>high.`:
+
+  | | main | HEAD^1 | HEAD |
+  |---|---|---|---|
+  | decide | 0 | 3 | 3 |
+  | lint | 0 | 0 | **2** |
+
+  NBSP is refused on all three trees.
+- **Fix:** none needed. The lint now reads the bytes the floor reads. File it as a known limit (an ASCII space after
+  `Confidence:`). Restoring the caller's locale would bring R3-dropped 2 back.
+- **Source:** codex, confirmed by claude.
+
+### Checked and dropped (round 3)
+1. **Codex: `Confidence: high. Overconfidence: low.` is decided on HEAD and refused on HEAD^1.** Confirmed: in
+   `floor-r3.sh`, both this form and a next-line `Overconfidence: low` give HEAD 0, HEAD^1 3 and main 0. That is
+   loosened vs HEAD^1, but it's what finding 1 asked for: `Overconfidence:` isn't the field whatever its value. Main
+   decides it, so R11 holds. Dropped as intended.
+2. **`LC_ALL=C` closed a lint-only gap.** Under en_US.UTF-8, HEAD^1's `grep -i` folds U+0131. So HEAD^1's lint accepted
+   `conf<U+0131>dence: high`, where main and HEAD refuse it (`locale-r3.sh`). The floor refused it on HEAD^1 anyway.
+   `CONF<U+0130>DENCE` is refused on all three trees. Apart from R3-3, `LC_ALL=C` only narrows, and only this one grep
+   gets it.
+3. **The group renumbering (`BASH_REMATCH[2]`/`[3]`):** all eleven cases in `floor-r3.sh` section 2 refuse on HEAD, as
+   on HEAD^1. They are:
+   - a second disagreeing value on the same line, with a space, without a space after `,`, right after `.`, in
+     parentheses and in markdown;
+   - high then medium;
+   - two hedges, `high-ish` and `high or medium`;
+   - `Self-confidence: low` as a second value;
+   - the next line saying `low`, or `**Confidence:** medium`.
+
+   Main decides all of these but the markdown one, because it has no floor.
+4. **The key at the very start of a line:** `Confidence: high.` as the whole next line passes on every tree. A
+   `Confidence:` right after `.` or `,` is still read.
+5. **Briefs that HEAD^1 allowed:** the stub's brief (`tests/stub-claude.sh:39`) with A, and the CORE-RULES format with
+   `(C. defer)`, with A and with B, pass on all three trees. `CONFIDENCE: HIGH` passes on HEAD and HEAD^1. Main refuses
+   it (case-sensitive), which isn't a guard. No tracked brief, fixture, skill or decisions log has a letter, digit, `-`
+   or `_` before the key. A grep across the repo finds only the review files and the new test.
+6. **Round 2's findings 2-8:** this fix doesn't change them.
+   - The value part of the regex is unchanged, so 8 (`high — …`) is unchanged.
+   - 3 (only two lines are read) is unchanged. Its proposed fix should reuse R3-1's boundary.
+   - 2 and 4-7 are in code this diff doesn't touch.
+7. **The test file:** mode 100755. Every case runs end to end, with no implementation detail. It passes 34/34 in
+   `fast-01` (08:52, after the merge at 08:45), and so do `test-hawthorne-decide-floor.sh` (420) and the r1 file
+   (182). The run was 181/181.
+8. **Verify logs and the change report:**
+   - The last `full` run (07:26) predates both fix rounds, so the scanners haven't run on 65865af.
+   - `agent-verify diff` gives the same adapter Needs-attention items (ADAPTER.md, lib/adapter.sh; R16). It also gives
+     R17's "untested: file" lines (fast's untested.txt): no js/py stack maps the shell files, but `tests/run.sh` covers
+     them (fast-01).
+   - There are no dependency changes and no deleted tests.
+
+### Codex second opinion (round 3)
+`codex exec`, scoped to `HEAD^1..HEAD` and REVIEW.md, found three things:
+1. `Overconfidence: low` as a second value: dropped as intended (R3-dropped 1).
+2. Digit and accented forms (`ISO9000Confidence:`, `MéfiancéConfidence:`): folded into R3-1.
+3. The EM SPACE lint refusal: R3-3.
+
+I didn't run `codex review --base main`, because it reviews the whole branch, and this round covers only the merge.
