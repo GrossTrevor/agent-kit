@@ -66,7 +66,9 @@ inside the rules the user set, and the code was built on them. After the open on
 the entry as `decision show` prints it. It has what was chosen, why, how to reverse it and the cost.
 The floor is the script's, not the delegation text's: `hawthorne decide` refuses, for every kit, a brief whose confidence isn't
 high or medium, an option other than the brief's own recommendation, the deferral option, and a brief whose `[ask: <who>]` names
-someone other than the user. The brief's `Confidence:` line is required: without it, the run parks the question for you.
+someone other than the user. The brief's `Confidence:` line is required: without it, the run parks the question for you. The
+script reads a deferral only as a parenthesised option or one whose text starts "defer"; `C. Wait` and `C. Leave it open` aren't
+read as the deferral (a known limit).
 - **The user keeps it:** `kit-status decision answer <log> D-<n> --status decided --answer-file <f>`, in their words.
 - **The user changes it:** record their answer with the same command, then say what has to change and who does it: the built work still
   follows the old answer until someone changes it. Add that as a task or a spec change. Don't change the code from here.

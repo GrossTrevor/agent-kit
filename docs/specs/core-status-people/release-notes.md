@@ -16,3 +16,12 @@ CHANGELOG lines for 0.5.0.
   "waiting on you"; the outputs say `get D-<n> answered by <who>` instead.
 - `kit-status decision add` now accepts `Confidence: High` (and `Medium`, `Low`) in any case; the `Confidence:` line
   is still required.
+
+Known limits (0.5.0):
+
+- The floor reads a deferral only as a parenthesised option, or one whose text starts "defer" (in any case, bullets and
+  markdown aside). `C. Wait` and `C. Leave it open` are not read as the deferral. Write it `(C. defer — …)`.
+- The floor reads the option as one letter (`B`, `Option B`, `(B)`), the confidence as exactly `high` or `medium`, and
+  every `[ask: <who>]` tag in the header, in any case. Anything else it can't read, it refuses.
+- With `CHECK_WORKSPACE_REPOS=on`, a repo counts as touched when the plan names a path that starts with the repo's path
+  (`src/app/`, not `src/web/src/app/`). A sentence in the plan's prose that names a repo's path counts too.

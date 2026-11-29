@@ -34,7 +34,9 @@ def block:
   "\(.slug)  \(phase_text)  \(bar(.counts.done; .counts.total)) \(tally)  last activity \(.last_activity)",
   ((.tasks | map(select(.eff == "in_progress")) | select(length > 0)) | "  in progress: " + (map("\(.id) \(.goal | clean)") | join("; "))),
   ((.tasks | map(select(.eff == "blocked")) | select(length > 0)) | "  blocked: " + (map("\(.id) — \(why)") | join("; "))),
-  ((.open_decisions | select(length > 0)) | "  decisions: \(length) open, waiting on you: " + (map(select(.ask == null) | .id) | join(", "))
+  ((.open_decisions | select(length > 0)) | (map(select(.ask == null) | .id) | join(", ")) as $mine
+     | "  decisions: \(length) open"
+     + (if $mine != "" then ", waiting on you: " + $mine else "" end)
      + (map(select(.ask != null) | "; get \(.id) answered by \(.ask | clean)") | join(""))),
   ((.next_milestone | select(. != null)) | "  next milestone: " + ms_line),
   "  next: \(.next.owner) — \(.next.action | clean)";
