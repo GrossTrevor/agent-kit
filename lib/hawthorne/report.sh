@@ -77,52 +77,13 @@ hw_section_decided() {
   st -r '.decisions[] | "### \(.slug) \(.d)\(if .task then " (\(.task))" else "" end): option \(.option)\n- **Why:** \(.why)\n- **To reverse it:** \(.reverse)\n- **What that costs:** \(.cost)\n"' | hw_clean
   say "These are \`decided-by-hawthorne\`: go through them with \`/decide <spec>\`, or change one with \`kit-status decision add <spec> --file <brief> --supersedes D-<n>\`."; say ""
 }
-# The kit's morning-actions template, filled in, as steps. Text for the user to read; nothing ever runs it.
-# A `step: <title>` line starts a step (an empty title takes the default one), a `note: <text>` line is prose (the step's,
-# or, in a workspace, before the first step, held and printed under that step's header; in a single repo it is the spec's section's), and any other line is a command line of the current step. A template
-# with no `step:` line is one step with the default title. Called in the current shell, so STEPS_N survives.
-HW_BUF=""
-# Closes the open step: its commands as a block, or, for a step with no commands and no note, a line saying to do it by hand.
-hw_flush_buf() {
-  if [[ -n "$HW_BUF" ]]; then steps_body bash <<<"${HW_BUF%$'\n'}"
-  elif (( HW_OPEN && !HW_PROSE )); then say "Do this by hand."; fi
-  HW_BUF=""
-}
+# The kit's morning-actions template, filled in, as steps (steps_from_template, lib/steps.sh, which kit-status handoff
+# shares). Text for the user to read; nothing ever runs it. Called in the current shell, so STEPS_N survives.
 hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -> <repo>
-  local slug=$1 ship=$3 base=$4 ev=$5 repo=$6 tpl line t evq="" unit dflt title held=()
-  tpl=$(ka_get MORNING_ACTIONS_TEMPLATE); unit=$(ka_get REVIEW_UNIT)
-  [[ -f "$tpl" ]] || { HW_TPL_MISSING=$tpl; return 0; }
-  t=$(hw_clean <<<"$2" | tr -d '"$`\\'); [[ "$ev" == - ]] || printf -v evq '%q' "$ev"
-  if [[ "$repo" == . ]]; then dflt="Send $ship for review"; else dflt="Send $ship in $repo for review"; fi
-  HW_BUF=""; HW_OPEN=0; HW_PROSE=0
-  while IFS= read -r line || [[ -n "$line" ]]; do
-    case "$line" in
-      "{{?EVIDENCE}}"*) [[ "$ev" != - ]] || continue; line=${line#"{{?EVIDENCE}}"} ;;
-      "{{!EVIDENCE}}"*) [[ "$ev" == - ]] || continue; line=${line#"{{!EVIDENCE}}"} ;;
-    esac
-    line=${line//"{{SHIP}}"/"$ship"}; line=${line//"{{BASE}}"/"$base"}; line=${line//"{{SLUG}}"/"$slug"}
-    line=${line//"{{TITLE}}"/"$t"}; line=${line//"{{EVIDENCE_Q}}"/"$evq"}; line=${line//"{{EVIDENCE}}"/"${ev#-}"}
-    line=${line//"{{REPO}}"/"$repo"}; line=${line//"{{REVIEW_UNIT}}"/"$unit"}
-    case "$line" in
-      "step:"*) hw_flush_buf; title=${line#step:}; title=${title# }; [[ -n "$title" ]] || title=$dflt
-        steps_step "$title"; HW_OPEN=1; HW_PROSE=0
-        for title in ${held[@]+"${held[@]}"}; do say "$title"; HW_PROSE=1; done; held=() ;;
-      "note:"*) title=${line#note:}; title=${title# }
-        if (( HW_OPEN )); then say "$title"; HW_PROSE=1
-        elif [[ "$repo" == . ]]; then say "$title"; else held+=("$title"); fi ;;
-      *) [[ -n "${line//[[:space:]]/}" ]] || continue
-        if (( ! HW_OPEN )); then
-          steps_step "$dflt"; HW_OPEN=1
-          for title in ${held[@]+"${held[@]}"}; do say "$title"; HW_PROSE=1; done; held=()
-        fi
-        HW_BUF+="$line"$'\n' ;;
-    esac
-  done < "$tpl"
-  if (( ! HW_OPEN && ${#held[@]} )); then
-    steps_step "$dflt"; HW_OPEN=1
-    for title in "${held[@]}"; do say "$title"; HW_PROSE=1; done
-  fi
-  hw_flush_buf; HW_OPEN=0
+  local tpl t
+  tpl=$(ka_get MORNING_ACTIONS_TEMPLATE); t=$(hw_clean <<<"$2")
+  steps_from_template "$tpl" "$1" "$t" "$3" "$4" "$5" "$6" "$(ka_get REVIEW_UNIT)" || HW_TPL_MISSING=$tpl
+  return 0
 }
 hw_cmd_step() {  # hw_cmd_step [--suffix <text>] <title> <command> [<prose>...]: one step with one command line
   local -a opt=(); local title cmd
