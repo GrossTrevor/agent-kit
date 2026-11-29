@@ -23,3 +23,26 @@ implementer, and three locked tests refuse any name they don't list, so T8's `fa
   What would change it: the user would rather not edit locked tests again this campaign.
   If it turns out wrong: the lines come out in 0.6.1 with the names.
 **Timeline impact:** A: 10 minutes at the check-in. B: about 30 min more in S7. C: none, minus R4.
+
+### D-2: After a core sync, should a gitdir repo whose hook is an older core render still FAIL health?   [blocks: nothing in S7; the work kit's first sync after 0.6.0]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-29 by planner
+**Why it matters now:** with `ENABLE_PRECOMMIT=gitdir` and no earlier hook, enable writes the core's rendered hook as
+`<git dir>/hooks/pre-commit`. Health passes only while that file is byte-identical to the current render (R8). The
+next sync that changes `templates/repo/pre-commit` turns every such repo into a health FAIL, which stops
+`moab preflight`, and enable never overwrites the file.
+**Context:**
+- R8 and design §4: PASS only for the byte-identical hook or R6's line (requirements.md R8).
+- Enable writes only what's missing (`tools/kit-enable.sh:9`); R7 forbids overwriting an existing hook.
+- `hookspath` (0.5.0) keeps an old `.githooks/pre-commit` too, but health doesn't check it, so it goes stale without a
+  word (`bin/kit-info`, `cmd_health`).
+- Moab preflight turns each health FAIL into a FAIL (`lib/moab/stage.sh:242-244`).
+**Options:**
+  A. As written: FAIL, and ADAPTER.md gives the by-hand refresh (delete the core's hook, re-run enable). Fail-closed.
+  B. Health WARNs "an older core hook" when the file carries the core hook's header line. Weaker: that header is easy
+     to copy.
+  C. Defer: A until the work kit has synced once.
+**Recommendation:** A, because F-5 says the guard is never silently absent, and a stale guard is still a guard the user
+must look at. Confidence: medium.
+  What would change it: the work kit syncs often enough that the FAIL becomes noise.
+  If it turns out wrong: the morning after a sync, preflight FAILs; B is a few lines in 0.6.1.
+**Timeline impact:** none for S7 under any option; B adds about 20 min to a later stage.

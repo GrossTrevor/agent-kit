@@ -82,10 +82,11 @@ depend on it.
 **Timeline impact:** A: about 1.5 h before 0.5.0 is cut. B: about 2 h. C: none now, a 0.5.1 later.
 
 ### D-5: Do R5-1 and R5-2 (two-choice Recommendations that round 4's floor decides and main refuses) get one more tightening fix before S5b merges, or become 0.5.0 known limits?   [blocks: core-status-people S5b merge, release-0-5-0 T2]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Status:** decided · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** Kept at S5b's check-in, 2026-11-29: A, as the run decided.
+**Unblocked:** core-status-people S5b merge, release-0-5-0 T2
 **Answer (Hawthorne, review in the morning):** Option A. R5-1 is a regression round 4 made and the fix only tightens the floor; leaving it would loosen a guard vs main, which must park.
   To reverse: revert the round-5 fix's feat(T12) commit on ship/core-0-4-0-s5b-core-status-people and add the two forms to the release notes' Known limits. (cost: one revert and a release-notes edit, about 15 minutes; the new test file stays (it would then fail, so it would need the user's OK to retire).)
-**Unblocked:** core-status-people S5b merge, release-0-5-0 T2
 **Why it matters now:** D-13 A gives a fail-open vs main one tightening fix, and round 4 was that fix. Its letter check opened R5-1 (`A, I or B`), and R5-2 (`A or OPTION B`) is still open, so a run can record "A" when the brief never chose.
 **Context:**
 - Main 38b791d refuses both (whole-line scan, `main:lib/hawthorne/run.sh:644`); 6b7cc36 refused R5-1; 0.4.0 decides both, so R11 holds (`docs/proposals/core-status-people-review-s5b-r5.md`, R5-1 and R5-2).
@@ -101,10 +102,11 @@ depend on it.
 **Timeline impact:** A: S5b's merge moves about 1.5 h, and S6 moves with it. B: about 15 min.
 
 ### D-6: Does R6-1 (a digit inside a joined Recommendation run, `A or X2 or B`, which main refuses and S5b decides) get a one-line tightening fix in this run before S5b merges, or become a 0.5.0 known limit?   [blocks: core-status-people S5b merge, release-0-5-0 T2]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Status:** decided · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (user):** Kept at S5b's check-in, 2026-11-29: A, as the run decided.
+**Unblocked:** core-status-people S5b merge, release-0-5-0 T2
 **Answer (Hawthorne, review in the morning):** Option A. one line that only tightens the floor, and leaving it would keep a guard looser than main, which must park.
   To reverse: revert the round-6 fix's feat(T12) commit on ship/core-0-4-0-s5b-core-status-people and add the digit forms to the release notes' Known limits. (cost: one revert and a notes edit, about 10 minutes; the new test file would then fail and need the user's OK to retire.)
-**Unblocked:** core-status-people S5b merge, release-0-5-0 T2
 **Why it matters now:** R6-1 fails open against main, and the release notes already say these forms are refused (`release-notes.md:45-47`); D-13 A gives a fail-open vs main a tightening fix.
 **Context:**
 - Main 38b791d refuses all 11 forms; HEAD, 8eed67b and 6b7cc36 decide them, so round 5 didn't cause it; 0.4.0 decides them, so R11 holds (`docs/proposals/core-status-people-review-s5b-r6.md`, R6-1).
