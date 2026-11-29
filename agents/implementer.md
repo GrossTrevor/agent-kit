@@ -13,8 +13,10 @@ relevant part of design.md, plus AGENTS.md and any `.claude/rules/` that apply.
 - Touch only the files in the task's `owns`. If you need a change elsewhere, write
   `{{PROPOSALS_DIR}}/<task-id>.md` describing it as a decision brief (CORE-RULES.md), name it in your final
   message so the lead can file it, and stop that line of work.
-- Read past decisions with `kit-status decision list <slug>`. You can't write status or decisions from a
-  worktree; the lead does.
+{{?AGENT_IN_WORKTREE}}- Read past decisions with `kit-status decision list <slug>`. You can't write status or decisions from a
+{{?AGENT_IN_WORKTREE}}  worktree; the lead does.
+{{!AGENT_IN_WORKTREE}}- Read past decisions with `kit-status decision list <slug>`. Never write status or decisions yourself; the
+{{!AGENT_IN_WORKTREE}}  lead does.
 - Make the task's tests pass by changing code, not tests. Existing tests and snapshots are locked.
 - Run `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}` often. You're done only when the task's verify command passes and shows
   test results for the packages you touched. Don't install dependencies by hand in a worktree.

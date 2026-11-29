@@ -156,6 +156,10 @@ hw_specs_unignored() {
     kc_specs_ignored "$r" "$MAIN" || printf '%s\n' "$r"
   done <<<"$list"
 }
+hw_exclude_line() {  # hw_exclude_line <repo>: the line its .git/info/exclude needs for SPECS_DIR (kc_specs_exclude); 1 if none
+  local l; l=$(kc_specs_exclude "$1" "$MAIN") && [[ -n "$l" ]] || return 1
+  printf '%s\n' "$l"
+}
 hw_exclude_file() {  # hw_exclude_file <repo>: the absolute path of its .git/info/exclude
   local f; f=$(git -C "$1" rev-parse --path-format=absolute --git-path info/exclude 2>/dev/null) || f="$1/.git/info/exclude"
   printf '%s\n' "$f"
@@ -190,8 +194,13 @@ cmd_preflight() {
     if ! unig=$(hw_specs_unignored); then check bad "SPECS_TRACKED=no: can't list the repos to check that git ignores $SPECS/"
     elif [[ -z "$unig" ]]; then check ok "SPECS_TRACKED=no: git ignores $SPECS/ wherever a repo holds it"
     else
+      local xl
       while IFS= read -r r; do
-        check bad "$(hw_label "$r")$SPECS/ isn't ignored by git (SPECS_TRACKED=no): add $SPECS/ to $(hw_exclude_file "$r"); hawthorne init prints the step"
+        if xl=$(hw_exclude_line "$r"); then
+          check bad "$(hw_label "$r")$SPECS/ isn't ignored by git (SPECS_TRACKED=no): add $xl to $(hw_exclude_file "$r"); hawthorne init prints the step"
+        else
+          check bad "$(hw_label "$r")can't tell whether git ignores $SPECS/ there (SPECS_TRACKED=no): check that repo by hand"
+        fi
       done <<<"$unig"
     fi
   fi
@@ -329,26 +338,31 @@ cmd_init() {
   [[ -z "$max_usd" || "$max_usd" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--max-usd must be a number"
   [[ -f "$delegation" ]] || die "--delegation-file is required: it records what the run may decide and what must park"
   grep -qiE '^#+ *may decide' "$delegation" && grep -qiE '^#+ *must park' "$delegation" || die "the delegation file needs '## May decide' and '## Must park' sections"
-  local pf="$HW_DIR/preflight-ok" s
-  [[ -f "$pf" && "$(head -n1 "$pf")" == "$(kit_fingerprint "$MAIN")" ]] || die "the code hasn't passed preflight as it stands now. First: hawthorne preflight ${slugs[*]}"
-  local passed; passed=$(tail -n +2 "$pf")
-  for s in "${slugs[@]}"; do grep -qxF -- "$s" <<<"$passed" || die "$s hasn't been through preflight. First: hawthorne preflight ${slugs[*]}"; done
-  # SPECS_TRACKED=no (R12, D-1 A, D-4 A): stop while git can see the specs, with one append step per repo.
-  local unig r q
+  # SPECS_TRACKED=no (R12, D-1 A, D-4 A): stop while git can see the specs, with one append step per repo. It only reads,
+  # so it comes before the preflight check: preflight FAILs on this too, and sends the user here for the step.
+  local unig r xl i
+  local -a xrepos=() xlines=()
   unig=$(hw_specs_unignored) || die "SPECS_TRACKED=no: can't list the repos to check that git ignores $SPECS/"
   if [[ -n "$unig" ]]; then
+    while IFS= read -r r; do
+      xl=$(hw_exclude_line "$r") || die "SPECS_TRACKED=no: git can see $SPECS/ in $(kc_repo_name "$r" "$MAIN"), and the line its exclude file needs can't be worked out: check that repo by hand"
+      xrepos+=("$r"); xlines+=("$xl")
+    done <<<"$unig"
     {
       say "hawthorne: SPECS_TRACKED=no, but git can see $SPECS/: its untracked spec files would make the tree dirty or get committed. Add it to the exclude file of each repo below, then run hawthorne init again."
       steps_reset
-      q=$(printf %q "$SPECS/")
-      while IFS= read -r r; do
-        steps_step --suffix "(expect: no output)" "Keep $SPECS/ out of git in $(kc_repo_name "$r" "$MAIN")"
-        printf '%s\n' "printf '%s\\n' $q >> $(printf %q "$(hw_exclude_file "$r")")" | steps_body bash
-      done <<<"$unig"
+      for i in "${!xrepos[@]}"; do
+        steps_step --suffix "(expect: no output)" "Keep $SPECS/ out of git in $(kc_repo_name "${xrepos[$i]}" "$MAIN")"
+        printf '%s\n' "printf '%s\\n' $(printf %q "${xlines[$i]}") >> $(printf %q "$(hw_exclude_file "${xrepos[$i]}")")" | steps_body bash
+      done
       steps_end
     } >&2
     exit 2
   fi
+  local pf="$HW_DIR/preflight-ok" s
+  [[ -f "$pf" && "$(head -n1 "$pf")" == "$(kit_fingerprint "$MAIN")" ]] || die "the code hasn't passed preflight as it stands now. First: hawthorne preflight ${slugs[*]}"
+  local passed; passed=$(tail -n +2 "$pf")
+  for s in "${slugs[@]}"; do grep -qxF -- "$s" <<<"$passed" || die "$s hasn't been through preflight. First: hawthorne preflight ${slugs[*]}"; done
   for s in $(jq -r '[keys[]] | unique | .[]' <<<"$(jq -sc 'add' <<<"$only $ships $froms")"); do
     printf '%s\n' "${slugs[@]}" | grep -qxF -- "$s" || die "--only, --ship and --from name $s, which isn't in this run"
   done

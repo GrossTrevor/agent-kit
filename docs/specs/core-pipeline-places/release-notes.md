@@ -21,6 +21,9 @@ What the night found and decided to leave.
 
 - `kit-info render` can't stack conditions, so the three /ship SKILL lines that need a workspace and in-place together
   stay in the workspace `none` render.
+- For the same reason, the `none` render keeps three worktree reasons that need specs and isolation together. The
+  actions stay right; the reasons don't hold in place: /ship's step 1 ("agent worktrees are made from commits"), its
+  step 3 ("Before any worktree starts") and /hawthorne prep's step 2 ("worktrees only see commits").
 - D-8 A: in a workspace with `HANDOFF_TEMPLATE` set, the "repeat the push" sentence stays, followed by the line naming
   `kit-status handoff`.
 - D-9 A: an empty `note:` line in a hand-off template behaves as in 0.4.0.

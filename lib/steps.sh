@@ -144,7 +144,7 @@ steps_from_template() {
   local tpl=${1-} slug=${2-} ship=${4-} base=${5-} ev=${6-} repo=${7-} unit=${8-}
   local t evq="" dflt line title h buf="" open=0 prose=0
   local -a held=()
-  [[ -f "$tpl" ]] || return 2
+  [[ -f "$tpl" && -r "$tpl" ]] || return 2
   t=$(printf '%s' "${3-}" | tr -d '\042\044\140\134'); [[ "$ev" == - ]] || printf -v evq '%q' "$ev"
   if [[ "$repo" == . ]]; then dflt="Send $ship for review"; else dflt="Send $ship in $repo for review"; fi
   while IFS= read -r line || [[ -n "$line" ]]; do
