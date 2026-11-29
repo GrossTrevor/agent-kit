@@ -882,9 +882,10 @@ hw_fold_halt() {  # hw_fold_halt <repo> <pre> <why>: the reset didn't hold
 }
 # hw_fold_held <repo> <ship> <commit>: what holds the commit besides the ship branch (nothing when nothing does); fails
 # when it can't tell. Every ref this checkout sees, each other worktree's HEAD and its own refs (refs/worktree,
-# refs/bisect, refs/rewritten, which for-each-ref here can't see), and a worktree whose directory is gone.
+# refs/bisect, refs/rewritten, which for-each-ref here can't see), and a worktree whose directory is gone or whose git
+# dir's gitdir file doesn't point back at it.
 hw_fold_held() {
-  local r=$1 ship=$2 c=$3 held wt line path="" wh own top
+  local r=$1 ship=$2 c=$3 held wt line path="" wh own top gd
   held=$(git -C "$r" for-each-ref --contains "$c" --format='%(refname)') || return 1
   held=$(grep -vxF "refs/heads/$ship" <<<"$held" || true)
   [[ -z "$held" ]] || { printf '%s\n' "$(head -n 3 <<<"$held" | tr '\n' ' ')"; return 0; }
@@ -898,6 +899,9 @@ hw_fold_held() {
         # git must read that directory as itself; otherwise its refs would be read from some other repo (fail-closed)
         top=$(git -C "$path" rev-parse --show-toplevel 2>/dev/null) && [[ -n "$top" && "$top" -ef "$path" ]] \
           || { printf 'the worktree %s, which git cannot read as itself\n' "$path"; return 0; }
+        # and its git dir's gitdir file must point back at it (GIT_DIR in the environment, a stale or foreign gitdir: fail-closed)
+        gd=$(git -C "$path" rev-parse --absolute-git-dir 2>/dev/null) && [[ -n "$gd" && -f "$gd/gitdir" ]] \
+          && [[ "$(cat "$gd/gitdir")" -ef "$path/.git" ]] || { printf 'the worktree %s, whose git dir is not its own\n' "$path"; return 0; }
         own=$(git -C "$path" for-each-ref --contains "$c" --format='%(refname)' refs/worktree refs/bisect refs/rewritten) || return 1
         [[ -z "$own" ]] || { printf 'the worktree %s (%s)\n' "$path" "$(head -n 3 <<<"$own" | tr '\n' ' ')"; return 0; } ;;
       "HEAD "*) wh=${line#HEAD }
