@@ -13,3 +13,16 @@ CHANGELOG lines for 0.6.0.
 - Raw `git rebase` refused in a run (C-9; D-1 A; 0.6.0): a tightening for every kit. A run's forbidden list now refuses
   raw `git rebase` in command position, in any repo and on any branch, as "rewriting history (use hawthorne fold)".
   0.5.0 refused it only on the base. A commit message that only mentions it still passes.
+
+Known limits (0.6.0):
+
+- The raw-rebase refusal misses the spellings `HW_GIT` shares with the push entry: a quoted `-C "a b"` path,
+  `/usr/bin/git`, and a user's own git alias. None of them loosens anything against 0.5.0, which allowed a rebase
+  anywhere but the base; widening `HW_GIT` would change the other entries too.
+- The morning report shows short shas, so redaction can't turn the undo step into `[id]`. In a repo of more than
+  about four million objects a short sha can have twelve or more characters, and one that is all digits can still be
+  redacted: read the full shas in the run file then.
+- A worktree-mode run never folds: its ship branch holds the tasks' `--no-ff` merges, and the fold refuses a range
+  with a merge (D-2 A). The fixups stay on the branch, as in 0.5.0.
+- A fold in which a commit becomes empty is reset and refused: the after-check requires the range's count to drop by
+  exactly the number of fixups folded.

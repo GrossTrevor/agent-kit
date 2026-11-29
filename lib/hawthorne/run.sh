@@ -113,6 +113,14 @@ hw_render() {
     "## Scope", "",
     "| spec | task | status | tries | branch | goal |", "|---|---|---|---|---|---|",
     (.tasks[] | "| \(.slug) | \(.id) | \(.status) | \(.attempts) | \(.branch // "-") | \(.goal | clean | gsub("\\|"; "/")) |"), "",
+    (if any(.specs[]; ((.folds // []) | length) > 0) then
+      ("## Folds", "",
+       (.specs[] | .slug as $s | (.folds // [])[]
+        | "- \($s): \(if (.repo // ".") != "." then "\(.repo | clean): " else "" end)`\(.branch | clean)` "
+          + (if .outcome == "folded" then "\((.before // "")[0:7]) → \((.after // "")[0:7]), \(.fixups) fixups"
+             else "fold refused: \((.reason // "no reason recorded") | clean)" end)),
+       "")
+     else empty end),
     "## Budget", "",
     "- Time: \(.budget_seconds) seconds, used \(.used_seconds | floor)",
     "- Retries per task: \(.retries)",
