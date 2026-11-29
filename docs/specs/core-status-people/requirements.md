@@ -4,12 +4,10 @@ Piece e of campaign core-0-4-0 (stage S5), shipping in 0.5.0. Plan items C-11, C
 with its flag F-17 (a custom label must not slip the run guard). Neither file ships; this spec carries what the work
 needs. It builds on cut 1 (0.4.0) and core-pipeline-places (S4) as merged.
 
-**Status:** draft, written in a linked worktree on 2026-11-27 while S2b ran, for the user's approval before S5's prep.
+**Status:** approved by the user at S4's check-in, 2026-11-29 (written in a linked worktree on 2026-11-27). As written.
 
-**Open decisions** (briefs in `docs/proposals/`, filed at the check-in):
-- `core-status-people-1.md`: is C-19's floor on for every kit, or opt-in? (blocks T6, and CHANGELOG's wording.)
-  campaign.md names this question: "Whether C-19's floor applies to every kit is asked in core-status-people's spec,
-  before S5." The spec is written to its recommendation, A: on for every kit.
+**Decisions:** D-1 A (C-19's floor is on for every kit, named in CHANGELOG as a tightening), in decisions.md, from
+brief `docs/proposals/core-status-people-1.md`.
 
 **Already decided:** campaign D-1 A (piece e of 0.5.0, in S5), D-4 A and D-10 A. The plan's "taken as defaults" line
 (campaign.md "Decisions up front"): C-19 stays in tier 1.

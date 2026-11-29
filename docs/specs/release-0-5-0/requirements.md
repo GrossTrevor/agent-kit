@@ -4,10 +4,13 @@ The last tasks of campaign core-0-4-0's stage S5, after core-status-people's. Th
 core-pipeline-places, core-status-people) as 0.5.0. Modelled on release-0-4-0, which is written first, and on S5's exit
 criteria.
 
-**Status:** draft, written in a linked worktree on 2026-11-27 while S2b ran, for the user's approval before S5's prep.
+**Status:** approved by the user at S4's check-in, 2026-11-29 (written in a linked worktree on 2026-11-27). With one change from S3's journal: T3 builds
+the tarball only after the stage's last review round.
 
-**Open decisions:** none of its own. Its CHANGELOG wording for C-19 follows core-status-people brief 1. Anything
-release-0-4-0's S3 run teaches, such as a release-check failure or a locked-test edit, is folded in at S5's check-in.
+**Open decisions:** none of its own. Its CHANGELOG wording for C-19 follows core-status-people D-1 A (on for every
+kit). Folded in at S5's check-in from S3's run: `tools/make-release.sh` refuses to overwrite a tarball without
+`--force`, so a tarball built before a review fix round goes stale (T3). The 0.5.0 entry also carries
+core-pipeline-places T11 (D-10 A, round 2's fixes), from that spec's release-notes.md.
 
 **Already decided:** campaign D-1 A (0.5.0 is cut 2), D-4 A and D-10 A (S5 is Saturday night).
 

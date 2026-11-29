@@ -67,3 +67,12 @@ after T10.
   && bash tests/test-pipeline-ship-handoff.sh && agent-verify fast`.
 - [ ] T10: The release notes' last lines, and a final read of every rendered file against R2, R10 and R18 on both
   mocks. Files: `docs/specs/core-pipeline-places/release-notes.md`. Verify: `agent-verify full`.
+- [ ] T11: Round 2's fixes (R27-R31, D-10 A), run first in stage S5. The test-writer commits
+  `tests/test-pipeline-places-review-s4-r2.sh` (new) first, copying the cases rather than calling the repro scripts:
+  `repro-specs-links.sh` D-G, `repro-gitignore-inside.sh` I1-I2, `repro-specs-edges.sh` P, the none and caller renders
+  for R30 on both mocks, and `SPECS_TRACKED=yes` unchanged. It fails until the fix. Then the fix. Before committing,
+  run every locked `tests/test-pipeline-*.sh`, `tests/test-hawthorne-specs-untracked.sh` and
+  `tests/test-kit-info-pipeline-places.sh` unchanged. Files: `lib/common.sh` (`kc_specs_exclude`, `kc_specs_ignored`),
+  `bin/kit-info` if needed, `skills/hawthorne/SKILL.md`, `skills/ship/SKILL.md`,
+  `docs/specs/core-pipeline-places/release-notes.md`. Verify: `bash tests/test-pipeline-places-review-s4-r2.sh &&
+  agent-verify fast`. Then one guard review round with the Codex second opinion.

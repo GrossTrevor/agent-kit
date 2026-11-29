@@ -6,10 +6,12 @@ ships; this spec carries what the work needs. It builds on cut 1 (0.4.0) as merg
 
 **Status:** approved by the user at S3's check-in, 2026-11-28, as written (written in a linked worktree on 2026-11-27).
 It was written before the cut 1 switch, so the campaign's risk "the work kit's needs moved since the 2026-11-23 plan"
-still applies: say if the switch showed anything new.
+still applies: say if the switch showed anything new. R27-R31 and T11 (round 2's fixes) were added at S4's check-in,
+2026-11-29, under D-10 A, with the user's approval, and run first in stage S5.
 
 **Decisions:** D-1 A (R12's exclude step), D-2 A (the user's forward-only edit of three locked tests, so R26's
-"no edit" doesn't hold), D-3 A (renders checked against 0.4.0) and D-4 A (one step per repo), all in decisions.md.
+"no edit" doesn't hold), D-3 A (renders checked against 0.4.0) and D-4 A (one step per repo), D-5 to D-9 A (the S4
+run's, confirmed by the user) and D-10 A (round 2's fixes before 0.5.0, as T11), all in decisions.md.
 
 **Already decided:** campaign D-1 A (these three are piece d of 0.5.0, in S4), D-4 A and D-10 A (S4 is Saturday day).
 The plan's F-10 and F-18 are taken as written.
@@ -132,6 +134,30 @@ the hand-off.
 - R26. Locked files: no edit is expected. The planner lists every locked test each task must run unchanged, and in
   particular every `tests/test-pipeline-*.sh` and `tests/test-install-*.sh` that compares rendered files, and
   `tests/test-status-*.sh` for the kit-status verb list.
+
+### Round 2's fixes (D-10 A, stage S5)
+From S4's guard review round 2 (`docs/proposals/core-pipeline-places-review-s4-r2.md`, the verdict in
+`.agent/review/ship/core-0-4-0-s4-core-pipeline-places-r2.md`, the repros in the main checkout's
+`.agent/tmp/review-s4-r2/`). All apply only with `SPECS_TRACKED=no`.
+- R27. `kc_specs_exclude` SHALL walk SPECS_DIR component by component, as the kernel resolves it. Every symlink on the
+  way that lies inside the repo gets its own exclude line (no trailing slash), and the physical target, when it is
+  inside the repo, gets `/<rel>/`. `kit-info specs-ignored` SHALL exit 0 only when git ignores every one of them, and
+  the step SHALL print every line. This includes an absolute SPECS_DIR reached through a symlinked path to the repo.
+  (Findings 1 and 2: `repro-specs-links.sh` D, E, F and G.)
+- R28. For a SPECS_DIR that exists, the check SHALL ask `git check-ignore` about it without the trailing slash, so a
+  `.gitignore` inside it doesn't match the directory itself. The slash stays when the path doesn't exist yet.
+  (Finding 3: `repro-gitignore-inside.sh` I1 and I2.)
+- R29. check-ignore SHALL read SPECS_DIR literally (`GIT_LITERAL_PATHSPECS=1`, or `./<path>`), and its refusal SHALL
+  read as "not ignored". (Finding 4: `repro-specs-edges.sh` P.)
+- R30. The in-place check before the implementer starts, in `skills/hawthorne/SKILL.md` and `skills/ship/SKILL.md`,
+  SHALL require HEAD to be the test-writer's `test(<task>)` commit only when the test-writer just ran; otherwise the
+  task's tests are committed at HEAD (a task whose plan says its tests are committed, and a resumed task). It stays
+  one sentence naming `git status --porcelain`, empty, HEAD, `test(<task>)` and the implementer, as the locked
+  `tests/test-pipeline-places-review-r1.sh` case 8 reads it. (Finding 6: `render-c.sh`.)
+- R31. Finding 5 (a glob character in the printed line, a SPECS_DIR inside a submodule) fails closed and isn't fixed:
+  `release-notes.md`'s Known limits SHALL name it, next to the CHANGELOG lines for R27-R30. With `SPECS_TRACKED=yes`
+  every render and output stays as at S4's merge: `tests/fixtures/render-0.4.0.sha256` and every locked test pass
+  unchanged.
 
 ## What changes, and what must not
 

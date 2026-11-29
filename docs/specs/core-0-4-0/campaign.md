@@ -169,10 +169,12 @@ third, S2d (S2c's review leftovers, about 2.5-3 h), runs Friday afternoon, and S
   - core-pipeline-places has a review with the Codex second opinion, and C-6 one more round; every confirmed finding is fixed with a test, or filed as a brief
 
 ### S5: Decision labels, workspace checks, the decide floor, and release 0.5.0 (piece e: C-11, C-12, C-19)
-<!-- C-19's floor is on for every kit (a tightening). core-status-people's spec asks whether that's right. -->
-- Covers: core-status-people; release-0-5-0
+<!-- C-19's floor is on for every kit (a tightening): core-status-people D-1 A. core-pipeline-places T11 is S4's
+     round-2 fixes (that spec's D-10 A, added at S4's check-in), and runs first, before the release. -->
+- Covers: core-pipeline-places: T11; core-status-people; release-0-5-0
 - Depends on: S4
 - Exit criteria:
+  - core-pipeline-places T11 is done, with a new test file: with `SPECS_TRACKED=no`, `kit-info specs-ignored` exits 0 only when git ignores every file under SPECS_DIR, for round 2's repros (an in-repo symlink and `link/../specs`, an absolute SPECS_DIR through a symlinked repo path, a `.gitignore` inside, `:specs`); the in-place HEAD check allows an already-committed and a resumed task; `SPECS_TRACKED=yes` is unchanged; and the fix has a guard review with the Codex second opinion, every confirmed finding fixed with a test or filed as a brief
   - every core-status-people and release-0-5-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - with `USER_LABEL` unset, decision output is byte-identical to 0.3.2, and legacy `**Answer (<name>, <date>):**` and `**Status:** decided <date> (<opt>)` entries pass `--check` and show in the report
   - with `CHECK_WORKSPACE_REPOS=on`, `--check` on `tests/mocks/workspace` finds task commits per repo and reports a branch missing in one repo as a MISMATCH; `off` is as in 0.3.2
