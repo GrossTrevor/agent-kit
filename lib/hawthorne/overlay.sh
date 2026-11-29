@@ -151,6 +151,7 @@ hw_needed() {
     'hawthorne decide *' 'hawthorne decide x --risk low' "the run's loop" \
     'hawthorne spec *' 'hawthorne spec x done' "the run's loop" \
     'hawthorne halt *' 'hawthorne halt other' "the run's loop"
+  [[ "$(ka_get RUN_FOLD_FIXUPS)" != on ]] || printf '%s\t%s\t%s\n' 'hawthorne fold *' 'hawthorne fold x' "fold the night's fixup commits"
   if [[ "$(jq -r '.campaign.name // ""' "$RUN_JSON")" != "" ]]; then
     printf '%s\t%s\t%s\n' \
       'moab journal *' 'moab journal x add lesson --text t' "the campaign's journal" \
