@@ -38,11 +38,17 @@ Known limits (0.5.0):
 - The digits in `USER_LABEL` depend on the locale: health can pass `P²` under a UTF-8 locale.
 - The session-start line and `/decide` don't yet route an `[ask: <who>]` entry to the person it names.
 - `Confidence: high — the tests pin it.` is refused. End the value with a period: `Confidence: high.`.
-- A reason that mentions another option is decided: `A because B needs a migration`, `plan B`, `C-19` and `B-tree` all
-  leave the recommendation as A (or B, C). Only a second option letter of the brief, joined to the leading one by `or`
-  or `and` (in any case), `/`, `+`, `&`, `,`, `;` or `|`, is refused (`A or B`, `A/B`, `a OR b`, `Option A or Option B`,
-  `A, B`, `A & C`), with markdown, quotes or spaces around either letter (`**A** or **B**`). A capital that isn't one of
-  the brief's options (`A, I think, …`) is not a second choice.
+- A reason that mentions another option is decided: `A because B needs a migration`, `plan B` and `B-tree` all leave
+  the recommendation as A (or B, C), and so does `A because C-19's floor …`. Only a second option letter of the brief,
+  joined to the leading one by `or` or `and` (in any case), `/`, `+`, `&`, `,`, `;` or `|`, is refused (`A or B`,
+  `A/B`, `A OR B`, `Option A or Option B`, `A or OPTION B`, `A, B`, `A & C`), with markdown, quotes or spaces around
+  either letter (`**A** or **B**`). Every capital in a run joined by those separators is checked, so `A or X or B` and
+  `A, I or B` are refused; a capital that isn't one of the brief's options (`A, I think, …`) is not a second choice
+  unless another joined capital follows it. `A or A` is not a second choice. A capital followed by a digit counts as
+  a letter, so `A or B2` is refused, and `A, C-19 says so` is refused too: the floor can't tell it from a second
+  choice, so it fails closed. Write `A because C-19 says so`.
+- A separator broken by an invisible character (a zero width space inside `or`, say) is not read as one, so that brief
+  is decided as A, like the lookalike-letter line above.
 - A second option joined by any other word (`A vs B`, `A then B`, `A, or perhaps B`) is decided as A. Write one letter,
   then `because`.
 - With `CHECK_WORKSPACE_REPOS=on`, a repo counts as touched when the plan names a path that starts with the repo's path
