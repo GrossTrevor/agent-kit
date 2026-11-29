@@ -74,6 +74,7 @@ case "$sub" in
   decide) cmd_decide "$@" ;;
   spec) cmd_spec "$@" ;;
   halt) cmd_halt "$@" ;;
+  fold) cmd_fold "$@" ;;
   _supervise) hw_supervise "$@" ;;
   *) die "unknown command: $sub (see hawthorne --help)" ;;
 esac
