@@ -140,7 +140,9 @@ install or hint applies.
 - `kit_test_globs <root>` (0.4.0): prints test-file globs for that root, which the test guard adds to the globs in
   force. Exit 3 adds nothing; a crash protects every file under the root.
 - `kit_isolation <root>` (0.5.0): prints `worktree` or `none` for a repo, read by `kit-info isolation` only under
-  `AGENT_ISOLATION=caller`. Exit 3 means `worktree`; anything else means `none`, with a warning.
+  `AGENT_ISOLATION=caller`. Exit 0 printing `worktree` or `none` is the answer; exit 3 means `worktree`; any other exit
+  or output means `none`, with a warning, and `kit-info health` FAILs. Under `caller` with no `kit_isolation`:
+  `worktree`, and health FAILs.
 
 ## Renamed commands
 The core's agents and skills now install under generic names. A kit that set one of these keys to keep its old,
@@ -330,7 +332,9 @@ New keys, in `kit/adapter.conf`:
 
 New functions, commands and tags:
 - adapter.sh function `kit_isolation <root>` (optional, run through `ka_call`): prints `worktree` or `none` for a repo,
-  read only under `AGENT_ISOLATION=caller`. Exit 3 means `worktree`; anything else means `none`, with a warning.
+  read only under `AGENT_ISOLATION=caller`. Exit 0 printing `worktree` or `none` is the answer; exit 3 means
+  `worktree`; any other exit or output means `none`, with a warning, and `kit-info health` FAILs. Under `caller` with no
+  `kit_isolation`: `worktree`, and health FAILs.
 - `kit-info isolation [<dir>]`: prints `worktree` or `none` for the place.
 - `kit-info specs-ignored [<dir>]`: checks that git ignores the specs in every repo, and prints each exclude line to
   append.
@@ -339,8 +343,10 @@ New functions, commands and tags:
 
 What a kit does to use them:
 - A `HANDOFF_TEMPLATE` file: write the steps in the morning-actions syntax, and set the key to its path.
-- Personal specs: set `SPECS_TRACKED=no`, then run `kit-info specs-ignored` and append each line it prints to the repo's
-  `.git/info/exclude`.
+- Personal specs: set `SPECS_TRACKED=no`, then run `kit-info specs-ignored`. Each line it prints is a repo, a tab, and
+  an exclude line: append the part after the tab to that repo's `.git/info/exclude` (every line, one per link on the
+  way). A `?` there means check that repo by hand. `hawthorne init` prints the same step ready to run. Until then
+  `hawthorne preflight` FAILs and `hawthorne init` stops.
 - `kit_isolation` for `caller`: define it in `adapter.sh` to print `worktree` or `none` for a root, and set
   `AGENT_ISOLATION=caller`.
 - A kit that sets none of these has nothing to change. Re-run `kit-info health` after syncing.
@@ -348,10 +354,13 @@ What a kit does to use them:
 What behaves differently, in brief (CHANGELOG.md has each in full):
 - `hawthorne decide` refuses an answer unless the brief's confidence is high or medium, the answer is the brief's own
   recommendation, it is not the deferral, and the header carries no `[ask: <who>]` naming someone else. It applies to
-  every kit and has no key to turn it off. A refusal exits 3 and changes nothing.
+  every kit and has no key to turn it off. A refusal exits 3 and records no answer; a brief it had to file first stays in the log as an open entry.
 - `kit-status` leaves an `[ask: <who>]` tag out of the question text, and an open entry that names someone other than
   the user (or `USER_LABEL`) is no longer counted as "waiting on you".
 - `kit-status decision add` accepts `Confidence: High` in any case and the bold key `**Confidence:** high`.
-- `kit-info health` FAILs a `USER_LABEL` outside `^[A-Za-z][A-Za-z0-9._-]{0,31}$` and a `CHECK_WORKSPACE_REPOS` other
-  than `off` or `on`.
+- `kit-info health` FAILs a value outside each new key's list (`AGENT_ISOLATION`: worktree, none or caller;
+  `SPECS_TRACKED`: yes or no; `CHECK_WORKSPACE_REPOS`: off or on; `USER_LABEL` outside
+  `^[A-Za-z][A-Za-z0-9._-]{0,31}$`), `caller` with no working `kit_isolation`, and a `HANDOFF_TEMPLATE` it can't read.
+- With `CHECK_WORKSPACE_REPOS=on`, a spec with `plan.md` and no status file is a MISMATCH (`kit-status --check` exits 1)
+  instead of a note, in a single repo too.
 - Known limits for 0.5.0 are listed at the end of the 0.5.0 CHANGELOG entry.
