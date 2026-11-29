@@ -246,6 +246,12 @@ The `kit-status mark` lines that follow are the core's.
 | `TOOLS_CHECK_CMD` | empty | the command the onboard template runs to check the kit's tools (`{{?…}}` and `{{!…}}` lines) |
 | `AGENT_ISOLATION` | `worktree` | where the test-writer and implementer run: `worktree` (each task in its own git worktree), `none` (in place, in the main checkout of each repo, one task at a time) or `caller` (the skills run `kit-info isolation <dir>` before each spawn, which asks `kit_isolation`) |
 | `SPECS_TRACKED` | `yes` | `no`: specs are personal. /ship reads them from the main checkout's `SPECS_DIR`, never commits them, and `kit-info specs-ignored` checks that git ignores them |
+| `USER_LABEL` | `user` | the name `kit-status decision answer` writes for the person who answered, as `**Answer (<label>):**`. Letters, digits, `.`, `_` and `-`, starting with a letter, at most 32 characters; `kit-info health` FAILs otherwise |
+| `CHECK_WORKSPACE_REPOS` | `off` | `on`: in a multi-repo workspace, `kit-status --check` also runs its git checks (task commits, branches, merges) in each repo. `off` or `on`; `kit-info health` FAILs anything else |
+
+The label is written into the spec's tracked `decisions.md`, so it goes into git history and onto any shared branch:
+use a name you are happy to publish. An invalid `USER_LABEL` makes the writer fall back to `user`; `kit-info get
+USER_LABEL` still returns the raw value.
 
 These are read at render time, by `kit-info render`, and by no hook. `kit-info isolation [<dir>]` also reads
 `AGENT_ISOLATION`, and `hawthorne preflight` and `hawthorne init` read `SPECS_TRACKED`. `kit-info specs-ignored [<dir>]`
