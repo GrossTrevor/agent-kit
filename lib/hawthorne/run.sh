@@ -570,16 +570,27 @@ hw_brief_reversible() {  # hw_brief_reversible <brief text>: is its heading mark
 }
 # The rest of the floor (C-19, D-1 A: every kit): high or medium confidence, the brief's own recommendation, never the
 # deferral, never a question for someone else. Prints the reason and returns 1 on the first rule that fails.
-# An option is one capital letter: "B", "Option B" and "(B)" all name B, and a field naming a second option is refused.
+# An option is one capital letter: "B", "Option B" and "(B)" all name B. The answer's Option field is scanned in full and
+# is refused if it names a second option; a Recommendation is refused only for a second option letter of the brief joined
+# to its leading letter by or/and (any case) or one of / + & , ; | (markdown or quotes around either letter), so a reason
+# that mentions another option ("A because B needs a migration") or a capital that isn't an option is decided. Every
+# capital in a joined run is checked ("A or X or B"), the Option prefix in any case ("A or OPTION B"), and the leading
+# letter repeated ("A or A") isn't a second choice.
 hw_letter() {  # hw_letter <text>: the one option letter the text opens with, or nothing
   local re='^[[:space:]*(]*([Oo]ption[[:space:]]+)?[(]?([A-Z])([^A-Za-z0-9]|$)'
   [[ "$1" =~ $re ]] && printf '%s' "${BASH_REMATCH[2]}"
   return 0
 }
-hw_confs() {  # hw_confs <line>: each "Confidence:" value on it (any case, bold allowed) up to . ; or , lowercased, one per line
-  local s=$1 v re='(^|[^A-Za-z])[Cc][Oo][Nn][Ff][Ii][Dd][Ee][Nn][Cc][Ee][*]*:[*]*[[:space:]]*([^.;,]*)(.*)$'
-  while [[ "$s" =~ $re ]]; do  # the key follows the line start or a non-letter: Overconfidence: is not it
-    v=${BASH_REMATCH[2]}; s=${BASH_REMATCH[3]}
+hw_conf_present() {  # hw_conf_present <line>: does it hold the Confidence field? (LC_ALL=C: ASCII only)
+  # The key counts only after a line start, whitespace or exactly one of * ( [ >, and one _ (italics) may sit between.
+  # No letter, digit, - / . or non-ASCII byte is a boundary: Over-confidence:, over_confidence: and 2confidence: aren't it.
+  local re='(^|[[:space:]*(>[])_?[Cc][Oo][Nn][Ff][Ii][Dd][Ee][Nn][Cc][Ee][*]*:'
+  [[ "$1" =~ $re ]]
+}
+hw_confs() {  # hw_confs <line>: the value after every "confidence:" on it (any case, whatever precedes it) up to . ; or ,, one per line
+  local s=$1 v re='[Cc][Oo][Nn][Ff][Ii][Dd][Ee][Nn][Cc][Ee][*]*:[*]*[[:space:]]*([^.;,]*)(.*)$'
+  while [[ "$s" =~ $re ]]; do  # a value is read after Overconfidence: too, so it can only make the floor stricter
+    v=${BASH_REMATCH[1]}; s=${BASH_REMATCH[2]}
     v=${v,,}; v=${v//\*/}; v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
     printf '%s\n' "${v:-missing}"
   done
@@ -595,16 +606,19 @@ hw_names_other() {  # hw_names_other <text> <letters> <the chosen letter>: does 
 }
 hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   local LC_ALL=C  # R1's labels and the option letters are ASCII, whatever the locale
-  local line head="" next=0 inopts=0 defer=" " letters=" " ask="" o="" ul lc l t rest nrec=0 recs="" rectext="" confs="" tag
+  local line head="" next=0 inopts=0 defer=" " letters=" " ask="" o="" ul lc l t rest nrec=0 recs="" confs="" tag present=0
   local ore='^[[:space:]]*([-*+][[:space:]]+)?([*][*])?([(])?([*][*])?([A-Z])([*][*])?[.):]'
-  local dre='^[[:space:]*_(]*defer'
+  local dre='^[[:space:]*_(]*defer' joined=0
+  local sep='([Oo][Rr]|[Aa][Nn][Dd]|/|\+|&|,|;|\|)' re1 re2 rtexts=() rt s lead
+  re1='^[[:space:]*(]*([Oo]ption[[:space:]]+)?[(]?([A-Z])'
+  re2="^[^A-Za-z]*(${sep}[^A-Za-z]*)+([Oo][Pp][Tt][Ii][Oo][Nn][Ss]?[^A-Za-z]+)?([A-Z])([^A-Za-z]|\$)"
   local tre='\[[[:space:]]*[Aa][Ss][Kk][[:space:]]*:[[:space:]]*([^]]*[^][:space:]])[[:space:]]*\]'
   ul=$(ka_get USER_LABEL)  # the same fallback as dec_user_label (lib/status/decisions.sh): a bad label means "user"
   [[ "$ul" =~ ^[A-Za-z][A-Za-z0-9._-]{0,31}$ ]] || ul=user
   o=$(hw_letter "$2")
   while IFS= read -r line; do
     if [[ -z "$head" && "$line" == "### D-"* ]]; then head=$line; continue; fi
-    if (( next )); then next=0; confs+=$(hw_confs "$line")$'\n'; fi
+    if (( next )); then next=0; confs+=$(hw_confs "$line")$'\n'; hw_conf_present "$line" && present=1; fi
     if [[ "$line" == '**Options:**'* ]]; then inopts=1; continue; fi
     if [[ "$line" == '**'* ]]; then inopts=0; fi
     if (( inopts )) && [[ "$line" =~ $ore ]]; then
@@ -614,11 +628,24 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
       if [[ -n "${BASH_REMATCH[3]}" || "$lc" =~ $dre ]]; then defer+="$l "; fi
     fi
     if [[ "$line" =~ ^\*\*Recommendation:\*\*(.*)$ ]]; then
-      t=${BASH_REMATCH[1]}; nrec=$((nrec + 1)); rectext+="$t"$'\n'
+      t=${BASH_REMATCH[1]}; nrec=$((nrec + 1))
+      rtexts+=("$t")
       l=$(hw_letter "$t"); recs+="${l:--} "
-      confs+=$(hw_confs "$line")$'\n'; next=1
+      confs+=$(hw_confs "$line")$'\n'; next=1; hw_conf_present "$line" && present=1
     fi
   done <<<"$1"
+  # A second choice joined to the leading letter counts only when that letter is one of the brief's options.
+  # Walk every capital in the joined run: the first that is another of the brief's options is a second choice; a
+  # non-option capital is stepped over only when another separator chain follows it; the leading letter repeated isn't.
+  for rt in "${rtexts[@]}"; do
+    [[ "$rt" =~ $re1 ]] || continue
+    lead=${BASH_REMATCH[2]}; s=${rt:${#BASH_REMATCH[0]}}
+    while [[ "$s" =~ $re2 ]]; do
+      l=${BASH_REMATCH[4]}
+      if [[ "$l" != "$lead" && "$letters" == *" $l "* ]]; then joined=1; break; fi
+      s=${s:${#BASH_REMATCH[0]}-${#BASH_REMATCH[5]}}
+    done
+  done
   # Every [ask:] tag in the heading, in any case, with spaces inside the bracket: one naming someone else is a refusal.
   rest=$head
   while [[ "$rest" =~ $tre ]]; do
@@ -634,14 +661,14 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
     if [[ -n "$cv" && "$cv" != "$c" ]]; then bad="unclear (both $cv and $c)"; break; fi
     cv=$c
   done <<<"$confs"
-  (( n )) || bad=missing
+  (( n && present )) || bad=missing
   if [[ -n "$bad" ]]; then echo "confidence is $bad: only high or medium is decided overnight"; return 1; fi
   local rec=${recs%% *} r
   for r in $recs; do
     [[ "$r" == "$rec" ]] || { echo "the brief has $nrec recommendations that don't agree (${recs% })"; return 1; }
   done
   if [[ -z "$o" || "$o" != "$rec" ]]; then echo "option ${o:-none} isn't the brief's recommendation (${rec/#-/none})"; return 1; fi
-  if [[ "$letters" != *" $o "* ]] || hw_names_other "$2" "$letters" "$o" || hw_names_other "$rectext" "$letters" "$o"; then
+  if [[ "$letters" != *" $o "* ]] || hw_names_other "$2" "$letters" "$o" || (( joined )); then
     echo "option $o: the answer or the recommendation names no option of the brief, or more than one"; return 1
   fi
   if [[ "$defer" == *" $o "* ]]; then echo "option $o is the deferral: leave it open"; return 1; fi
