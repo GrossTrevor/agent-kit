@@ -38,14 +38,17 @@ evidence_any() {  # evidence_any <task_evidence args>: in a workspace, in any re
   return 1
 }
 check_branches_ws() {  # check_branches_ws <slug>: the ship branch in every repo plan.md names, or in none
-  local slug=$1 plan rs r n have="" miss=""
+  local slug=$1 plan rs r n esc re have="" miss=""
   plan=$(spec_cat "$slug" plan.md 2>/dev/null || true)
   [[ -n "$plan" ]] || return 0
   rs=$(ws_repos) || return 0
   while IFS= read -r r; do
     [[ -n "$r" ]] || continue
     n=$(kc_repo_name "$r" "$MAIN")
-    [[ "$plan" == *"$n/"* ]] || continue
+    # The repo path starts a path token: src/app/ is not src/web/src/app/. A prose mention still counts (the plan's reading).
+    esc=$(printf '%s' "$n" | sed 's/[].[*^$+?(){}|\\]/\\&/g')
+    re="(^|[[:space:]\`'\"(\\[])${esc}/"
+    [[ "$plan" =~ $re ]] || continue
     if rhas "$r" "$PREFIX$slug"; then have+=", $n"; else miss+=", $n"; fi
   done <<<"$rs"
   [[ -n "$have" && -n "$miss" ]] && mismatch "$PREFIX$slug is in ${have#, } but not in ${miss#, }, which the plan also touches"

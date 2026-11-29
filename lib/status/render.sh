@@ -41,7 +41,7 @@ cmd_screen() {
   else
     jq -rs -L "$SLIB" 'include "render";
       map(select(.active)) as $a
-      | "\(plural($a | length; "active spec")) · \(plural($a | map(.open_decisions | length) | add; "decision")) waiting on you",
+      | "\(plural($a | length; "active spec")) · \(plural($a | map(.open_decisions | map(select(.ask == null)) | length) | add; "decision")) waiting on you",
         "",
         ($a[] | block, ""),
         "Forecast basis: \($a[0].throughput.note)"' <<<"$views"
@@ -59,6 +59,6 @@ cmd_repo_line() {  # the session-start line
   fi
   jq -rs -L "$SLIB" 'include "view"; include "render";
     map(select(.active)) as $a
-    | "kit-status: \(plural($a | length; "active spec")) · \(plural($a | map(.open_decisions | length) | add; "decision")) waiting on you · "
+    | "kit-status: \(plural($a | length; "active spec")) · \(plural($a | map(.open_decisions | map(select(.ask == null)) | length) | add; "decision")) waiting on you · "
       + (($a | map(select(.next.owner == "you"))[0] // $a[0]) | "\(.slug) next: \(.next.owner) — \(.next.action | clean)")' <<<"$views"
 }
