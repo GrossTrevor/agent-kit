@@ -125,6 +125,7 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `USER_LABEL` (0.5.0) | `user` | kit | optional: the name written as `**Answer (<label>):**` when a decision is answered (letters, digits, `.`, `_`, `-`; at most 32) |
 | `CHECK_WORKSPACE_REPOS` (0.5.0) | `off` | kit | optional: `on` makes `kit-status --check` run its git checks in each repo of a multi-repo workspace |
 | `HANDOFF_TEMPLATE` (0.5.0) | (none) | kit | optional: a file of hand-off steps (the morning-actions syntax) when its review system has no push |
+| `RUN_FOLD_FIXUPS` (0.6.0) | `off` | kit | optional: `on` lets a run's lead fold the night's own `fixup!` commits with `hawthorne fold` (in-place tasks only; see ADAPTER.md, A run's overlay) |
 | `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`; health WARNs when the Stop-gate variable or the allow-test-edits file is missing from the lists (it doesn't check `AGENT_VERIFY_SKIP`, but list it anyway) |
 
 ## New adapter.sh functions

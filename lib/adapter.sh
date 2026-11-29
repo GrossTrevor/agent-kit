@@ -81,6 +81,7 @@ KA_KEYS=(
   "OVERLAY_FORBIDDEN|l||a label, a bar, then cmd:<words> or re:<ERE>: added to the core's list, which nothing removes from"
   "OVERLAY_FORBIDDEN_SUMMARY|s||prose for the hawthorne skill: what the kit forbids beyond the core, ending ', '"
   "PROTECTED_PATHS|l||globs, relative to the root, a run may never write (the core adds its own)"
+  "RUN_FOLD_FIXUPS|s|off|on: the lead may fold a run's own fixup! commits with hawthorne fold"
   "WEAKENED_ENV|l||a variable, a bar, what it switches off: a run refuses to start with it set"
   "WEAKENED_FILES|l||a path, a bar, what it unlocks: a run refuses to start while it exists"
   "GUARD_HOOK|s||the kit's PreToolUse Bash guard, asked about every overlay rule"
