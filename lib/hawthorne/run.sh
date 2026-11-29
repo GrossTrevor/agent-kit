@@ -94,7 +94,7 @@ st_update() {  # st_update <jq filter> [jq args...]: filter sees $at (timestamp)
   hw_lock
   tmp=$(mktemp "$HW_DIR/.tmp.XXXXXX") || { hw_unlock; die "can't write in $HW_DIR"; }
   if jq --arg at "$(hw_ts)" "$@" 'def note($t): .log += [{at: $at, text: $t}]; '"$filter" "$RUN_JSON" > "$tmp" && jq -e '.schema == 1' "$tmp" >/dev/null; then
-    mv "$tmp" "$RUN_JSON"
+    mv "$tmp" "$RUN_JSON" || { rm -f "$tmp"; hw_unlock; die "couldn't update $RUN_JSON; nothing was changed"; }
   else
     rm -f "$tmp"; hw_unlock; die "couldn't update $RUN_JSON; nothing was changed"
   fi
@@ -874,7 +874,9 @@ hw_fold_halt() {  # hw_fold_halt <repo> <pre> <why>: the reset didn't hold
   local now h; now=$(git -C "$1" rev-parse --verify -q "refs/heads/$FOLD_SHIP" 2>/dev/null || echo unknown)
   h=$(git -C "$1" symbolic-ref -q --short HEAD 2>/dev/null) || h=detached
   ( hw_fold_refuse "$3; the reset to $2 didn't hold: $FOLD_SHIP is at $now, and HEAD is on $h" "$2" "$now" )
-  cmd_halt other --detail "$FOLD_NAME $FOLD_SHIP at $now, wanted $2; HEAD is on $h"
+  # In a subshell: a halt that can't be written (the lock held) must never end the verb with exit 2
+  ( cmd_halt other --detail "$FOLD_NAME $FOLD_SHIP at $now, wanted $2; HEAD is on $h" ) \
+    || say "halted: other, but the run file couldn't record it: $FOLD_SHIP is at $now, wanted $2. Stop: end your turn."
   FOLD_HALTED=1  # cmd_fold folds no further repo after a halt
   return 3
 }
@@ -882,7 +884,7 @@ hw_fold_halt() {  # hw_fold_halt <repo> <pre> <why>: the reset didn't hold
 # when it can't tell. Every ref this checkout sees, each other worktree's HEAD and its own refs (refs/worktree,
 # refs/bisect, refs/rewritten, which for-each-ref here can't see), and a worktree whose directory is gone.
 hw_fold_held() {
-  local r=$1 ship=$2 c=$3 held wt line path="" wh own
+  local r=$1 ship=$2 c=$3 held wt line path="" wh own top
   held=$(git -C "$r" for-each-ref --contains "$c" --format='%(refname)') || return 1
   held=$(grep -vxF "refs/heads/$ship" <<<"$held" || true)
   [[ -z "$held" ]] || { printf '%s\n' "$(head -n 3 <<<"$held" | tr '\n' ' ')"; return 0; }
@@ -893,6 +895,9 @@ hw_fold_held() {
       "worktree "*) path=${line#worktree }
         [[ "$path" -ef "$r" ]] && continue  # this checkout (by identity, not by position in the list)
         [[ -d "$path" ]] || { printf 'the worktree %s, whose directory is missing\n' "$path"; return 0; }
+        # git must read that directory as itself; otherwise its refs would be read from some other repo (fail-closed)
+        top=$(git -C "$path" rev-parse --show-toplevel 2>/dev/null) && [[ -n "$top" && "$top" -ef "$path" ]] \
+          || { printf 'the worktree %s, which git cannot read as itself\n' "$path"; return 0; }
         own=$(git -C "$path" for-each-ref --contains "$c" --format='%(refname)' refs/worktree refs/bisect refs/rewritten) || return 1
         [[ -z "$own" ]] || { printf 'the worktree %s (%s)\n' "$path" "$(head -n 3 <<<"$own" | tr '\n' ' ')"; return 0; } ;;
       "HEAD "*) wh=${line#HEAD }

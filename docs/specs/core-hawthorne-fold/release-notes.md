@@ -19,8 +19,14 @@ Known limits (0.6.0):
 - The raw-rebase refusal misses the spellings `HW_GIT` shares with the push entry: a quoted `-C "a b"` path,
   `/usr/bin/git`, a quoted `"git"`, a user's own git alias, the pager flags `git -P` and `git -p`, and a
   space-separated `--git-dir <x>` or `--work-tree <x>` before the subcommand (`HW_GIT` knows only `-c`, `-C <x>` and
-  `--long[=x]`). None of them loosens anything against 0.5.0, which allowed a rebase anywhere but the base; widening
-  `HW_GIT` would change the other entries too.
+  `--long[=x]`). It also misses an inline alias (`git -c alias.<x>=rebase <x>`), and the wrappers the run's guard
+  doesn't know (`nice`, `ionice`, `stdbuf`, a leading `! `), which skip the push entry too. None of them loosens
+  anything against 0.5.0, which allowed a rebase anywhere but the base; widening `HW_GIT` would change the other
+  entries too.
+- The fold assumes nothing else writes the checkout while it runs. An edit made to a tracked file during the fold is
+  discarded when the fold resets the branch, and a branch switch made by another process isn't guarded against.
+- A ship branch name or repo path holding twelve digits in a row is redacted in the morning report, so its undo step
+  names `[id]` and git refuses it. Read the full shas in the run file then.
 - The morning report shows short shas, so redaction can't turn the undo step into `[id]`. In a repo of more than
   about four million objects a short sha can have twelve or more characters, and one that is all digits can still be
   redacted: read the full shas in the run file then.
