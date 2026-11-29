@@ -99,3 +99,22 @@ depend on it.
 **Recommendation:** A, because R5-1 is a regression that round 4 made, and the fix only narrows. Confidence: medium.
   What would change it: no time before release-0-5-0 T2, then B. If it turns out wrong: round 6 finds another spelling; undoing it is one revert.
 **Timeline impact:** A: S5b's merge moves about 1.5 h, and S6 moves with it. B: about 15 min.
+
+### D-6: Does R6-1 (a digit inside a joined Recommendation run, `A or X2 or B`, which main refuses and S5b decides) get a one-line tightening fix in this run before S5b merges, or become a 0.5.0 known limit?   [blocks: core-status-people S5b merge, release-0-5-0 T2]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (Hawthorne, review in the morning):** Option A. one line that only tightens the floor, and leaving it would keep a guard looser than main, which must park.
+  To reverse: revert the round-6 fix's feat(T12) commit on ship/core-0-4-0-s5b-core-status-people and add the digit forms to the release notes' Known limits. (cost: one revert and a notes edit, about 10 minutes; the new test file would then fail and need the user's OK to retire.)
+**Unblocked:** core-status-people S5b merge, release-0-5-0 T2
+**Why it matters now:** R6-1 fails open against main, and the release notes already say these forms are refused (`release-notes.md:45-47`); D-13 A gives a fail-open vs main a tightening fix.
+**Context:**
+- Main 38b791d refuses all 11 forms; HEAD, 8eed67b and 6b7cc36 decide them, so round 5 didn't cause it; 0.4.0 decides them, so R11 holds (`docs/proposals/core-status-people-review-s5b-r6.md`, R6-1).
+- The candidate (`.agent/tmp/review-s5b-r6/fix-candidate-r6.sh`) changes one line (`[^A-Za-z0-9]` to `[^A-Za-z]` in `re2`); all 1,803 existing floor cases pass unchanged, and it refuses nothing main decides.
+- Delegation rules: how a finding that only tightens is fixed may be decided; leaving a guard looser than main must park.
+- Round 6 guesses a seventh round finds more at 10-20%: with the fix the walk stops only at words, which documented limits cover.
+**Options:**
+  A. A fix round now: the candidate, a new test file on both mocks, R6-2's notes, a short round-7 review of the one line. About 1 h.
+  B. Known limit: one notes line, fixed in 0.5.1. About 10 min. The gap stays open against main.
+  (C. defer: the same as B.)
+**Recommendation:** A, because it's one line, it only narrows, and it makes the notes true. Confidence: medium.
+  What would change it: no hour left before release-0-5-0 T2, then B. If it turns out wrong: round 7 finds another spelling; undoing it is one revert.
+**Timeline impact:** A: S5b's merge moves about 1 h. B: about 10 min.
