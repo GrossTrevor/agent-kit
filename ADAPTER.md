@@ -277,10 +277,12 @@ empty, for `{{?…}}` and `{{!…}}` lines.
 | `WEAKENED_FILES` | none | list: `path\|what it unlocks`. A run won't start while it exists |
 | `GUARD_HOOK` | none | the kit's own PreToolUse Bash guard. Every overlay rule must pass it |
 | `SANDBOX_PROBE_CMD` | none | a sandbox-excluded command whose result shows where it ran. When the overlay excludes it, `start` runs it once under the overlay in a short headless session and refuses if it ran sandboxed |
+| `RUN_FOLD_FIXUPS` | `off` | `off` or `on` (health FAILs anything else). `on` lets the lead fold the night's own `fixup!` commits with `hawthorne fold` (below), adds `Bash(hawthorne fold *)` to the overlay and the fold lines to the hawthorne skill |
 
 **The core's forbidden list always applies, and a kit can only add to it.** No adapter key removes or narrows a core
 pattern. The core forbids, in command position: pushing, pulling, git config/remote/raw refs, skipping hooks,
-amending, opening or changing a PR or CR (`gh`, `glab`, `hub`), deploy CLIs, publishing, package scripts that
+amending, rewriting history (raw `git rebase`, in any repo and on any branch, for every kit: use `hawthorne fold`),
+opening or changing a PR or CR (`gh`, `glab`, `hub`), deploy CLIs, publishing, package scripts that
 deploy or publish, nested `claude`, `--dangerously-*` and `dangerouslyDisableSandbox`, the user's own `hawthorne`
 and `kit-status mark` commands, answering a decision as the user, and writing the run's controls
 (`.agent/hawthorne/`, `.claude/settings*`) or any `PROTECTED_PATHS`. Merging into the base branch is refused by
@@ -292,6 +294,36 @@ ERE in which a space matches any run of spaces, so `cmd:tool (sync|push)` covers
 the command. An entry whose ERE doesn't compile fails closed: until it's fixed, a run refuses every command, and
 `kit-info health` and `kit-info forbidden` say which entry it is. The edit guard checks `PROTECTED_PATHS` as globs
 against each edited file's path, relative to its repo (and, in a workspace, to the workspace root).
+
+**`hawthorne fold <slug> [--repo <r>]`** (opt-in: `RUN_FOLD_FIXUPS=on`; with `off` it refuses with exit 2 and changes
+nothing) is the lead's, run from the main checkout after the last review fix round. It folds the night's own `fixup!
+<subject>` commits into the commits they fix, in place only: a range that holds a merge is refused, so a worktree-mode
+ship branch never folds. Every `hawthorne task <slug> <id> start` records where the spec's ship branch started in each
+repo, whatever the key says, and the range is `<recorded start>..<ship branch>`. In each repo, in this order, the fold
+refuses (exit 3, the reason recorded, nothing changed) when:
+1. the ship branch doesn't exist in the repo (in a workspace, that repo is skipped);
+2. the run has no recorded start for the ship branch in that repo;
+3. the recorded start isn't an ancestor of the ship branch;
+4. (not a refusal) no subject in the range starts with `fixup!`: it prints "nothing to fold", exits 0 for that repo
+   and records nothing;
+5. the ship branch isn't checked out in that repo's main checkout (a detached HEAD is refused), or it is the base;
+6. the tree isn't clean (sandbox masks aside), or a rebase, merge, cherry-pick, revert, sequencer or bisect is in
+   progress;
+7. the range holds a merge commit (`git rev-list --merges`);
+8. any other ref (every ref but the ship branch: other branches, remotes, tags, the stash, notes) or any other
+   worktree's HEAD holds a commit of the range;
+9. a subject starts with `squash!` or `amend!`, or with `fixup!` and no space after it, or a `fixup! <s>` doesn't
+   have exactly one commit in the range, older than it, whose subject is exactly `<s>` and isn't itself a fixup.
+
+The fold is `GIT_SEQUENCE_EDITOR=: GIT_EDITOR=: git rebase -i --autosquash --no-update-refs <start>` (git 2.38 or
+later), never with `--exec`, `--rebase-merges` or anything that skips hooks. After it, the ship branch's tree must be
+byte-identical to the tree before it and no `fixup!` may remain in the range; otherwise, and when the rebase stops, the
+fold aborts, resets the branch to the pre-fold sha, checks it is back, and exits 3 with the fixups kept. A reset that
+doesn't hold halts the run. In a workspace each repo folds on its own, or only `--repo <r>`. Each fold is recorded in
+the run file (the repo, the branch, the start, the before and after shas, how many fixups, the time), and so is each
+refusal with its reason. The morning report shows both, with a step that undoes a fold before you push:
+`git -C <repo> branch -f <ship> <before>` (switch that checkout to the base first if git says the branch is checked
+out).
 
 ### Kit hooks
 

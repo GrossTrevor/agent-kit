@@ -25,6 +25,7 @@
 #   hawthorne decide <slug> --brief-file <f> --answer-file <f> --risk low|medium|high [--task <id>]
 #   hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial]
 #   hawthorne halt verify-broken|same-failure|context|usage|other [--detail <text>]
+#   hawthorne fold <slug> [--repo <r>]   with RUN_FOLD_FIXUPS=on: fold the night's fixup! commits into what they fix
 # State: .agent/hawthorne/run-<ts>.json, rendered to run-<ts>.md after every change. Exit: 0 fine, 2 refused,
 # 3 outside the rules (the lead parks the task instead). HAWTHORNE_NOW (epoch seconds) fakes the clock in tests.
 # shellcheck source-path=SCRIPTDIR
@@ -48,7 +49,7 @@ HLIB="$CORE_HOME/lib/hawthorne"
 . "$HLIB/report.sh"
 
 case "${1:-}" in
-  ""|-h|--help|help) sed -n '2,29p' "$0"; exit 0 ;;
+  ""|-h|--help|help) sed -n '2,30p' "$0"; exit 0 ;;
 esac
 # Ask the kit which copy of each config file to read (kit_config_file) before anything reads one (core-config-trust R6).
 kc_trust_prime_here "$PWD" || die "$KC_TRUST_WHY"
@@ -73,6 +74,7 @@ case "$sub" in
   decide) cmd_decide "$@" ;;
   spec) cmd_spec "$@" ;;
   halt) cmd_halt "$@" ;;
+  fold) cmd_fold "$@" ;;
   _supervise) hw_supervise "$@" ;;
   *) die "unknown command: $sub (see hawthorne --help)" ;;
 esac

@@ -1,0 +1,39 @@
+# core-hawthorne-fold: release notes
+
+CHANGELOG lines for 0.6.0.
+
+- New adapter key `RUN_FOLD_FIXUPS` (C-9; 0.6.0; default `off`, as 0.5.0) and the verb
+  `hawthorne fold <slug> [--repo <r>]`: the fold is opt-in. With `on`, a run's lead folds the night's own `fixup!`
+  commits into the commits they fix, in place only, after the last review fix round and before the verifier. It
+  refuses (exit 3, nothing changed) a range that holds a merge, a commit another ref or worktree holds, a `squash!` or
+  `amend!` commit, or a fixup without exactly one target; it keeps the tree byte-identical or resets the branch. The
+  morning report lists each fold with a step that undoes it. `kit-info health` FAILs anything but `off` or `on`.
+- The start record (C-9; 0.6.0): every run now records, at each spec's first `hawthorne task … start`, where its ship
+  branch started in each repo, whatever `RUN_FOLD_FIXUPS` says. Only the fold reads it.
+- Raw `git rebase` refused in a run (C-9; D-1 A; 0.6.0): a tightening for every kit. A run's forbidden list now refuses
+  raw `git rebase` in command position, in any repo and on any branch, as "rewriting history (use hawthorne fold)".
+  0.5.0 refused it only on the base. A commit message that only mentions it still passes.
+
+Known limits (0.6.0):
+
+- The raw-rebase refusal misses the spellings `HW_GIT` shares with the push entry: a quoted `-C "a b"` path,
+  `/usr/bin/git`, a quoted `"git"`, a user's own git alias, the pager flags `git -P` and `git -p`, and a
+  space-separated `--git-dir <x>` or `--work-tree <x>` before the subcommand (`HW_GIT` knows only `-c`, `-C <x>` and
+  `--long[=x]`). It also misses an inline alias (`git -c alias.<x>=rebase <x>`), and the wrappers the run's guard
+  doesn't know (`nice`, `ionice`, `stdbuf`, a leading `! `), which skip the push entry too. None of them loosens
+  anything against 0.5.0, which allowed a rebase anywhere but the base; widening `HW_GIT` would change the other
+  entries too.
+- The fold assumes nothing else writes the checkout while it runs. An edit made to a tracked file during the fold is
+  discarded when the fold resets the branch, and a branch switch made by another process isn't guarded against.
+- A ship branch name or repo path holding twelve digits in a row is redacted in the morning report, so its undo step
+  names `[id]` and git refuses it. Read the full shas in the run file then.
+- The morning report shows short shas, so redaction can't turn the undo step into `[id]`. In a repo of more than
+  about four million objects a short sha can have twelve or more characters, and one that is all digits can still be
+  redacted: read the full shas in the run file then.
+- A worktree-mode run never folds: its ship branch holds the tasks' `--no-ff` merges, and the fold refuses a range
+  with a merge (D-2 A). The fixups stay on the branch, as in 0.5.0.
+- A fold in which a commit becomes empty is reset and refused: the after-check requires the range's count to drop by
+  exactly the number of fixups folded.
+- When the run lock is held as the fold halts with the branch left folded, the halt isn't recorded: the fold exits 3
+  and prints a "halted" line with both shas, but the run file keeps only the note naming the pre-fold sha, and the
+  morning report doesn't show the fold.
