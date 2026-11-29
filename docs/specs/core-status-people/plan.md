@@ -375,6 +375,65 @@ None. D-1 is decided (A), and nothing below needs the user before prep. The plan
   in-rules decide would park every in-rules question in every kit. A parse that can be worded around fails open,
   which is why the logged entry is checked too.
 
+### T10: Land fix round 3 as built (tasks.md T10; S5b)
+- verify: `bash tests/test-status-people-review-s5-r3.sh && agent-verify fast`
+- goal: review round 3's R3-1 and R3-2 closed on main: the `Confidence:` key counts only after the line start,
+  whitespace, `*`, `(`, `[` or `>` (one `_` may follow), in `hw_brief_floor` and in `dec_lint`, and every value on the
+  two lines is checked
+- requirements: R10, R11. D-4 A
+- size: S (no new code: two cherry-picks, about 250 lines with the test of 223 cases)
+- when: added at S5's check-in (D-4 A), first in S5b (campaign D-14 A), on main after S5's merge (D-15 A).
+- how: `git cherry-pick -n c55e0b9`, commit as `test(T10): only a whitelisted boundary makes the Confidence field`;
+  then `git cherry-pick -n 131cc39`, commit as `feat(T10): a whitelisted boundary for the Confidence field, every
+  value checked`. The subjects keep `kit-status --check` whole. Both commits sit on `worktree-agent-a46d801a7ab87a812`,
+  which the morning cleanup keeps. A conflict parks the task: the commits were cut from the S5 branch at ab42b51, which
+  is in main after S5's merge, so none is expected.
+- what the check-in found (D-4's "what would change it"): the implementer's `git reset --soft` dropped one allowed case,
+  `[Confidence: medium]`. Under 131cc39 its value reads `medium]`, so the brief is refused: a false refusal that fails
+  closed, not a fail-open (checked on 131cc39's `hw_conf_present` and `hw_confs`). T12 names it as a known limit.
+- owns: the four files tasks.md T10 lists. Nothing else.
+- deps: none (S5 merged)
+- before committing: every `tests/test-hawthorne-*.sh`, `tests/test-status-people-review-s5-r*.sh`, `test-contract.sh`.
+- risk: high (it tightens the floor's key), reviewed in round 4 with T12.
+
+### T12: Round 2's finding 2: a reason that names another option is no longer refused (tasks.md T11 + T12; S5b)
+- verify: `bash tests/test-status-people-review-s5b.sh && agent-verify fast`
+- goal: the floor refuses a recommendation only when another letter is joined to its leading letter as a second choice
+  (`A or B`, `A/B`, `A and B`, `Option A or Option B`, `A, B`, `A & C`); a reason that mentions another letter, an id
+  such as `C-19`, `plan B` or `B-tree` is decided as on main. The Option field keeps its full scan
+- requirements: R10, R11, R15. D-4 A
+- size: M (about 150 lines: a test of about 120; about 10 lines in `lib/hawthorne/run.sh`; about 15 release-note lines)
+- when: second in S5b, after T10.
+- owns:
+  - tests (test-writer): `tests/test-status-people-review-s5b.sh` (new), on scratch copies of both mocks with a scratch
+    run made as `tests/test-hawthorne-decide-floor.sh` makes one. The cases are tasks.md T11's, each refused case next
+    to an allowed twin (R15). It copies finding 2's repro forms from
+    `docs/proposals/core-status-people-review-s5-r2.md` and never calls the untracked repro scripts.
+  - code (implementer): `lib/hawthorne/run.sh`: the Recommendation scan in `hw_brief_floor` takes finding 2's
+    pattern in place of `hw_names_other "$rectext" …`; `docs/specs/core-status-people/release-notes.md`: Known limits
+    for round 2's findings 3-8, R3-3, and the narrower boundary set of T10 (`[Confidence: medium]`,
+    `smaller.Confidence: high`, both refused).
+- deps: T10
+- before committing: as T10, plus T10's test.
+- risk: high: it narrows a refusal in a run rule (AGENTS.md: a fix round touching a guard gets its own review).
+- wrap-up (the stage's, not a task): `agent-verify full`, then round 4, one guard review of T10 and T12 together with
+  the Codex second opinion. Under D-13 A, only a finding that fails open against main gets a fix, in one fix round
+  with its own review; anything else is a 0.5.0 known limit. Then the verifier, before release-0-5-0 T2.
+
+## S5b, and its budget
+
+| step | estimate | running total |
+|---|---|---|
+| start: approval to the first task | 15 min | 0.25 h |
+| T10 (S: two cherry-picks, the locked suites, one `fast`) | 20 min | 0.6 h |
+| T12 (M: test-writer, implementer, the locked suites) | 40 min | 1.25 h |
+| wrap-up: full, round 4 with Codex, a fix round if one fails open, verifier | 60 min | 2.25 h |
+| release-0-5-0 T2, its review, T3 (release-check in the background), the verifier | 75 min | 3.5 h |
+| **total** | **about 3.5 h** (range 2.5-5 h; a fix round and its review is the high end) | |
+
+It's an estimate from S4's and S5's measured figures (S5: 5.8 h for 8 tasks and 4 review rounds), not a measurement.
+S6 waits on S5b's merge, so every hour here moves S6 and S7.
+
 ## S5's exit criteria, and what proves each
 
 | # | criterion (campaign.md, S5) | proved by |
@@ -432,6 +491,8 @@ Each task figure includes the test-writer, the implementer, the locked suites an
 | T4 | M | T2 | M2 | Who answered: the label written; any label, the legacy form and a bare decided status read as decided |
 | T6 | M | T4 | M2 | Workspace checks: --check runs git checks per repo under CHECK_WORKSPACE_REPOS=on; off as 0.4.0 |
 | T8 | L | T6 | M2 | Decide floor (confidence, recommendation, deferral, ask) in hawthorne decide; [ask:] routing; skills |
+| T10 | S | - | M2 | S5b: land fix round 3 (R3-1, R3-2) by cherry-pick, D-4 A |
+| T12 | M | T10 | M2 | S5b: round 2's finding 2, a reason naming another option no longer refused; known limits |
 
 Critical path: T2 → T4 → T6 → T8, all of it. In S5 the whole spec also waits on core-pipeline-places T11 and its
 guard round (the spec order and the stacked branch), and release-0-5-0 waits on all of it.
