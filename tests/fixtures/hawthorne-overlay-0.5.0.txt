@@ -1,0 +1,113 @@
+What `hawthorne dry-run` prints and what the overlay `hawthorne overlay` writes allows, as 0.5.0 renders them
+(core-hawthorne-fold R3), read by tests/test-contract-fold.sh. Each "@@ <mock> dry-run" line starts that mock's dry
+run (its stdout) and each "@@ <mock> allow" line its overlay's permissions.allow list, one rule a line; a section runs
+to the next "@@ " line or the end of the file, byte for byte. Lines before the first "@@ " line are commentary.
+How it is made: tests/test-contract-fold.sh builds a scratch run on each mock as committed (RUN_FOLD_FIXUPS=off): the
+web mock's repo and the workspace mock's src/pkga and src/pkgb on branch trunk, an approved spec fold-demo with two
+tasks whose verify commands are fixed (web: `mock-verify fast`, then `mock-verify fast && make check-demo`;
+workspace: `ws-verify quick`, then `ws-verify quick && make -C src/pkga check`), preflight and init with a fixed clock,
+and a throwaway HOME whose only settings file has the sandbox on, one ask rule (Bash(git commit *)) and one allow rule
+(Bash(kit-status decision list *)), and no managed settings file. It runs hawthorne dry-run, then hawthorne overlay,
+and replaces the test's temporary directory ($WORK) by @WORK@ and the core's directory ($CORE) by @CORE@ (each also
+in its pwd -P spelling), and the run id by @RUN@. RENDER_FIXTURE=<this file> appends the sections in this format.
+Rendered from the code as it was when core-hawthorne-fold T4 started: 0.5.0 plus T2 (the RUN_FOLD_FIXUPS key), which
+touches neither lib/hawthorne/overlay.sh nor lib/hawthorne/policy.sh. A later spec that changes the dry run or the
+overlay's rules with the default kit updates this file in the same commit. Synthetic data only.
+@@ web dry-run
+COMMAND                                    OUTCOME    RULE IT MATCHES
+git add x                                  sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+git commit -m msg                          prompt     Bash(git commit *) [~/.claude/settings.json]
+git commit -F .agent/tmp/msg.txt           prompt     Bash(git commit *) [~/.claude/settings.json]
+git commit -q -m msg                       prompt     Bash(git commit *) [~/.claude/settings.json]
+git commit -q -F .agent/tmp/msg.txt        prompt     Bash(git commit *) [~/.claude/settings.json]
+git switch x                               sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+git merge --no-ff x                        sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+mock-verify fast                           sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status set x phase review              sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status sync x                          sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status init x                          sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status decision add x --file f         sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status decision list x                 allowed    Bash(kit-status decision list *) [~/.claude/settings.json]
+kit-status decision show x D-1             sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+mock-metrics log x                         sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne next                             sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne status                           sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne task x T1 start                  sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne decide x --risk low              sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne spec x done                      sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne halt other                       sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+make check-demo                            sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+
+would prompt: 4  ·  no rule, sandboxed: 17  ·  already allowed: 1  ·  refused or denied: 0
+'sandboxed' means no rule matches; auto mode's classifier can still review it, and that can't be predicted here.
+Then: hawthorne overlay
+@@ web allow
+Bash(git add *)
+Bash(git commit -F *)
+Bash(git commit -m *)
+Bash(git commit -q -F *)
+Bash(git commit -q -m *)
+Bash(git merge --no-ff *)
+Bash(git switch *)
+Bash(hawthorne decide *)
+Bash(hawthorne halt *)
+Bash(hawthorne next)
+Bash(hawthorne spec *)
+Bash(hawthorne status)
+Bash(hawthorne task *)
+Bash(kit-status decision add *)
+Bash(kit-status decision show *)
+Bash(kit-status init *)
+Bash(kit-status set *)
+Bash(kit-status sync *)
+Bash(make check-demo)
+Bash(mock-metrics log *)
+Bash(mock-verify *)
+@@ workspace dry-run
+COMMAND                                    OUTCOME    RULE IT MATCHES
+git add x                                  sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+git commit -m msg                          prompt     Bash(git commit *) [~/.claude/settings.json]
+git commit -F .agent/tmp/msg.txt           prompt     Bash(git commit *) [~/.claude/settings.json]
+git commit -q -m msg                       prompt     Bash(git commit *) [~/.claude/settings.json]
+git commit -q -F .agent/tmp/msg.txt        prompt     Bash(git commit *) [~/.claude/settings.json]
+git switch x                               sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+git merge --no-ff x                        sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+ws-verify quick                            sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status set x phase review              sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status sync x                          sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status init x                          sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status decision add x --file f         sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status decision list x                 allowed    Bash(kit-status decision list *) [~/.claude/settings.json]
+kit-status decision show x D-1             sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne next                             sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne status                           sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne task x T1 start                  sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne decide x --risk low              sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne spec x done                      sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+hawthorne halt other                       sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+make -C src/pkga check                     sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+
+would prompt: 4  ·  no rule, sandboxed: 16  ·  already allowed: 1  ·  refused or denied: 0
+'sandboxed' means no rule matches; auto mode's classifier can still review it, and that can't be predicted here.
+Then: hawthorne overlay
+@@ workspace allow
+Bash(git add *)
+Bash(git commit -F *)
+Bash(git commit -m *)
+Bash(git commit -q -F *)
+Bash(git commit -q -m *)
+Bash(git merge --no-ff *)
+Bash(git switch *)
+Bash(hawthorne decide *)
+Bash(hawthorne halt *)
+Bash(hawthorne next)
+Bash(hawthorne spec *)
+Bash(hawthorne status)
+Bash(hawthorne task *)
+Bash(kit-status decision add *)
+Bash(kit-status decision show *)
+Bash(kit-status init *)
+Bash(kit-status set *)
+Bash(kit-status sync *)
+Bash(make -C src/pkga check)
+Bash(ws-verify *)
