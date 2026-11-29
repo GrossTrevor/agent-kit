@@ -222,3 +222,26 @@ Finding 1 is a regression from round 1 inside this branch.
   If it turns out wrong: a kit using SPECS_TRACKED=no sees its specs as untracked files in `git status`, and the
   clean-tree checks stop /ship and Hawthorne. Cost: the same fix in 0.5.1.
 **Timeline impact:** A adds about 1-1.5 h before the release stage. B and C: none.
+
+### D-11: Do S5's four low guard-review findings on T11 ship as 0.5.0 known limits, or get fixed before 0.5.0 is cut?   [blocks: core-pipeline-places verified, S5 exit 1, release-0-5-0]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-29 by hawthorne · **Decided:** 2026-11-29
+**Answer (Hawthorne, review in the morning):** Option A. plan.md's T11 (approved at S4's check-in) applies D-13 A to this review: only a finding that fails open against main gets a fix, and none does; all four are in release-notes.md's Known limits.
+  To reverse: answer this D-n again with B (--supersedes) and add a small fix task to core-pipeline-places before release-0-5-0 is cut, or in 0.5.1. (cost: one small task, about 1-1.5 h with a new test file and one guard review.)
+**Unblocked:** core-pipeline-places verified, S5 exit 1, release-0-5-0
+**Why it matters now:** campaign.md S5's first exit criterion wants every confirmed finding "fixed with a test or filed as a brief". These four are neither: the reviewer applied campaign D-13 A, which you decided for S2d's leftovers, so the verifier calls the spec NOT READY until you choose.
+**Context:**
+- All low, none fails open against main, only with the opt-in `SPECS_TRACKED=no` (.agent/review/ship/core-0-4-0-s5-core-pipeline-places.md):
+  1. a chain of links leaves the middle link without an exclude line (lib/common.sh:179-182), a partial miss of R27;
+  2. a newline in a name splits or drops a printed line (lib/common.sh:182, 186-188);
+  3. a `*` or `?` in SPECS_DIR passes and hides sibling paths (lib/common.sh:181, 186);
+  4. a SPECS_DIR that is a regular file passes (lib/common.sh:205).
+- release-notes.md's Known limits already lists all four (commit ee6cfdc). plan.md:565 reads D-13 A as covering T11.
+- Preflight's and /ship's clean-tree checks still refuse a tree where git sees the specs (S4 evidence).
+- For S4's six findings you chose a fix task (D-10 A).
+**Options:**
+  A. Ship them as 0.5.0 known limits. No work. R27 stays unmet for link chains.
+  B. A small fix task before release-0-5-0: walk link targets with a hop limit, refuse newlines, escape `*` and `?`, refuse a non-directory end. Needs a new test file and one guard review. About 1-1.5 h (a guess, from T11's size).
+  C. Defer: A, plan.md:565's reading.
+**Recommendation:** A, because all four are low, opt-in, documented and caught by the clean-tree checks, and S5 still holds core-status-people and the release. Confidence: medium.
+  What would change it: a kit that turns `SPECS_TRACKED=no` on with a linked specs directory at switch time. If it turns out wrong: someone sees `?? bridge` in git status after following the step. Undoing it costs one small task in 0.5.1.
+**Timeline impact:** A: none. B: S5 grows by about 1-1.5 h (a guess).

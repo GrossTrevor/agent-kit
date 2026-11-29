@@ -121,14 +121,16 @@ It prints JSON, with an `action`:
 {{?AGENT_IN_PLACE}}   Both run in place, one at a time: in the main checkout of each repo the task changes, on `<ship>`, never in a
 {{?AGENT_IN_PLACE}}   worktree. `{{AGENT_TEST_WRITER}}` commits `test(<task>)` on `<ship>` before `{{AGENT_IMPLEMENTER}}` starts, so
 {{?AGENT_IN_PLACE}}   the test guard's HEAD lock covers its tests.
-{{?AGENT_IN_PLACE}}   Before `{{AGENT_IMPLEMENTER}}` starts, check that `git status --porcelain` is empty and HEAD is the
-{{?AGENT_IN_PLACE}}   test-writer's `test(<task>)` commit: a test file left uncommitted isn't locked.
+{{?AGENT_IN_PLACE}}   Before `{{AGENT_IMPLEMENTER}}` starts, check that `git status --porcelain` is empty and, when the
+{{?AGENT_IN_PLACE}}   test-writer just ran, HEAD is its `test(<task>)` commit; otherwise (a task whose plan.md says its tests are
+{{?AGENT_IN_PLACE}}   already committed, or a resumed task) its tests are committed at HEAD: a test file left uncommitted isn't locked.
 {{?AGENT_BY_PLACE}}   Before each spawn, run `kit-info isolation <the root of the repo the task changes>`. On `worktree`, pass
 {{?AGENT_BY_PLACE}}   `isolation: worktree` on the spawn, and go on as below. On `none`, run that task in place: in the repo's main
 {{?AGENT_BY_PLACE}}   checkout on `<ship>`, `{{AGENT_TEST_WRITER}}` commits `test(<task>)` before `{{AGENT_IMPLEMENTER}}` starts; step 5
 {{?AGENT_BY_PLACE}}   has nothing to merge, and step 6 is `hawthorne task <spec> <task> done --branch <ship> ...`.
-{{?AGENT_BY_PLACE}}   In place, before `{{AGENT_IMPLEMENTER}}` starts, check that `git status --porcelain` is empty and HEAD is the
-{{?AGENT_BY_PLACE}}   test-writer's `test(<task>)` commit: a test file left uncommitted isn't locked.
+{{?AGENT_BY_PLACE}}   In place, before `{{AGENT_IMPLEMENTER}}` starts, check that `git status --porcelain` is empty and, when the
+{{?AGENT_BY_PLACE}}   test-writer just ran, HEAD is its `test(<task>)` commit; otherwise (a task whose plan.md says its tests are
+{{?AGENT_BY_PLACE}}   already committed, or a resumed task) its tests are committed at HEAD: a test file left uncommitted isn't locked.
 4. A subagent that comes back with a question, proposal or blocked command: **decide or park**, below.
 {{!AGENT_IN_PLACE}}5. Merge the task's branches into `<ship>` with `git merge --no-ff <branch>`, then run its verify command, plus
 {{?AGENT_IN_PLACE}}5. There is nothing to merge: the task committed on `<ship>`. Run its verify command, plus

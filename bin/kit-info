@@ -558,11 +558,11 @@ health_isolation() {
 
 # ---- specs-ignored -----------------------------------------------------------------------------------
 # kit-info specs-ignored [<dir>]: whatever SPECS_TRACKED says, every repo of the kit root for <dir> (and a workspace's
-# root) must ignore SPECS_DIR or not hold it (kc_specs_ignored). Prints each repo that doesn't, a tab, and the line its
-# .git/info/exclude needs (kc_specs_exclude: relative to that repo), and exits 1. A repo it can't work out a line for
-# gets "?" there, and still counts.
+# root) must ignore SPECS_DIR or not hold it (kc_specs_ignored). Prints each repo that doesn't, a tab, and a line its
+# .git/info/exclude needs (kc_specs_exclude: relative to that repo), one output line per exclude line, and exits 1. A
+# repo it can't work out a line for gets "?" there, and still counts.
 cmd_specs_ignored() {
-  local dir=${1:-$PWD} root main r bad=0 list line
+  local dir=${1:-$PWD} root main r bad=0 list line lines
   (( $# <= 1 )) || die "usage: kit-info specs-ignored [<dir>]"
   [[ -d "$dir" ]] || die "specs-ignored: $dir isn't a directory"
   root=$(kc_find_root "$dir") || die "not inside a kit-enabled repo or workspace ($(ka_get ENABLE_MARKER))"
@@ -573,8 +573,9 @@ cmd_specs_ignored() {
   while IFS= read -r r; do
     [[ -n "$r" ]] || continue
     kc_specs_ignored "$r" "$main" && continue
-    line=$(kc_specs_exclude "$r" "$main") && [[ -n "$line" ]] || line="?"
-    printf '%s\t%s\n' "$r" "$line"; bad=1
+    lines=$(kc_specs_exclude "$r" "$main") && [[ -n "$lines" ]] || lines="?"
+    while IFS= read -r line; do printf '%s\t%s\n' "$r" "$line"; done <<<"$lines"
+    bad=1
   done <<<"$list"
   return "$bad"
 }

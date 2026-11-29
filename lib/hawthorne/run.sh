@@ -156,7 +156,7 @@ hw_specs_unignored() {
     kc_specs_ignored "$r" "$MAIN" || printf '%s\n' "$r"
   done <<<"$list"
 }
-hw_exclude_line() {  # hw_exclude_line <repo>: the line its .git/info/exclude needs for SPECS_DIR (kc_specs_exclude); 1 if none
+hw_exclude_line() {  # hw_exclude_line <repo>: the lines its .git/info/exclude needs for SPECS_DIR (kc_specs_exclude); 1 if none
   local l; l=$(kc_specs_exclude "$1" "$MAIN") && [[ -n "$l" ]] || return 1
   printf '%s\n' "$l"
 }
@@ -197,7 +197,7 @@ cmd_preflight() {
       local xl
       while IFS= read -r r; do
         if xl=$(hw_exclude_line "$r"); then
-          check bad "$(hw_label "$r")$SPECS/ isn't ignored by git (SPECS_TRACKED=no): add $xl to $(hw_exclude_file "$r"); hawthorne init prints the step"
+          check bad "$(hw_label "$r")$SPECS/ isn't ignored by git (SPECS_TRACKED=no): add ${xl//$'\n'/ and } to $(hw_exclude_file "$r"); hawthorne init prints the step"
         else
           check bad "$(hw_label "$r")can't tell whether git ignores $SPECS/ there (SPECS_TRACKED=no): check that repo by hand"
         fi
@@ -340,7 +340,7 @@ cmd_init() {
   grep -qiE '^#+ *may decide' "$delegation" && grep -qiE '^#+ *must park' "$delegation" || die "the delegation file needs '## May decide' and '## Must park' sections"
   # SPECS_TRACKED=no (R12, D-1 A, D-4 A): stop while git can see the specs, with one append step per repo. It only reads,
   # so it comes before the preflight check: preflight FAILs on this too, and sends the user here for the step.
-  local unig r xl i
+  local unig r xl i xargs_q
   local -a xrepos=() xlines=()
   unig=$(hw_specs_unignored) || die "SPECS_TRACKED=no: can't list the repos to check that git ignores $SPECS/"
   if [[ -n "$unig" ]]; then
@@ -353,7 +353,9 @@ cmd_init() {
       steps_reset
       for i in "${!xrepos[@]}"; do
         steps_step --suffix "(expect: no output)" "Keep $SPECS/ out of git in $(kc_repo_name "${xrepos[$i]}" "$MAIN")"
-        printf '%s\n' "printf '%s\\n' $(printf %q "${xlines[$i]}") >> $(printf %q "$(hw_exclude_file "${xrepos[$i]}")")" | steps_body bash
+        xargs_q=""
+        while IFS= read -r xl; do xargs_q+=" $(printf %q "$xl")"; done <<<"${xlines[$i]}"
+        printf '%s\n' "printf '%s\\n'$xargs_q >> $(printf %q "$(hw_exclude_file "${xrepos[$i]}")")" | steps_body bash
       done
       steps_end
     } >&2

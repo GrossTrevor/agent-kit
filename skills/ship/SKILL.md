@@ -17,7 +17,7 @@ You are the lead: coordination and judgment, not typing code.
 {{?SPECS_UNTRACKED}}1. **Preconditions.** `{{SPECS_DIR}}/<slug>/` exists in the main checkout and the user approved it (otherwise
 {{?SPECS_UNTRACKED}}   /{{SKILL_SPEC}}). Specs are personal in this kit: never commit anything under `{{SPECS_DIR}}/`. Run
 {{?SPECS_UNTRACKED}}   `kit-info specs-ignored`. On exit 1, stop: give the user one numbered step for each repo it prints, appending
-{{?SPECS_UNTRACKED}}   the line it prints after that repo (relative to the repo, which git needs) to that repo's `.git/info/exclude`
+{{?SPECS_UNTRACKED}}   every line it prints after that repo (relative to the repo, which git needs) to that repo's `.git/info/exclude`
 {{?SPECS_UNTRACKED}}   (write an action script when more than one repo needs it).
 {{?SPECS_UNTRACKED}}   The repo is kit-enabled (`{{VERIFY_CMD}} paths`; its base branch must resolve, with no warning). The kit config
 {{?SPECS_UNTRACKED}}   (`{{ENABLE_MARKER}}`) is **committed on the base branch** and `git status` is clean: agent worktrees are made
@@ -55,16 +55,18 @@ You are the lead: coordination and judgment, not typing code.
 {{?AGENT_BY_PLACE}}   `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`, then `kit-status set <slug> task <id> done --branch {{BRANCH_PREFIX}}<slug>`. An in-place
 {{?AGENT_BY_PLACE}}   task waits until every worktree task touching the same repo has merged. Its mutations run on a `cp` copy of
 {{?AGENT_BY_PLACE}}   each file, put back after.
-{{?AGENT_BY_PLACE}}   In place, before `{{AGENT_IMPLEMENTER}}` starts, check that `git status --porcelain` is empty and HEAD is the
-{{?AGENT_BY_PLACE}}   test-writer's `test(<id>)` commit: a test file left uncommitted isn't locked.
+{{?AGENT_BY_PLACE}}   In place, before `{{AGENT_IMPLEMENTER}}` starts, check that `git status --porcelain` is empty and, when the
+{{?AGENT_BY_PLACE}}   test-writer just ran, HEAD is its `test(<id>)` commit; otherwise (a task whose plan says its tests are already
+{{?AGENT_BY_PLACE}}   committed, or a resumed task) its tests are committed at HEAD: a test file left uncommitted isn't locked.
 {{?AGENT_IN_PLACE}}5. **One task at a time, in place.** Agents run in the main checkout of each repo the task changes, on
 {{?AGENT_IN_PLACE}}   `{{BRANCH_PREFIX}}<slug>`, in the foreground, never in a worktree. For each ready task, in DAG order:
 {{?AGENT_IN_PLACE}}   `kit-status set <slug> task <id> start --owner <agent>`; `{{AGENT_TEST_WRITER}}`, which commits `test(<id>)`
 {{?AGENT_IN_PLACE}}   before the implementer starts, so the test guard's HEAD lock covers its tests; `{{AGENT_IMPLEMENTER}}`, which
 {{?AGENT_IN_PLACE}}   commits `feat(<id>)`; `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}`; then
 {{?AGENT_IN_PLACE}}   `kit-status set <slug> task <id> done --branch {{BRANCH_PREFIX}}<slug>`. Then the next ready task.
-{{?AGENT_IN_PLACE}}   Before `{{AGENT_IMPLEMENTER}}` starts, check that `git status --porcelain` is empty and HEAD is the
-{{?AGENT_IN_PLACE}}   test-writer's `test(<id>)` commit: a test file left uncommitted isn't locked.
+{{?AGENT_IN_PLACE}}   Before `{{AGENT_IMPLEMENTER}}` starts, check that `git status --porcelain` is empty and, when the
+{{?AGENT_IN_PLACE}}   test-writer just ran, HEAD is its `test(<id>)` commit; otherwise (a task whose plan says its tests are already
+{{?AGENT_IN_PLACE}}   committed, or a resumed task) its tests are committed at HEAD: a test file left uncommitted isn't locked.
 {{?AGENT_IN_PLACE}}   When a test-writer reports a behaviour-preserving task, run the mutations it lists yourself, after the
 {{?AGENT_IN_PLACE}}   implementer's change: `cp` each file it names aside, make the change, confirm a test fails, and copy the
 {{?AGENT_IN_PLACE}}   file back. Don't run `{{VERIFY_CMD}}` while an agent is still working.
