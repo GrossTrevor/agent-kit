@@ -23,5 +23,9 @@ Known limits (0.5.0):
   markdown aside). `C. Wait` and `C. Leave it open` are not read as the deferral. Write it `(C. defer — …)`.
 - The floor reads the option as one letter (`B`, `Option B`, `(B)`), the confidence as exactly `high` or `medium`, and
   every `[ask: <who>]` tag in the header, in any case. Anything else it can't read, it refuses.
+- The `Confidence:` key counts only after a line start, whitespace, or one of `*`, `(`, `[`, `>` (with one `_` after
+  it). `Over-confidence:` and `Self-confidence:` are not the field, but the floor still reads their value and refuses a
+  low one. A space-like character other than ASCII whitespace after the colon (an EM SPACE, say) is not read as
+  space, so the value is missing and the brief is refused.
 - With `CHECK_WORKSPACE_REPOS=on`, a repo counts as touched when the plan names a path that starts with the repo's path
   (`src/app/`, not `src/web/src/app/`). A sentence in the plan's prose that names a repo's path counts too.

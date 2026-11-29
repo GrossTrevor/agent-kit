@@ -53,7 +53,7 @@ dec_lint() {  # dec_lint <file>; prints each problem
   grep -Eq '^\*\*Options:\*\*' "$f" || echo "missing **Options:**"
   (( $(grep -cE '^[[:space:]]*\(?[A-Z]\.[[:space:]]+[^[:space:]]' "$f") >= 2 )) || echo "needs at least two options, as 'A. <option> — effect, cost, risk'"
   grep -Eq '^\*\*Recommendation:\*\*[[:space:]]*[^[:space:]]' "$f" || echo "missing **Recommendation:**"
-  LC_ALL=C grep -Eiq '(^|[^A-Za-z])Confidence:[[:space:]]*(high|medium|low)' "$f" || echo "the recommendation needs 'Confidence: high/medium/low'"
+  LC_ALL=C grep -Eiq '(^|[[:space:]*(>[])_?Confidence[*]*:[*]*[[:space:]]*(high|medium|low)' "$f" || echo "the recommendation needs 'Confidence: high/medium/low'"
   grep -Eq 'What would change it:[[:space:]]*[^[:space:]]' "$f" || echo "the recommendation needs 'What would change it:'"
   grep -Eq 'If it turns out wrong:[[:space:]]*[^[:space:]]' "$f" || echo "the recommendation needs 'If it turns out wrong:'"
   grep -Eq '^\*\*Timeline impact:\*\*[[:space:]]*[^[:space:]]' "$f" || echo "missing **Timeline impact:**"

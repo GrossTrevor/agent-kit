@@ -576,10 +576,16 @@ hw_letter() {  # hw_letter <text>: the one option letter the text opens with, or
   [[ "$1" =~ $re ]] && printf '%s' "${BASH_REMATCH[2]}"
   return 0
 }
-hw_confs() {  # hw_confs <line>: each "Confidence:" value on it (any case, bold allowed) up to . ; or , lowercased, one per line
-  local s=$1 v re='(^|[^A-Za-z])[Cc][Oo][Nn][Ff][Ii][Dd][Ee][Nn][Cc][Ee][*]*:[*]*[[:space:]]*([^.;,]*)(.*)$'
-  while [[ "$s" =~ $re ]]; do  # the key follows the line start or a non-letter: Overconfidence: is not it
-    v=${BASH_REMATCH[2]}; s=${BASH_REMATCH[3]}
+hw_conf_present() {  # hw_conf_present <line>: does it hold the Confidence field? (LC_ALL=C: ASCII only)
+  # The key counts only after a line start, whitespace or exactly one of * ( [ >, and one _ (italics) may sit between.
+  # No letter, digit, - / . or non-ASCII byte is a boundary: Over-confidence:, over_confidence: and 2confidence: aren't it.
+  local re='(^|[[:space:]*(>[])_?[Cc][Oo][Nn][Ff][Ii][Dd][Ee][Nn][Cc][Ee][*]*:'
+  [[ "$1" =~ $re ]]
+}
+hw_confs() {  # hw_confs <line>: the value after every "confidence:" on it (any case, whatever precedes it) up to . ; or ,, one per line
+  local s=$1 v re='[Cc][Oo][Nn][Ff][Ii][Dd][Ee][Nn][Cc][Ee][*]*:[*]*[[:space:]]*([^.;,]*)(.*)$'
+  while [[ "$s" =~ $re ]]; do  # a value is read after Overconfidence: too, so it can only make the floor stricter
+    v=${BASH_REMATCH[1]}; s=${BASH_REMATCH[2]}
     v=${v,,}; v=${v//\*/}; v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
     printf '%s\n' "${v:-missing}"
   done
@@ -595,7 +601,7 @@ hw_names_other() {  # hw_names_other <text> <letters> <the chosen letter>: does 
 }
 hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   local LC_ALL=C  # R1's labels and the option letters are ASCII, whatever the locale
-  local line head="" next=0 inopts=0 defer=" " letters=" " ask="" o="" ul lc l t rest nrec=0 recs="" rectext="" confs="" tag
+  local line head="" next=0 inopts=0 defer=" " letters=" " ask="" o="" ul lc l t rest nrec=0 recs="" rectext="" confs="" tag present=0
   local ore='^[[:space:]]*([-*+][[:space:]]+)?([*][*])?([(])?([*][*])?([A-Z])([*][*])?[.):]'
   local dre='^[[:space:]*_(]*defer'
   local tre='\[[[:space:]]*[Aa][Ss][Kk][[:space:]]*:[[:space:]]*([^]]*[^][:space:]])[[:space:]]*\]'
@@ -604,7 +610,7 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   o=$(hw_letter "$2")
   while IFS= read -r line; do
     if [[ -z "$head" && "$line" == "### D-"* ]]; then head=$line; continue; fi
-    if (( next )); then next=0; confs+=$(hw_confs "$line")$'\n'; fi
+    if (( next )); then next=0; confs+=$(hw_confs "$line")$'\n'; hw_conf_present "$line" && present=1; fi
     if [[ "$line" == '**Options:**'* ]]; then inopts=1; continue; fi
     if [[ "$line" == '**'* ]]; then inopts=0; fi
     if (( inopts )) && [[ "$line" =~ $ore ]]; then
@@ -616,7 +622,7 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
     if [[ "$line" =~ ^\*\*Recommendation:\*\*(.*)$ ]]; then
       t=${BASH_REMATCH[1]}; nrec=$((nrec + 1)); rectext+="$t"$'\n'
       l=$(hw_letter "$t"); recs+="${l:--} "
-      confs+=$(hw_confs "$line")$'\n'; next=1
+      confs+=$(hw_confs "$line")$'\n'; next=1; hw_conf_present "$line" && present=1
     fi
   done <<<"$1"
   # Every [ask:] tag in the heading, in any case, with spaces inside the bracket: one naming someone else is a refusal.
@@ -634,7 +640,7 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
     if [[ -n "$cv" && "$cv" != "$c" ]]; then bad="unclear (both $cv and $c)"; break; fi
     cv=$c
   done <<<"$confs"
-  (( n )) || bad=missing
+  (( n && present )) || bad=missing
   if [[ -n "$bad" ]]; then echo "confidence is $bad: only high or medium is decided overnight"; return 1; fi
   local rec=${recs%% *} r
   for r in $recs; do
