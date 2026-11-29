@@ -611,7 +611,7 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   local dre='^[[:space:]*_(]*defer' joined=0
   local sep='([Oo][Rr]|[Aa][Nn][Dd]|/|\+|&|,|;|\|)' re1 re2 rtexts=() rt s lead
   re1='^[[:space:]*(]*([Oo]ption[[:space:]]+)?[(]?([A-Z])'
-  re2="^[^A-Za-z0-9]*(${sep}[^A-Za-z0-9]*)+([Oo][Pp][Tt][Ii][Oo][Nn][Ss]?[^A-Za-z0-9]+)?([A-Z])([^A-Za-z]|\$)"
+  re2="^[^A-Za-z]*(${sep}[^A-Za-z]*)+([Oo][Pp][Tt][Ii][Oo][Nn][Ss]?[^A-Za-z]+)?([A-Z])([^A-Za-z]|\$)"
   local tre='\[[[:space:]]*[Aa][Ss][Kk][[:space:]]*:[[:space:]]*([^]]*[^][:space:]])[[:space:]]*\]'
   ul=$(ka_get USER_LABEL)  # the same fallback as dec_user_label (lib/status/decisions.sh): a bad label means "user"
   [[ "$ul" =~ ^[A-Za-z][A-Za-z0-9._-]{0,31}$ ]] || ul=user
