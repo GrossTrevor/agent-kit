@@ -1,0 +1,11 @@
+--- a/tests/test-enable-personal.sh
++++ b/tests/test-enable-personal.sh
+@@ -705,7 +705,7 @@
+   sb=$(state_of "$b" "${rs[@]}")
+   sa=${sa//"$a"/<root>}; sb=${sb//"$b"/<root>}
+   eq "defaults, $what: what is written, staged and configured is 0.5.0's" "$sb" "$sa"
+-  eq "defaults, $what: the report is 0.5.0's" "${EN_OUT//"$b"/<root>}" "$out_old"
++  eq "defaults, $what: the report is 0.5.0's, apart from 0.6.1's shadowed-hook note (core-0-6-1 D-2 A)" "$(grep -vF 'stops running once core.hooksPath is set' <<<"${EN_OUT//"$b"/<root>}")" "$out_old"
+ }
+ KOLD=$(mkkit_old old-web web "$MARK"); web_marker_tpl "$KOLD"
+ A="$WORK/def-old/plain/proj"; new_git "$A" >/dev/null

@@ -1,0 +1,20 @@
+--- a/tests/test-kit-info.sh
++++ b/tests/test-kit-info.sh
+@@ -199,15 +199,14 @@
+ Run /{{SKILL_SHIP}} with {{AGENT_PLANNER}} and {{VERIFY_CMD}} {{VERIFY_FAST_MODE}}.
+ {{?SANDBOX_PROBE_CMD}}The probe runs {{SANDBOX_PROBE_CMD}}.
+ {{!SANDBOX_PROBE_CMD}}There is no probe.
+-{{?NOTIFY_CMD}}{{!NOTIFY_CMD}}only one marker counts, so this stays with its second marker as text
++{{?NOTIFY_CMD}}{{!NOTIFY_CMD}}stacked markers must all hold (0.6.1), so this line is dropped
+ Core {{CORE_VERSION}}; lists join: {{EVIDENCE_PATHS}}
+ EOF
+ cd "$WORK" || exit 2
+ run kit-info render "$WORK/t.md"; code "render works" 0
+-eq "keys are filled, {{?}} keeps a set key's line, {{!}} drops it" "$out" "name: demo-status
++eq "keys are filled, {{?}} keeps a set key's line, {{!}} drops it, stacked markers all hold" "$out" "name: demo-status
+ Run /demo-ship with demo-planner and demo-verify quick.
+ The probe runs demo probe.
+-{{!NOTIFY_CMD}}only one marker counts, so this stays with its second marker as text
+ Core $(cat "$CORE/VERSION"); lists join: .agent/e/{slug}.md, .agent/e2/{slug}.md"
+ sed -i '/^SANDBOX_PROBE_CMD=/d' "$KIT_ADAPTER"
+ run kit-info render "$WORK/t.md"; has "an unset key keeps the {{!}} line" '^There is no probe\.$'; hasnt "and drops the {{?}} one" 'The probe runs'
