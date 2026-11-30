@@ -1,5 +1,181 @@
 # Changelog
 
+## 0.6.0 (2026-11-30)
+
+Two changes: an overnight fold of a run's own `fixup!` commits (core-hawthorne-fold) and a personal enable for repos a
+team owns (core-enable-personal). The interface it adds is 4 adapter keys (`RUN_FOLD_FIXUPS`, `ENABLE_CORE_FILES`,
+`ENABLE_PRECOMMIT`, `PROJECT_NOTES_FILE`), no new adapter.sh function, and 1 verb (`hawthorne fold <slug> [--repo
+<r>]`). Each key defaults to 0.5.0's behaviour, so a kit that sets none keeps working, apart from the raw-rebase
+refusal below, which tightens every kit. [MIGRATION.md](MIGRATION.md) has the section `## 0.5.0 to 0.6.0`, with each
+key and the verb. These change behaviour:
+
+**Overnight fold**
+- **Raw `git rebase` refused in a run** (C-9; core-hawthorne-fold D-1 A): a tightening for every kit, with no key to
+  turn it off. A run's forbidden list now refuses raw `git rebase` in command position, in any repo and on any branch,
+  as "rewriting history (use hawthorne fold)"; 0.5.0 refused it only on the base. A commit message that only mentions
+  it still passes. `hawthorne lint-overlay` and `hawthorne overlay --add` refuse an overlay rule that allows it, with
+  the same reason, and `kit-info forbidden` lists it. A kit whose overlay allows `git rebase` must drop that rule.
+- **New adapter key `RUN_FOLD_FIXUPS`** (C-9; default `off`, as 0.5.0) and the verb `hawthorne fold <slug> [--repo
+  <r>]`: the one opt-in relaxation of a run rule. With `on`, a run's lead folds the night's own `fixup!` commits into
+  the commits they fix, in place only, after the last review fix round and before the verifier. With `off` the verb
+  refuses with exit 2 and changes nothing. `kit-info health` FAILs anything but `off` or `on`.
+  - What it refuses (exit 3, the reason recorded in the run file, the branch, tree and reflog as they were): a ship
+    branch that doesn't exist (in a single repo; in a workspace a repo without it is skipped, exit 0, nothing
+    recorded), a run with no recorded start there, a start that isn't an ancestor of the
+    branch, a branch that isn't checked out in the main checkout (or is the base), a tree that isn't clean or a rebase,
+    merge, cherry-pick, revert or bisect in progress, a range that holds a merge, a commit that another ref or
+    worktree holds, a `squash!` or `amend!` commit, or a fixup without exactly one target. Merges are refused (D-2 A),
+    so a worktree-mode run, whose ship branch holds the tasks' `--no-ff` merges, never folds; its fixups stay on the
+    branch, as in 0.5.0. A range with no `fixup!` prints "nothing to fold", exits 0 and records nothing.
+  - How it folds: `git rebase -i --autosquash --no-update-refs <start>` with a no-op sequence editor (git 2.38 or
+    later), never `--exec`, `--rebase-merges` or anything that skips hooks. In a workspace each repo folds on its own,
+    or only `--repo <r>`. It keeps the tree byte-identical or resets the branch: after the rebase the tree must equal
+    the pre-fold tree, no `fixup!` may remain and the range's count must drop by exactly the number of fixups folded
+    (a commit that becomes empty fails that). Otherwise, and when the rebase stops, the fold aborts, resets the branch
+    to the pre-fold sha, checks it is back, and exits 3 with the fixups kept. A reset that doesn't hold halts the run.
+  - It refuses while `GIT_DIR`, `GIT_COMMON_DIR`, `GIT_WORK_TREE`, `GIT_INDEX_FILE`, `GIT_OBJECT_DIRECTORY`,
+    `GIT_ALTERNATE_OBJECT_DIRECTORIES`, `GIT_NAMESPACE`, `GIT_REPLACE_REF_BASE`, `GIT_GRAFT_FILE` or `GIT_SHALLOW_FILE`
+    is set, and when the repo has a grafts file or is shallow. It reads what holds the range without replace refs, and
+    each worktree's admin dir under the common dir itself, so a worktree made with git's relative paths folds. It
+    refuses when a worktree's `gitdir` file is missing, its directory is gone, its common dir isn't this repo's or its
+    HEAD can't be read.
+  - The record: each fold, and each refusal with its reason, goes in the run file (the repo, the branch, the start,
+    the before and after shas, how many fixups, the time), and the run's Markdown gains a "Folds" section. The morning
+    report lists each one and, for each repo's newest fold, an optional step that undoes it before the push (`git -C
+    <repo> branch -f <ship> <before>`, only while the branch is still where the fold left it; otherwise it says the
+    branch has moved). It prints short shas, so redaction can't turn the step into `[id]`.
+  - The skills: with `on`, the overlay gains `Bash(hawthorne fold *)`, and the hawthorne skill tells the lead to commit
+    each review fix as `fixup! <subject of the commit it fixes>`, run `hawthorne fold <spec>` after the last fix round
+    and before the verifier, keep the fixups and carry on after exit 3 (a refused fold is not a park), and stop on a
+    halt. `hawthorne --help` gains the fold line.
+- **The start record** (C-9): every run now records, at each spec's first `hawthorne task <slug> <id> start`, where
+  its ship branch started in each repo (the ship branch's sha, else the `from` branch's, else the base's), whatever
+  `RUN_FOLD_FIXUPS` says. It is in the run file's JSON only, and only the fold reads it.
+
+**Personal enable**
+- **New adapter key `ENABLE_CORE_FILES`** (C-13; default `on`, as 0.5.0): with `off`, `kit-enable` skips the core's own
+  AGENTS.md and CLAUDE.md and the note on CLAUDE.md importing AGENTS.md, for repos a team owns. A kit's items are
+  written as before, and one of them must write `ENABLE_MARKER` (or it must exist), or enable refuses. `kit-info
+  health` FAILs anything but `on` or `off`.
+- **New adapter key `ENABLE_PRECOMMIT`** (C-13; default `hookspath`, as 0.5.0): with `gitdir`, `kit-enable` writes the
+  core's pre-commit hook into each repo's git directory and changes nothing in the worktree or the git config. With
+  no `core.hooksPath` and no hook there, it is `hooks/pre-commit`. Otherwise the hook git runs is left exactly as it
+  was, an existing hook is never moved or overwritten, the core's hook goes beside it as `hooks/<KIT_NAME>-pre-commit`
+  (`<KIT_NAME>` is the adapter's `KIT_NAME`, which `kit-info get KIT_NAME` prints), and enable prints a step that adds
+  one line to the hook that runs, before any `exit`:
+  `"$(git rev-parse --path-format=absolute --git-common-dir)/hooks/<KIT_NAME>-pre-commit" || exit 1`.
+  That hook lives in this clone only: a teammate's clone doesn't get it. A second run, once the hook git runs is the
+  core's or holds that line, changes nothing and prints no step; until then it prints the step again. A different
+  file already at `hooks/<KIT_NAME>-pre-commit` makes enable refuse (exit 1) before it writes. Enable also refuses a
+  `KIT_NAME` that isn't a name (letters, digits, `.`, `_`, `-`; starts with a letter or digit;
+  no `..`), a hooks directory or companion that resolves outside the git directory, and a bad value of either enable
+  key. With a relative `core.hooksPath`, each linked worktree reads its own hook, so the step covers every worktree's.
+  - `kit-info health` FAILs anything but `hookspath` or `gitdir`. With `gitdir` it FAILs `pre-commit`, for each repo,
+    when the hook git runs neither is the core's nor holds that line as a whole line with no `exit` line before it,
+    when it is the core's or runs the core's check but isn't executable (git skips it), when the hooks directory or
+    companion resolves outside the git directory, when it can't read the repo's git config or find its hooks, and, for
+    a relative hooks path, the same for every worktree. It FAILs when `KIT_NAME` is empty (`pre-commit`) or not a
+    name (`adapter`). For a hook that doesn't run the core's check or isn't executable, it prints the fix as a step.
+    A companion that is missing, not executable or not the current render is a WARN, not a FAIL.
+- **New adapter key `PROJECT_NOTES_FILE`** (C-13; default `AGENTS.md`): the file /onboard writes project facts into.
+  `kit-info health` FAILs an empty value, an absolute path or one with a `..` segment. /onboard, /spec and the
+  implementer name it where they named AGENTS.md. With a value other than `AGENTS.md`, /onboard also drops its step
+  that makes CLAUDE.md import `@AGENTS.md`. With the default, every render is byte-identical to 0.5.0.
+- **Staging** (C-13): `kit-enable` no longer stages a path it created that git ignores (`.gitignore` or `info/exclude`),
+  and lists it as "created (not staged: ignored)", and stages the rest. If `git add` itself fails, it lists every path
+  it gave it as "created (not staged: git add failed)". In 0.5.0 one ignored path made the whole `git add` fail. It
+  applies in repo mode, the only mode that stages.
+- Two derived template names, `FOLD_FIXUPS` (`RUN_FOLD_FIXUPS=on`) and `NOTES_IN_AGENTS` (`PROJECT_NOTES_FILE` is
+  `AGENTS.md`), which `kit-info render` knows and which aren't adapter keys.
+
+**Tests and tooling**
+- Tests: a contract test per change, in new files: core-hawthorne-fold (`tests/test-contract-fold.sh`,
+  `tests/test-hawthorne-fold.sh`, `tests/test-hawthorne-fold-report.sh`, `tests/test-kit-info-fold.sh`,
+  `tests/test-hawthorne-fold-review-r1.sh` to `-r7.sh`) and core-enable-personal (`tests/test-enable-personal.sh`,
+  `tests/test-kit-health-precommit.sh`, `tests/test-kit-info-enable-personal.sh`, `tests/test-pipeline-notes-file.sh`,
+  `tests/test-enable-personal-review-s7b-r1.sh`, `tests/test-enable-personal-review-s7b-health.sh`), with a new fixture
+  (`tests/fixtures/hawthorne-overlay-0.5.0.txt`). Locked tests changed at the user's approval: `tests/test-pipeline.sh`,
+  `tests/test-pipeline-ship.sh` and `tests/test-pipeline-agents.sh` each add `ADDED_060=(PROJECT_NOTES_FILE
+  NOTES_IN_AGENTS)` to the names their forward check allows (core-enable-personal D-1 A),
+  `tests/test-pipeline-skills.sh` the same (D-3 A), and `tests/test-hawthorne-fold-review-r4.sh` skips its
+  relative-paths case on a git without `relative-paths` (core-hawthorne-fold D-5 A).
+  Additions only: `tests/fixtures/kit-info-defaults.tsv` and `kit-info-full.tsv` gain a row for each of the four
+  keys, the web mock's adapter.conf gains `RUN_FOLD_FIXUPS`, `ENABLE_CORE_FILES`, `ENABLE_PRECOMMIT` and
+  `PROJECT_NOTES_FILE`, and the workspace mock's gains `RUN_FOLD_FIXUPS`.
+  The 0.4.0 render and morning-actions fixtures weren't edited: a default render and report are as before.
+
+**Known limits** (accepted for 0.6.0)
+- Raw-rebase refusal (`docs/specs/core-hawthorne-fold/review-s6-r1.md` F8, `-r2.md` G7): it misses the spellings
+  `HW_GIT` shares with the push entry: a quoted `-C "a b"` path, `/usr/bin/git`, a quoted `"git"`, a user's own git
+  alias, the pager flags `git -P`
+  and `git -p`, and a space-separated `--git-dir <x>` or `--work-tree <x>` before the subcommand (`HW_GIT` knows only
+  `-c`, `-C <x>` and `--long[=x]`). It also misses an inline alias (`git -c alias.<x>=rebase <x>`), and the wrappers
+  the run's guard doesn't know (`nice`, `ionice`, `stdbuf`, a leading `! `), which skip the push entry too. None of
+  them loosens anything against 0.5.0, which allowed a rebase anywhere but the base; widening `HW_GIT` would change the
+  other entries too.
+- Fold, still open in 0.6.0, from the S6 reviews
+  (`docs/specs/core-hawthorne-fold/review-s6-r2.md` G3 and G6, `-r2b.md` H2; and in
+  `docs/proposals/`: `core-hawthorne-fold-review-s6b.md` R5-4 to R5-6, `-review-s6b-r6.md` R6-3 and R6-4,
+  `-review-s6c-r7.md` R7-1, R7-3 and R7-4, all with the `core-hawthorne-fold` prefix; D-5 A and D-6 A):
+  - It assumes nothing else writes the checkout while it runs. An edit made to a tracked file during the fold is
+    discarded when the fold resets the branch, and a branch switch made by another process isn't guarded against.
+  - A worktree on an unborn branch (`git worktree add --orphan`) is refused ("whose HEAD git cannot read") until it
+    has a commit. When the fold's repo is itself a linked worktree (possible in a workspace), its own admin dir's HEAD
+    counts as holding the range, so the fold there is always refused.
+  - It reads history through git's object store and trusts it. A rewritten loose commit object (same id, a different
+    parent) can hide a branch that holds the range from `for-each-ref --contains` and `merge-base`, the same class as
+    replace refs; the identical-tree after-check doesn't catch it when the tree matches. Forged packs, a commit-graph
+    or an alternate store do the same. The rebase itself still sees replace refs (the fold doesn't export
+    `GIT_NO_REPLACE_OBJECTS`), so a replace ref can change what the rebase replays; the after-check catches a
+    different result: the branch is reset and the fold refused.
+  - Under `SHELLOPTS=noglob`, each glob in `WORKSPACE_REPOS` (the default `src/*`) matches nothing. When the list's
+    last entry is a glob, the fold stops at "can't list the repos" (exit 2, nothing changed). Otherwise it folds only
+    in the repos named by literal paths and skips the others without saying so. With `kit_list_repos`, the fold lists
+    the repos and reads each one's worktrees as usual.
+  - It trusts the tools it finds on PATH and the shell's environment: a PATH entry or an exported function that
+    replaces `git`, `find` or another tool it calls can make it see nothing holding the range, or see a dirty tree as
+    clean, and then the rebase stops and the reset discards the uncommitted change.
+  - A tracked file whose whole name is newlines, with an uncommitted change, reads as a clean tree: the rebase stops,
+    and the reset discards that change. A fix to both dirty-tree reads (`hw_repo_dirty`,
+    `hw_tree_dirty`) is planned for 0.6.1 (D-6 A).
+  - A ship branch name or repo path holding twelve digits in a row is redacted in the morning report, so its undo step
+    names `[id]` and git refuses it. The report shows short shas, so redaction can't turn the step into `[id]` by
+    them; but in a repo of more than about four million objects a short sha can have twelve or more characters, and
+    one that is all digits can still be redacted. Read the full shas in the run file then.
+  - When the run lock is held as the fold halts with the branch left folded, the halt isn't recorded: the fold exits 3
+    and prints a "halted" line with both shas, but the run file keeps only the note naming the pre-fold sha, and the
+    morning report doesn't show the fold.
+- Personal enable, still open in 0.6.0 (`docs/proposals/core-enable-personal-review-s7b-r1.md`, `-review-s7b-r2.md`,
+  `-fix-s7b.md`):
+  - (core-enable-personal D-2 A) With `ENABLE_PRECOMMIT=gitdir`, a repo whose hook is an older core render FAILs
+    `kit-info health` after a sync that changes the hook template, until the user deletes the core's hook and re-runs
+    enable (ADAPTER.md gives the steps). Enable never overwrites a hook.
+  - (S7B-4, R2-3) "Holds the line" is a whole-line match with no line before it that starts with `exit` followed by a
+    blank or the end of the line. The line inside a quoted heredoc or a conditional, or after `exit;`, `exec <cmd>`,
+    `return 0`, `{ exit 0; }` or `true && exit 0`, still passes health and enable, though the shell never runs it. A
+    full parse isn't worth it.
+  - (S7B-5, core-enable-personal D-4 A and D-6, open) `kit-info health` reports a companion `<KIT_NAME>-pre-commit` that
+    is missing, not executable or not the current render as a WARN, not the FAIL D-4 A asked for: the locked
+    `tests/test-kit-health-precommit.sh` asserts the WARN, and only the user can edit it. A missing or non-executable
+    companion makes every commit in that repo fail; a changed one that exits 0 lets commits through with only the
+    WARN. It lands once D-6 is decided.
+  - (S7B-9, core-enable-personal D-5, open) When `core.hooksPath` comes from the global or system git config, the
+    effective hook is one every repo on the machine runs, and enable gives the same step (add the line there).
+    Following it makes commits in repos without the kit fail, as `<KIT_NAME>-pre-commit` isn't found. It fails closed;
+    the user decides D-5.
+  - With the default `hookspath`, enable sets `core.hooksPath` even when `.git/hooks/pre-commit` exists, so that hook
+    stops running without a word. This is 0.5.0's behaviour, kept; a candidate for a later release.
+  - (R2-1) The every-worktree check runs only when the main checkout's `core.hooksPath` is relative. A hooks path set
+    per worktree (`extensions.worktreeConfig`, `git config --worktree`) isn't checked in the other worktrees. With a
+    relative, untracked hooks path, health checks only the worktrees that exist when it runs: one added later (an
+    agent's worktree in a run, made after preflight) has no hook until health runs again.
+  - (R2-2) A linked worktree whose path holds a newline is skipped by the `git worktree list --porcelain` read.
+  - (R2-4) A `core.hooksPath` that ends in a newline is read without it, so health and enable check another file than
+    the one git runs.
+  - (R2-5) Between enable's check and its write, a directory (or a link to one) that appears at the hook's path
+    receives the hook inside it, and enable says "created".
+  - (R2-6) When check-ignore fails and `git add` stages some paths but exits 1, enable lists every path as not staged.
+
 ## 0.5.0 (2026-11-29)
 
 Two changes for kits whose repos or review systems differ from the core's defaults: where agents run and whether specs
