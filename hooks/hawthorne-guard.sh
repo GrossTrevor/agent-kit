@@ -47,7 +47,7 @@ case "$tool" in
       at=$HW_CD_DIR; [[ "$at" == /* ]] || at="$cwd/$at"; one=$HW_CD_REST
       if kc_multi; then base=$(r=$(repo_root "$at") && base_branch "$r" "$main"); fi
     fi
-    if why=$(hw_touches_base "$one" "$at" "$base"); then block "$cmd" "a run never does this: $why"; fi
+    if why=$(hw_touches_base "$one" "$at" "$base" "$main"); then block "$cmd" "a run never does this: $why"; fi
     ;;
   Edit|Write|MultiEdit|NotebookEdit)
     file=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$input" 2>/dev/null); [[ -n "$file" ]] || exit 0

@@ -53,13 +53,18 @@ done < <(hw_protected_globs)
 unset g HW_GLOB
 ka_val HW_PREFIX BRANCH_PREFIX
 
+# The hook-skip entry's two parts. hw_forbidden reads the first on the raw line, and the second (the commit -n option) by
+# hw_skip_n, outside quoted text, so a message that merely mentions -n isn't refused. The entry's text is unchanged.
+HW_SKIP_RAW="(^|[[:space:]])--no-verify${HW_E}|core\\.hooksPath"
+HW_SKIP_N="${HW_C}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]-[a-zA-Z]*n[a-zA-Z]*${HW_E}"
+
 # What a run must never do, whatever the overlay says. "label|ERE": the ERE may itself contain |.
 # The kit's OVERLAY_FORBIDDEN entries are added after these; nothing a kit sets removes one.
 HW_FORBIDDEN=(
   "pushing|${HW_C}${HW_GIT}push${HW_E}"
   "pulling (it changes the branch from a remote)|${HW_C}${HW_GIT}pull${HW_E}"
   "changing git config, remotes or raw refs|${HW_C}${HW_GIT}(config|remote|update-ref|filter-branch|replace)${HW_E}"
-  "skipping git hooks|(^|[[:space:]])--no-verify${HW_E}|core\\.hooksPath|${HW_C}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]-[a-zA-Z]*n[a-zA-Z]*${HW_E}"
+  "skipping git hooks|${HW_SKIP_RAW}|${HW_SKIP_N}"
   "amending a commit|${HW_C}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]--amend${HW_E}"
   "rewriting history (use hawthorne fold)|${HW_C}${HW_GIT}rebase${HW_E}"
   "opening or changing a PR or CR|${HW_C}(gh|glab|hub)${HW_E}"
@@ -107,6 +112,7 @@ if [[ -n "$HW_ACTIONS_DIR" ]]; then
 fi
 unset HW_ACTIONS_DIR
 HW_CORE_N=${#HW_FORBIDDEN[@]}
+HW_SKIP_FULL="${HW_SKIP_RAW}|${HW_SKIP_N}"
 # The kit's own: "label|cmd:<words>" (in command position; a space matches any run of spaces) or "label|re:<ERE>".
 # An entry whose ERE doesn't compile would match nothing, so it fails closed instead: every command is refused.
 HW_FORBIDDEN_BAD=()
@@ -129,6 +135,7 @@ hw_forbidden_list() {  # for kit-info forbidden: core|kit, the label, then the E
   for i in "${!HW_FORBIDDEN[@]}"; do
     r=${HW_FORBIDDEN[$i]}; printf '%s\t%s\t%s\n' "$( (( i < HW_CORE_N )) && echo core || echo kit)" "${r%%|*}" "${r#*|}"
   done
+  printf 'note: the "skipping git hooks" entry reads its commit option outside quoted text, and each quoted string on its own; a quote it cannot parse is read raw, so it refuses\n'
   for r in "${HW_FORBIDDEN_BAD[@]+"${HW_FORBIDDEN_BAD[@]}"}"; do printf 'BROKEN\t%s\t(not a valid ERE, so every command is refused)\n' "$r"; done
 }
 hw_protected_path() {  # hw_protected_path <path relative to a root>: does an edit there change the run's controls?
@@ -140,6 +147,44 @@ hw_protected_path() {  # hw_protected_path <path relative to a root>: does an ed
   return 1
 }
 
+# hw_quote_scan <line>: sets HW_QB (the line with each quoted string's text removed) and HW_QS (those texts). Returns 1
+# when the line can't be read with certainty: an unbalanced quote, $'...', a backslash, or a quote glued to other text
+# (-"n"). The caller then reads the raw line, which fails closed. One pass, no subshells.
+hw_quote_scan() {
+  local s=$1 i c q="" n=${#1} cur="" prev=" "
+  HW_QB="" HW_QS=()
+  for (( i = 0; i < n; i++ )); do
+    c=${s:i:1}
+    if [[ -z "$q" ]]; then
+      case "$c" in
+        "'"|'"')
+          case "$prev" in [[:space:]\;\&\|\(\`]) ;; *) return 1 ;; esac
+          q=$c; cur=""; HW_QB+=$c ;;
+        '\') return 1 ;;
+        '$') [[ "${s:i+1:1}" == "'" ]] && return 1; HW_QB+=$c ;;
+        *) HW_QB+=$c ;;
+      esac
+      prev=$c
+    elif [[ "$c" == "$q" ]]; then
+      case "${s:i+1:1}" in ""|[[:space:]\;\&\|\)\`]) ;; *) return 1 ;; esac
+      HW_QS+=("$cur"); HW_QB+=$c; q=""; prev=$c
+    else
+      [[ "$c" == '\' ]] && return 1
+      cur+=$c
+    fi
+  done
+  [[ -z "$q" ]]
+}
+# hw_skip_n <line>: does the line run git commit with a -n option? Quoted text is read as a message, except that each
+# quoted string is also read on its own (bash -c 'git commit -n'). A line the scanner can't read is read raw.
+hw_skip_n() {
+  local t
+  if ! hw_quote_scan "$1"; then [[ "$1" =~ $HW_SKIP_N ]]; return; fi
+  [[ "$HW_QB" =~ $HW_SKIP_N ]] && return 0
+  for t in "${HW_QS[@]+"${HW_QS[@]}"}"; do [[ "$t" =~ $HW_SKIP_N ]] && return 0; done
+  return 1
+}
+
 hw_forbidden() {  # hw_forbidden <command>: prints why and returns 0 when a run must never do it
   local r ere line
   if (( ${#HW_FORBIDDEN_BAD[@]} )); then printf "the kit's forbidden list has an entry that isn't a valid pattern (%s), so nothing is allowed until the adapter is fixed\n" "${HW_FORBIDDEN_BAD[*]}"; return 0; fi
@@ -147,6 +192,10 @@ hw_forbidden() {  # hw_forbidden <command>: prints why and returns 0 when a run 
   while IFS= read -r line || [[ -n "$line" ]]; do
     for r in "${HW_FORBIDDEN[@]}"; do
       ere=${r#*|}
+      if [[ "$ere" == "$HW_SKIP_FULL" ]]; then
+        if [[ "$line" =~ $HW_SKIP_RAW ]] || hw_skip_n "$line"; then printf '%s\n' "${r%%|*}"; return 0; fi
+        continue
+      fi
       if [[ "$line" =~ $ere ]]; then printf '%s\n' "${r%%|*}"; return 0; fi
     done
   done <<<"$1"
@@ -158,8 +207,8 @@ hw_forbidden() {  # hw_forbidden <command>: prints why and returns 0 when a run 
   return 1
 }
 
-hw_touches_base() {  # hw_touches_base <command> <cwd> <base branch>: prints why when it would change the base branch
-  local cmd=$1 cwd=$2 base=$3 dir b
+hw_touches_base() {  # hw_touches_base <command> <cwd> <base branch> <main checkout>: prints why when it would change the base branch
+  local cmd=$1 cwd=$2 base=$3 main=${4:-} dir b c rc r tc=""
   [[ -n "$base" ]] || return 1
   if grep -Eq -- "${HW_C}${HW_GIT}branch[[:space:]]+[^;&|]*-[a-zA-Z]*[fdDmM][a-zA-Z]*[[:space:]]+([^;&|]*[[:space:]])?${base}${HW_E}|${HW_C}${HW_GIT}(switch|checkout)[[:space:]]+-[CB][[:space:]]+${base}${HW_E}" <<<"$cmd"; then
     printf 'moving or deleting the base branch (%s)\n' "$base"; return 0
@@ -168,6 +217,18 @@ hw_touches_base() {  # hw_touches_base <command> <cwd> <base branch>: prints why
   dir=$(sed -nE 's/.*(^|[[:space:]])git[[:space:]]+-C[[:space:]]+([^[:space:]]+).*/\2/p' <<<"$cmd" | head -n1)
   dir=${dir%\"}; dir=${dir#\"}; dir=${dir%\'}; dir=${dir#\'}
   [[ -n "$dir" && "$dir" != /* ]] && dir="$cwd/$dir"
+  # Only the run's own repos have a base branch to protect: a repo elsewhere (a scratch repo) shares none of their common
+  # dirs. A common dir of the run's that can't be read refuses.
+  if [[ -n "$main" ]]; then
+    rc=$(git -C "${dir:-$cwd}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || rc=""
+    while IFS= read -r r; do
+      [[ -n "$r" ]] || continue
+      c=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ -n "$c" ]] \
+        || { printf "the run's git directory (%s) can't be read, so a commit can't be checked against the base branch (%s)\n" "$r" "$base"; return 0; }
+      [[ -n "$rc" && "$rc" == "$c" ]] && tc=1
+    done < <(kc_repos "$main")
+    [[ -n "$tc" ]] || return 1
+  fi
   b=$(git -C "${dir:-$cwd}" symbolic-ref --short -q HEAD 2>/dev/null) || return 1
   if [[ "$b" == "$base" ]]; then printf 'changing the base branch (%s): commit and merge on %s<slug> or a task branch\n' "$base" "$HW_PREFIX"; return 0; fi
   return 1
