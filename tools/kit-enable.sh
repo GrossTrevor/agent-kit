@@ -125,18 +125,46 @@ printf '%s' "${hook//__CONFIG_ENV_FILES__/"$cfgenv"}" > "$TMP/hook"
 
 # shellcheck disable=SC2016  # R6's line runs git when the hook runs, not here
 r6line=$(printf '"$(git rev-parse --path-format=absolute --git-common-dir)/hooks/%s-pre-commit" || exit 1' "$kitname")
-declare -A gd_act=() gd_e=() gd_g=()
+declare -A gd_act=() gd_e=() gd_g=() gd_o=()
 if [[ $precommit == gitdir ]]; then
+  # KIT_NAME becomes part of a file name in the git directory: a name, not a path (S7B-6).
+  [[ $kitname =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $kitname != *..* ]] ||
+    ki_die "KIT_NAME is '$kitname': with ENABLE_PRECOMMIT=gitdir it is part of a hook's file name, so letters, digits, . _ and - only, starting with a letter or digit, no .."
   while IFS= read -r r; do
     [[ -n $r ]] || continue
     c=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir) || ki_die "can't find $r's git directory"
     g="$c/hooks"
+    kf="$g/$kitname-pre-commit"
+    # The core writes only inside the git directory: .git/hooks may be a symlink into the worktree (S7B-6).
+    rc_=$(realpath -m -- "$c") || ki_die "can't resolve $c"
+    rg_=$(realpath -m -- "$g") || ki_die "can't resolve $g"
+    rk_=$(realpath -m -- "$kf") || ki_die "can't resolve $kf"
+    [[ $rg_ == "$rc_"/* && $rk_ == "$rc_"/* ]] ||
+      ki_die "$g or $kf resolves outside $c ($rg_): ENABLE_PRECOMMIT=gitdir writes only inside the git directory"
     h=$(git -C "$r" rev-parse --path-format=absolute --git-path hooks) || ki_die "can't find $r's hooks"
     e="$h/pre-commit"
     hp=$(git -C "$r" config --get core.hooksPath); s=$?
     (( s == 0 || s == 1 )) || ki_die "can't read $r's git config (git exited $s)"
-    kf="$g/$kitname-pre-commit"
-    if [[ -f $e ]] && cmp -s -- "$TMP/hook" "$e"; then act="keep"
+    # A relative core.hooksPath is read from each worktree's top: E differs per worktree (S7B-2).
+    others=""
+    # shellcheck disable=SC2088  # the literal ~ is what git expands
+    if [[ -n $hp && $hp != /* && $hp != "~"* ]]; then
+      wl=$(git -C "$r" worktree list --porcelain) || ki_die "can't list $r's worktrees"
+      while IFS= read -r wline; do
+        [[ $wline == 'worktree '* ]] || continue
+        w=${wline#worktree }
+        [[ -d $w ]] || continue
+        oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks) || ki_die "can't find the hooks of the worktree $w"
+        [[ $oh/pre-commit == "$e" ]] || others+="$oh/pre-commit"$'\n'
+      done <<<"$wl"
+    fi
+    gd_o[$r]=$others
+    other_ok=1
+    while IFS= read -r o; do
+      [[ -n $o ]] || continue
+      [[ -f $o ]] && cmp -s -- "$TMP/hook" "$o" || other_ok=0
+    done <<<"$others"
+    if [[ -f $e ]] && cmp -s -- "$TMP/hook" "$e" && (( other_ok )); then act="keep"
     elif [[ -z $hp && ! -e $g/pre-commit && ! -L $g/pre-commit ]]; then act="write"
     elif [[ -e $kf || -L $kf ]]; then
       cmp -s -- "$TMP/hook" "$kf" || ki_die "$kf is there and isn't the core's hook: delete it and run this again"
@@ -147,7 +175,18 @@ if [[ $precommit == gitdir ]]; then
 fi
 
 # ---- write ---------------------------------------------------------------------------------------------------------
-created=() kept=() notes=() to_stage=() gitdir_created=() ignored=() step_e=() step_missing=()
+created=() kept=() notes=() to_stage=() gitdir_created=() ignored=() step_e=() step_missing=() step_x=() unstaged=()
+
+# create_new <src> <dest>: a copy of <src>, mode 755, at <dest>, and only if nothing is there: a temp name in <dest>'s
+# directory, then a hard link, which fails where the name exists. Never overwrites or chmods what's there (R7, S7B-7).
+create_new() {
+  local t s
+  mkdir -p -- "$(dirname -- "$2")" || return 1
+  t=$(mktemp "$(dirname -- "$2")/.kit-enable.XXXXXX") || return 1
+  { cp -- "$1" "$t" && chmod 755 "$t" && ln -- "$t" "$2"; } 2>/dev/null; s=$?
+  rm -f -- "$t"
+  return $s
+}
 for d in "${dests[@]}"; do
   if [[ -z ${staged_of[$d]+x} ]]; then
     kept+=("$d")
@@ -186,21 +225,27 @@ while IFS= read -r r; do
   if [[ $precommit == gitdir ]]; then
     g=${gd_g[$r]}; e=${gd_e[$r]}
     case ${gd_act[$r]} in
-      keep) kept+=("$rel$e (the core's hook)") ;;
+      keep) [[ ! -x $e ]] || kept+=("$rel$e (the core's hook)") ;;
       write)
-        { mkdir -p "$g" && cp -- "$TMP/hook" "$g/pre-commit" && chmod 755 "$g/pre-commit"; } || ki_die "can't write $g/pre-commit"
+        create_new "$TMP/hook" "$g/pre-commit" || ki_die "can't write $g/pre-commit (it may have appeared since the check: left alone)"
         gitdir_created+=("$rel$g/pre-commit (in the git directory)") ;;
       beside|beside-kept)
         if [[ ${gd_act[$r]} == beside ]]; then
-          { mkdir -p "$g" && cp -- "$TMP/hook" "$g/$kitname-pre-commit" && chmod 755 "$g/$kitname-pre-commit"; } ||
-            ki_die "can't write $g/$kitname-pre-commit"
+          create_new "$TMP/hook" "$g/$kitname-pre-commit" ||
+            ki_die "can't write $g/$kitname-pre-commit (it may have appeared since the check: left alone)"
           gitdir_created+=("$rel$g/$kitname-pre-commit (in the git directory)")
-        else kept+=("$rel$g/$kitname-pre-commit"); fi
-        if ! grep -qxF -- "$r6line" "$e" 2>/dev/null; then
-          step_e+=("$e")
-          if [[ -e $e || -L $e ]]; then step_missing+=(0); else step_missing+=(1); fi
-        fi ;;
+        else kept+=("$rel$g/$kitname-pre-commit"); fi ;;
     esac
+    # Every hook E git runs here must run the core's check, and be executable: git skips one that isn't.
+    while IFS= read -r x; do
+      [[ -n $x ]] || continue
+      if { [[ -f $x ]] && cmp -s -- "$TMP/hook" "$x"; } || kc_holds_line "$x" "$r6line"; then :
+      else
+        step_e+=("$x")
+        if [[ -e $x || -L $x ]]; then step_missing+=(0); else step_missing+=(1); fi
+      fi
+      if [[ -e $x && ! -x $x ]]; then step_x+=("$x"); fi
+    done <<<"$e"$'\n'"${gd_o[$r]}"
   else
   if [[ -e $r/.githooks/pre-commit || -L $r/.githooks/pre-commit ]]; then kept+=("$rel.githooks/pre-commit")
   else
@@ -229,21 +274,22 @@ done <<<"$repos"
 if (( ! multi )) && [[ -n ${to_stage[*]+x} ]]; then
   keep_stage=()
   for p in "${to_stage[@]}"; do
-    git -C "$root" check-ignore -q --no-index -- "./$p"; s=$?
-    case $s in
-      0) ignored+=("$p") ;;
-      1) keep_stage+=("$p") ;;
-      *) notes+=("couldn't tell whether $p is ignored: not staged, stage it yourself if it should be") ;;
-    esac
+    # GIT_LITERAL_PATHSPECS makes check-ignore die (128); only an answer of 0 drops a path, anything else keeps it in
+    # what git add gets, as 0.5.0 staged it (S7B-8).
+    env -u GIT_LITERAL_PATHSPECS git -C "$root" check-ignore -q --no-index -- "./$p"; s=$?
+    if (( s == 0 )); then ignored+=("$p"); else keep_stage+=("$p"); fi
   done
   to_stage=(${keep_stage[@]+"${keep_stage[@]}"})
   if [[ -n ${to_stage[*]+x} ]]; then
-    git -C "$root" add -- "${to_stage[@]}" || notes+=("couldn't stage what it created: stage it yourself")
+    if ! git -C "$root" add -- "${to_stage[@]}"; then
+      notes+=("couldn't stage what it created: stage it yourself")
+      unstaged=("${to_stage[@]}")
+    fi
   fi
-  if [[ -n ${ignored[*]+x} ]]; then
+  if [[ -n ${ignored[*]+x} || -n ${unstaged[*]+x} ]]; then
     shown=()
     for d in "${created[@]}"; do
-      skip=0; for p in "${ignored[@]}"; do [[ $p == "$d" ]] && skip=1; done
+      skip=0; for p in ${ignored[@]+"${ignored[@]}"} ${unstaged[@]+"${unstaged[@]}"}; do [[ $p == "$d" ]] && skip=1; done
       (( skip )) || shown+=("$d")
     done
     created=(${shown[@]+"${shown[@]}"})
@@ -257,13 +303,18 @@ if [[ -n ${created[*]+x} ]]; then
   printf '    %s\n' "${created[@]}"
 fi
 [[ -z ${ignored[*]+x} ]] || { echo "  created (not staged: ignored):"; printf '    %s\n' "${ignored[@]}"; }
+[[ -z ${unstaged[*]+x} ]] || { echo "  created (not staged: git add failed):"; printf '    %s\n' "${unstaged[@]}"; }
 [[ -z ${gitdir_created[*]+x} ]] || { echo "  created:"; printf '    %s\n' "${gitdir_created[@]}"; }
 [[ -z ${kept[*]+x} ]] || { echo "  already there, left alone:"; printf '    %s\n' "${kept[@]}"; }
 [[ -z ${notes[*]+x} ]] || { echo "  notes:"; printf '    - %s\n' "${notes[@]}"; }
-if [[ -n ${step_e[*]+x} ]]; then
+if [[ -n ${step_e[*]+x} || -n ${step_x[*]+x} ]]; then
   # shellcheck source=../lib/steps.sh
   . "$CORE_HOME/lib/steps.sh"
   steps_reset
+  for i in "${!step_x[@]}"; do
+    steps_step "Make ${step_x[$i]} executable" "git skips a hook that isn't executable:"
+    printf 'chmod 755 %q\n' "${step_x[$i]}" | steps_body bash
+  done
   for i in "${!step_e[@]}"; do
     e=${step_e[$i]}
     if (( step_missing[i] )); then

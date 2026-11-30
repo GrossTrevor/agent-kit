@@ -24,6 +24,15 @@ Known limits:
 - (core-enable-personal D-2 A) With `ENABLE_PRECOMMIT=gitdir`, a repo whose hook is an older core render FAILs
   `kit-info health` after a sync that changes the hook template, until the user deletes the core's hook and re-runs
   enable (ADAPTER.md gives the steps). Enable never overwrites a hook.
+- (S7B-4) "Holds R6's line" is a whole-line match with no unconditional `exit` line before it. R6's line inside a quoted
+  heredoc or a conditional still passes health and enable, though the shell never runs it. A full parse isn't worth it.
+- (S7B-5, core-enable-personal D-4 A and D-6, open) `kit-info health` reports a companion `<KIT_NAME>-pre-commit` that is
+  missing, not executable or not the current render as a WARN, not the FAIL D-4 A asked for: the locked
+  `tests/test-kit-health-precommit.sh` asserts the WARN, and only the user can edit it. Every commit in that repo still
+  fails until the companion is fixed. It lands once D-6 is decided.
+- (S7B-9, core-enable-personal D-5, open) When `core.hooksPath` comes from the global or system git config, the effective
+  hook is one every repo on the machine runs, and enable gives the same step (add R6's line there). Following it makes
+  commits in repos without the kit fail, as `<KIT_NAME>-pre-commit` isn't found. It fails closed; the user decides D-5.
 - With the default `hookspath`, enable sets `core.hooksPath` even when `.git/hooks/pre-commit` exists, so that hook stops
   running without a word. This is 0.5.0's behaviour, kept (R5); a candidate for a later release.
 
