@@ -295,7 +295,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: finish moves to about 2026-12-01. B: none unless S7 spills (then one night). C: open-ended.
 
 ### D-17: core-hawthorne-fold D-5 is A. Where does its fix stage (T11, T12: R6-1, R6-2) run before 0.6.0: a day run S6c now, or inside S7?            [blocks: S6b's merge, S7 prep]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-30 by lead
+**Status:** decided · **Raised:** 2026-11-30 by lead · **Decided:** 2026-11-30
+**Answer (user):** A, at S6b's check-in, 2026-11-30: S6b merges NOT READY after the user's locked r4 edit (core-hawthorne-fold D-5 A); a day run S6c from main holds core-hawthorne-fold T11 and T12 and round 7, a narrow review; S7 runs after S6c's check-in.
+**Unblocked:** S6b's merge, S7 prep
 **Why it matters now:** S7 cuts 0.6.0, which ships the fold, and depends on S6b. S6b ended NOT READY on R6-1, a
 fail-open its own fix round introduced. Tonight's prep can't start until the fix is placed.
 **Context:**
