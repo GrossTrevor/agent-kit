@@ -59,7 +59,7 @@ if ! hw_simple_command "$cmd" && hw_split_cd "$cmd"; then
   cwd=$d; cmd=$HW_CD_REST
   if kc_multi; then base=$(r=$(repo_root "$cwd") && base_branch "$r" "$main"); fi
 fi
-if why=$(hw_touches_base "$cmd" "$cwd" "$base"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
+if why=$(hw_touches_base "$cmd" "$cwd" "$base" "$main"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
 hw_simple_command "$cmd" || answer deny "Only one plain command at a time can be approved: no &&, ;, pipes, redirects, \$(...), globs or heredocs. Run each step on its own. For a commit message use git commit -m 'single line', or write it to .agent/tmp/ and use git commit -F <file>."
 while IFS= read -r rule; do
   [[ -n "$rule" ]] && hw_rule_matches "$rule" "$cmd" && answer allow
