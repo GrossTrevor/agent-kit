@@ -70,3 +70,18 @@ linked worktree's own `refs/worktree` ref holds. Plan step 5 capped fix rounds a
   What would change it: ruling a hand-edited `.git` file or a `GIT_DIR` prefix outside the run's model (as G3), then B.
   If it turns out wrong: a later review finds another spelling; undo is a revert.
 **Timeline impact:** A: about 1 h before S6 merges (fix, its own review, verifier). B: none. C: S6 and 0.6.0 wait.
+
+### D-4: Does round 5's R5-1 to R5-3 get a tightening fix round tonight, past the plan's cap after round 4?            [blocks: core-hawthorne-fold wrap-up (S6b exit 3)]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-30 by hawthorne · **Decided:** 2026-11-30
+**Answer (Hawthorne, review in the morning):** Option A. it only tightens (R5-1 and R5-2 are refused on main, R5-3 too after the fix), keeps R4-1 to R4-4 closed, and the candidate passes every fold suite.
+  To reverse: git revert -m 1 the fix-round 5 merge commit on ship/core-0-4-0-s6b-core-hawthorne-fold, which leaves the round 4 fix as it was. (cost: one revert commit and tests/test-hawthorne-fold-review-r5.sh left failing until it is also reverted; about 10 minutes.)
+**Unblocked:** core-hawthorne-fold wrap-up (S6b exit 3)
+**Why it matters now:** the round 4 fix (merged on the S6b ship branch) closed R4-1 to R4-4 but opened R5-1 (an admin dir named `..hold` is skipped by the glob) and R5-2 (`SHELLOPTS=noglob` leaves the glob literal, so no worktree is read). Main 9f69615 and the T10-only state refuse both, so as it stands the branch fails open on two layouts main refuses.
+**Context:** plan.md S6b step 3 caps fixes at round 4's fix plus its own review, the rest filed in docs/proposals/core-hawthorne-fold-review-s6b.md. docs/proposals/core-hawthorne-fold-review-s6b-r5.md: R5-1, R5-2 (introduced by the round 4 fix), R5-3 (chmod 0311 on worktrees/, fails open on main too), R5-4 (an orphan worktree falsely refused), R5-5 to R5-7 (known limits). The run file's Delegation, may decide: "how a review finding that only tightens is fixed". S5b precedent: three tightening fix rounds decided by the run (core-status-people D-13 A, D-5 A, D-6 A). Candidate: .agent/tmp/review-s6b-r5/candidate-held.sh (find -print0 listing, a readability check, and an unborn-HEAD rule).
+**Options:**
+  A. One more fix round for R5-1, R5-2 and R5-3 only (the find listing and the readability check), tests in a new tests/test-hawthorne-fold-review-r5.sh, then a narrow own review of those lines; R5-4 (it would make the fold accept a layout it refuses now), R5-5 to R5-7 and anything round 6 finds go into the brief and release-notes.md. About 45 min.
+  B. Revert the round 4 fix (back to T10 only): R5-1 and R5-2 are gone, R4-1 to R4-4 stay open as on main and go into the brief. About 15 min.
+  C. Defer: stop at round 5 and file everything; the branch is left failing open on R5-1 and R5-2 against main, the verifier says NOT READY.
+**Recommendation:** A because it only tightens, keeps R4-1 to R4-4 closed, and the change is a few lines the candidate already passes every fold suite with. Confidence: high.
+  What would change it: round 6 finding that the find listing itself fails open; then B. If it turns out wrong: round 6 or the check-in sees it; undo by reverting the fix-round merge commit.
+**Timeline impact:** A: about 45 min more tonight (the run is about 1.6 h in, S6b's estimate 2.3 h); B: 15 min; C: none tonight, a fix stage later.
