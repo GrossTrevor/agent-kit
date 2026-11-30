@@ -24,17 +24,28 @@ Known limits:
 - (core-enable-personal D-2 A) With `ENABLE_PRECOMMIT=gitdir`, a repo whose hook is an older core render FAILs
   `kit-info health` after a sync that changes the hook template, until the user deletes the core's hook and re-runs
   enable (ADAPTER.md gives the steps). Enable never overwrites a hook.
-- (S7B-4) "Holds R6's line" is a whole-line match with no unconditional `exit` line before it. R6's line inside a quoted
-  heredoc or a conditional still passes health and enable, though the shell never runs it. A full parse isn't worth it.
+- (S7B-4, R2-3) "Holds R6's line" is a whole-line match with no line before it that starts with `exit` followed by a
+  blank or the end of the line. R6's line inside a quoted heredoc or a conditional, or after `exit;`, `exec <cmd>`,
+  `return 0`, `{ exit 0; }` or `true && exit 0`, still passes health and enable, though the shell never runs it. A full
+  parse isn't worth it.
 - (S7B-5, core-enable-personal D-4 A and D-6, open) `kit-info health` reports a companion `<KIT_NAME>-pre-commit` that is
   missing, not executable or not the current render as a WARN, not the FAIL D-4 A asked for: the locked
-  `tests/test-kit-health-precommit.sh` asserts the WARN, and only the user can edit it. Every commit in that repo still
-  fails until the companion is fixed. It lands once D-6 is decided.
+  `tests/test-kit-health-precommit.sh` asserts the WARN, and only the user can edit it. A missing or non-executable
+  companion makes every commit in that repo fail; a changed one that exits 0 lets commits through with only the WARN.
+  It lands once D-6 is decided.
 - (S7B-9, core-enable-personal D-5, open) When `core.hooksPath` comes from the global or system git config, the effective
   hook is one every repo on the machine runs, and enable gives the same step (add R6's line there). Following it makes
   commits in repos without the kit fail, as `<KIT_NAME>-pre-commit` isn't found. It fails closed; the user decides D-5.
 - With the default `hookspath`, enable sets `core.hooksPath` even when `.git/hooks/pre-commit` exists, so that hook stops
   running without a word. This is 0.5.0's behaviour, kept (R5); a candidate for a later release.
+- (R2-1) The every-worktree check runs only when the main checkout's `core.hooksPath` is relative. A hooks path set per
+  worktree (`extensions.worktreeConfig`, `git config --worktree`) isn't checked in the other worktrees.
+- (R2-2) A linked worktree whose path holds a newline is skipped by the `git worktree list --porcelain` read.
+- (R2-4) A `core.hooksPath` that ends in a newline is read without it, so health and enable check another file than
+  the one git runs.
+- (R2-5) Between enable's check and its write, a directory (or a link to one) that appears at the hook's path receives
+  the hook inside it, and enable says "created".
+- (R2-6) When check-ignore fails and `git add` stages some paths but exits 1, enable lists every path as not staged.
 
 Tests: the user's approved edit to three locked tests (core-enable-personal D-1 A) adds `PROJECT_NOTES_FILE` and
 `NOTES_IN_AGENTS` to their forward-only lists as `ADDED_060`.
