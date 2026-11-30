@@ -882,7 +882,8 @@ hw_fold_halt() {  # hw_fold_halt <repo> <pre> <why>: the reset didn't hold
 }
 # hw_fold_held <repo> <ship> <commit>: what holds the commit besides the ship branch (nothing when nothing does); fails
 # when it can't tell. It doesn't read a worktree through its directory or `worktree list`: it reads every admin dir
-# under the common dir's worktrees/ itself, whatever its gitdir file says, with git told that dir by --git-dir. Held
+# under the common dir's worktrees/ itself, whatever its gitdir file says, with git told that dir by --git-dir. The
+# entries are listed with find (NUL-separated), whatever their names or the shell's glob options. Held
 # means: any ref this checkout sees, each other worktree's HEAD, and its own refs (refs/worktree, refs/bisect,
 # refs/rewritten). Refused (held): a worktree whose gitdir file is missing, whose directory is gone, whose common dir
 # isn't this repo's or whose HEAD git can't read; an environment that moves git's dirs (GIT_DIR, GIT_COMMON_DIR,
@@ -890,7 +891,8 @@ hw_fold_halt() {  # hw_fold_halt <repo> <pre> <why>: the reset didn't hold
 # GIT_REPLACE_REF_BASE, GIT_GRAFT_FILE, GIT_SHALLOW_FILE); a grafts file; a shallow repository. History is read
 # without replace refs. GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT aren't refused: Claude Code's sandbox sets them.
 hw_fold_held() {
-  local r=$1 ship=$2 c=$3 held v common d g wh own rc
+  local r=$1 ship=$2 c=$3 held v common d g wh own rc tmp
+  local -a ents=()
   for v in GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES \
            GIT_NAMESPACE GIT_REPLACE_REF_BASE GIT_GRAFT_FILE GIT_SHALLOW_FILE; do
     [[ -z "${!v+x}" ]] || { printf 'the environment (%s is set)\n' "$v"; return 0; }
@@ -903,8 +905,13 @@ hw_fold_held() {
   [[ -z "$held" ]] || { printf '%s\n' "$(head -n 3 <<<"$held" | tr '\n' ' ')"; return 0; }
   [[ -e "$common/worktrees" || -L "$common/worktrees" ]] || return 0
   [[ -d "$common/worktrees" && ! -L "$common/worktrees" ]] || { printf '%s, which is not a directory\n' "$common/worktrees"; return 0; }
-  for d in "$common/worktrees"/* "$common/worktrees"/.[!.]*; do
-    [[ -e "$d" || -L "$d" ]] || continue  # an unmatched pattern stays literal, with or without nullglob
+  # Every entry, whatever its name and whatever the shell's glob options (noglob, failglob, dotglob): find, NUL-separated
+  [[ -r "$common/worktrees" && -x "$common/worktrees" ]] || { printf '%s, which cannot be listed\n' "$common/worktrees"; return 0; }
+  tmp=$(mktemp) || return 1
+  find "$common/worktrees" -mindepth 1 -maxdepth 1 -print0 > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
+  while IFS= read -r -d '' d; do ents+=("$d"); done < "$tmp"
+  rm -f "$tmp"
+  for d in "${ents[@]+"${ents[@]}"}"; do
     [[ -d "$d" && ! -L "$d" ]] || { printf 'the worktree admin entry %s, which is not a directory\n' "$d"; return 0; }
     g=$(cat "$d/gitdir" 2>/dev/null) && [[ -n "$g" ]] || { printf 'the worktree %s, whose gitdir file is missing\n' "$d"; return 0; }
     [[ "$g" == /* ]] || g="$d/$g"  # git reads a relative gitdir file against the admin dir
