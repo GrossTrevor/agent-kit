@@ -221,9 +221,21 @@ Since D-14 A, Sunday day holds two runs, S5b (S5's leftovers and 0.5.0, about 3.
   - on both mock kits, `hawthorne fold` refuses H1's layouts (a linked worktree whose `.git` file points at another worktree's git dir, or the main one) and H3's (the fold run with `GIT_DIR` set), and still folds when every worktree is intact
   - core-hawthorne-fold has round 4, a guard review of T10 with the Codex second opinion; every finding that fails open against main is fixed with a test, and any other is a known limit in release-notes.md; the verifier calls core-hawthorne-fold READY, or names what's left
 
+### S6c: S6b's leftovers: the fold's two listings read nothing another process can unlink (piece f, D-17 A)
+<!-- core-hawthorne-fold D-5 A (T12, with T11's new test file: R6-1 and R6-2's sentinel read, R6-3's and R6-4's
+     release-notes lines; one narrow review, round 7). The user's locked edit to the r4 suite (R5-7's gate) is on S6b
+     before it merges. A day run from main after S6b merges NOT READY (D-17 A, as D-16 A did). Under D-13 A, only a
+     finding that fails open against main gets a fix; anything else is a 0.6.0 known limit. -->
+- Covers: core-hawthorne-fold: T12
+- Depends on: S6b
+- Exit criteria:
+  - core-hawthorne-fold T12 is done with its new test file, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - on both mock kits, `hawthorne fold` refuses R6-1's race (a concurrent deleter in the fold's `TMPDIR` while a linked worktree's ref holds the range) and R6-2's (the same deleter with an uncommitted tracked edit, which is still there afterwards), and still folds under the deleter when every worktree is intact and the tree is clean
+  - core-hawthorne-fold has round 7, a narrow review of T12 with the Codex second opinion; every finding that fails open against main is fixed with a test, and any other is a known limit in release-notes.md; the verifier calls core-hawthorne-fold READY, or names what's left
+
 ### S7: Personal enable mode, and release 0.6.0 (piece g: C-13)
 - Covers: core-enable-personal; release-0-6-0
-- Depends on: S6b
+- Depends on: S6c
 - Exit criteria:
   - every core-enable-personal and release-0-6-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - on scratch repos, `ENABLE_CORE_FILES=off` writes no root AGENTS.md or CLAUDE.md, and `ENABLE_PRECOMMIT=gitdir` writes no worktree file and leaves the git config unchanged

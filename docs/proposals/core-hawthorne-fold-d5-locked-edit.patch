@@ -1,0 +1,10 @@
+--- a/tests/test-hawthorne-fold-review-r4.sh
++++ b/tests/test-hawthorne-fold-review-r4.sh
+@@ -307,6 +307,7 @@
+         WTS=("$R/.claude/worktrees/idle" "$WORK/x/idle2-$m")
+         for w in "${WTS[@]}"; do git -C "$R" worktree add -q --detach "$w" "$S0" >/dev/null 2>&1 || bail "worktree add $w"; done ;;
+       relative)
++        [[ "$(git -C "$R" worktree add -h 2>&1)" == *relative-paths* ]] || { printf '# skip: relative (%s): this git has no `worktree add --relative-paths`\n' "$m"; continue; }
+         WTS=("$R/.claude/worktrees/rel")
+         git -C "$R" worktree add -q --relative-paths --detach "${WTS[0]}" "$S0" >/dev/null 2>&1 || bail "worktree add --relative-paths in $R"
+         g=$(cat "$R/.git/worktrees/rel/gitdir" 2>&1) || g="(failed: $g)"

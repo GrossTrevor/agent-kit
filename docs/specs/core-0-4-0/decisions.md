@@ -293,3 +293,28 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: no time for a day run today, then B.
   If it turns out wrong: S7 runs a night later; nothing to undo.
 **Timeline impact:** A: finish moves to about 2026-12-01. B: none unless S7 spills (then one night). C: open-ended.
+
+### D-17: core-hawthorne-fold D-5 is A. Where does its fix stage (T11, T12: R6-1, R6-2) run before 0.6.0: a day run S6c now, or inside S7?            [blocks: S6b's merge, S7 prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-30 by lead · **Decided:** 2026-11-30
+**Answer (user):** A, at S6b's check-in, 2026-11-30: S6b merges NOT READY after the user's locked r4 edit (core-hawthorne-fold D-5 A); a day run S6c from main holds core-hawthorne-fold T11 and T12 and round 7, a narrow review; S7 runs after S6c's check-in.
+**Unblocked:** S6b's merge, S7 prep
+**Why it matters now:** S7 cuts 0.6.0, which ships the fold, and depends on S6b. S6b ended NOT READY on R6-1, a
+fail-open its own fix round introduced. Tonight's prep can't start until the fix is placed.
+**Context:**
+- S6b: 1/1 tasks, exit 1 and 2 pass, exit 3 fails: verifier NOT READY on R6-1 (moab checkin).
+- core-hawthorne-fold D-5 A: T11 and T12 (plan.md "S6c", about 2 h with round 7), plus your locked r4 edit first.
+- S2b, S2c, S2d, S5b and S6b each ran a fix round as its own stage, from main after the last one merged NOT READY
+  (D-12 A, D-15 A, D-16 A).
+- S5 spilled holding feature work plus a release (D-14). S7 holds both already.
+- Budget: day 5 of 16, 11/12 stages, $404, about $37 and 0.3 days a stage; forecast 2026-12-01 (moab checkin).
+**Options:**
+  A. S6c: merge S6b NOT READY after your locked edit, add S6c (T11, T12, round 7) to campaign.md, run it from main
+     as a day run, then S7 tonight after its check-in. One stage more, about $37.
+  B. Inside S7: T11 and T12 go ahead of core-enable-personal in S7's Covers. No extra stage, but S7 grows, and a
+     fold finding parked there lands in the release night.
+  C. Defer: S6b and S7 wait.
+**Recommendation:** A, because it matches five earlier fix stages and keeps S7 from spilling as S5 did. Confidence: medium.
+  What would change it: no time for a day run today, then B.
+  If it turns out wrong: S7 runs a night later; nothing to undo.
+**Timeline impact:** A: finish moves from about 2026-12-01 to about 2026-12-02 (an estimate: a day a stage). B: none
+unless S7 spills (then a night). C: open-ended.

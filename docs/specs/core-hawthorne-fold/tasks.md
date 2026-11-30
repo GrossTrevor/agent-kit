@@ -86,3 +86,29 @@ Added at S6's check-in (D-3 A), for S6b (campaign D-16 A): fix round 3, for revi
   release-notes.md. Before committing, run every `tests/test-hawthorne-fold*.sh` and `tests/test-contract-fold.sh`
   unchanged. Files: `lib/hawthorne/run.sh` (`hw_fold_held` only), `docs/specs/core-hawthorne-fold/release-notes.md`.
   Verify: `bash tests/test-hawthorne-fold-review-r3.sh && agent-verify fast`.
+
+Added at S6b's check-in (D-5 A), for S6c (campaign D-17): fix round 6, for review-s6b-r6.md's R6-1 and R6-2, with
+R6-3's and R6-4's release-notes lines. The user's locked edit to `tests/test-hawthorne-fold-review-r4.sh` (R5-7's
+gate, `docs/proposals/core-hawthorne-fold-d5-locked-edit.patch`) is on the branch first; it is not a task.
+
+- [ ] T11: Tests for R6-1 and R6-2 (R4: a commit any worktree holds is refused, and so is a tree that isn't clean, so
+  the fold never discards the checkout's work). On both mocks, with `on` in a scratch copy, built from the main
+  checkout's `.agent/tmp/review-s6b-r6/repro6.sh` case race (its `deleter.sh` loop, which `patch-race.py` writes into
+  `$WORK`) and `repro6d.sh`. They check:
+  - refused (exit 3, nothing moved): a linked worktree's `refs/worktree` ref holds the range's oldest commit while a
+    concurrent loop deletes every file in the fold's `TMPDIR` (R6-1), in at least 5 runs each;
+  - refused, and the edit still there: an uncommitted tracked edit, nothing holding the range, the same deleter
+    (R6-2), in at least 3 runs each;
+  - the controls: the same deleter with every worktree intact, nothing holding and a clean tree, and the fold folds
+    with an identical tree; the deleter is stopped and waited for in every case.
+
+  Files: `tests/test-hawthorne-fold-review-r6.sh` (new, mode 100755). Verify: it fails until T12.
+- [ ] T12: The fix (R6-1, R6-2): `hw_fold_held`'s admin-dir listing and `hw_repo_dirty`'s `git status -z` read
+  each go through a process substitution with the producer's exit status as a last NUL-less chunk, which must read
+  `find-exit=0` (or `status-exit=0`); anything else fails, and the fold refuses. No named temp file is left in either
+  function. The candidate is `.agent/tmp/review-s6b-r6/splice-candidate.py` in the main checkout (R6-1 only; R6-2's
+  is the same shape). In release-notes.md, R6-3's noglob line is reworded as review-s6b-r6.md gives it, and R6-4's
+  line added (the fold trusts the tools on PATH and the shell's environment). Before committing, run every
+  `tests/test-hawthorne-fold*.sh` and `tests/test-contract-fold.sh` unchanged. Files: `lib/hawthorne/run.sh`
+  (`hw_fold_held` and `hw_repo_dirty` only), `docs/specs/core-hawthorne-fold/release-notes.md`. Verify:
+  `bash tests/test-hawthorne-fold-review-r6.sh && agent-verify fast`.
