@@ -141,7 +141,7 @@ hw_tree_dirty() {  # paths git counts as changed; sandbox masks (devices that gi
     while IFS= read -r -d '' e; do
       p=${e:3}
       [[ -e "$r/$p" && ! -f "$r/$p" && ! -L "$r/$p" ]] && continue
-      printf '%s\n' "$pre$p"
+      printf '%s\n' "$pre${p//$'\n'/\\n}"
     done < <(git -C "$r" status --porcelain -z --untracked-files=all)
   done < <(hw_repos)
 }
@@ -297,20 +297,37 @@ cmd_questions() {
 }
 
 # Pulls each task's verify command out of plan.md. The planner writes prose around it, so this reads the line
-# after a heading or bullet that names a task id, and takes the backticked text when there is some.
+# after a heading whose first word names a task id (a bullet that names one, like `- deps: T2`, doesn't count), and takes the backticked text when there is some.
 hw_plan_verifies() {  # hw_plan_verifies <slug> <ids, space separated> → "<id>\t<command>"
   hw_spec_cat "$1" plan.md 2>/dev/null | awk -v ids="$2" '
     BEGIN { n = split(ids, a, " "); for (i = 1; i <= n; i++) known[a[i]] = 1 }
     /^\|/ { next }
-    /^#+ |^[-*] |^\*\*/ {
-      line = $0; gsub(/[*`:,()\[\]]/, " ", line); m = split(line, w, " ")
-      for (i = 1; i <= m && i <= 4; i++) if (w[i] in known) { cur = w[i]; break }
+    /^#+ / {
+      line = $0; gsub(/[*`:,()\[\]]/, " ", line); split(line, w, " ")
+      cur = (w[2] in known) ? w[2] : ""
     }
     tolower($0) ~ /^[-* ]*`?\*{0,2}verify\*{0,2}`?\*{0,2}[ ]*:/ && cur != "" {
       v = $0; sub(/^[^:]*:[ ]*/, "", v)
       if (match(v, /`[^`]+`/)) v = substr(v, RSTART + 1, RLENGTH - 2)
       gsub(/\t/, " ", v); if (v != "") print cur "\t" v
     }'
+}
+
+hw_unmerged_done() {  # hw_unmerged_done <slug> <status json> <ship> <from>: dies when a done task's branch isn't in the start (FB-3)
+  local slug=$1 j=$2 ship=${3:-$PREFIX$1} from=$4 id br r st b refusals=""
+  while IFS=$'\t' read -r id br; do
+    [[ -n "$br" ]] || continue
+    r=$(hw_repo_with_branch "$br") || continue  # a branch that's gone counts as merged
+    st="" b=base
+    if git -C "$r" rev-parse --verify -q "refs/heads/$ship^{commit}" >/dev/null; then st=$ship; b="its ship branch $ship"
+    elif [[ -n "$from" ]] && git -C "$r" rev-parse --verify -q "refs/heads/$from^{commit}" >/dev/null; then st=$from; b="--from $from"
+    else st=$(base_ref "$r" "$MAIN"); b="the base ${st:-?}"; fi
+    [[ -n "$st" ]] || continue
+    git -C "$r" merge-base --is-ancestor "refs/heads/$br" "$st" 2>/dev/null && continue
+    refusals+="  $slug $id: branch $br is not in $b"$'\n'
+  done < <(jq -r '.tasks[] | select(.eff == "done" and (.branch // "") != "") | [.id, .branch] | @tsv' <<<"$j")
+  [[ -z "$refusals" ]] || die "$slug has a done task whose branch isn't merged into where this run starts, so a new ship branch would lack its code:
+${refusals}Either merge the branch into the start (git merge <branch>), or start the run on a branch that holds it: hawthorne init $slug --from <a branch that holds it>"
 }
 
 cmd_init() {
@@ -382,6 +399,7 @@ cmd_init() {
     j=$(hw_kit "$slug" --json) || die "$slug has no status file: kit-status init $slug && kit-status sync $slug"
     [[ "$(jq '[.tasks[] | select(.source != "tasks.md")] | length' <<<"$j")" -gt 0 ]] || die "$slug has no plan with a ## Task index: run $(ka_get AGENT_PLANNER) during prep"
     verifies=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
+    hw_unmerged_done "$slug" "$j" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$froms")"
     local o; o=$(jq -c --arg s "$slug" '.[$s] // null' <<<"$only")
     [[ "$o" == null ]] || for a in $(jq -r '.[]' <<<"$o"); do
       jq -e --arg i "$a" 'any(.tasks[]; .id == $i)' <<<"$j" >/dev/null || die "--only: $slug has no task $a"
@@ -427,6 +445,9 @@ cmd_next() {
   [[ -z "$stopped" && -n "$left" ]] && (( ${left%.*} <= 0 )) && stopped=budget
   out=$(jq -c --arg stopped "$stopped" '
     . as $r
+    | ((.base_sha // "") as $b | if $b == "" then null
+         elif ($b | test(" ")) then [$b | split("\n")[] | select(. != "") | split(" ") | {(.[0]): .[1]}] | add
+         else $b end) as $base
     | ([.tasks[] | select(.status == "done") | "\(.slug)/\(.id)"]) as $done
     | def ready($slug): [$r.tasks[] | select(.slug == $slug)
         | select(.status == "running" or (.status == "pending" and (all(.deps[]?; . as $d | "\($slug)/\($d)" | IN($done[])))))] | .[0] // null;
@@ -437,7 +458,7 @@ cmd_next() {
     else
       ([.specs[] | select(.finished | not) | . as $s
         | ready($s.slug) as $t
-        | if $t then {action: "task", spec: $s.slug, ship: $s.ship, from: ($s.from // null), task: $t.id, goal: $t.goal, verify: $t.verify, attempt: ($t.attempts + 1), of: $r.retries, resuming: ($t.status == "running")}
+        | if $t then {action: "task", spec: $s.slug, ship: $s.ship, from: ($s.from // null), start: ($s.from // $base), task: $t.id, goal: $t.goal, verify: $t.verify, attempt: ($t.attempts + 1), of: $r.retries, resuming: ($t.status == "running")}
           elif ([$r.tasks[] | select(.slug == $s.slug and .status == "done")] | length) > 0 then
             {action: "spec", spec: $s.slug, ship: $s.ship,
              complete: ([$r.tasks[] | select(.slug == $s.slug and .status != "done")] | length == 0)}
@@ -832,7 +853,7 @@ hw_repo_dirty() {  # hw_repo_dirty <repo>: hw_tree_dirty's read, for that repo o
     p=${e:3}
     # A sandbox mask is always untracked (??): any tracked change, a submodule's included, counts
     [[ "${e:0:2}" == '??' && -e "$1/$p" && ! -f "$1/$p" && ! -L "$1/$p" ]] && continue
-    printf '%s\n' "$p"
+    printf '%s\n' "${p//$'\n'/\\n}"
   done < <(git -C "$1" status --porcelain -z --untracked-files=all 2>/dev/null; printf 'status-exit=%s' "$?")
   [[ "$fin" == status-exit=0 ]] || return 1
 }
