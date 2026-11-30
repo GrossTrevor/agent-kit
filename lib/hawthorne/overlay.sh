@@ -230,6 +230,7 @@ hw_overlay_json() {  # stdin: rule bodies, one a line. Fails, saying why, when t
     permissions: {allow: ([inputs | select(length > 0) | "Bash(\(.))"] | unique), disableBypassPermissionsMode: "disable"},
     sandbox: $sb,
     worktree: {baseRef: "head"},
+    crossSessionInbound: "refuse",
     hooks: {
       PermissionRequest: [{matcher: "*", hooks: [{type: "command", command: $gate}]}],
       PreToolUse: [{matcher: "Bash|Edit|Write|MultiEdit|NotebookEdit", hooks: [{type: "command", command: $guard}]}]
@@ -242,6 +243,12 @@ cmd_lint_overlay() {
   hw_load_settings
   [[ -f "$f" ]] || die "no overlay at $f: run hawthorne overlay"
   jq -e . "$f" >/dev/null 2>&1 || die "$f isn't valid JSON"
+  # A run takes no messages from other sessions. Checked first, with its own message, so a missing key isn't read as
+  # "holds a forbidden rule". Only the string "refuse", at the top level, passes.
+  if [[ "$(jq -r 'try (if type == "object" and .crossSessionInbound == "refuse" then "ok" else "bad" end) catch "bad"' "$f")" != ok ]]; then
+    say "REFUSED  the overlay must set the top-level \"crossSessionInbound\": \"refuse\" (a run takes no messages from other sessions). Fix: hawthorne overlay, then approve it again."
+    exit 2
+  fi
   # The sandbox must be on, in the files and in the overlay. hw_overlay_json refuses too; this says it plainly.
   why=$(hw_sandbox_problem); [[ -z "$why" ]] || problem "$why"
   [[ "$(jq -r '.sandbox.enabled == true and .sandbox.allowUnsandboxedCommands == false' "$f")" == true ]] || problem "the overlay must keep the sandbox on and its escape hatch off"
@@ -344,7 +351,7 @@ hw_approval_hash() {  # exactly what the user approved: the overlay, the scope a
 }
 cmd_approve() {
   hw_run "${1:-}"
-  ( cmd_lint_overlay "$OVERLAY" ) || die "refused: the overlay holds a forbidden rule. Nothing is approved."
+  ( cmd_lint_overlay "$OVERLAY" ) || die "refused: the overlay failed its check, above. Nothing is approved."
   st_update '.approved = {sha: $h, at: $at} | note("approved by the user")' --arg h "$(hw_approval_hash)"
   say "approved: run $RUN, $(jq '.permissions.allow | length' "$OVERLAY") rules. Changing the overlay or scope cancels this."
   local c; c=$(st -r '.campaign.name // ""')
@@ -364,7 +371,7 @@ hw_check_approved() {  # the run file was approved, the overlay is unchanged, an
   local a; a=$(st -r '.approved.sha // empty')
   [[ -n "$a" ]] || die "run $RUN wasn't approved. Finish /hawthorne prep, then: hawthorne approve"
   [[ -f "$OVERLAY" ]] || die "no overlay at ${OVERLAY#"$MAIN"/}: run hawthorne overlay"
-  ( cmd_lint_overlay "$OVERLAY" >/dev/null ) || { ( cmd_lint_overlay "$OVERLAY" ) >&2; die "refused: the overlay holds a forbidden rule."; }
+  ( cmd_lint_overlay "$OVERLAY" >/dev/null ) || { ( cmd_lint_overlay "$OVERLAY" ) >&2; die "refused: the overlay failed its check, above. Fix it (hawthorne overlay), then approve again."; }
   [[ "$a" == "$(hw_approval_hash)" ]] || die "the overlay or scope changed after it was approved. Check them, then: hawthorne approve"
 }
 
