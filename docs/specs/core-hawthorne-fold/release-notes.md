@@ -25,6 +25,15 @@ Known limits (0.6.0):
   entries too.
 - The fold assumes nothing else writes the checkout while it runs. An edit made to a tracked file during the fold is
   discarded when the fold resets the branch, and a branch switch made by another process isn't guarded against.
+- A worktree on an unborn branch (`git worktree add --orphan`) is refused ("whose HEAD git cannot read") until it has
+  a commit.
+- When the fold's repo is itself a linked worktree (possible in a workspace), its own admin dir's HEAD counts as
+  holding the range, so the fold there is always refused.
+- The fold reads history through git's object store and trusts it. A rewritten loose commit object (same id, a
+  different parent) can hide a branch that holds the range from `for-each-ref --contains` and `merge-base`, the same
+  class as replace refs; the identical-tree after-check doesn't catch it when the tree matches. Forged packs, a
+  commit-graph or an alternate store do the same.
+- Under `SHELLOPTS=noglob` in a workspace the fold stops at "can't list the repos" (exit 2, nothing changed).
 - A ship branch name or repo path holding twelve digits in a row is redacted in the morning report, so its undo step
   names `[id]` and git refuses it. Read the full shas in the run file then.
 - The morning report shows short shas, so redaction can't turn the undo step into `[id]`. In a repo of more than
