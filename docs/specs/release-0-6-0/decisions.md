@@ -24,3 +24,18 @@ parked.
   If it turns out wrong: a needless park, about 1 h later; or a stale tarball the user rebuilds.
 **Timeline impact:** A: none unless a fail-open finding stays open (then 0.6.0 moves one run, as S5b). B: none.
 C: any open finding moves 0.6.0 one run.
+
+### D-2: Cut 0.6.0 now without core-enable-personal T8, or wait a night for it?   [blocks: release-0-6-0 T2, T3]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-30 by hawthorne
+**Why it matters now:** release-0-6-0 D-1 A (decided by the user at S5b's check-in) says T2 and T3 park when core-enable-personal ends S7 with a task parked. T8 parked on D-3 (a fourth locked test), so the run parked the release rather than cut 0.6.0 without R4.
+**Context:**
+- core-enable-personal T2, T4 and T6 are done on `ship/core-0-4-0-s7-core-enable-personal`, each with `agent-verify fast` PASS. T8 is parked on D-3 (the user's 2-line edit to `tests/test-pipeline-skills.sh`). Its test is on `worktree-agent-a50cf0ef077c6e130` (cd3cbfe).
+- core-enable-personal's wrap-up was partial. No reviewer, no Codex round, no C-13 extra round and no verifier have run on T2-T6 yet, and plan.md says those come before the release.
+- release-0-6-0 T1 (the vendored-copy check) is done on `ship/core-0-4-0-s7-release-0-6-0`, stacked on core-enable-personal's ship branch. All 37 tests that read `docs/specs/` pass in a `git archive` copy without `docs/specs/`.
+**Options:**
+  A. Next night: the user applies D-3 A's edit at the check-in. T8 then runs, followed by core-enable-personal's full wrap-up (review, Codex, the extra round, verifier), then release T2 and T3. 0.6.0 ships with all of C-13.
+  B. Cut 0.6.0 next night without T8 (R4 named as not shipped). It still needs core-enable-personal's review first.
+  C. Defer: the release stays parked.
+**Recommendation:** A, because it follows D-1 A and keeps the review ahead of the release. Confidence: high.
+  What would change it: the user wanting 0.6.0 out before R4 is ready. If it turns out wrong: B is one night's release run.
+**Timeline impact:** A and B: 0.6.0 moves one night (S7 becomes two nights). C: open-ended.
