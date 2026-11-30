@@ -1,0 +1,20 @@
+# core-enable-personal: release notes
+
+CHANGELOG lines for 0.6.0.
+
+- New adapter key `ENABLE_CORE_FILES` (C-13; 0.6.0; default `on`, as 0.5.0): with `off`, `kit-enable` skips the core's
+  own AGENTS.md and CLAUDE.md and the note on CLAUDE.md importing AGENTS.md, for repos a team owns. A kit's items are
+  written as before. `kit-info health` FAILs anything but `on` or `off`.
+- New adapter key `ENABLE_PRECOMMIT` (C-13, F-5; 0.6.0; default `hookspath`, as 0.5.0): with `gitdir`, `kit-enable`
+  writes the core's pre-commit hook into each repo's git directory and changes nothing in the worktree or the git
+  config. An existing hook is never moved or overwritten: the core's hook goes beside it, with a step that adds one
+  line to it. `kit-info health` FAILs anything but `hookspath` or `gitdir`, and, with `gitdir`, FAILs `pre-commit` for
+  each repo whose hook neither is the core's nor runs it.
+- New adapter key `PROJECT_NOTES_FILE` (C-13; 0.6.0; default `AGENTS.md`): the file /onboard writes project facts into,
+  and the derived name `NOTES_IN_AGENTS` (set when it is `AGENTS.md`) for templates. `kit-info health` FAILs an empty
+  value, an absolute path or one with a `..` segment.
+- Staging (C-13; 0.6.0): `kit-enable` no longer stages a path it created that git ignores; it lists it as "created
+  (not staged: ignored)" and stages the rest.
+
+Tests: the user's approved edit to three locked tests (core-enable-personal D-1 A) adds `PROJECT_NOTES_FILE` and
+`NOTES_IN_AGENTS` to their forward-only lists as `ADDED_060`.
