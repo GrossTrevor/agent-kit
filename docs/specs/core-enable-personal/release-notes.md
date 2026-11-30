@@ -16,5 +16,16 @@ CHANGELOG lines for 0.6.0.
 - Staging (C-13; 0.6.0): `kit-enable` no longer stages a path it created that git ignores; it lists it as "created
   (not staged: ignored)" and stages the rest.
 
+- The notes file in the templates (C-13; 0.6.0): `/onboard`, `/spec` and the implementer name `PROJECT_NOTES_FILE` where
+  they named AGENTS.md as the facts file. With `PROJECT_NOTES_FILE` not `AGENTS.md`, /onboard also drops its step that
+  makes CLAUDE.md import `@AGENTS.md`. With the default, every render is byte-identical to 0.5.0.
+
+Known limits:
+- (core-enable-personal D-2 A) With `ENABLE_PRECOMMIT=gitdir`, a repo whose hook is an older core render FAILs
+  `kit-info health` after a sync that changes the hook template, until the user deletes the core's hook and re-runs
+  enable (ADAPTER.md gives the steps). Enable never overwrites a hook.
+- With the default `hookspath`, enable sets `core.hooksPath` even when `.git/hooks/pre-commit` exists, so that hook stops
+  running without a word. This is 0.5.0's behaviour, kept (R5); a candidate for a later release.
+
 Tests: the user's approved edit to three locked tests (core-enable-personal D-1 A) adds `PROJECT_NOTES_FILE` and
 `NOTES_IN_AGENTS` to their forward-only lists as `ADDED_060`.

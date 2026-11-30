@@ -1,6 +1,6 @@
 ---
 name: {{SKILL_ONBOARD}}
-description: Onboard a repo (single app or monorepo) to the kit after it is enabled. Read it like a new engineer, write AGENTS.md and REVIEW.md, make the fast checks pass with tests provably running, choose the e2e framework, audit existing code, and list outward-facing commands.
+description: Onboard a repo (single app or monorepo) to the kit after it is enabled. Read it like a new engineer, write {{PROJECT_NOTES_FILE}} and REVIEW.md, make the fast checks pass with tests provably running, choose the e2e framework, audit existing code, and list outward-facing commands.
 ---
 # /{{SKILL_ONBOARD}}
 
@@ -21,8 +21,8 @@ type-checker and test configs, framework config, the data layer (schema, migrati
 workflows, deploy config, the committed env example files, recent history (`git log --oneline -30`).
 Never open real `.env` files.
 
-## 2. Write AGENTS.md (project facts only, under ~150 lines)
-Fill the AGENTS.md the kit created when the repo was enabled (or merge into the existing file):
+## 2. Write {{PROJECT_NOTES_FILE}} (project facts only, under ~150 lines)
+Fill the {{PROJECT_NOTES_FILE}} the kit created when the repo was enabled (or merge into the existing file):
 - what the app is, who uses it, the main user journeys (e.g. student vs admin)
 - layout: each app/package, what it owns, the dependency direction, where shared types/API contracts live
 - stack and conventions: how a new page/route/table/component is added; testing approach (unit,
@@ -32,7 +32,7 @@ Fill the AGENTS.md the kit created when the repo was enabled (or merge into the 
 - deploy: where each app deploys and how (names only); whether agents may make preview deploys
   (default: no)
 - "never" rules and known traps
-Make CLAUDE.md contain `@AGENTS.md` (keep any extra Claude-specific notes below it).
+{{?NOTES_IN_AGENTS}}Make CLAUDE.md contain `@AGENTS.md` (keep any extra Claude-specific notes below it).
 Project-specific rules that apply only to some files go in the repo's rules files.
 
 ## 3. Write REVIEW.md
@@ -78,7 +78,7 @@ The kit already blocks production deploys, publishing, production migrations, ho
 `.env` reads. Look for anything project-specific that acts on shared or production systems: seed or
 cleanup scripts for hosted databases, scripts that send email/SMS/push to real users, payment or webhook
 replays, admin scripts. Add an execution-anchored regex for each to `{{DENY_COMMANDS_FILE}}` (the file
-shows the pattern), and list them under "Never" in AGENTS.md. If the user wants agents to make preview
+shows the pattern), and list them under "Never" in {{PROJECT_NOTES_FILE}}. If the user wants agents to make preview
 deploys, the user adds the exact allowed command to `{{ALLOW_COMMANDS_FILE}}` themselves, given as a step.
 
 ## 8. Risk paths and config
