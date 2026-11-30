@@ -69,10 +69,11 @@ must look at. Confidence: medium.
 **Timeline impact:** A: T8's feat slips one night. B: none, but R4 is partial. C: R4 moves to a later release.
 
 ### D-4: Should health FAIL, not WARN, when a gitdir repo's companion `<KIT_NAME>-pre-commit` isn't the current render?   [blocks: S7B-5's fix]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-11-30 by hawthorne · **Decided:** 2026-11-30
+**Status:** decided · **Raised:** 2026-11-30 by hawthorne · **Decided:** 2026-11-30
+**Answer (user):** A, confirmed by the user at S7b's check-in (2026-11-30): a gitdir repo's companion that is missing, not executable or not the current render FAILs health. It lands with D-6 A's locked edit in a 0.6.1 follow-up; 0.6.0 ships the WARN as known limit S7B-5.
+**Unblocked:** S7B-5's fix
 **Answer (Hawthorne, review in the morning):** Option A. it only tightens health, and matches D-2 A (a stale render at E FAILs) and enable's own refusal of a differing companion.
   To reverse: turn the companion FAIL lines in bin/kit-info health_precommit back into WARNs (option B or C) and drop the new test file's companion cases. (cost: about 20 minutes and a new test file; kits that saw the FAIL go back to a WARN.)
-**Unblocked:** S7B-5's fix
 **Why it matters now:** when E runs the companion, health only WARNs on what the companion holds, so any executable
 there (an `exit 0`) passes. This fails open on R8's intent (repro S7B-5).
 **Context:** plan.md Settled, "Health": the two WARNs "only add". D-2 A (decisions.md): a stale render at E FAILs,
@@ -88,3 +89,37 @@ that differs (tools/kit-enable.sh:142), but health doesn't.
   after a sync; B is a one-line change.
 **Timeline impact:** A or B: about 20 min in the fix round. C: none.
 
+
+### D-5: What should gitdir enable do when the hooks path comes from the global or system config?   [blocks: S7B-9's fix]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-30 by reviewer · **Decided:** 2026-11-30
+**Answer (user):** A, by the user at S7b's check-in (2026-11-30): for a global or system hooks path, enable prints a guarded line that runs the companion only when it exists; health still FAILs a kit repo without its companion. A 0.6.1 follow-up, with a test; 0.6.0 ships S7B-9 as a known limit.
+**Unblocked:** S7B-9's fix
+**Why it matters now:** the step tells the user to add R6's line to a hook every repo on the machine runs, and
+following it breaks commits in every repo without the kit (repro S7B-9).
+**Context:** tools/kit-enable.sh:136 reads `git config --get` (all scopes). R6: enable SHALL NOT change the repo's
+git config. ADAPTER.md's gitdir paragraph doesn't mention scope. `git config --show-scope --get core.hooksPath` gives
+the scope. Filed from docs/proposals/core-enable-personal-review-s7b-r1.md (S7b round 1); 0.6.0 ships S7B-9 as a
+known limit.
+**Options:**
+  A. For a global or system hooks path, print a guarded line instead: run the companion only when it exists,
+     `f="$(git rev-parse ...)/hooks/<KIT>-pre-commit"; [ ! -e "$f" ] || "$f" || exit 1`. Health still requires the
+     companion (S7B-5 or D-4) in kit repos. Other repos are unaffected.
+  B. Refuse with a note: set a local hooks path by hand first. Safe, but more work for the user.
+  C. Defer: keep the step, and add a warning to ADAPTER.md and the step text.
+**Recommendation:** A, because it keeps the one-line hand edit, and health still fails closed in kit repos.
+  Confidence: medium. What would change it: a guarded line counts as fail-open by F-5's reading.
+  If it turns out wrong: a kit repo missing its companion runs no check, but health FAILs it.
+**Timeline impact:** A: about 30 min with a test. B: about 15 min. C: about 5 min.
+
+### D-6: May the 12 locked assertions in `tests/test-kit-health-precommit.sh` be edited so D-4 A (a bad companion FAILs) can land in a later stage?   [blocks: S7B-5 (D-4 A), a later stage]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-30 by hawthorne · **Decided:** 2026-11-30
+**Answer (user):** A, by the user at S7b's check-in (2026-11-30): the user approves editing the 12 WARN assertions in the locked tests/test-kit-health-precommit.sh to expect FAIL and exit 1, made by the user before the stage that needs it. A 0.6.1 follow-up then switches the two WARN lines in health_pc_e to FAIL and adds the S7B-5 repro as a new test file.
+**Unblocked:** S7B-5 (D-4 A), a later stage
+**Why it matters now:** D-4 A (decided) says a companion `<KIT_NAME>-pre-commit` that is missing, not executable or not the current render FAILs `pre-commit` (was WARN). Doing that turns 12 assertions in the locked `tests/test-kit-health-precommit.sh` red, and only the user can edit a locked test. So 0.6.0 ships with the companion still a WARN: S7B-5 is open, a known limit in the release notes. Nothing else is held back; S7B-1 to -4 and -6 to -8 are fixed.
+**Context:** the 12 are the three cases "R6's line but G/mock-web-kit-pre-commit removed / not executable / changed", four assertions each ("a WARN pre-commit line", "the WARN names mock-web-kit-pre-commit", "no FAIL pre-commit line (the WARNs only add)", "health exits 0"); the other 169 of 181 pass. The fix's code (`health_pc_e` in `bin/kit-info`) is written so that D-4 A is two lines to switch back from WARN to FAIL (the old FAIL texts are in git history, commit 449b086 of branch worktree-agent-a0b66ed8abd2cbefa). A repro for S7B-5 is the removed `e1`/`e2` block of `tests/test-enable-personal-review-s7b.sh` at 330ee54 (not merged). AGENTS.md: "An approved edit to a locked test is the user's, made at the check-in." Filed from docs/proposals/core-enable-personal-fix-s7b.md (S7b).
+**Options:**
+  A. The user edits (or approves an edit of) the 12 assertions to expect FAIL and exit 1, then a later stage switches the two WARN lines to FAIL and adds the S7B-5 repro as a new test file. D-4 A is honoured one stage late.
+  B. Reverse D-4 A: keep WARN for good, drop S7B-5. A bad companion still makes every commit fail, with only a WARN beside it.
+  C. Defer (the default tonight): 0.6.0 ships with the WARN and the known limit; S7B-5 waits for the next check-in.
+**Recommendation:** A, because D-4 A was decided and the 12 are its direct consequence. Confidence: high. What would change it: the user wants D-4 reversed. If it turns out wrong: the edit and the two-line switch are small to undo.
+**Timeline impact:** A: a few minutes at the check-in, then one small task. B: none. C: none for 0.6.0.
