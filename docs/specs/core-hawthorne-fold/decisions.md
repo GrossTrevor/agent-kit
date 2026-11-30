@@ -117,3 +117,21 @@ and R6-2 is the same fix. Confidence: medium.
   If it turns out wrong: A's review would find the fix itself fails open. Undo by reverting the fix-stage merge.
 **Timeline impact:** A: release-0-6-0 moves by about 1 h, or a night if S7 is already planned full. B: none. C: the
 release waits until this is decided.
+
+### D-6: Does R7-1 ship in 0.6.0 as a known limit, or get its one-line fix first?   [blocks: S6c's review (the PR), only under B]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-30 by claude · **Decided:** 2026-11-30
+**Answer (user):** A: R7-1 ships in 0.6.0 as the known limit already in release-notes.md; fix both prints (hw_repo_dirty, hw_tree_dirty) in 0.6.1. Decided at S6c's check-in.
+**Unblocked:** S6c's review (the PR), only under B
+**Why it matters now:** S6c's branch is ready with R7-1 as a known limit. A fix first means a commit, a test file and a narrow review before the PR, and S7 waits.
+**Context:**
+- R7-1, low: a top-level tracked file named only newlines, with an uncommitted edit, reads as clean, and the fold's reset discards the edit. Main `40705ee` does the same (docs/proposals/core-hawthorne-fold-review-s6c-r7.md).
+- The candidate, `printf '%s\n' "${p//$'\n'/\\n}"` in `hw_repo_dirty`, passed every fold suite on a scratch core (`.agent/tmp/review-s6c-r7/cand7.sh`). `hw_tree_dirty` (run.sh:144) prints the same way; not repro'd.
+- D-13 A allows a known limit for what doesn't fail open against main; release-notes.md has the line. The fold is off unless `RUN_FOLD_FIXUPS=on`.
+**Options:**
+  A. Known limit in 0.6.0; fix both prints in 0.6.1.
+  B. Fix now on S6c's branch, with a test file and a narrow review: about an hour before the PR.
+  C. Fix it in S7, a fold change in an enable stage.
+**Recommendation:** A: contrived, already on main, documented, and each extra fix round has cost a stage. Confidence: medium.
+  What would change it: a kit running the fold in repos with odd file names.
+  If it turns out wrong: one file's uncommitted edit is lost; B is under an hour in 0.6.1.
+**Timeline impact:** A none; B S7 an hour later; C about 30 min in S7.
