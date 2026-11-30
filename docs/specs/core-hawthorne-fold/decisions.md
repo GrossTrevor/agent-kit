@@ -85,3 +85,35 @@ linked worktree's own `refs/worktree` ref holds. Plan step 5 capped fix rounds a
 **Recommendation:** A because it only tightens, keeps R4-1 to R4-4 closed, and the change is a few lines the candidate already passes every fold suite with. Confidence: high.
   What would change it: round 6 finding that the find listing itself fails open; then B. If it turns out wrong: round 6 or the check-in sees it; undo by reverting the fix-round merge commit.
 **Timeline impact:** A: about 45 min more tonight (the run is about 1.6 h in, S6b's estimate 2.3 h); B: 15 min; C: none tonight, a fix stage later.
+
+### D-5: Do R6-1, R6-2 and R5-7 get a short fix stage before release-0-6-0, or ship as 0.6.0 known limits?            [blocks: S6b merge (exit 3, the verifier), release-0-6-0]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-30 by lead · **Decided:** 2026-11-30
+**Answer (user):** A, at S6b's check-in, 2026-11-30: a short fix stage before release-0-6-0 fixes R6-1 and R6-2 with the candidate's sentinel read, tested in a new tests/test-hawthorne-fold-review-r6.sh, then a narrow review; R6-3's known-limit line is reworded and R6-4's added to release-notes.md. The user approves R5-7's one-line gate in the locked tests/test-hawthorne-fold-review-r4.sh that skips its relative case when git lacks worktree add --relative-paths (docs/proposals/core-hawthorne-fold-d5-locked-edit.patch, applied and committed by the user). Where the stage runs: core-0-4-0 D-17 (S6c).
+**Unblocked:** S6b merge (exit 3, the verifier), release-0-6-0
+**Why it matters now:** fix round 5 left the branch failing open on one layout that main refuses (R6-1). Under the plan,
+the verifier can't call S6b READY until that is fixed or accepted. R5-7 needs an edit to a locked test, which only you
+can approve.
+**Context:**
+- R6-1: HEAD folds 8 of 8, main refuses 8 of 8 (`run6-race-n.sh`). It needs a concurrent process that deletes the
+  fold's temp files.
+- R6-2: the same pattern in `hw_repo_dirty`, already on main. It loses an uncommitted edit 3 of 3 (`run6-racedirty.sh`).
+- A 5-line candidate fix for R6-1 (a process substitution with a find-exit sentinel) passes every fold suite and repro
+  (`candidate-fix.sh`).
+- R5-7: `tests/test-hawthorne-fold-review-r4.sh:311` bails. It is locked (D-1, R45). The fold supports git 2.38 and
+  later (ADAPTER.md:318). That `--relative-paths` arrived in git 2.48 is from memory, not read.
+- R6-3 and R6-4 are doc lines.
+**Options:**
+  A. A fix stage of about 1 h before release-0-6-0. It fixes R6-1 and R6-2 with the candidate's sentinel read, with
+     tests in a new r6 file, then a narrow review. It also rewords R6-3 and adds R6-4's line. You approve a one-line
+     gate in the r4 suite that skips its relative case when git lacks the option. Nothing is left failing open
+     against main.
+  B. Ship as is, with known-limit lines for R6-1, R6-2, R6-4 and R5-7 (the r4 suite needs git 2.48 or later). No time
+     cost. The release folds under a racing deleter where main refuses.
+  C. Defer: S6b stays unmerged, the verifier reports NOT READY, and the release waits.
+**Recommendation:** A. R6-1 is a fail-open that tonight's fix round introduced. Its fix is small and already tested,
+and R6-2 is the same fix. Confidence: medium.
+  What would change it: if you count a concurrent process in TMPDIR as outside the fold's threat model, as the
+  checkout already is, then B.
+  If it turns out wrong: A's review would find the fix itself fails open. Undo by reverting the fix-stage merge.
+**Timeline impact:** A: release-0-6-0 moves by about 1 h, or a night if S7 is already planned full. B: none. C: the
+release waits until this is decided.
