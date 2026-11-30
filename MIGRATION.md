@@ -369,3 +369,67 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - With `CHECK_WORKSPACE_REPOS=on`, a spec with `plan.md` and no status file is a MISMATCH (`kit-status --check` exits 1)
   instead of a note, in a single repo too.
 - Known limits for 0.5.0 are listed at the end of the 0.5.0 CHANGELOG entry.
+
+## 0.5.0 to 0.6.0
+Sync the release the same way as step 1 above, with the new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.6.0.tar.gz --into <the kit's checkout>/core
+```
+Every key and command below is optional and has a default that keeps 0.5.0's behaviour, apart from the raw-rebase
+refusal under "What behaves differently". (The "New adapter keys" section above holds the same rows, marked 0.6.0.)
+
+New keys, in `kit/adapter.conf`:
+- `RUN_FOLD_FIXUPS` (default `off`): `on` lets a run's lead fold the night's own `fixup!` commits with `hawthorne fold`.
+- `ENABLE_CORE_FILES` (default `on`): `off` makes `kit-enable` skip the core's AGENTS.md and CLAUDE.md, for repos a team
+  owns.
+- `ENABLE_PRECOMMIT` (default `hookspath`): `gitdir` puts the pre-commit hook in each repo's git directory and leaves
+  the worktree and the git config alone.
+- `PROJECT_NOTES_FILE` (default `AGENTS.md`): the file /onboard writes project facts into, relative to the root, such as
+  `CLAUDE.local.md`.
+
+New commands (no new adapter.sh function):
+- `hawthorne fold <slug> [--repo <r>]`: folds the night's `fixup!` commits. It refuses with exit 2 unless
+  `RUN_FOLD_FIXUPS=on`; a refusal inside the fold is exit 3, recorded in the run file.
+
+What a kit does to use them:
+- To fold: set `RUN_FOLD_FIXUPS=on`, and run tasks in place (`AGENT_ISOLATION=none`, or `caller` with in-place repos).
+  A worktree run's ship branch holds merges, which the fold refuses, so there it never folds.
+- For team-owned repos: set `ENABLE_CORE_FILES=off`, and have one `ENABLE_FILES` item of the kit write `ENABLE_MARKER`
+  (or the file must exist), or `kit-enable` refuses. Set `ENABLE_PRECOMMIT=gitdir`, and `PROJECT_NOTES_FILE` to the
+  notes file the repo keeps.
+- With `gitdir`, if a repo already has a hook that git runs, `kit-enable` leaves it alone, writes the core's hook as
+  `hooks/<KIT_NAME>-pre-commit` in the git directory, and prints a step. The step adds this one line to the existing
+  hook, before any `exit` in it, where `<KIT_NAME>` is the adapter's `KIT_NAME` (`kit-info get KIT_NAME`), with the
+  line exactly as enable prints it:
+  ```text
+  "$(git rev-parse --path-format=absolute --git-common-dir)/hooks/<KIT_NAME>-pre-commit" || exit 1
+  ```
+  When the hooks path has no `pre-commit` yet, the step first has you create it with `#!/bin/sh` as its first line and
+  mode 755. The hook must be executable.
+- To move an enabled repo from `hookspath` to `gitdir`: unset `core.hooksPath` in its local config, delete
+  `.githooks/pre-commit` (and `.githooks/` if it's empty), then run `kit-enable` again with `gitdir` (ADAPTER.md has
+  it). `kit-enable` never deletes `.githooks/` or unsets the config itself.
+- Drop any overlay rule that allows `git rebase` (an `OVERLAY_ALLOW_CANDIDATES` item, or a rule in an overlay): the
+  overlay refuses it now.
+- A kit that sets none of these has nothing to change but that. Re-run `kit-info health` after syncing.
+
+What behaves differently, in brief (CHANGELOG.md has each in full):
+- A run refuses raw `git rebase` in command position, in any repo and on any branch, as "rewriting history (use
+  hawthorne fold)", for every kit and with no key to turn it off. `hawthorne lint-overlay` and `hawthorne overlay
+  --add` refuse an overlay rule that allows it.
+- Every `hawthorne task <slug> <id> start` records where the spec's ship branch started in each repo, whatever
+  `RUN_FOLD_FIXUPS` says. Only the fold reads it.
+- `kit-enable` doesn't stage a path it created that git ignores, or that `git add` couldn't stage: it lists it as "not
+  staged" and stages the rest. In 0.5.0 one ignored path made the whole `git add` fail.
+- `kit-info health` FAILs a value outside each key's list (`RUN_FOLD_FIXUPS`: off or on; `ENABLE_CORE_FILES`: on or
+  off; `ENABLE_PRECOMMIT`: hookspath or gitdir), and a `PROJECT_NOTES_FILE` that is empty, absolute or has a `..`
+  segment.
+- With `ENABLE_PRECOMMIT=gitdir`, `kit-info health` also FAILs `pre-commit` for each repo (and, for a relative hooks
+  path, each worktree) whose hook neither is the core's nor holds the line above with no `exit` line before it, or that
+  is the core's or runs it but isn't executable; and for a hooks directory or companion that resolves outside the git
+  directory, or a `KIT_NAME` that is empty or isn't a name. It WARNs on a companion that is missing, not executable or
+  not the current render, and prints each fix as a step.
+- With `RUN_FOLD_FIXUPS=on`, the overlay allows `hawthorne fold`, and the morning report shows each fold, and an
+  optional step that undoes the newest one before you push.
+- `hawthorne --help` gains the fold line.
+- Known limits for 0.6.0 are listed at the end of the 0.6.0 CHANGELOG entry.
