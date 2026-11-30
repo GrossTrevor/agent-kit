@@ -1,0 +1,128 @@
+# roadmap-1-0: tasks
+
+One box per row of plan.md's Task index, in release order. Tick a box when the item lands, and add where it landed to
+the line (requirements.md R7: tick, never `kit-status set … done`). The detail is in plan.md and in each row's source.
+
+## shipped
+
+- [x] IA-1 Stop hook waits for background subagents (INBOX.md 1): core 0.3.0, `hooks/kit-require-verify.sh:44-50`
+- [x] IA-12 Core-workflow extraction and capability slots (INBOX.md 12): core 0.3.0
+- [x] IA-13 Copy-ready steps for the user (INBOX.md 13): core 0.3.0, `lib/steps.sh`, CORE-RULES "Copy-ready steps"
+
+## v0.6.1
+
+- [ ] H-1 Yours: mark the eight merged specs merged and the finished specs closed, so `kit-status --check` shows only real mismatches
+- [ ] K-1 `hw_plan_verifies` takes a task id from its `### Tn` heading only (followups 1); delete the AGENTS.md lesson
+- [ ] K-2 `kit-info render` stacks `{{?A}}{{!B}}` prefixes, default renders byte-identical; un-gate ship's three in-place lines (followups 2)
+- [ ] K-3 Run guard: `hw_touches_base` only in the run's own repos; `-n` inside a quoted message isn't the hook-skip flag; cases on both sides, +1 review (followups 3)
+- [ ] K-4 Enable: a guarded companion line for a global or system hooks path (core-enable-personal D-5 A, S7B-9)
+- [ ] K-5 Health FAILs on a missing or stale companion (core-enable-personal D-6 A and D-4 A, S7B-5); your edit of 12 locked assertions first
+- [ ] K-6 Fold: `hw_repo_dirty` and `hw_tree_dirty` read newline-named files (core-hawthorne-fold D-6 A)
+- [ ] K-7 Enable warns when `hookspath` shadows an existing `.git/hooks/pre-commit` (0.6.0 known limit)
+- [ ] K-8 Enable and health: R2-1 to R2-6 and S7B-4 (per-worktree hooksPath, newline paths, races, staging message, the holds-the-line parse)
+- [ ] K-9 Kit verify modes Q1 to Q3: a tab in a reserved name or an audit row, anchored VALUE_RULES under grep.column, `--help` listing unreachable modes
+- [ ] K-10 Workspaces: `av_values_init` reads each repo's vendored list; CHECK_WORKSPACE_REPOS path-prefix false touch
+- [ ] FB-1 A run's overlay refuses cross-session messages to the lead, and the overlay lint refuses one that allows them (INBOX-2 2's quick fix); +1 review
+- [ ] FB-2 A ship branch cut mid-run starts from the run's `base_sha`, not the base by name (`skills/hawthorne/SKILL.md:112-114`)
+- [ ] FB-3 Hawthorne init keeps a task that is done but not merged instead of dropping it (`lib/hawthorne/run.sh`, init)
+- [ ] FB-4 Implementer and test-writer run one git command per call, never `git add && git commit` (core-workflow-s4a item 4: 10 gate denials)
+- [ ] REL-0.6.1 VERSION 0.6.1, CHANGELOG, MIGRATION, release-check, tarball
+
+## v0.6.2
+
+- [ ] G-1 Raw-rebase refusal covers the `HW_GIT` spellings and wrappers (0.6.0 known limit); +1 review
+- [ ] G-2 Record-hook rule: the 16 wrapper spellings, multi-line `$(`, `case`, empty expansion; `HW_C` before a push; the ancestor rule beyond `rm` (ADAPTER.md Known gaps); +1 review
+- [ ] G-3 The bash guard's length cap counts bytes, not characters (core-stamp-trust review s2d r2); +1 review
+- [ ] G-4 The installer writes `onFailure: "block"` on guard hook entries (ADAPTER.md Known gaps); +1 review
+- [ ] G-5 Every `user` verify mode joins a run's forbidden list and the shell guard (0.4.0 D-5 B); +1 review
+- [ ] G-6 VENDORED_PATHS and IDENTIFIER_PATTERNS stop reaching steps; EXTRA_FAST_CMD can't set guard keys (0.4.0 known limits); +1 review
+- [ ] G-7 `kit_config_file` probe: an exported or kit-set `KA__OK` and the residual D2, D4, D5 shapes (0.4.0 known limits); +1 review
+- [ ] G-8 Guards refuse `systemd-run`, `at` and `crontab` wrapping the user's Hawthorne and Moab commands (INBOX-2, found along the way); +1 review
+- [ ] G-9 The env-file rule stops refusing heredoc text that only names the file type (40 of 76 blocks); narrows a guard: brief first, +1 review
+- [ ] G-10 Decide floor: deferral and confidence parsing, `[ask:]` lookalikes, the session line and /decide route `[ask:]`, USER_LABEL locale, 100 KB speed (0.5.0 known limits)
+- [ ] G-11 Pipeline places: glob characters in SPECS_DIR, link chains, newlines, SPECS_DIR as a file (0.5.0 known limits)
+- [ ] G-12 Capability slots D-6 A: the four adapter-only keys stop reading env and repo config; your edit of 9 locked cases first
+- [ ] G-13 Capability slots follow-ups 2 to 5: a repro each (unquoted FILES globs, a bracket class matching `/`, script-only frameworks, mobile depth); fix what reproduces
+- [ ] REL-0.6.2 VERSION 0.6.2, CHANGELOG, MIGRATION, release-check, tarball
+
+## v0.7.0
+
+- [ ] IB-7 `/ship` becomes `/overstreet` by default (SKILL_SHIP; a MIGRATION renamed-commands row); `ship/` prefix and `--ship` stay; supersedes web D-18 for /ship only
+- [ ] IB-5 tidy-check and background hygiene (INBOX-2 5 and 6): `kit-info tidy` lists stale worktrees, branches and sessions; the rule "stop what you started, don't poll what notifies you"
+- [ ] IB-12 backlog-ledger with /triage (INBOX-2 12, with 9's kit-issue kind and redacted export): typed entries; review follow-ups stop being decision briefs
+- [ ] IB-12.1 Move this roadmap's open rows and every follow-ups file into the backlog
+- [ ] C-26 Task index column mapping tasks to tasks.md items (0.4.0 plan C-26)
+- [ ] C-35 An answer unblocks the task it blocked; init parks hand-blocked tasks; questions lists tasks with no verify (C-35; only the listing exists)
+- [ ] C-36 The repo decision log in --check, the screen and the report (C-36; only `decision list repo` exists)
+- [ ] C-37 Spec shapes: bugfix.md counts as requirements; a spec with no status file shows its tasks.md progress (C-37)
+- [ ] C-38 The evidence qualifier on the status line and in the report (C-38)
+- [ ] C-45 FORECAST_WORKDAYS for pace and estimates (C-45)
+- [ ] C-46 Milestones done by phase or stage; hand-blocked work makes one at-risk (C-46)
+- [ ] C-47 `kit-status --all`, and "needs reviewers" for a spec in pr-open (C-47)
+- [ ] FB-6 Read the kit patches kept inside two project repos' `.agent/` and file what still applies into the backlog (INBOX-2, found along the way)
+- [ ] IA-3 Logs from the PC (INBOX.md 3): the tailnet file drop into `~/inbox` (your box setup) and one rule line
+- [ ] REL-0.7.0 VERSION 0.7.0, CHANGELOG, MIGRATION, release-check, tarball
+
+## v0.8.0
+
+- [ ] C-21 Module `attention` verb in the change report (C-21; only the internal AV_ATTENTION_HOOKS exists)
+- [ ] C-23 Semgrep probe through `kit_probe_tool`, and a SCAN_EXCLUDES adapter key for untracked paths only (C-23; today's SCAN_EXCLUDES is a fixed array)
+- [ ] C-24 `full` runs every scanner, then fails, listing each (C-24)
+- [ ] C-40 `kit_probe_tool` exit 4: "not applicable here" (C-40)
+- [ ] C-41 ok rows show the tool's version (C-41)
+- [ ] C-27 SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27)
+- [ ] IA-6.1 Structured CLI output (INBOX.md 6a): one output schema for review and verify results
+- [ ] IA-11.1 Reviewer-role dispatch (INBOX.md 11a): any model in any review role; Codex optional
+- [ ] IA-8 Lean code (INBOX.md 8 and 9): reuse and bloat lines for agents, an advisory bloat finding, a code-comments rule
+- [ ] IA-5.1 Lint ratchet (INBOX.md 5a): a baseline so existing code's lint debt can only shrink
+- [ ] C-43 TASK_SIZE_NOTE in the planner and WORKFLOW-RULES (C-43)
+- [ ] C-28 INSTALL_EXTRA_RULES: extra rules targets for the installer (C-28); +1 review
+- [ ] C-42 Pending copies of kept files, with a diff (C-42); +1 review
+- [ ] REL-0.8.0 VERSION 0.8.0, CHANGELOG, MIGRATION, release-check, tarball
+
+## v0.9.0
+
+- [ ] C-31 Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review
+- [ ] C-32 An approved overlay copy, and `hawthorne approve` is the user's (C-32); +1 review
+- [ ] C-33 Ask rules overnight: listed at prep, optional refusal (C-33); +1 review
+- [ ] C-34 Run notes, wip branches, action scripts in the morning report (C-34)
+- [ ] C-39 `hawthorne start --per-session N` checkpoints (C-39)
+- [ ] C-44 GUARD_HOOK as a list (C-44); +1 review
+- [ ] IA-7 Metrics report (INBOX.md 7): `kit-metrics report`, transcript and token readers (log and show already exist)
+- [ ] IB-10 Run estimate (INBOX-2 10): time, tokens and dollars per run mode, from IA-7's readers
+- [ ] K-11 Repo D-1 A: `- Stack:` bullets for `moab prep` (decided, not built)
+- [ ] FB-5 Spec approval is yours: `approved` reserved like the human phases; the spec skill asks, then you set it
+- [ ] IB-8 Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an owner record per spec
+- [ ] IB-2 Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan
+- [ ] IA-14 Action-notify (INBOX.md 14): push only when you have an action, with the action named (D-23, D-24)
+- [ ] REL-0.9.0 VERSION 0.9.0, CHANGELOG, MIGRATION, release-check, tarball
+
+## v0.10.0
+
+- [ ] IA-2 Context diet (INBOX.md 2): smallest high-signal context for every agent, measured against IA-7's baseline
+- [ ] IB-13 Agent briefs (INBOX-2 13): one brief structure from the multi-agent studies, with an eval harness
+- [ ] IB-1 Decision second opinion (INBOX-2 1): a judge that may only add refusals to overnight decisions
+- [ ] IB-11 Ideation round (INBOX-2 11): a capped skill that files ideas into the backlog
+- [ ] IA-5.2 Change spec type (INBOX.md 5b): a spec shape for changing existing code
+- [ ] IA-11.2 Codex host adapter (INBOX.md 11b), which also builds the plugin packages (INBOX.md 6b)
+- [ ] REL-0.10.0 VERSION 0.10.0, CHANGELOG, MIGRATION, release-check, tarball
+
+## v1.0.0
+
+- [ ] O-1 The official name: D-1, then the trademark and package-name check (INBOX.md 10, step 10)
+- [ ] O-2 Layout (one repo or two) and history and authorship, decided as briefs (INBOX.md 10, steps 2 and 4)
+- [ ] O-3 The rename: kit name, install paths, MIGRATION rows, old names kept for a compatibility period
+- [ ] O-4 LICENSE, SECURITY.md, CONTRIBUTING.md and a quickstart README (INBOX.md 10, steps 3 and 9)
+- [ ] O-5 CI: `tests/run.sh` and shellcheck on every pull request (INBOX.md 10, step 8; INBOX-2 9's notes for CI)
+- [ ] O-6 Personal-content scrub in the kit, plus a clean-check word list for it (INBOX.md 10, step 5)
+- [ ] O-7 One-command install with a dry run, plugin install included (INBOX.md 10, step 6)
+- [ ] O-8 A security pass over every accepted known limit, including the fold's: each fixed, or listed in SECURITY.md
+- [ ] O-9 The adapter contract frozen: ADAPTER.md marked stable, deprecated keys removed, the semver policy written
+- [ ] REL-1.0.0 VERSION 1.0.0 under the official name, CHANGELOG, MIGRATION, release-check, tarball
+
+## v1.x
+
+- [ ] IA-4 Herdr desktop and mobile apps as a session backend (INBOX.md 4); trigger: herdr-core settles
+- [ ] IA-11.3 Kiro host adapter (INBOX.md 11c); trigger: a work repo to try it on
+- [ ] IB-3 A deferred Moab start you type yourself (INBOX-2 3); trigger: a personal project's first campaign
+- [ ] IA-1.1 Stop hook blocks once per tree (web D-17, deferred with default B); optional
