@@ -48,7 +48,7 @@ each task naming the files it owns and its verify command. Start each line with 
 
 ## Finish
 Self-critique: contradictions, requirements without a check, missing error and permission cases,
-conflicts with AGENTS.md. Each open question becomes a D-entry in `decisions.md` (CORE-RULES.md) and is
+conflicts with {{PROJECT_NOTES_FILE}}. Each open question becomes a D-entry in `decisions.md` (CORE-RULES.md) and is
 also listed by D-id at the top of requirements.md. Run `kit-status sync <slug>`. Then stop and ask the user to
 approve, opening with `kit-status <slug> --line` and pointing the user to `/decide <slug>` if any are open.
 Don't plan or code until the user approves. When the user does: `kit-status set <slug> phase approved`.

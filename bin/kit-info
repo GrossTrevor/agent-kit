@@ -340,18 +340,23 @@ health_stamp_trusted() {
 }
 # health_precommit (core-enable-personal R8, design §4): with ENABLE_PRECOMMIT=gitdir, a FAIL pre-commit line for each
 # repo whose effective hook E is neither the core's rendered hook nor holds R6's line; each one's step is printed at the
-# end of health's output. WARNs, which only add: E holds the line but the core's hook beside it is missing, not
-# executable or not the current render.
-KI_PC_E=() KI_PC_MISSING=()
+# end of health's output. Also FAIL (S7B-1, -2, -4, -6): E isn't executable, an unconditional exit comes before the line,
+# E differs in a linked worktree (a relative core.hooksPath), or G resolves outside the git directory. The core's hook
+# beside E (G/<KIT_NAME>-pre-commit) missing, not executable or not the current render stays a WARN until D-6 (S7B-5).
+KI_PC_E=() KI_PC_MISSING=() KI_PC_X=()
 KI_PC_LINE=""
+# health_precommit <root>: <root> is the kit root cmd_health resolved (a linked worktree outside a workspace included).
 health_precommit() {
-  local mode kit root main r c g h e kf tmp cfgenv hook name repos
+  local root=$1 mode kit main r c g h e kf tmp cfgenv hook name repos hp s wl wline w oh rc rg rk
   ka_val mode ENABLE_PRECOMMIT
   [[ "$mode" == gitdir ]] || return 0
-  root=$(kc_find_root "$PWD") || return 0
   main=$(kc_main "$root") && [[ -n "$main" ]] || { hline FAIL pre-commit "can't find the main checkout of $root"; return 0; }
   ka_val kit KIT_NAME
   [[ -n "$kit" ]] || { hline FAIL pre-commit "KIT_NAME is empty: the core's hook has no name to run"; return 0; }
+  if [[ ! "$kit" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ || "$kit" == *..* ]]; then
+    hline FAIL adapter "KIT_NAME '$kit' is part of the core's hook file name under ENABLE_PRECOMMIT=gitdir: letters, digits, . _ and - only, starting with a letter or digit, no .."
+    return 0
+  fi
   tmp=$(mktemp -d "${TMPDIR:-/tmp}/kit-info.XXXXXX" 2>/dev/null) || { hline FAIL pre-commit "can't make a scratch directory under ${TMPDIR:-/tmp}"; return 0; }
   cfgenv=""
   while IFS= read -r c; do [[ $c == *.env ]] && cfgenv+="${cfgenv:+ }$c"; done <<<"$(ka_get REPO_CONFIG)"
@@ -368,27 +373,66 @@ health_precommit() {
     name=$(kc_repo_name "$r" "$main")
     c=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || { hline FAIL pre-commit "$name: can't find its git directory"; continue; }
     g="$c/hooks"
-    h=$(git -C "$r" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || { hline FAIL pre-commit "$name: can't find its hooks"; continue; }
-    e="$h/pre-commit"
-    if [[ -f "$e" ]] && cmp -s -- "$tmp/hook" "$e"; then continue; fi
-    if [[ -f "$e" ]] && grep -qxF -- "$KI_PC_LINE" "$e"; then
-      kf="$g/$kit-pre-commit"
-      if [[ ! -f "$kf" || ! -x "$kf" ]]; then hline WARN pre-commit "$name: $e runs $kf, which is missing or not executable: every commit fails"
-      elif ! cmp -s -- "$tmp/hook" "$kf"; then hline WARN pre-commit "$name: $kf isn't the current core's hook (an older core's check)"; fi
+    kf="$g/$kit-pre-commit"
+    rc=$(realpath -m -- "$c" 2>/dev/null) || { hline FAIL pre-commit "$name: can't resolve $c"; continue; }
+    rg=$(realpath -m -- "$g" 2>/dev/null) || { hline FAIL pre-commit "$name: can't resolve $g"; continue; }
+    rk=$(realpath -m -- "$kf" 2>/dev/null) || { hline FAIL pre-commit "$name: can't resolve $kf"; continue; }
+    if [[ "$rg" != "$rc"/* || "$rk" != "$rc"/* ]]; then
+      hline FAIL pre-commit "$name: $g or $kf resolves outside the git directory $c (a symlink?): the core's hook isn't kept there"
       continue
     fi
-    hline FAIL pre-commit "$name: $e neither is the core's hook nor runs it"
-    KI_PC_E+=("$e")
-    if [[ -e "$e" || -L "$e" ]]; then KI_PC_MISSING+=(0); else KI_PC_MISSING+=(1); fi
+    h=$(git -C "$r" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || { hline FAIL pre-commit "$name: can't find its hooks"; continue; }
+    e="$h/pre-commit"
+    health_pc_e "$name" "$e" "$kf" "$tmp"
+    # A relative core.hooksPath is read from each worktree's top, so E differs per worktree: check every one.
+    hp=$(git -C "$r" config --get core.hooksPath 2>/dev/null); s=$?
+    if (( s > 1 )); then hline FAIL pre-commit "$name: can't read its git config (git exited $s)"; continue; fi
+    # shellcheck disable=SC2088  # the literal ~ is what git expands
+    if [[ -n "$hp" && "$hp" != /* && "$hp" != "~"* ]]; then
+      wl=$(git -C "$r" worktree list --porcelain 2>/dev/null) || { hline FAIL pre-commit "$name: can't list its worktrees"; continue; }
+      while IFS= read -r wline; do
+        [[ "$wline" == 'worktree '* ]] || continue
+        w=${wline#worktree }
+        [[ -d "$w" ]] || continue
+        oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || { hline FAIL pre-commit "$name: can't find the hooks of the worktree $w"; continue; }
+        [[ "$oh/pre-commit" != "$e" ]] || continue
+        health_pc_e "$name (worktree $w)" "$oh/pre-commit" "$kf" "$tmp"
+      done <<<"$wl"
+    fi
   done <<<"$repos"
   rm -rf "$tmp"
 }
+# health_pc_e <label> <e> <kf> <tmp>: one effective hook E. It passes when it's the core's render, or holds R6's line
+# (kc_holds_line) with the companion kf the current render, and in both cases executable, as git skips one that isn't.
+health_pc_e() {
+  local label=$1 e=$2 kf=$3 tmp=$4
+  if [[ -f "$e" ]] && cmp -s -- "$tmp/hook" "$e"; then
+    if [[ ! -x "$e" ]]; then hline FAIL pre-commit "$label: $e is the core's hook but isn't executable: git skips it"; KI_PC_X+=("$e"); fi
+    return 0
+  fi
+  if kc_holds_line "$e" "$KI_PC_LINE"; then
+    if [[ ! -x "$e" ]]; then hline FAIL pre-commit "$label: $e runs the core's check but isn't executable: git skips it"; KI_PC_X+=("$e"); fi
+    # A WARN, not a FAIL, until the locked tests/test-kit-health-precommit.sh is edited (D-6; S7B-5 is a known limit).
+    if [[ ! -f "$kf" || ! -x "$kf" ]]; then hline WARN pre-commit "$label: $e runs $kf, which is missing or not executable: every commit fails"
+    elif ! cmp -s -- "$tmp/hook" "$kf"; then hline WARN pre-commit "$label: $kf isn't the current core's hook (an older core's check)"; fi
+    return 0
+  fi
+  hline FAIL pre-commit "$label: $e neither is the core's hook nor runs it"
+  KI_PC_E+=("$e")
+  if [[ -e "$e" || -L "$e" ]]; then KI_PC_MISSING+=(0); else KI_PC_MISSING+=(1); fi
+  if [[ -e "$e" && ! -x "$e" ]]; then KI_PC_X+=("$e"); fi
+}
 health_precommit_steps() {
   local i e
-  [[ -n ${KI_PC_E[*]+x} ]] || return 0
+  [[ -n ${KI_PC_E[*]+x} || -n ${KI_PC_X[*]+x} ]] || return 0
   # shellcheck source=../lib/steps.sh
   . "$CORE_HOME/lib/steps.sh"
   steps_reset
+  for i in "${!KI_PC_X[@]}"; do
+    e=${KI_PC_X[$i]}
+    steps_step "Make $e executable" "git skips a hook that isn't executable:"
+    printf 'chmod 755 %q\n' "$e" | steps_body bash
+  done
   for i in "${!KI_PC_E[@]}"; do
     e=${KI_PC_E[$i]}
     if (( KI_PC_MISSING[i] )); then
@@ -436,7 +480,6 @@ cmd_health() {
   case "$(ka_get ENABLE_PRECOMMIT)" in hookspath|gitdir) ;; *) hline FAIL adapter "ENABLE_PRECOMMIT must be hookspath or gitdir, not '$(ka_get ENABLE_PRECOMMIT)'" ;; esac
   a=$(ka_get PROJECT_NOTES_FILE)
   if [[ -z "$a" || "$a" == /* || "/$a/" == */../* ]]; then hline FAIL adapter "PROJECT_NOTES_FILE must be a path relative to the root, with no .. segment, not '$a'"; fi
-  health_precommit
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
     if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"
@@ -472,6 +515,7 @@ cmd_health() {
     hline WARN root "not inside a kit-enabled $(if kc_multi; then echo workspace; else echo repo; fi) ($(ka_get ENABLE_MARKER) not found), so no repo checks"
   else
     main=$(kc_main "$root"); hline PASS root "$main"
+    health_precommit "$root"
     health_config_trust "$root"
     # Run in a linked worktree, the bash guard reads main's config too (R6): its files get the same lines.
     [[ "$main" == "$root" ]] || health_config_trust "$main"

@@ -67,3 +67,24 @@ must look at. Confidence: medium.
 **Recommendation:** A, because it's the same forward-only exception D-1 A already approved, and the names are the same. Confidence: high.
   What would change it: the user wanting the spec skill free of kit keys. If it turns out wrong: revert the patch's 2 lines.
 **Timeline impact:** A: T8's feat slips one night. B: none, but R4 is partial. C: R4 moves to a later release.
+
+### D-4: Should health FAIL, not WARN, when a gitdir repo's companion `<KIT_NAME>-pre-commit` isn't the current render?   [blocks: S7B-5's fix]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-11-30 by hawthorne · **Decided:** 2026-11-30
+**Answer (Hawthorne, review in the morning):** Option A. it only tightens health, and matches D-2 A (a stale render at E FAILs) and enable's own refusal of a differing companion.
+  To reverse: turn the companion FAIL lines in bin/kit-info health_precommit back into WARNs (option B or C) and drop the new test file's companion cases. (cost: about 20 minutes and a new test file; kits that saw the FAIL go back to a WARN.)
+**Unblocked:** S7B-5's fix
+**Why it matters now:** when E runs the companion, health only WARNs on what the companion holds, so any executable
+there (an `exit 0`) passes. This fails open on R8's intent (repro S7B-5).
+**Context:** plan.md Settled, "Health": the two WARNs "only add". D-2 A (decisions.md): a stale render at E FAILs,
+because "a stale guard is still a guard the user must look at". bin/kit-info:375-377. Enable refuses a companion
+that differs (tools/kit-enable.sh:142), but health doesn't.
+**Options:**
+  A. FAIL when the companion is missing, not executable, or not the current render, the same as D-2 A for E. The
+     refresh is the same by hand (delete it, re-run enable). This also closes the missing-companion case, now a WARN.
+  B. FAIL only when it is missing or not executable; WARN when it differs. A tampered companion still passes.
+  C. Defer: keep the WARN and list it as a 0.6.0 known limit.
+**Recommendation:** A, because it matches D-2 A and enable's own refusal. Confidence: medium.
+  What would change it: the work kit syncs often and finds the FAIL noisy. If it turns out wrong: preflight FAILs
+  after a sync; B is a one-line change.
+**Timeline impact:** A or B: about 20 min in the fix round. C: none.
+
