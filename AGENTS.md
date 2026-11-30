@@ -26,7 +26,12 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   messages that merely mention a command must keep passing; the command-position part of `HW_C`
   (`lib/hawthorne/policy.sh`) is there for that.
 - **New adapter keys** get a default, a row in ADAPTER.md, a case in `tests/test-kit-info.sh`, and a value in at least
-  one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently.
+  one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently. A new `AGENT_*`
+  or `SKILL_*` key also needs a row under MIGRATION.md's "Renamed commands" (marked when it isn't a rename):
+  `tests/test-migration.sh` treats every such key as a renamed command.
+- **Template conditions don't stack.** `kit-info render` strips one `{{?KEY}}` or `{{!KEY}}` prefix per line
+  (`cmd_render` in `bin/kit-info`), so in `{{?A}}{{?B}}` the second one is printed as text. A line that needs two
+  conditions needs a change to `cmd_render` first.
 - Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,30`, `kit-status` `2,34`,
   `kit-info` `3,28`, `kit-metrics` `3,13`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
 - **A review's fix round gets its own review** before the merge when it touches a guard, a hook or the installer.
@@ -43,10 +48,15 @@ built-in rule lists and the matching.
 - **Fail-closed.** A broken rule or policy line, or a hook that can't run, refuses; it never allows.
 - **Kits only add.** The built-in lists always apply; adapter keys and policy files append to them and nothing
   removes, narrows or switches one off.
+- **A hook that times out lets the call through.** The registry sets no timeout for the guards, so Claude Code's default
+  (600 s) applies, and a guard whose cost grows with its input fails open on a big enough one. Keep a guard's cost
+  bounded, or refuse oversized input before any pattern runs, as `kit-guard-bash.sh` does (today only while
+  `VERIFY_STAMP_TRUSTED` is set).
 - **Tests (D-1, R45).** Existing test-suite files are locked: new cases go in new test files. Mocks take
   additions only. The lock covers every test file on the branch's HEAD, not only main's, so a fix to a test written
-  earlier the same night goes in another new file. An approved edit to a locked test is the user's, made at the
-  check-in before the night that needs it.
+  earlier the same night goes in another new file, never a `git reset` to edit the committed one (a branch that did
+  that can't be merged). An approved edit to a locked test is the user's, made at the check-in before the night that
+  needs it.
 
 ## kit-status (`bin/kit-status` → `lib/status/`)
 
@@ -76,6 +86,12 @@ and `report.sh` the morning report. `policy.sh` says what a run may never do, an
   subagents (their calls are denied), so only one foreground task runs at a time. `dontAsk` denies before the hook
   runs, so the run uses `--permission-mode auto`. Don't "fix" either without re-probing Claude Code.
 - **Nothing in the core can turn a run's sandbox off.**
+- **A plan's `verify:` goes straight under its task heading.** `hw_plan_verifies` (`lib/hawthorne/run.sh`) files a
+  `verify:` line under the last task id named in any heading or bullet before it, so a `- deps: T2` bullet above it
+  gives the verify to T2. Planners write `- verify:` right after `### Tn`.
+- **Check an option against the locked tests before deciding it.** An option that needs a locked test changed can't
+  land in the run that decides it (only the user edits a locked test, at a check-in). Park it, naming the locked edit,
+  rather than deciding it and shipping the old behaviour as a known limit.
 - In a multi-repo workspace, every git step (tree, base, refs, task branches, cleanup, morning actions) is per repo.
   Test both shapes: `tests/mocks/web` and `tests/mocks/workspace`.
 
@@ -116,16 +132,23 @@ lives in ADAPTER.md, so read it before adding one.
   `tests/mocks/web`, installs it under a scratch `HOME` and enables a scratch repo. It writes nothing outside its
   scratch directory. Its sync runs the release's whole `tests/run.sh`, so start it in the background; `tests/run.sh`
   never runs it.
+- **Build the tarball once, after the last review round.** `tools/make-release.sh` won't overwrite an existing
+  `dist/` tarball of the same version without `--force`, so a tarball built before a fix round stays in `dist/`, stale.
 
 ## Traps
 
 - Under `pipefail`, `cmd | grep -q` fails when grep exits early (SIGPIPE). Capture first, then grep. And
   `x=$(fn_that_dies)` doesn't stop the script: write `|| exit 2`.
 - `while …; done < <(cmd)` hides `cmd`'s failure, even under `set -e`: the loop just runs zero times. In a guard, hook
-  or check, capture first (`x=$(cmd) || fail`, or a temp file) and refuse when it's empty but shouldn't be.
-  Diagnostics go to stderr: a warning printed to stdout inside a redirected block ends up in the file.
+  or check, capture first (`x=$(cmd) || fail`), or read through process substitution that ends with an exit sentinel
+  the reader checks, and refuse when it's empty but shouldn't be. Not a temp file: another process can unlink it
+  before the read, which reads as empty. Diagnostics go to stderr: a warning printed to stdout inside a redirected
+  block ends up in the file.
+- A guard or check that lists files never relies on a shell glob: `noglob` (or `SHELLOPTS`) turns it off, and
+  `*` skips names starting with `.`. List with `find … -print0`.
 - Before a new test file's first commit (the test guard locks it after): mode 100755 (`git ls-files -s`),
   `shellcheck -x -S style` clean from the repo root, and no run of twelve digits, which `tests/test-clean.sh` refuses
-  (write `touch -d @<epoch>`, not `touch -t`).
+  (write `touch -d @<epoch>`, not `touch -t`). Review files, briefs and docs hit the same check: quote a twelve-digit
+  name as `<twelve digits>`.
 - `tests/run.sh` also runs inside a kit, on the vendored copy, where the core is a plain directory in someone else's
   repo. Tests must not need this repo's git history.
