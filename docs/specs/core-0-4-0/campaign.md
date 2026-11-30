@@ -58,9 +58,11 @@ Since D-14 A, Sunday day holds two runs, S5b (S5's leftovers and 0.5.0, about 3.
 
 ## Budget
 <!-- D-3 C: days and hours only, no dollar caps. Days and hours are D-3 A's. Under D-4 A, "a night" is one run, by day
-     or by night, and the deadline (Goal) is the real limit; Days stays 16 so a spill past Sunday can still run. -->
+     or by night, and the deadline (Goal) is the real limit; Days stays 16 so a spill past Sunday can still run.
+     Re-planned 2026-11-30 at S6c's check-in, by the user: 10 hours a night (was 8), for S7, the last and largest stage
+     (seven tasks, two reviews and release-check). -->
 - Days: 16
-- Hours a night: 8
+- Hours a night: 10
 
 ## Options
 <!-- UNATTENDED_NIGHTS=2 lets one night in two run without a check-in, after a clean night. Delete this line to keep 1. -->
