@@ -451,6 +451,51 @@ tightens is fixed"). No brief file is written. They are listed under "Settled" s
 - risk: high. It tightens a guard's refusal, which is the direction that fails closed; a check that can be worded
   around fails open, which is why round 4 reviews it.
 
+### T12: Fix round 6: the fold's two listings read no file another process can unlink (tasks.md T11 + T12; S6c)
+- verify: `bash tests/test-hawthorne-fold-review-r6.sh && agent-verify fast`
+- goal: review-s6b-r6.md's R6-1 and R6-2 closed: `hw_fold_held`'s `find` listing and `hw_repo_dirty`'s
+  `git status -z` read each come through a process substitution that ends with the producer's exit status, and a
+  missing or non-zero status fails the function, so a concurrent deleter in `TMPDIR` makes the fold refuse, never
+  read "nothing holds" or "clean"
+- requirements: R4 (a tree that isn't clean, and a commit any worktree holds, are refused). D-5 A
+- size: S (about 5 lines in each function, a new test of about 150 lines, two release-notes lines)
+- when: added at S6b's check-in (D-5 A), the only task pair in S6c (campaign D-17), after the user's locked edit to
+  the r4 suite (R5-7's gate) is on the branch.
+- how: R6-1's candidate in the main checkout's `.agent/tmp/review-s6b-r6/splice-candidate.py` (it patches a scratch
+  copy; the implementer writes the same lines with the file tools). On a scratch copy it folded 0 of 8 races, and
+  every fold suite passed (review-s6b-r6.md, R6-1). R6-2 is the same shape, untested: a `status-exit=` sentinel.
+- owns:
+  - tests (test-writer): `tests/test-hawthorne-fold-review-r6.sh` (new, mode 100755), on both mocks, from `repro6.sh`
+    case race and `repro6d.sh`, with an intact-worktree control that still folds under the deleter;
+  - code (implementer): `lib/hawthorne/run.sh` (`hw_fold_held` and `hw_repo_dirty` only);
+    `docs/specs/core-hawthorne-fold/release-notes.md` (R6-3's noglob line reworded, R6-4's PATH and environment
+    line added, both as review-s6b-r6.md words them).
+- deps: none (T10 merged on the branch)
+- before committing: every `tests/test-hawthorne-fold*.sh`, `tests/test-contract-fold.sh`, `test-contract.sh`,
+  `test-clean.sh`.
+- risk: high. It changes how a guard reads what it refuses on; a read that can fail silently fails open, which is
+  why round 7 reviews it.
+
+## S6c: the review of T12, and its exit criteria
+
+1. `agent-verify full` on the ship branch, in the background.
+2. **Round 7**: a narrow review of T12 with the Codex second opinion, against main after S6b's merge. It tries other
+   ways to make either read end early with status 0 (a signal to the producer, a closed stdin, `ulimit`, a
+   producer that prints the sentinel itself), and checks R6-3's and R6-4's lines against what the fold does.
+3. Under D-13 A, a finding that fails open against main gets a fix with a test in a new file and that fix its own
+   review; any other is a known limit in release-notes.md. Capped there: what's left is filed as a brief in
+   `docs/proposals/core-hawthorne-fold-review-s6c.md`.
+4. The verifier, then `hawthorne spec core-hawthorne-fold done`.
+
+| # | criterion (campaign.md, S6c) | proved by |
+|---|---|---|
+| 1 | T11 and T12 done; `tests/run.sh` passes with shellcheck run, the gated r4 suite included | T12's `agent-verify fast`; the lead's `agent-verify full` |
+| 2 | on both mocks, R6-1's and R6-2's races refused with nothing moved or lost; the fold still folds with every worktree intact | `test-hawthorne-fold-review-r6.sh` |
+| 3 | round 7 with Codex; fail-open findings fixed with a test, others known limits; verifier READY or names what's left | the steps above |
+
+S6c's time, an estimate from S6b's measured figures (2.6 h for T10 and three review rounds): start 15 min, T11 and
+T12 30 min, round 7 about 1 h, verifier 15 min: about 2 h, more with a fix round.
+
 ## S6b: the review of T10, and its exit criteria
 
 1. `agent-verify full` on the ship branch, in the background.
@@ -538,6 +583,7 @@ Each task figure includes the test-writer, the implementer, the locked suites an
 | T6 | L | T2 | M2 | hawthorne fold: the start record, R4's refusals, rebase -i, the identical-tree check, reset, JSON record |
 | T8 | M | T6 | M2 | The fold in the run Markdown and the morning report with an undo step; the skill's lines; known limits |
 | T10 | S | - | M2 | S6b: fix round 3, a worktree's git dir must point back at it (H1, H3), D-3 A |
+| T12 | S | - | M2 | S6c: fix round 6, the fold's two listings end with the producer's status (R6-1, R6-2), D-5 A |
 
 Critical path: T2 → T6 → T8, then the review. T4 is off it: it shares no file with T6 or T8, so it can park without
 holding them up, but Hawthorne still runs it second, in index order.
