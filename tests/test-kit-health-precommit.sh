@@ -4,7 +4,7 @@
 # core-enable-personal T6 (R8, R13, R14): kit-info health's pre-commit check. With ENABLE_PRECOMMIT=gitdir, health FAILs
 # (check name pre-commit, never adapter) for each repo whose effective hook E is neither the core's rendered hook nor
 # holds R6's line as a whole line, naming the repo and E, and prints R6's step for each failing repo, the same text
-# enable printed, after every check line. Two WARNs only add: E holds R6's line but G/<KIT_NAME>-pre-commit is missing or
+# enable printed, after every check line. Since 0.6.1 (core-enable-personal D-6 A) it FAILs when E holds R6's line but G/<KIT_NAME>-pre-commit is missing or
 # not executable, or differs from the current render. With hookspath (the default) health is what kit-info gave when T6
 # started (pinned below). Each kit is built under $WORK as tests/install-fixtures.sh's if_kit builds one, each repo or
 # workspace is enabled first with that kit's own core/tools/kit-enable.sh (T4's enable), and health is run as
@@ -808,15 +808,16 @@ same_step() {  # same_step <what> <enable's steps>: health's steps are the text 
   local hs; hs=$(steps_part "$H_FILE")
   eq "$1: the step equals the one enable printed" "$hs" "$2"
 }
-warns() {  # warns <what> <text the WARN names>: a WARN pre-commit line naming it, no FAIL pre-commit, exit 0
-  local w f
-  w=$(pc_lines WARN); f=$(pc_lines FAIL)
+warns() {  # warns <what> <text the FAIL names>: one FAIL pre-commit line naming it, exit 1 (0.6.1, core-enable-personal D-6 A)
+  local f n
+  f=$(pc_lines FAIL)
   out=$H_OUT
-  if [[ -n $w ]]; then ok; else bad "$1: a WARN pre-commit line"; fi
-  out=$w
-  if grep -qF -- "$2" <<<"$w"; then ok; else bad "$1: the WARN names $2"; fi
-  eq "$1: no FAIL pre-commit line (the WARNs only add)" "$f" ""
-  code "$1: health exits 0" 0
+  if [[ -n $f ]]; then ok; else bad "$1: a FAIL pre-commit line"; fi
+  out=$f
+  if grep -qF -- "$2" <<<"$f"; then ok; else bad "$1: the FAIL names $2"; fi
+  n=$(grep -cE "^FAIL pre-commit( |\$)" "$H_FILE")
+  eq "$1: exactly one FAIL pre-commit line" "$n" 1
+  code "$1: health exits 1" 1
   no_adapter_fail "$1"
 }
 no_warn() { local w; w=$(pc_lines WARN); eq "$1: no WARN pre-commit line" "$w" ""; }
@@ -869,7 +870,7 @@ for v in "${!variant[@]}"; do
   same_step "gitdir, R6's line with $v" "$EN_STEPS"
 done
 
-# ---- the WARNs: R6's line is there, but G/<KIT_NAME>-pre-commit is missing, not executable, or not the render -------
+# ---- the FAILs (0.6.1, D-6 A): R6's line is there, but G/<KIT_NAME>-pre-commit is missing, not executable, or not the render -------
 team_hook "$E" "$(r6 "$WK")"
 rm -f -- "$G/$WK-pre-commit"
 health "$KG" "$R"
