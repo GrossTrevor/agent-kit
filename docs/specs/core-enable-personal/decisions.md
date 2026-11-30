@@ -48,3 +48,20 @@ must look at. Confidence: medium.
   What would change it: the work kit syncs often enough that the FAIL becomes noise.
   If it turns out wrong: the morning after a sync, preflight FAILs; B is a few lines in 0.6.1.
 **Timeline impact:** none for S7 under any option; B adds about 20 min to a later stage.
+
+### D-3: May the user add ADDED_060 to a fourth locked test, tests/test-pipeline-skills.sh, so the spec skill can name {{PROJECT_NOTES_FILE}}?   [blocks: core-enable-personal T8 (feat)]  [reversible: yes]
+**Status:** open · **Raised:** 2026-11-30 by hawthorne
+**Why it matters now:** T8's spec-skill line can't land. With `skills/spec/SKILL.md:51` naming `{{PROJECT_NOTES_FILE}}`, the locked `tests/test-pipeline-skills.sh` fails, so `agent-verify fast` can't pass.
+**Context:**
+- `tests/test-pipeline-skills.sh:273-285` checks that the spec, verify and formal-model sources name only keys from its own TABLE. It has no ADDED_050 or ADDED_060 list (read 2026-11-30). D-1 A covered only `test-pipeline.sh`, `-ship.sh` and `-agents.sh`.
+- In the T8 test-writer's reference (the seven template lines), every other `tests/test-pipeline*.sh` passes, along with test-slot-templates, test-steps-docs and the three install tests. Only this check fails: `got: PROJECT_NOTES_FILE`.
+- R4 and design §5 name `skills/spec/SKILL.md:51`. A line that doesn't use the key can't stay byte-identical by default and still name the notes file.
+- The edit is 2 lines, ready as a patch: `.agent/tmp/core-enable-personal-T8-skills-locked-edit.patch` (made with `git diff --no-index`, so fix its `b/` path or copy the 2 lines by hand). shellcheck passes, and it gives 216/216 on the reference.
+- T8's test is committed on `worktree-agent-a50cf0ef077c6e130` (cd3cbfe, `tests/test-pipeline-notes-file.sh`, 41 of 115 fail now, 0 on the reference); the seven template lines are in `.agent/tmp/core-enable-personal-T8-reference.patch`. Parked by the S7 run.
+**Options:**
+  A. At the next check-in, the user applies the patch (as with D-1 A), and T8's feat runs the next night. All of R4 ships.
+  B. Leave spec:51 alone: T8 changes onboard and implementer only. R4 ships partly. The committed T8 test expects spec:51, so a replacement test file is needed (test-writer, new file).
+  C. Defer: T8's feat parks. T2-T6 and the release still run, and the release notes say R4 didn't ship.
+**Recommendation:** A, because it's the same forward-only exception D-1 A already approved, and the names are the same. Confidence: high.
+  What would change it: the user wanting the spec skill free of kit keys. If it turns out wrong: revert the patch's 2 lines.
+**Timeline impact:** A: T8's feat slips one night. B: none, but R4 is partial. C: R4 moves to a later release.
