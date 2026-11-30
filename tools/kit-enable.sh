@@ -125,7 +125,9 @@ printf '%s' "${hook//__CONFIG_ENV_FILES__/"$cfgenv"}" > "$TMP/hook"
 
 # shellcheck disable=SC2016  # R6's line runs git when the hook runs, not here
 r6line=$(printf '"$(git rev-parse --path-format=absolute --git-common-dir)/hooks/%s-pre-commit" || exit 1' "$kitname")
-declare -A gd_act=() gd_e=() gd_g=() gd_o=()
+# shellcheck disable=SC2016  # the guarded line (K-4) runs git when the hook runs, not here
+glline=$(printf 'f="$(git rev-parse --path-format=absolute --git-common-dir)/hooks/%s-pre-commit"; [ ! -e "$f" ] || "$f" || exit 1' "$kitname")
+declare -A gd_act=() gd_e=() gd_g=() gd_o=() gd_sc=()
 if [[ $precommit == gitdir ]]; then
   # KIT_NAME becomes part of a file name in the git directory: a name, not a path (S7B-6).
   [[ $kitname =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $kitname != *..* ]] ||
@@ -143,8 +145,12 @@ if [[ $precommit == gitdir ]]; then
       ki_die "$g or $kf resolves outside $c ($rg_): ENABLE_PRECOMMIT=gitdir writes only inside the git directory"
     h=$(git -C "$r" rev-parse --path-format=absolute --git-path hooks) || ki_die "can't find $r's hooks"
     e="$h/pre-commit"
-    hp=$(git -C "$r" config --get core.hooksPath); s=$?
+    hpl=$(git -C "$r" config --show-scope --get core.hooksPath); s=$?
     (( s == 0 || s == 1 )) || ki_die "can't read $r's git config (git exited $s)"
+    # "<scope><tab><value>": a hooks path from the global or system config gets the guarded line (K-4).
+    hp=${hpl#*$'\t'}; hsc=${hpl%%$'\t'*}
+    [[ $hsc == global || $hsc == system ]] || hsc=""
+    gd_sc[$r]=$hsc
     # A relative core.hooksPath is read from each worktree's top: E differs per worktree (S7B-2).
     others=""
     # shellcheck disable=SC2088  # the literal ~ is what git expands
@@ -175,6 +181,8 @@ if [[ $precommit == gitdir ]]; then
 fi
 
 # ---- write ---------------------------------------------------------------------------------------------------------
+declare -A step_seen=()
+step_gl=()
 created=() kept=() notes=() to_stage=() gitdir_created=() ignored=() step_e=() step_missing=() step_x=() unstaged=()
 
 # create_new <src> <dest>: a copy of <src>, mode 755, at <dest>, and only if nothing is there: a temp name in <dest>'s
@@ -236,11 +244,18 @@ while IFS= read -r r; do
           gitdir_created+=("$rel$g/$kitname-pre-commit (in the git directory)")
         else kept+=("$rel$g/$kitname-pre-commit"); fi ;;
     esac
-    # Every hook E git runs here must run the core's check, and be executable: git skips one that isn't.
+    # Every hook E git runs here must run the core's check, and be executable: git skips one that isn't. For a hooks
+    # path from the global or system config the guarded line counts, and one step covers every repo sharing a hook.
     while IFS= read -r x; do
       [[ -n $x ]] || continue
-      if { [[ -f $x ]] && cmp -s -- "$TMP/hook" "$x"; } || kc_holds_line "$x" "$r6line"; then :
+      if { [[ -f $x ]] && cmp -s -- "$TMP/hook" "$x"; } || kc_holds_line "$x" "$r6line" ||
+         { [[ -n ${gd_sc[$r]} ]] && kc_holds_line "$x" "$glline"; }; then :
       else
+        if [[ -n ${gd_sc[$r]} ]]; then
+          [[ -z ${step_seen[$x]+x} ]] || continue
+          step_seen[$x]=1
+          step_gl+=(1)
+        else step_gl+=(0); fi
         step_e+=("$x")
         if [[ -e $x || -L $x ]]; then step_missing+=(0); else step_missing+=(1); fi
       fi
@@ -323,7 +338,7 @@ if [[ -n ${step_e[*]+x} || -n ${step_x[*]+x} ]]; then
     else
       steps_step "Run the core's pre-commit check from $e" "Add this line to $e, before any exit in it:"
     fi
-    steps_body text <<<"$r6line"
+    if (( step_gl[i] )); then steps_body text <<<"$glline"; else steps_body text <<<"$r6line"; fi
   done
   steps_end
 fi

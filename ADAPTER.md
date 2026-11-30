@@ -455,7 +455,18 @@ has no `pre-commit` yet, create E first with `#!/bin/sh` and mode 755):
 "$(git rev-parse --path-format=absolute --git-common-dir)/hooks/<KIT_NAME>-pre-commit" || exit 1
 ```
 
-`kit-info health` FAILs (as `pre-commit`) for each repo until E is the core's hook or runs that line. A different
+When the hooks path comes from the global or system git config (`git config --show-scope` says which), E is shared with
+repos that don't have the kit, whose `G/<KIT_NAME>-pre-commit` doesn't exist. The step's line is then this guarded one,
+printed once per hooks path, which runs the companion only when it exists:
+
+```text
+f="$(git rev-parse --path-format=absolute --git-common-dir)/hooks/<KIT_NAME>-pre-commit"; [ ! -e "$f" ] || "$f" || exit 1
+```
+
+`kit-enable` and `kit-info health` accept the guarded line only for those two scopes; a local hooks path gets the
+first line. `kit-info health` FAILs (as `pre-commit`) for each repo until E is the core's hook or runs that line, and
+also when E runs it but `G/<KIT_NAME>-pre-commit` is missing, not executable (with a `chmod` step) or not the current
+core's hook. `kit-enable` never chmods it. A different
 `G/<KIT_NAME>-pre-commit` already there makes `kit-enable` refuse before it writes anything. A second run, with E the
 core's hook or holding the line, changes nothing and prints no step. After a core sync that changes the hook,
 `kit-enable` leaves the old copy as it is: delete `G/pre-commit` (or `G/<KIT_NAME>-pre-commit`) and run `kit-enable`
