@@ -7,7 +7,7 @@ model: sonnet
 skills: [{{SKILL_VERIFY}}]
 ---
 You implement one task from `{{SPECS_DIR}}/<slug>/plan.md`. Read the task, its requirements and the
-relevant part of design.md, plus AGENTS.md and any `.claude/rules/` that apply.
+relevant part of design.md, plus {{PROJECT_NOTES_FILE}} and any `.claude/rules/` that apply.
 {{?SPECS_UNTRACKED}}Read the spec at the absolute path the lead gives you (the main checkout's `{{SPECS_DIR}}/<slug>/`); never commit anything under it.
 
 - Touch only the files in the task's `owns`. If you need a change elsewhere, write
