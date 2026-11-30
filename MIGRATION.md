@@ -401,14 +401,18 @@ What a kit does to use them:
   `hooks/<KIT_NAME>-pre-commit` in the git directory, and prints a step. The step adds this one line to the existing
   hook, before any `exit` in it, where `<KIT_NAME>` is the adapter's `KIT_NAME` (`kit-info get KIT_NAME`), with the
   line exactly as enable prints it:
-  ```text
-  "$(git rev-parse --path-format=absolute --git-common-dir)/hooks/<KIT_NAME>-pre-commit" || exit 1
-  ```
-  When the hooks path has no `pre-commit` yet, the step first has you create it with `#!/bin/sh` as its first line and
-  mode 755. The hook must be executable.
+
+```text
+"$(git rev-parse --path-format=absolute --git-common-dir)/hooks/<KIT_NAME>-pre-commit" || exit 1
+```
+
+  Put it on a line of its own with nothing before it, no leading spaces: health matches the whole line. When the hooks
+  path has no `pre-commit` yet, the step first has you create it with `#!/bin/sh` as its first line and mode 755. The
+  hook must be executable.
 - To move an enabled repo from `hookspath` to `gitdir`: unset `core.hooksPath` in its local config, delete
   `.githooks/pre-commit` (and `.githooks/` if it's empty), then run `kit-enable` again with `gitdir` (ADAPTER.md has
-  it). `kit-enable` never deletes `.githooks/` or unsets the config itself.
+  it). `kit-enable` never deletes `.githooks/` or unsets the config itself. Commit that deletion (in a repo a team
+  owns, through its usual review); until then `kit-info health` FAILs `tree`.
 - Drop any overlay rule that allows `git rebase` (an `OVERLAY_ALLOW_CANDIDATES` item, or a rule in an overlay): the
   overlay refuses it now.
 - A kit that sets none of these has nothing to change but that. Re-run `kit-info health` after syncing.
@@ -419,16 +423,18 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
   --add` refuse an overlay rule that allows it.
 - Every `hawthorne task <slug> <id> start` records where the spec's ship branch started in each repo, whatever
   `RUN_FOLD_FIXUPS` says. Only the fold reads it.
-- `kit-enable` doesn't stage a path it created that git ignores, or that `git add` couldn't stage: it lists it as "not
-  staged" and stages the rest. In 0.5.0 one ignored path made the whole `git add` fail.
+- `kit-enable` doesn't stage a path it created that git ignores: it lists it as "created (not staged: ignored)" and
+  stages the rest. If `git add` itself fails, it lists every path it gave it as "created (not staged: git add
+  failed)". In 0.5.0 one ignored path made the whole `git add` fail.
 - `kit-info health` FAILs a value outside each key's list (`RUN_FOLD_FIXUPS`: off or on; `ENABLE_CORE_FILES`: on or
   off; `ENABLE_PRECOMMIT`: hookspath or gitdir), and a `PROJECT_NOTES_FILE` that is empty, absolute or has a `..`
   segment.
 - With `ENABLE_PRECOMMIT=gitdir`, `kit-info health` also FAILs `pre-commit` for each repo (and, for a relative hooks
   path, each worktree) whose hook neither is the core's nor holds the line above with no `exit` line before it, or that
   is the core's or runs it but isn't executable; and for a hooks directory or companion that resolves outside the git
-  directory, or a `KIT_NAME` that is empty or isn't a name. It WARNs on a companion that is missing, not executable or
-  not the current render, and prints each fix as a step.
+  directory, or an empty `KIT_NAME`; a `KIT_NAME` that isn't a name FAILs `adapter`. It WARNs on a companion that is
+  missing, not executable or not the current render. For a hook that doesn't run the check or isn't executable, it
+  prints the fix as a step.
 - With `RUN_FOLD_FIXUPS=on`, the overlay allows `hawthorne fold`, and the morning report shows each fold, and an
   optional step that undoes the newest one before you push.
 - `hawthorne --help` gains the fold line.
