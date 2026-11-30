@@ -338,6 +338,69 @@ health_stamp_trusted() {
     if [[ "$p" == "$r" || "$p" == "$r"/* ]]; then hline FAIL adapter "VERIFY_STAMP_TRUSTED $t is inside $r"; return 0; fi
   done <<<"$main"$'\n'"$(kc_repos "$main")"
 }
+# health_precommit (core-enable-personal R8, design §4): with ENABLE_PRECOMMIT=gitdir, a FAIL pre-commit line for each
+# repo whose effective hook E is neither the core's rendered hook nor holds R6's line; each one's step is printed at the
+# end of health's output. WARNs, which only add: E holds the line but the core's hook beside it is missing, not
+# executable or not the current render.
+KI_PC_E=() KI_PC_MISSING=()
+KI_PC_LINE=""
+health_precommit() {
+  local mode kit root main r c g h e kf tmp cfgenv hook name repos
+  ka_val mode ENABLE_PRECOMMIT
+  [[ "$mode" == gitdir ]] || return 0
+  root=$(kc_find_root "$PWD") || return 0
+  main=$(kc_main "$root") && [[ -n "$main" ]] || { hline FAIL pre-commit "can't find the main checkout of $root"; return 0; }
+  ka_val kit KIT_NAME
+  [[ -n "$kit" ]] || { hline FAIL pre-commit "KIT_NAME is empty: the core's hook has no name to run"; return 0; }
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/kit-info.XXXXXX" 2>/dev/null) || { hline FAIL pre-commit "can't make a scratch directory under ${TMPDIR:-/tmp}"; return 0; }
+  cfgenv=""
+  while IFS= read -r c; do [[ $c == *.env ]] && cfgenv+="${cfgenv:+ }$c"; done <<<"$(ka_get REPO_CONFIG)"
+  if ! "$CORE_HOME/bin/kit-info" render "$CORE_HOME/templates/repo/pre-commit" "$tmp/hook" 2>/dev/null; then
+    hline FAIL pre-commit "the pre-commit template won't render"; rm -rf "$tmp"; return 0
+  fi
+  hook=$(cat "$tmp/hook"; printf x); hook=${hook%x}
+  printf '%s' "${hook//__CONFIG_ENV_FILES__/"$cfgenv"}" > "$tmp/hook"
+  # shellcheck disable=SC2016  # R6's line runs git when the hook runs
+  KI_PC_LINE=$(printf '"$(git rev-parse --path-format=absolute --git-common-dir)/hooks/%s-pre-commit" || exit 1' "$kit")
+  repos=$(kc_repos "$main")
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    name=$(kc_repo_name "$r" "$main")
+    c=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || { hline FAIL pre-commit "$name: can't find its git directory"; continue; }
+    g="$c/hooks"
+    h=$(git -C "$r" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || { hline FAIL pre-commit "$name: can't find its hooks"; continue; }
+    e="$h/pre-commit"
+    if [[ -f "$e" ]] && cmp -s -- "$tmp/hook" "$e"; then continue; fi
+    if [[ -f "$e" ]] && grep -qxF -- "$KI_PC_LINE" "$e"; then
+      kf="$g/$kit-pre-commit"
+      if [[ ! -f "$kf" || ! -x "$kf" ]]; then hline WARN pre-commit "$name: $e runs $kf, which is missing or not executable: every commit fails"
+      elif ! cmp -s -- "$tmp/hook" "$kf"; then hline WARN pre-commit "$name: $kf isn't the current core's hook (an older core's check)"; fi
+      continue
+    fi
+    hline FAIL pre-commit "$name: $e neither is the core's hook nor runs it"
+    KI_PC_E+=("$e")
+    if [[ -e "$e" || -L "$e" ]]; then KI_PC_MISSING+=(0); else KI_PC_MISSING+=(1); fi
+  done <<<"$repos"
+  rm -rf "$tmp"
+}
+health_precommit_steps() {
+  local i e
+  [[ -n ${KI_PC_E[*]+x} ]] || return 0
+  # shellcheck source=../lib/steps.sh
+  . "$CORE_HOME/lib/steps.sh"
+  steps_reset
+  for i in "${!KI_PC_E[@]}"; do
+    e=${KI_PC_E[$i]}
+    if (( KI_PC_MISSING[i] )); then
+      steps_step "Run the core's pre-commit check from $e" \
+        "$e doesn't exist yet: create it with the first line #!/bin/sh, make it mode 755, then add this line to it:"
+    else
+      steps_step "Run the core's pre-commit check from $e" "Add this line to $e, before any exit in it:"
+    fi
+    steps_body text <<<"$KI_PC_LINE"
+  done
+  steps_end
+}
 cmd_health() {
   local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min
   while (( $# )); do
@@ -373,6 +436,7 @@ cmd_health() {
   case "$(ka_get ENABLE_PRECOMMIT)" in hookspath|gitdir) ;; *) hline FAIL adapter "ENABLE_PRECOMMIT must be hookspath or gitdir, not '$(ka_get ENABLE_PRECOMMIT)'" ;; esac
   a=$(ka_get PROJECT_NOTES_FILE)
   if [[ -z "$a" || "$a" == /* || "/$a/" == */../* ]]; then hline FAIL adapter "PROJECT_NOTES_FILE must be a path relative to the root, with no .. segment, not '$a'"; fi
+  health_precommit
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
     if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"
@@ -474,6 +538,7 @@ cmd_health() {
       *) hline FAIL credentials "$out" ;;
     esac
   fi
+  health_precommit_steps
   (( H_FAIL == 0 )) || exit 1
 }
 # ---- guards ------------------------------------------------------------------------------------------
