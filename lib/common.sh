@@ -307,6 +307,18 @@ kc_claude_login() {  # kc_claude_login <hours>
   if (( left >= need )); then echo "OK the Claude login lasts $(( left / 3600 ))h more, past the ${hours}h asked for"; return 0; fi
   echo "EXPIRED the Claude login ends in $(( left > 0 ? left / 60 : 0 ))m, under the ${hours}h asked for: claude auth login"; return 1
 }
+# kc_holds_line <file> <line>: 0 when the file has <line> as a whole line and no line before it starts, after any blanks,
+# with the word exit, so a shell reaches it. A quoted heredoc or a conditional that holds the line still passes: that
+# shape is a known limit. A missing or unreadable file: 1 (core-enable-personal S7B-4).
+kc_holds_line() {
+  local f=$1 want=$2 l
+  [[ -f $f && -r $f ]] || return 1
+  while IFS= read -r l || [[ -n $l ]]; do
+    [[ $l == "$want" ]] && return 0
+    [[ $l =~ ^[[:space:]]*exit([[:space:]]|$) ]] && return 1
+  done < "$f"
+  return 1
+}
 hook_root() {  # repo root for a hook payload: the edited file's repo, else cwd's
   local file=$1 cwd=$2 r=""
   [[ -n "$file" ]] && r=$(repo_root "$(dirname "$file")")

@@ -1,0 +1,9 @@
+### D-6: May the locked tests that still assert the old WARN be edited now that D-4 A made those cases FAIL?   [blocks: S7b's verify, `tests/test-kit-health-precommit.sh`]  [reversible: yes]
+**Why it matters now:** D-4 A (decided) says a companion `<KIT_NAME>-pre-commit` that is missing, not executable or not the current render FAILs `pre-commit` (was WARN). The fix does that, and 12 assertions in the locked `tests/test-kit-health-precommit.sh` fail, because they assert the WARN. Test files are locked; the fix round can't edit them.
+**Context:** the 12 are the three cases "R6's line but G/mock-web-kit-pre-commit removed / not executable / changed", four assertions each ("a WARN pre-commit line", "the WARN names mock-web-kit-pre-commit", "no FAIL pre-commit line (the WARNs only add)", "health exits 0"). Everything else in that file passes (169 of 181). The same applies to S7b's own file: two cases in `tests/test-enable-personal-review-s7b.sh` (S7B-6's health lines) can't pass, because that file ran health on a repo without a marker; the same two cases pass in the new `tests/test-enable-personal-review-s7b-health.sh`. AGENTS.md: "An approved edit to a locked test is the user's, made at the check-in."
+**Options:**
+  A. The user edits (or approves an edit of) the 12 assertions to expect FAIL and exit 1 — the file then matches D-4 A; the two bad S7b cases are left as a known failing pair or fixed the same way.
+  B. Revert D-4 A's behaviour to WARN — keeps the locked tests green, leaves S7B-5 open.
+  C. Defer: the locked file stays red until the check-in.
+**Recommendation:** A, because D-4 A was decided and the 12 are its direct consequence. Confidence: high. What would change it: the user wants D-4 reversed. If wrong: the edit is a few lines to undo.
+**Timeline impact:** A: a few minutes at the check-in. B: none. C: S7b can't verify green until then.
