@@ -11,7 +11,7 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 
 ## v0.6.1
 
-- [ ] H-1 Yours: mark the eight merged specs merged and the finished specs closed, so `kit-status --check` shows only real mismatches
+- [x] H-1 Yours: mark the eight merged specs merged and the finished specs closed, so `kit-status --check` shows only real mismatches
 - [ ] K-1 `hw_plan_verifies` takes a task id from its `### Tn` heading only (followups 1); delete the AGENTS.md lesson
 - [ ] K-2 `kit-info render` stacks `{{?A}}{{!B}}` prefixes, default renders byte-identical; un-gate ship's three in-place lines (followups 2)
 - [ ] K-3 Run guard: `hw_touches_base` only in the run's own repos; `-n` inside a quoted message isn't the hook-skip flag; cases on both sides, +1 review (followups 3)
