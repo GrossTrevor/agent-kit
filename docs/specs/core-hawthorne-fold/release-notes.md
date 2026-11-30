@@ -33,7 +33,11 @@ Known limits (0.6.0):
   different parent) can hide a branch that holds the range from `for-each-ref --contains` and `merge-base`, the same
   class as replace refs; the identical-tree after-check doesn't catch it when the tree matches. Forged packs, a
   commit-graph or an alternate store do the same.
-- Under `SHELLOPTS=noglob` in a workspace the fold stops at "can't list the repos" (exit 2, nothing changed).
+- Under `SHELLOPTS=noglob`, a workspace whose `WORKSPACE_REPOS` is a glob (the default `src/*`) stops at "can't list
+  the repos" (exit 2, nothing changed). With literal paths or `kit_list_repos`, the fold lists the repos and reads each
+  one's worktrees as usual.
+- The fold trusts the tools it finds on PATH and the shell's environment: a PATH entry or an exported function that
+  replaces `git`, `find` or another tool it calls can make it see nothing holding the range.
 - A ship branch name or repo path holding twelve digits in a row is redacted in the morning report, so its undo step
   names `[id]` and git refuses it. Read the full shas in the run file then.
 - The morning report shows short shas, so redaction can't turn the undo step into `[id]`. In a repo of more than
