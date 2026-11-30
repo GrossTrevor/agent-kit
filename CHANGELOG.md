@@ -20,7 +20,8 @@ key and the verb. These change behaviour:
   the commits they fix, in place only, after the last review fix round and before the verifier. With `off` the verb
   refuses with exit 2 and changes nothing. `kit-info health` FAILs anything but `off` or `on`.
   - What it refuses (exit 3, the reason recorded in the run file, the branch, tree and reflog as they were): a ship
-    branch that doesn't exist in the repo, a run with no recorded start there, a start that isn't an ancestor of the
+    branch that doesn't exist (in a single repo; in a workspace a repo without it is skipped, exit 0, nothing
+    recorded), a run with no recorded start there, a start that isn't an ancestor of the
     branch, a branch that isn't checked out in the main checkout (or is the base), a tree that isn't clean or a rebase,
     merge, cherry-pick, revert or bisect in progress, a range that holds a merge, a commit that another ref or
     worktree holds, a `squash!` or `amend!` commit, or a fixup without exactly one target. Merges are refused (D-2 A),
@@ -63,9 +64,10 @@ key and the verb. These change behaviour:
   (`<KIT_NAME>` is the adapter's `KIT_NAME`, which `kit-info get KIT_NAME` prints), and enable prints a step that adds
   one line to the hook that runs, before any `exit`:
   `"$(git rev-parse --path-format=absolute --git-common-dir)/hooks/<KIT_NAME>-pre-commit" || exit 1`.
-  That hook lives in this clone only: a teammate's clone doesn't get it. A second run changes nothing and prints no
-  step. A different file already at `hooks/<KIT_NAME>-pre-commit` makes enable refuse (exit 1) before it writes.
-  Enable also refuses a `KIT_NAME` that isn't a name (letters, digits, `.`, `_`, `-`; starts with a letter or digit;
+  That hook lives in this clone only: a teammate's clone doesn't get it. A second run, once the hook git runs is the
+  core's or holds that line, changes nothing and prints no step; until then it prints the step again. A different
+  file already at `hooks/<KIT_NAME>-pre-commit` makes enable refuse (exit 1) before it writes. Enable also refuses a
+  `KIT_NAME` that isn't a name (letters, digits, `.`, `_`, `-`; starts with a letter or digit;
   no `..`), a hooks directory or companion that resolves outside the git directory, and a bad value of either enable
   key. With a relative `core.hooksPath`, each linked worktree reads its own hook, so the step covers every worktree's.
   - `kit-info health` FAILs anything but `hookspath` or `gitdir`. With `gitdir` it FAILs `pre-commit`, for each repo,
@@ -73,16 +75,16 @@ key and the verb. These change behaviour:
     when it is the core's or runs the core's check but isn't executable (git skips it), when the hooks directory or
     companion resolves outside the git directory, when it can't read the repo's git config or find its hooks, and, for
     a relative hooks path, the same for every worktree. It FAILs when `KIT_NAME` is empty (`pre-commit`) or not a
-    name (`adapter`), and prints each fix as a step. A companion that is missing, not executable or not the current
-    render is a WARN, not a FAIL.
+    name (`adapter`). For a hook that doesn't run the core's check or isn't executable, it prints the fix as a step.
+    A companion that is missing, not executable or not the current render is a WARN, not a FAIL.
 - **New adapter key `PROJECT_NOTES_FILE`** (C-13; default `AGENTS.md`): the file /onboard writes project facts into.
   `kit-info health` FAILs an empty value, an absolute path or one with a `..` segment. /onboard, /spec and the
   implementer name it where they named AGENTS.md. With a value other than `AGENTS.md`, /onboard also drops its step
   that makes CLAUDE.md import `@AGENTS.md`. With the default, every render is byte-identical to 0.5.0.
 - **Staging** (C-13): `kit-enable` no longer stages a path it created that git ignores (`.gitignore` or `info/exclude`),
-  and a created path that `git add` can't stage is listed too. Each is listed as "created (not staged: ignored)" or
-  "created (not staged: git add failed)", and the rest is staged. In 0.5.0 one ignored path made the whole `git add`
-  fail. It applies in repo mode, the only mode that stages.
+  and lists it as "created (not staged: ignored)", and stages the rest. If `git add` itself fails, it lists every path
+  it gave it as "created (not staged: git add failed)". In 0.5.0 one ignored path made the whole `git add` fail. It
+  applies in repo mode, the only mode that stages.
 - Two derived template names, `FOLD_FIXUPS` (`RUN_FOLD_FIXUPS=on`) and `NOTES_IN_AGENTS` (`PROJECT_NOTES_FILE` is
   `AGENTS.md`), which `kit-info render` knows and which aren't adapter keys.
 
@@ -103,15 +105,17 @@ key and the verb. These change behaviour:
   The 0.4.0 render and morning-actions fixtures weren't edited: a default render and report are as before.
 
 **Known limits** (accepted for 0.6.0)
-- Raw-rebase refusal (review-s6-r1.md F8, review-s6-r2.md G7): it misses the spellings `HW_GIT` shares with the push
-  entry: a quoted `-C "a b"` path, `/usr/bin/git`, a quoted `"git"`, a user's own git alias, the pager flags `git -P`
+- Raw-rebase refusal (`docs/specs/core-hawthorne-fold/review-s6-r1.md` F8, `-r2.md` G7): it misses the spellings
+  `HW_GIT` shares with the push entry: a quoted `-C "a b"` path, `/usr/bin/git`, a quoted `"git"`, a user's own git
+  alias, the pager flags `git -P`
   and `git -p`, and a space-separated `--git-dir <x>` or `--work-tree <x>` before the subcommand (`HW_GIT` knows only
   `-c`, `-C <x>` and `--long[=x]`). It also misses an inline alias (`git -c alias.<x>=rebase <x>`), and the wrappers
   the run's guard doesn't know (`nice`, `ionice`, `stdbuf`, a leading `! `), which skip the push entry too. None of
   them loosens anything against 0.5.0, which allowed a rebase anywhere but the base; widening `HW_GIT` would change the
   other entries too.
-- Fold, still open in 0.6.0, from the S6 reviews (`docs/specs/core-hawthorne-fold/review-s6-r2b.md` G3, G6, H2;
-  and in `docs/proposals/`: `core-hawthorne-fold-review-s6b.md` R5-4 to R5-6, `-review-s6b-r6.md` R6-3 and R6-4,
+- Fold, still open in 0.6.0, from the S6 reviews
+  (`docs/specs/core-hawthorne-fold/review-s6-r2.md` G3 and G6, `-r2b.md` H2; and in
+  `docs/proposals/`: `core-hawthorne-fold-review-s6b.md` R5-4 to R5-6, `-review-s6b-r6.md` R6-3 and R6-4,
   `-review-s6c-r7.md` R7-1, R7-3 and R7-4, all with the `core-hawthorne-fold` prefix; D-5 A and D-6 A):
   - It assumes nothing else writes the checkout while it runs. An edit made to a tracked file during the fold is
     discarded when the fold resets the branch, and a branch switch made by another process isn't guarded against.
@@ -132,7 +136,8 @@ key and the verb. These change behaviour:
     replaces `git`, `find` or another tool it calls can make it see nothing holding the range, or see a dirty tree as
     clean, and then the rebase stops and the reset discards the uncommitted change.
   - A tracked file whose whole name is newlines, with an uncommitted change, reads as a clean tree: the rebase stops,
-    and the reset discards that change. A fix for both prints is planned for 0.6.1 (D-6 A).
+    and the reset discards that change. A fix to both dirty-tree reads (`hw_repo_dirty`,
+    `hw_tree_dirty`) is planned for 0.6.1 (D-6 A).
   - A ship branch name or repo path holding twelve digits in a row is redacted in the morning report, so its undo step
     names `[id]` and git refuses it. The report shows short shas, so redaction can't turn the step into `[id]` by
     them; but in a repo of more than about four million objects a short sha can have twelve or more characters, and
