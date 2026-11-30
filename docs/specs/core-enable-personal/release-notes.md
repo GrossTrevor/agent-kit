@@ -39,7 +39,9 @@ Known limits:
 - With the default `hookspath`, enable sets `core.hooksPath` even when `.git/hooks/pre-commit` exists, so that hook stops
   running without a word. This is 0.5.0's behaviour, kept (R5); a candidate for a later release.
 - (R2-1) The every-worktree check runs only when the main checkout's `core.hooksPath` is relative. A hooks path set per
-  worktree (`extensions.worktreeConfig`, `git config --worktree`) isn't checked in the other worktrees.
+  worktree (`extensions.worktreeConfig`, `git config --worktree`) isn't checked in the other worktrees. With a
+  relative, untracked hooks path, health checks only the worktrees that exist when it runs: one added later (an
+  agent's worktree in a run, made after preflight) has no hook until health runs again.
 - (R2-2) A linked worktree whose path holds a newline is skipped by the `git worktree list --porcelain` read.
 - (R2-4) A `core.hooksPath` that ends in a newline is read without it, so health and enable check another file than
   the one git runs.
