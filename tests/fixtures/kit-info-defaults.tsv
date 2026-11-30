@@ -90,6 +90,9 @@ INSTALL_CODEX_RULES	~/.codex/AGENTS.md
 CHECK_TOOLS	git required ;; jq required ;; claude required ;; bwrap required needed for Claude Code's sandbox (Linux only; skipped elsewhere) ;; gitleaks required secret scanning: agent-verify and the pre-commit hook ;; semgrep optional agent-verify's code scanner
 ENABLE_FILES	$CORE/templates/repo/AGENTS.md AGENTS.md ;; $CORE/templates/repo/CLAUDE.md CLAUDE.md
 ENABLE_EXCLUDES	.agent/ ;; /.claude/worktrees/
+ENABLE_CORE_FILES	on
+ENABLE_PRECOMMIT	hookspath
+PROJECT_NOTES_FILE	AGENTS.md
 METRICS_FILE	.agent/metrics.csv
 PROPOSALS_DIR	docs/proposals
 ACTIONS_DIR	.agent/actions

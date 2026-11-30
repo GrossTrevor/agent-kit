@@ -262,8 +262,8 @@ directory pattern, so a link into `/private/specs/` prints both).
 
 The templates test these through derived names, which `kit-info render` knows and which aren't adapter keys (an
 adapter line setting one is an unknown key): `AGENT_IN_WORKTREE` (set when `AGENT_ISOLATION=worktree`),
-`AGENT_IN_PLACE` (`none`), `AGENT_BY_PLACE` (`caller`) and `SPECS_UNTRACKED` (`SPECS_TRACKED=no`). Each is `yes` or
-empty, for `{{?…}}` and `{{!…}}` lines.
+`AGENT_IN_PLACE` (`none`), `AGENT_BY_PLACE` (`caller`), `SPECS_UNTRACKED` (`SPECS_TRACKED=no`) and `NOTES_IN_AGENTS`
+(`PROJECT_NOTES_FILE=AGENTS.md`). Each is `yes` or empty, for `{{?…}}` and `{{!…}}` lines.
 
 ### A run's overlay
 
@@ -439,6 +439,31 @@ directory holding `kit/`, and a `~/` stays in the value until the installer expa
 | `CHECK_TOOLS` | `git required`, `jq required`, `claude required`, `bwrap required needed for Claude Code's sandbox (Linux only; skipped elsewhere)`, `gitleaks required secret scanning: agent-verify and the pre-commit hook`, `semgrep optional agent-verify's code scanner` | list the kit adds to: `<name> <required\|optional> [note]`, whitespace-separated. `kit-info tools` probes each by running it; a later item for a name replaces an earlier one |
 | `ENABLE_FILES` | `@CORE@/templates/repo/AGENTS.md AGENTS.md`, `@CORE@/templates/repo/CLAUDE.md CLAUDE.md` | list the kit adds to: `<template> <destination>`, the destination relative to the repo (or workspace) root. A kit's item for the same destination replaces the core's |
 | `ENABLE_EXCLUDES` | `.agent/`, `/.claude/worktrees/` | list the kit adds to: lines `kit-enable` adds to each repo's `info/exclude`, under a `# <KIT_NAME>` comment |
+| `ENABLE_CORE_FILES` | `on` | `on` or `off` (health FAILs anything else). `off`: `kit-enable` skips the core's own `ENABLE_FILES` items (its `templates/repo/AGENTS.md` and `CLAUDE.md`) and the note on CLAUDE.md importing AGENTS.md. A kit's items are written as before; one of them must write `ENABLE_MARKER`, or it must exist |
+| `ENABLE_PRECOMMIT` | `hookspath` | `hookspath` or `gitdir` (health FAILs anything else). `hookspath`: `.githooks/pre-commit` in each repo's worktree and `core.hooksPath` in its config, as 0.5.0. `gitdir`: the hook goes in the repo's git directory and nothing in the worktree or the git config changes (below) |
+| `PROJECT_NOTES_FILE` | `AGENTS.md` | the file /onboard writes project facts into, relative to the root. Health FAILs an empty value, an absolute path or one with a `..` segment |
+
+**`ENABLE_PRECOMMIT=gitdir`.** Two names: G is the `hooks/` directory of the repo's common git directory, which
+linked worktrees share, and E is the hook git actually runs (`core.hooksPath`'s `pre-commit` when that is set, else
+`G/pre-commit`). `kit-enable` writes only into G. That hook isn't versioned or shared: it lives in this clone only, and
+a teammate's clone doesn't get it. With no `core.hooksPath` and nothing at `G/pre-commit`, the core's hook is written
+as `G/pre-commit`, so it is E. Otherwise E is left exactly as it was, the core's hook is written beside it as
+`G/<KIT_NAME>-pre-commit`, and `kit-enable` prints a step: add this line, before any `exit`, to E (when a hooks path
+has no `pre-commit` yet, create E first with `#!/bin/sh` and mode 755):
+
+```text
+"$(git rev-parse --path-format=absolute --git-common-dir)/hooks/<KIT_NAME>-pre-commit" || exit 1
+```
+
+`kit-info health` FAILs (as `pre-commit`) for each repo until E is the core's hook or runs that line. A different
+`G/<KIT_NAME>-pre-commit` already there makes `kit-enable` refuse before it writes anything. A second run, with E the
+core's hook or holding the line, changes nothing and prints no step. After a core sync that changes the hook,
+`kit-enable` leaves the old copy as it is: delete `G/pre-commit` (or `G/<KIT_NAME>-pre-commit`) and run `kit-enable`
+again to refresh it.
+
+To move a repo from `hookspath` to `gitdir` by hand: unset `core.hooksPath` in its local config, delete
+`.githooks/pre-commit` (and `.githooks/` if it's empty), then run `kit-enable` again with `gitdir`. `kit-enable` never
+deletes `.githooks/` or unsets the config itself.
 
 **The hooks file.** The installer registers the core's `hooks/kit-hooks.json`, then the kit's `INSTALL_HOOKS` file.
 Both are schema 1: `{"schema": 1, "hooks": [{"id", "event", "matcher", "script", "timeout", "needs"}]}`. In the core's

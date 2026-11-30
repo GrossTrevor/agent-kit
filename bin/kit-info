@@ -369,6 +369,10 @@ cmd_health() {
   [[ "$(ka_get USER_LABEL)" =~ ^[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0-9._-]{0,31}$ ]] || hline FAIL adapter "USER_LABEL must start with a letter and hold only letters, digits, . _ and -, at most 32 characters, not '$(ka_get USER_LABEL)'"
   case "$(ka_get CHECK_WORKSPACE_REPOS)" in off|on) ;; *) hline FAIL adapter "CHECK_WORKSPACE_REPOS must be off or on, not '$(ka_get CHECK_WORKSPACE_REPOS)'" ;; esac
   case "$(ka_get RUN_FOLD_FIXUPS)" in off|on) ;; *) hline FAIL adapter "RUN_FOLD_FIXUPS must be off or on, not '$(ka_get RUN_FOLD_FIXUPS)'" ;; esac
+  case "$(ka_get ENABLE_CORE_FILES)" in on|off) ;; *) hline FAIL adapter "ENABLE_CORE_FILES must be on or off, not '$(ka_get ENABLE_CORE_FILES)'" ;; esac
+  case "$(ka_get ENABLE_PRECOMMIT)" in hookspath|gitdir) ;; *) hline FAIL adapter "ENABLE_PRECOMMIT must be hookspath or gitdir, not '$(ka_get ENABLE_PRECOMMIT)'" ;; esac
+  a=$(ka_get PROJECT_NOTES_FILE)
+  if [[ -z "$a" || "$a" == /* || "/$a/" == */../* ]]; then hline FAIL adapter "PROJECT_NOTES_FILE must be a path relative to the root, with no .. segment, not '$a'"; fi
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
     if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"
@@ -587,7 +591,7 @@ cmd_specs_ignored() {
 is_derived() {
   case "$1" in
     CORE_VERSION|WORKSPACE|REVIEW_PATH|EVIDENCE_PATH|DENY_COMMANDS_FILE|ALLOW_COMMANDS_FILE) return 0 ;;
-    AGENT_IN_WORKTREE|AGENT_IN_PLACE|AGENT_BY_PLACE|SPECS_UNTRACKED|FOLD_FIXUPS) return 0 ;;
+    AGENT_IN_WORKTREE|AGENT_IN_PLACE|AGENT_BY_PLACE|SPECS_UNTRACKED|FOLD_FIXUPS|NOTES_IN_AGENTS) return 0 ;;
     *) return 1 ;;
   esac
 }
@@ -603,6 +607,7 @@ render_value() {
     AGENT_BY_PLACE) [[ "$(ka_get AGENT_ISOLATION)" != caller ]] || echo yes ;;
     SPECS_UNTRACKED) [[ "$(ka_get SPECS_TRACKED)" != no ]] || echo yes ;;
     FOLD_FIXUPS) [[ "$(ka_get RUN_FOLD_FIXUPS)" != on ]] || echo yes ;;
+    NOTES_IN_AGENTS) [[ "$(ka_get PROJECT_NOTES_FILE)" != AGENTS.md ]] || echo yes ;;
     DENY_COMMANDS_FILE|ALLOW_COMMANDS_FILE)
       local m n=${1%_COMMANDS_FILE}; m=$(ka_get ENABLE_MARKER)
       n=${n,,}-commands
