@@ -826,15 +826,15 @@ hw_start_lookup() {
   jq -cn --argjson s "$starts" --argjson n "$notes" '{starts: $s, notes: $n}'
 }
 hw_repo_dirty() {  # hw_repo_dirty <repo>: hw_tree_dirty's read, for that repo only; fails when git can't say
-  local tmp e p; tmp=$(mktemp) || return 1
-  git -C "$1" status --porcelain -z --untracked-files=all > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
-  while IFS= read -r -d '' e; do
+  local e p fin=""
+  # No temp file: nothing another process can unlink or replace between the write and the read (R6-2)
+  while IFS= read -r -d '' e || { fin=$e; false; }; do
     p=${e:3}
     # A sandbox mask is always untracked (??): any tracked change, a submodule's included, counts
     [[ "${e:0:2}" == '??' && -e "$1/$p" && ! -f "$1/$p" && ! -L "$1/$p" ]] && continue
     printf '%s\n' "$p"
-  done < "$tmp"
-  rm -f "$tmp"
+  done < <(git -C "$1" status --porcelain -z --untracked-files=all 2>/dev/null; printf 'status-exit=%s' "$?")
+  [[ "$fin" == status-exit=0 ]] || return 1
 }
 hw_repo_busy() {  # hw_repo_busy <repo>: the first operation in progress, or nothing; fails when git can't say
   local s f
@@ -883,7 +883,8 @@ hw_fold_halt() {  # hw_fold_halt <repo> <pre> <why>: the reset didn't hold
 # hw_fold_held <repo> <ship> <commit>: what holds the commit besides the ship branch (nothing when nothing does); fails
 # when it can't tell. It doesn't read a worktree through its directory or `worktree list`: it reads every admin dir
 # under the common dir's worktrees/ itself, whatever its gitdir file says, with git told that dir by --git-dir. The
-# entries are listed with find (NUL-separated), whatever their names or the shell's glob options. Held
+# entries are listed with find (NUL-separated), whatever their names or the shell's glob options. Find's output is
+# read without a temp file, and a find that fails (or a read that ends early) makes the function fail. Held
 # means: any ref this checkout sees, each other worktree's HEAD, and its own refs (refs/worktree, refs/bisect,
 # refs/rewritten). Refused (held): a worktree whose gitdir file is missing, whose directory is gone, whose common dir
 # isn't this repo's or whose HEAD git can't read; an environment that moves git's dirs (GIT_DIR, GIT_COMMON_DIR,
@@ -891,7 +892,7 @@ hw_fold_halt() {  # hw_fold_halt <repo> <pre> <why>: the reset didn't hold
 # GIT_REPLACE_REF_BASE, GIT_GRAFT_FILE, GIT_SHALLOW_FILE); a grafts file; a shallow repository. History is read
 # without replace refs. GIT_CONFIG_PARAMETERS and GIT_CONFIG_COUNT aren't refused: Claude Code's sandbox sets them.
 hw_fold_held() {
-  local r=$1 ship=$2 c=$3 held v common d g wh own rc tmp
+  local r=$1 ship=$2 c=$3 held v common d g wh own rc fin
   local -a ents=()
   for v in GIT_DIR GIT_COMMON_DIR GIT_WORK_TREE GIT_INDEX_FILE GIT_OBJECT_DIRECTORY GIT_ALTERNATE_OBJECT_DIRECTORIES \
            GIT_NAMESPACE GIT_REPLACE_REF_BASE GIT_GRAFT_FILE GIT_SHALLOW_FILE; do
@@ -907,10 +908,11 @@ hw_fold_held() {
   [[ -d "$common/worktrees" && ! -L "$common/worktrees" ]] || { printf '%s, which is not a directory\n' "$common/worktrees"; return 0; }
   # Every entry, whatever its name and whatever the shell's glob options (noglob, failglob, dotglob): find, NUL-separated
   [[ -r "$common/worktrees" && -x "$common/worktrees" ]] || { printf '%s, which cannot be listed\n' "$common/worktrees"; return 0; }
-  tmp=$(mktemp) || return 1
-  find "$common/worktrees" -mindepth 1 -maxdepth 1 -print0 > "$tmp" 2>/dev/null || { rm -f "$tmp"; return 1; }
-  while IFS= read -r -d '' d; do ents+=("$d"); done < "$tmp"
-  rm -f "$tmp"
+  # No temp file: nothing another process can unlink or replace between the write and the read (R6-1)
+  fin=""
+  while IFS= read -r -d '' d || { fin=$d; false; }; do ents+=("$d"); done \
+    < <(find "$common/worktrees" -mindepth 1 -maxdepth 1 -print0 2>/dev/null; printf 'find-exit=%s' "$?")
+  [[ "$fin" == find-exit=0 ]] || return 1
   for d in "${ents[@]+"${ents[@]}"}"; do
     [[ -d "$d" && ! -L "$d" ]] || { printf 'the worktree admin entry %s, which is not a directory\n' "$d"; return 0; }
     g=$(cat "$d/gitdir" 2>/dev/null) && [[ -n "$g" ]] || { printf 'the worktree %s, whose gitdir file is missing\n' "$d"; return 0; }
