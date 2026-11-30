@@ -3,7 +3,9 @@
 Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide core-0-6-1`.
 
 ### D-1: May you edit two lines of the locked tests/test-kit-info.sh so template conditions can stack (K-2)?            [blocks: T11, T12]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-30 by lead
+**Status:** decided · **Raised:** 2026-11-30 by lead · **Decided:** 2026-11-30
+**Answer (user):** A. Yes, apply the patch (docs/proposals/core-0-6-1-K-2-locked-edit.patch) to tests/test-kit-info.sh before the run: K-2 ships in 0.6.1, the three ship lines are gated, and the AGENTS.md lesson goes.
+**Unblocked:** T11, T12
 **Why it matters now:** K-2 changes what a stacked `{{?A}}{{!B}}` line renders, and a locked test pins the old reading.
 Without your edit, T12 can't pass `tests/run.sh`.
 **Context:**
@@ -23,7 +25,9 @@ Without your edit, T12 can't pass `tests/run.sh`.
 **Timeline impact:** A: none. B and C: K-2 moves to 0.6.2.
 
 ### D-2: Should enable say when core.hooksPath shadows an existing .git/hooks/pre-commit (K-7)?            [blocks: T9, T10]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-30 by lead
+**Status:** decided · **Raised:** 2026-11-30 by lead · **Decided:** 2026-11-30
+**Answer (user):** A. An enable note plus the user's one-line edit (docs/proposals/core-0-6-1-K-7-locked-edit.patch): enable names the shadowed hook, and nothing else changes. Chosen after a check: the patch passes tests/test-enable-personal.sh 176/176 against a simulated note, and Codex's second opinion also picked A.
+**Unblocked:** T9, T10
 **Why it matters now:** with the default `ENABLE_PRECOMMIT=hookspath`, enable sets `core.hooksPath`, and an existing
 `.git/hooks/pre-commit` then stops running without a word (0.6.0 known limit, `CHANGELOG.md:165-166`).
 **Context:**
@@ -43,7 +47,9 @@ Without your edit, T12 can't pass `tests/run.sh`.
 **Timeline impact:** none for A or B. C adds about an hour, plus your edit.
 
 ### D-3: When hawthorne init finds a done task whose branch isn't merged, should it refuse or rerun the task (FB-3)?            [blocks: T5, T6]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-30 by lead
+**Status:** decided · **Raised:** 2026-11-30 by lead · **Decided:** 2026-11-30
+**Answer (user):** A. Refuse: init names the spec, task and branch, and offers "merge it" or `--from <slug>=<branch>`. Nothing runs on a wrong base.
+**Unblocked:** T5, T6
 **Why it matters now:** today init drops the task as done (`lib/hawthorne/run.sh:389-395`), so a dependent task starts
 on a ship branch without its code.
 **Context:**
