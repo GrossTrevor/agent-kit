@@ -275,13 +275,14 @@ TABLE=(AGENT_PLANNER AGENT_TEST_WRITER AGENT_IMPLEMENTER AGENT_REVIEWER AGENT_VE
   VERIFY_FAST_MODE VERIFY_FULL_MODE RISK_REPORT_CMD RISK_REPORT_FILE REVIEW_UNIT METRICS_FILE WORKSPACE REVIEW_PATH
   EVIDENCE_PATH TEST_STACK_HINTS WORKTREE_DEPS_NOTE REVIEW_CHECKS ONBOARD_STEPS_FILE TOOLS_CHECK_CMD E2E_FRAMEWORK
   CLIENT_EXPOSED_PREFIXES DENY_COMMANDS_FILE ALLOW_COMMANDS_FILE)
+ADDED_060=(PROJECT_NOTES_FILE NOTES_IN_AGENTS)  # core-enable-personal (T8's brief): 0.6.0's names, forward check only
 declare -A NEED=(
   [spec]='SKILL_SPEC SPECS_DIR'
   [verify]='SKILL_VERIFY AGENT_VERIFIER VERIFY_CMD VERIFY_FAST_MODE VERIFY_FULL_MODE RISK_REPORT_CMD RISK_REPORT_FILE'
   [formal-model]='VERIFY_CMD')
 for s in "${SK[@]}"; do
   got=$(grep -oE '\{\{[?!]?[A-Z][A-Z0-9_]*\}\}' "$CORE/skills/$s/SKILL.md" | sed -E 's/^\{\{[?!]?//; s/\}\}$//' | LC_ALL=C sort -u)
-  extra=$(LC_ALL=C comm -23 <(printf '%s\n' "$got") <(printf '%s\n' "${TABLE[@]}" | LC_ALL=C sort -u))
+  extra=$(LC_ALL=C comm -23 <(printf '%s\n' "$got") <(printf '%s\n' "${TABLE[@]}" "${ADDED_060[@]}" | LC_ALL=C sort -u))
   eq "$s source: every key it names is in design.md's template-key table (R5)" "$extra" ""
   # shellcheck disable=SC2086  # the list is words
   lack=$(LC_ALL=C comm -13 <(printf '%s\n' "$got") <(printf '%s\n' ${NEED[$s]} | LC_ALL=C sort -u))
