@@ -318,3 +318,22 @@ fail-open its own fix round introduced. Tonight's prep can't start until the fix
   If it turns out wrong: S7 runs a night later; nothing to undo.
 **Timeline impact:** A: finish moves from about 2026-12-01 to about 2026-12-02 (an estimate: a day a stage). B: none
 unless S7 spills (then a night). C: open-ended.
+
+### D-18: S7 parked core-enable-personal T8 and release-0-6-0 T2, T3. Where does the rest of S7 run, and from which base?            [blocks: S7's merge, S7b prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-11-30 by lead · **Decided:** 2026-11-30
+**Answer (user):** A, at S7's check-in, 2026-11-30: S7's two branches merge into main NOT READY, the user applies core-enable-personal D-3 A's locked edit on main, and S7b runs from main: core-enable-personal T8 and its full wrap-up (review, Codex, the extra C-13 round, verifier), then release-0-6-0 T2 and T3 (release-0-6-0 D-2 A).
+**Unblocked:** S7's merge, S7b prep
+**Why it matters now:** moab counts S7 as the last stage, so nothing more runs until campaign.md has another one. 0.6.0 is uncut, and core-enable-personal hasn't been reviewed.
+**Context:**
+- S7: 4/7 tasks, 2.2 h of 10 h; exits 2 and 3 pass, the rest fail (moab checkin).
+- core-enable-personal D-3 and release-0-6-0 D-2 are open, only on S7's ship branches.
+- Six fix stages ran from main after the last merged NOT READY (D-12 A, D-15 A, D-16 A, D-17 A).
+- A kit gets enable only from a release tarball, which only release-check builds (release-0-6-0 R9).
+**Options:**
+  A. Merge S7's two branches NOT READY, apply D-3's edit on main, add S7b from main: T8, core-enable-personal's full wrap-up (review, Codex, extra round, verifier), then release T2 and T3.
+  B. Stack S7b on S7's unmerged branches (`moab prep --stack`). Main stays reviewed, but the answers and the edit go on a ship branch, and release's branch may start without T8 (a guess, lib/moab/stage.sh:136-143).
+  C. Defer: close with 0.6.0 uncut.
+**Recommendation:** A, because it matches six earlier stages and nothing ships from main without S7b's release-check. Confidence: medium.
+  What would change it: not wanting unreviewed installer code on main for a day; then B.
+  If it turns out wrong: revert the S7 merges.
+**Timeline impact:** A, B: 0.6.0 moves one run, to about 2026-12-01 (estimate: 0.3 days a stage). C: open-ended.

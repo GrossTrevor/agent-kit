@@ -50,7 +50,9 @@ must look at. Confidence: medium.
 **Timeline impact:** none for S7 under any option; B adds about 20 min to a later stage.
 
 ### D-3: May the user add ADDED_060 to a fourth locked test, tests/test-pipeline-skills.sh, so the spec skill can name {{PROJECT_NOTES_FILE}}?   [blocks: core-enable-personal T8 (feat)]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-30 by hawthorne
+**Status:** decided · **Raised:** 2026-11-30 by hawthorne · **Decided:** 2026-11-30
+**Answer (user):** A, at S7's check-in, 2026-11-30: the user applies the 2-line ADDED_060 edit to tests/test-pipeline-skills.sh on main before S7b's prep, as D-1 A did; T8 runs in S7b and ships all of R4.
+**Unblocked:** core-enable-personal T8 (feat)
 **Why it matters now:** T8's spec-skill line can't land. With `skills/spec/SKILL.md:51` naming `{{PROJECT_NOTES_FILE}}`, the locked `tests/test-pipeline-skills.sh` fails, so `agent-verify fast` can't pass.
 **Context:**
 - `tests/test-pipeline-skills.sh:273-285` checks that the spec, verify and formal-model sources name only keys from its own TABLE. It has no ADDED_050 or ADDED_060 list (read 2026-11-30). D-1 A covered only `test-pipeline.sh`, `-ship.sh` and `-agents.sh`.

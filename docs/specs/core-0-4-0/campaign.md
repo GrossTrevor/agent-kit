@@ -35,6 +35,8 @@ Sunday night is the one spare run. Since D-10 A it is S2b's: Friday day S2b (S2'
 Since D-11 A, Friday day holds two runs, S2b and then S2c (S2b's leftovers); the rest is unchanged. Since D-13 A, a
 third, S2d (S2c's review leftovers, about 2.5-3 h), runs Friday afternoon, and S3 starts Friday night after its merge.
 Since D-14 A, Sunday day holds two runs, S5b (S5's leftovers and 0.5.0, about 3.5 h) and then S6; S7 stays Sunday night.
+Since D-18 A, S7's leftovers (core-enable-personal T8 and its review, and cutting 0.6.0) run as S7b, Monday, from main
+after S7 merges NOT READY. 0.6.0 is a day past the deadline.
 
 ## Definition of done
 - `tests/run.sh` passes on main with every stage merged, and shellcheck ran (no "NOT RUN" line).
@@ -247,6 +249,21 @@ Since D-14 A, Sunday day holds two runs, S5b (S5's leftovers and 0.5.0, about 3.
   - `VERSION` is 0.6.0, CHANGELOG.md's first heading is `## 0.6.0 (<date>)` and names every behaviour change, and MIGRATION.md's 0.6.0 section lists each key and function S6 and S7 added, with its default
   - `tools/release-check.sh` passes on the stage branch, and `tools/make-release.sh` builds the 0.6.0 tarball
 
+### S7b: S7's leftovers: the notes-file task, core-enable-personal's review, and release 0.6.0 (piece g, D-18 A)
+<!-- D-18 A: S7 merges NOT READY (no review yet), and the user's locked edit to tests/test-pipeline-skills.sh
+     (core-enable-personal D-3 A) is on main before the prep. T8's test is already written: worktree-agent-a50cf0ef077c6e130
+     (cd3cbfe, tests/test-pipeline-notes-file.sh). The reviewer reads the journal's S7 note on T4 and T6 first. Under
+     release-0-6-0 D-1 A and D-2 A, a parked task or a fail-open finding parks T2 and T3; any other open finding is a
+     0.6.0 known limit. -->
+- Covers: core-enable-personal: T8; release-0-6-0: T2 T3
+- Depends on: S7
+- Exit criteria:
+  - core-enable-personal T8 and release-0-6-0 T2 and T3 are done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - with the default `PROJECT_NOTES_FILE`, the onboard, spec and implementer renders are byte-identical to 0.5.0's, and with the defaults enable writes what 0.3.2 writes (a one-off default enable with the v0.3.2 script, both mocks)
+  - core-enable-personal has a review of T2-T8 with the Codex second opinion and one more round; every confirmed finding is fixed with a test, or filed as a brief; the verifier calls core-enable-personal READY, or names what's left
+  - `VERSION` is 0.6.0, CHANGELOG.md's first heading is `## 0.6.0 (<date>)` and names every behaviour change, and MIGRATION.md's 0.6.0 section lists each key and function S6 and S7 added, with its default
+  - `tools/release-check.sh` passes on the stage branch, and `tools/make-release.sh` builds the 0.6.0 tarball
+
 ## Risks
 | risk | likelihood | impact | mitigation |
 |---|---|---|---|
@@ -264,7 +281,7 @@ Since D-14 A, Sunday day holds two runs, S5b (S5's leftovers and 0.5.0, about 3.
 
 ## Rollback
 Every stage is additive and every new key defaults to 0.3.2's behaviour. To undo, revert the stage merges on main newest
-first (S7 back to S1) with `git revert -m 1 <merge>`, and delete the `dist/` tarballs built from them. A kit that
+first (S7b back to S1) with `git revert -m 1 <merge>`, and delete the `dist/` tarballs built from them. A kit that
 synced 0.4.0, 0.5.0 or 0.6.0 goes back by syncing the tarball its `core.lock` named before. There's no data to restore.
 A run that used `hawthorne fold` recorded each branch's pre-fold sha, and a reset to it undoes the fold.
 
@@ -291,6 +308,7 @@ A run that used `hawthorne fold` recorded each branch's pre-fold sha, and a rese
 - Campaign D-13 (decided, A): S2c's fix-round review leftovers (core-stamp-trust D-6 B as T11, core-config-trust D-10 A as T15) run as S2d, by day, before S3; S2c merges first, NOT READY.
 - Campaign D-14 (decided, A): S5's leftovers (core-status-people D-4 A as T10 and T12, release-0-5-0 T2 and T3 under its D-1 A) run as S5b, a short Sunday day run, then S6 the same day and S7 Sunday night.
 - Campaign D-15 (decided, A): S5's three branches merge into main before S5b, core-status-people NOT READY, as D-12 A did.
+- Campaign D-18 (decided, A): S7 merges into main NOT READY after its run parked T8 and the release; S7b runs T8, core-enable-personal's review and release 0.6.0 from main, after the user's locked edit (core-enable-personal D-3 A).
 - Campaign D-3 (decided, C): 16 days and 8 h a night, with no dollar caps.
 - Repo D-3 (decided, A): `hawthorne fold` overnight, opt-in by `RUN_FOLD_FIXUPS`, with the plan's checks and the audit's four additions. S6 follows it.
 - Repo D-2 (decided, A) shipped in 0.3.1 as C-25. Repo D-1 (decided, A: `- Stack:` bullets) is out of scope here.

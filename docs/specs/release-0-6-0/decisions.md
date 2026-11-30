@@ -26,7 +26,9 @@ parked.
 C: any open finding moves 0.6.0 one run.
 
 ### D-2: Cut 0.6.0 now without core-enable-personal T8, or wait a night for it?   [blocks: release-0-6-0 T2, T3]  [reversible: yes]
-**Status:** open · **Raised:** 2026-11-30 by hawthorne
+**Status:** decided · **Raised:** 2026-11-30 by hawthorne · **Decided:** 2026-11-30
+**Answer (user):** A, at S7's check-in, 2026-11-30: wait for T8. S7b runs core-enable-personal T8 and its full wrap-up (review, Codex, the extra round, verifier), then T2 and T3 (campaign D-18 A).
+**Unblocked:** release-0-6-0 T2, T3
 **Why it matters now:** release-0-6-0 D-1 A (decided by the user at S5b's check-in) says T2 and T3 park when core-enable-personal ends S7 with a task parked. T8 parked on D-3 (a fourth locked test), so the run parked the release rather than cut 0.6.0 without R4.
 **Context:**
 - core-enable-personal T2, T4 and T6 are done on `ship/core-0-4-0-s7-core-enable-personal`, each with `agent-verify fast` PASS. T8 is parked on D-3 (the user's 2-line edit to `tests/test-pipeline-skills.sh`). Its test is on `worktree-agent-a50cf0ef077c6e130` (cd3cbfe).
