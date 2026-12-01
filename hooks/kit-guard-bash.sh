@@ -53,19 +53,50 @@ mapfile -t KG_LINES <<<"$cmd"
 kg_m() { local l; for l in "${KG_LINES[@]}"; do [[ "$l" =~ $1 ]] && return 0; done; return 1; }
 # kg_allowed: an allow-commands line matches the command.
 kg_allowed() { local e; for e in "${KR_ALLOW[@]}"; do kg_m "${e#*$'\t'}" && return 0; done; return 1; }
-# While the trusted-stamp rules apply (VERIFY_STAMP_TRUSTED set), a command over 131072 characters, or with a line over
+# While the trusted-stamp rules apply (VERIFY_STAMP_TRUSTED set), a command over 131072 bytes, or with a line over
 # 16384, is refused before any pattern runs: the record-hook pattern's cost grows with a line's length, and a hook that
-# times out lets the call through. Fails closed: a length that can't be read refuses. With the key empty, nothing runs.
-if (( ${#KR_TRUST[@]} > 0 )); then
+# times out lets the call through. The lengths are bytes (G-3), whatever locale the hook runs in: a multibyte character
+# counts as its bytes, so 8000 of them can't hide under the limit. Fails closed: a length that can't be read refuses.
+# With the key empty, nothing runs. The function sets LC_ALL=C as a local, so the rest of the hook keeps its locale.
+kg_cap() {
+  local LC_ALL=C kg_len r
   kg_len=${#cmd}
   case "$kg_len" in ''|*[!0-9]*) block "this command's length can't be read, and VERIFY_STAMP_TRUSTED is set. Nothing passes until it can." ;; esac
-  (( kg_len <= 131072 )) || block "this command is too long ($kg_len characters; the limit is 131072 while VERIFY_STAMP_TRUSTED is set). Split it, or write the script to a file with the file tools and run it by path."
+  (( kg_len <= 131072 )) || block "this command is too long ($kg_len bytes; the limit is 131072 bytes while VERIFY_STAMP_TRUSTED is set). Split it, or write the script to a file with the file tools and run it by path."
   for r in "${KG_LINES[@]}"; do
     kg_len=${#r}
-    (( kg_len <= 16384 )) || block "this command has a line that is too long ($kg_len characters; the limit is 16384 per line while VERIFY_STAMP_TRUSTED is set). Split it, or write the script to a file with the file tools and run it by path."
+    (( kg_len <= 16384 )) || block "this command has a line that is too long ($kg_len bytes; the limit is 16384 bytes per line while VERIFY_STAMP_TRUSTED is set). Split it, or write the script to a file with the file tools and run it by path."
   done
-fi
+}
+(( ${#KR_TRUST[@]} == 0 )) || kg_cap
 for r in "${KR_TRUST[@]}"; do kg_m "${r#*|}" && block "${r%%|*}"; done
+# G-2: a $( or a case arm split over lines. Only when the command holds a $( or a case ... in, each line is also tried with
+# a ) as a command start, which is where the closing ) of the $( or of an arm pattern stands on a later line.
+if (( ${#KR_TRUST_ML[@]} > 0 && ${#KG_LINES[@]} > 1 )) && [[ "$cmd" == *\$\(* || "$cmd" =~ case[[:space:]].*[[:space:]]in([[:space:]]|$) ]]; then
+  for r in "${KR_TRUST_ML[@]}"; do kg_m "${r#*|}" && block "${r%%|*}"; done
+fi
+# G-5: a kit verify mode marked user is the user's, in every session (the entries are built in lib/kit-rules.sh).
+for r in "${KR_UMODE[@]}"; do
+  kg_m "${r#*|}" && block "this is the user's own verify mode ${r%%|*} (VERIFY_KIT_MODES marks it user); give the user the command: agent-verify ${r%%|*}"
+done
+# G-8: a user verb of Hawthorne or Moab behind a scheduler (systemd-run, at, batch, crontab), or with CLAUDECODE cleared or
+# set (env -u CLAUDECODE, env -i, CLAUDECODE=, unset CLAUDECODE), on one line; at and batch also read a heredoc, so a
+# verb after one counts. Keep these verb lists like HW_FORBIDDEN's two entries in lib/hawthorne/policy.sh ("the user's own
+# Hawthorne commands" and "the user's own Moab commands"); hooks don't source each other's libraries, so they are copied.
+if [[ "$cmd" == *hawthorne* || "$cmd" == *moab* ]]; then
+  g8_v='(^|[^A-Za-z0-9_.-])(hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init)|moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin))([[:space:];&|)<>"'"'"'`]|$)'
+  NL=$'\n'
+  g8_c="(^|[;&|(\`{${NL}]|\\\$\\()"'[[:space:]]*((if|then|elif|else|do|while|until|!)[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*((sudo|nohup|exec|command|time|timeout|nice|setsid)([[:space:]]+-?[A-Za-z0-9.]+)*[[:space:]]+)*'
+  g8_s="${g8_c}(systemd-run|crontab)([[:space:]]|\$)|${g8_c}at[[:space:]]+(-|now|noon|midnight|teatime|tomorrow|today|next|[0-9])|${g8_c}batch([[:space:]]+(-|<|[0-9])|[[:space:]]*(\$|[;&|)<]))"
+  g8_e="${g8_c}(env[[:space:]]+([^;&|]*[[:space:]])?(-[A-Za-z]*i[A-Za-z]*|-u[[:space:]]*CLAUDECODE|--ignore-environment|--unset=CLAUDECODE)([[:space:]]|\$)|CLAUDECODE=|unset[[:space:]]+([^;&|]*[[:space:]])?CLAUDECODE([[:space:];&|)]|\$))"
+  g8_h="${g8_c}(systemd-run|crontab|at|batch)([[:space:]]|\$)[^${NL}]*<<.*"
+  why8="this puts the user's own Hawthorne or Moab command behind a scheduler or into an environment with CLAUDECODE cleared or set. Those commands refuse an agent for a reason: give the user the exact command to run themselves."
+  for r in "${KG_LINES[@]}"; do
+    [[ "$r" =~ $g8_v ]] || continue
+    [[ "$r" =~ $g8_s || "$r" =~ $g8_e ]] && block "$why8"
+  done
+  [[ "$cmd" =~ ${g8_h}${g8_v} ]] && block "$why8"
+fi
 # kg_esc <string> <var>: the string as a literal inside an ERE.
 kg_esc() {
   local s=$1 out="" i c

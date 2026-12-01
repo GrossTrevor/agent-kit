@@ -15,6 +15,9 @@
 #   KR_TEST_GLOBS            globs; an element is one line and may hold several, space-separated
 #   KR_ENV_EXEMPT            the file name of each REPO_CONFIG entry ending in .env
 #   KR_DENY KR_ALLOW         "<file><TAB><ERE>", the deny-commands and allow-commands lines that compile, for <dir>
+#   KR_TRUST KR_TRUST_ML     "why|ERE", the trusted-stamp rules (only with VERIFY_STAMP_TRUSTED); _ML is tried with a ) as
+#                            the start, on a command holding a $( or a case, for a $( or arm split over lines (G-2)
+#   KR_UMODE                 "<mode>|ERE", one for each VERIFY_KIT_MODES entry marked user (G-5)
 #   KR_BAD                   one element a broken entry: "<KEY> entry '<label>' ..." or "<file>:<line> isn't a valid ERE"
 
 # The shell guard's command start and end (the web kit's guard-bash.sh:29-30).
@@ -47,7 +50,7 @@ KR_BUILTIN_GLOBS=(
   'formal/*.cfg'
 )
 
-KR_PROD=(); KR_DB=(); KR_SNAP=(); KR_LOCAL_HOSTS=(); KR_ENV_EXEMPT=(); KR_TEST_GLOBS=(); KR_DENY=(); KR_ALLOW=(); KR_BAD=()
+KR_PROD=(); KR_DB=(); KR_SNAP=(); KR_LOCAL_HOSTS=(); KR_ENV_EXEMPT=(); KR_TEST_GLOBS=(); KR_DENY=(); KR_ALLOW=(); KR_BAD=(); KR_UMODE=(); KR_TRUST_ML=()
 
 # kr__rule <ARRAY> <where> <entry>: compiles one entry into <ARRAY>, or says why not in KR_BAD. <where> names the key.
 kr__rule() {
@@ -129,6 +132,33 @@ kr_compile() {
   kr__policy KR_DENY deny-commands "$dir"
   kr__policy KR_ALLOW allow-commands "$dir"
   kr__trust
+  kr__umodes
+}
+
+# kr__umodes (G-5): for each VERIFY_KIT_MODES entry marked user, "<mode>|<ERE>" in KR_UMODE. The ERE matches agent-verify by
+# any path with the mode as its first argument (the only one that dispatches), and the mode's script path in command
+# position (bare, quoted, or behind bash/sh/source and the usual wrappers). It applies in every session, and an
+# allow-commands line doesn't exempt it. The core's modes, a kit mode not marked user and a malformed item add nothing.
+KR_UMODE=()
+kr__umodes() {
+  local list it n rest p f ne pe st wr sh re rc
+  KR_UMODE=()
+  ka_val list VERIFY_KIT_MODES
+  [[ -n "$list" ]] || return 0
+  st="(^|[;&|(\`'\"[:space:]{])"
+  wr='((env|sudo|nohup|exec|command|time|timeout|nice|setsid|xargs|stdbuf)(([[:space:]]+-[uCSgh][[:space:]]+[^-[:space:]][^[:space:]]*)|([[:space:]]+-[^[:space:]]*)|([[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*))*([[:space:]]+[0-9][0-9a-z.]*)?[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'
+  sh='(((ba|z|da|k)?sh|source|\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?'
+  while IFS= read -r it; do
+    [[ "$it" == *'|'*'|'* ]] || continue
+    n=${it%%|*}; rest=${it#*|}; p=${rest%%|*}; f=${rest#*|}
+    [[ ",$f," == *,user,* && "$n" =~ ^[a-z][a-z0-9-]*$ && "$p" == /* ]] || continue
+    kr__esc "$n" ne; kr__esc "$p" pe
+    re="${st}[\"']?([^[:space:];&|\"']*/)?agent-verify[\"']?[[:space:]]+${ne}([[:space:]\"';&|)\`]|\$)"
+    re+="|(^|[;&|(\`{]|\\\$\\()[[:space:]]*${wr}${sh}[\"']?${pe}([[:space:]\"';&|)\`]|\$)"
+    [[ "" =~ $re ]]; rc=$?
+    if (( rc == 2 )); then KR_BAD+=("VERIFY_KIT_MODES mode '$n' makes a guard pattern that doesn't compile"); continue; fi
+    KR_UMODE+=("$n|$re")
+  done <<<"$list"
 }
 
 kr__esc() {  # kr__esc <string> <var>
@@ -139,10 +169,10 @@ kr__esc() {  # kr__esc <string> <var>
   done
   printf -v "$2" '%s' "$out"
 }
-KR_TRUST=()
+KR_TRUST=(); KR_TRUST_ML=()
 kr__trust() {  # the trusted-stamp rule: built only when VERIFY_STAMP_TRUSTED is set
   local t rel alt="" e why p
-  KR_TRUST=()
+  KR_TRUST=(); KR_TRUST_ML=()
   ka_val t VERIFY_STAMP_TRUSTED
   [[ -n "$t" ]] || return 0
   if [[ "$t" == \~ || "$t" == \~/* ]]; then t="$HOME${t#\~}"; fi
@@ -167,13 +197,41 @@ kr__trust() {  # the trusted-stamp rule: built only when VERIFY_STAMP_TRUSTED is
   done
   why="this writes the trusted verify stamps (VERIFY_STAMP_TRUSTED, $t). Only the record hook writes them, after a bare verify run as a Bash tool call."
   KR_TRUST+=("$why|(>|tee[[:space:]]|rm[[:space:]]|mv[[:space:]]|cp[[:space:]]|touch[[:space:]]|ln[[:space:]]|chmod[[:space:]]|truncate[[:space:]]|sed[[:space:]]+-i|install[[:space:]]|dd[^;&|]*of=|rsync[[:space:]]|python[0-9.]*[[:space:]])[^;&|]*(${alt})(/|[[:space:]\"';&|)]|\$)")
-  [[ -z "$anc" ]] || KR_TRUST+=("$why|rm[[:space:]][^;&|]*[[:space:]][\"']?(${anc})/*([[:space:]\"';&|)]|\$)")
+  if [[ -n "$anc" ]]; then
+    # rm of an ancestor, and (G-2) the other verbs that remove or move one: rmdir (-p too), mv (it moves the directory
+    # away), find ... -delete, and rsync with a --delete option (or --remove-source-files) on it as the destination.
+    local ka="[\"']?(${anc})/*"
+    KR_TRUST+=("$why|rm[[:space:]][^;&|]*[[:space:]]${ka}([[:space:]\"';&|)]|\$)")
+    KR_TRUST+=("$why|rmdir[[:space:]]([^;&|]*[[:space:]])?${ka}([[:space:]\"';&|)]|\$)|mv[[:space:]]([^;&|]*[[:space:]])?${ka}[\"']?[[:space:]]+[^;&|[:space:]]|find[[:space:]]([^;&|]*[[:space:]])?${ka}[\"']?[[:space:]]([^;&|]*[[:space:]])?-delete([[:space:]]|\$|[;&|)])|rsync[[:space:]][^;&|]*--(del[a-z-]*|remove-source-files)[^;&|]*[[:space:]]${ka}[\"']?([[:space:]]+-[^[:space:];&|]*)*[[:space:]]*([;&|)]|\$)")
+  fi
   # The command-start prefix below is inline, not sourced: it is the twin of HW_C (lib/hawthorne/policy.sh), so keep them alike.
   why="this runs the record hook or its write function by hand (VERIFY_STAMP_TRUSTED). Run the bare verify command instead."
-  local kp='[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*' ko='[[:space:]]+-[^[:space:]]*' kg
-  kg="(((if|then|elif|else|do|while|until|eval|xargs|env|[^[:space:]]*/env|exec|nohup|sudo|command|time|setsid|stdbuf)($ko|[[:space:]]+$kp)*|(timeout|nice|flock|taskset|ionice|chrt)($ko)*([[:space:]]+[^-[:space:]][^[:space:]]*)?($ko)*|$kp)[[:space:]]+)*"
-  # A ) starts a command only as a case arm: after a "case ... in" on the line (a space or ( may follow in; any later ),
+  # kg (G-2): what may stand between a command start and the hook. A wrapper's options that take an argument (timeout -s
+  # KILL 5, sudo -u root, exec -a x, env -u X, flock -w 5 f), and its positional (a duration, a priority, a CPU list, a
+  # lock file); wrappers also by path (/usr/bin/env, /opt/tools/nice); builtin, coproc, unshare; a leading redirection
+  # (2>/dev/null, </tmp/p); an expansion that may be empty (${x-}, $x). Every one only adds an alternative.
+  local kp='[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*' ko='[[:space:]]+-[^[:space:]]*' kg kpo kpath kx kitem
+  local ao_uCS ao_a ao_ughpCDrtTU ao_ioe ao_nILPsdEa ao_fo ao_sk ao_n ao_cnpP ao_c ao_wE
+  kr__ao ao_uCS uCS; kr__ao ao_a a; kr__ao ao_ughpCDrtTU ughpCDrtTU; kr__ao ao_ioe ioe; kr__ao ao_nILPsdEa nILPsdEa
+  kr__ao ao_fo fo; kr__ao ao_sk sk; kr__ao ao_n n; kr__ao ao_cnpP cnpP; kr__ao ao_c c; kr__ao ao_wE wE
+  kpo='[[:space:]]+[^-[:space:];&|"'"'"'()][^[:space:];&|"'"'"'()]*'
+  kpath='([^[:space:];&|"'"'"'()]*/)?'
+  kx="(if|then|elif|else|do|while|until|eval|builtin|coproc|setsid|nohup|command|unshare)($ko|[[:space:]]+$kp)*"
+  kx+="|env($ao_uCS|$ko|[[:space:]]+$kp)*|exec($ao_a|$ko|[[:space:]]+$kp)*|sudo($ao_ughpCDrtTU|$ko|[[:space:]]+$kp)*"
+  kx+="|stdbuf($ao_ioe|$ko)*|xargs($ao_nILPsdEa|$ko)*|time($ao_fo|$ko)*"
+  kx+="|timeout($ao_sk|$ko)*($kpo)?($ko)*|nice($ao_n|$ko)*|ionice($ao_cnpP|$ko)*|chrt($ko)*([[:space:]]+[0-9]+)?($ko)*"
+  kx+="|taskset($ao_c|$ko)*($kpo)?|flock($ao_wE|$ko)*$kpo($ko)*"
+  kitem="[0-9]*[<>][<>&]?[^[:space:];&|()]+|\\\$(\\{[^}]*\\}|[A-Za-z_][A-Za-z0-9_]*)|$kp|$kpath($kx)"
+  kg="(($kitem)[[:space:]]+)*"
+  # A ) starts a command only as a case arm: after a "case ... in" on the line (a space, ; or ( may follow in; any later ),
   # or after ;; ;& ;;& and an arm pattern. An empty-ish $(...) also starts one (so "$() hook" is seen).
-  local kc='case[[:space:]].*[[:space:]]in([[:space:](].*)?\)|;[;&]+[^)]*\)|\$\(.*\)'
-  KR_TRUST+=("$why|kit_trusted_stamp_write|(^|[;&|(\`]|[{!][[:space:]]|$kc)[[:space:]]*$kg(([^[:space:]]*/)?((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?([\"'][[:space:]]*$kg)?[^[:space:];&|\"']*kit-record-verify\\.sh")
+  local kc='case[[:space:]].*[[:space:]]in([[:space:];(].*)?\)|;[;&]+[^)]*\)|\$\(.*\)'
+  local khtail="[[:space:]]*$kg(([^[:space:]]*/)?((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?([\"'][[:space:]]*$kg)?[^[:space:];&|\"']*kit-record-verify\\.sh"
+  KR_TRUST+=("$why|kit_trusted_stamp_write|(^|[;&|(\`]|[{!][[:space:]]|$kc)$khtail")
+  # A $( or a case arm split over lines: the ) that ends the $( or the arm pattern is on a later line than its opener.
+  # The shell guard tries this one, with a ) as the start, only when the command holds a $( or a case ... in somewhere, and
+  # reads each line alone: no newline is folded into a ; (a blank line would become a ;; arm end) and no pattern spans lines.
+  KR_TRUST_ML+=("$why|\\)$khtail")
 }
+# kr__ao <var> <letters>: an option from <letters> and the word after it, as one ERE piece.
+kr__ao() { printf -v "$1" '[[:space:]]+-[%s][[:space:]]+[^[:space:];&|]+' "$2"; }
