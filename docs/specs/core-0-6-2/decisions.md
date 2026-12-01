@@ -3,7 +3,9 @@
 Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide core-0-6-2`.
 
 ### D-1: Which text should the shell guard's env-file rule stop reading (G-9)?            [blocks: T13, T14]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-01 by lead
+**Status:** decided · **Raised:** 2026-12-01 by lead · **Decided:** 2026-12-01
+**Answer (user):** A. Quoted cat/tee heredocs: skip a heredoc's body only when its delimiter is quoted and its start line is just `cat` or `tee` writing one file that isn't an env file. Commit messages and echo text naming the file stay refused, and every other line reads as today.
+**Unblocked:** T13, T14
 **Why it matters now:** G-9 narrows a guard, which is your call (roadmap plan.md, Needs attention 4). A rule read too narrowly lets an agent read secrets.
 **Context:**
 - The rule matches `.env` and `*.env` anywhere on the command line, heredoc bodies included (`hooks/kit-guard-bash.sh:207-240`).
@@ -20,7 +22,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: none (G-9 is planned). B: about half a task more, plus review. C: G-9 leaves 0.6.2.
 
 ### D-2: How should 0.6.2 redo the run guard's two narrowings (K-3), after 0.6.1's four failed rounds?            [blocks: T1, T2]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-01 by lead
+**Status:** decided · **Raised:** 2026-12-01 by lead · **Decided:** 2026-12-01
+**Answer (user):** A. One exact shape: only a plain `git [-C <path>] commit …` (optionally after one plain `cd <path> &&`) is read word by word, with quotes removed, for the hook-skip and amend options, and its base check looks only at the run's repos. Every other line keeps 0.6.0's raw-line rules plus additive tightening.
+**Unblocked:** T1, T2
 **Why it matters now:** K-3 narrows the run guard. In 0.6.1 every fix round opened a hole that 0.6.0 refused, so the shape decides whether a fifth attempt can converge.
 **Context:**
 - core-0-6-1 D-5 and D-6: the holes came from deciding on a rewritten line (quoted text blanked by `hw_mask`, one directory chosen) and from a cap that allowed past 65 repeats.
