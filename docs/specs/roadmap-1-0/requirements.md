@@ -26,6 +26,8 @@ every id here has that shape:
   needs your locked-test edit (0.6.2).
 - `IA-n` (INBOX.md item n) and `IB-n` (INBOX-2.md item n). A part the triage split gets a dot: `IA-11.1` is 11a.
 - `FB-n`: an INBOX-2 "found along the way" bug.
+- `RD-n`: a repo decision D-n (`docs/specs/decisions.md`) that became work. A part split across releases gets a dot.
+  `K-4.1` is a leftover of K-4.
 - `O-n`: 1.0's open-source work. `H-n`: housekeeping that's yours. `REL-x.y.z`: cutting that release.
 
 ## Requirements
