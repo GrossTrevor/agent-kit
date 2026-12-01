@@ -18,11 +18,8 @@ tool=$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)
 cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null); cwd=${cwd:-$PWD}
 agent=$(jq -r '.agent_type // "lead"' <<<"$input" 2>/dev/null)
 # The base branch of the repo the command runs in: in a workspace each repo has its own.
-if kc_multi; then
-  root=$(kc_find_root "$cwd" || true); main=${root:-$cwd}; base=$(r=$(repo_root "$cwd") && base_branch "$r" "$main")
-else
-  root=$(repo_root "$cwd" || true); main=$(main_root "${root:-$cwd}"); base=$(base_branch "$main")
-fi
+hw_run_checkout "$cwd"; root=$HW_ROOT; main=$HW_MAIN  # from CLAUDE_PROJECT_DIR when it names a run, else from cwd
+if kc_multi; then base=$(r=$(repo_root "$cwd") && base_branch "$r" "$main"); else base=$(base_branch "$main"); fi
 dir="$main/.agent/hawthorne"
 
 block() {  # block <what was tried> <why>
