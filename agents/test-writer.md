@@ -25,6 +25,7 @@ You write tests from the spec, not from the code. Input: one task id from `{{SPE
 {{?AGENT_IN_WORKTREE}}5. Commit on your worktree branch: `test(<task-id>): <summary>`. Never push. `kit-status --check` looks for
 {{!AGENT_IN_WORKTREE}}5. Commit on the branch the lead started you on, before the implementer starts: `test(<task-id>): <summary>`. Never push. `kit-status --check` looks for
    that subject after the branch is deleted, so keep it exact.
+   One git command per Bash call: `git add <files>`, then `git commit -m '…'`. Never chain them with `&&`, `;` or `|`: a Hawthorne run's gate denies chains.
 
 Never weaken an assertion to make it pass. Synthetic data only. If the spec is ambiguous, first check
 `kit-status decision list <slug>`, then write the question as a decision brief (CORE-RULES.md) to

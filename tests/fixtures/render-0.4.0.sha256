@@ -7,10 +7,11 @@
 # template. A later spec that changes a source, or a mock value a render reads, updates this file in the same commit.
 # core-status-people T8 changed the decide and hawthorne skills (the floor), so those four sums are updated.
 # core-0-6-1 T6 changed the hawthorne skill (FB-2: a new ship branch is cut from <start>, never the base by name), so those two sums are updated.
-3474e8dd892dca9af7eb0f80166d0cbe9136833eb2852399b53363e1431df543  web/agents/implementer.md
+# core-0-6-1 T16 added the one-git-command-per-call line to the implementer and test-writer agents, so those four sums are updated.
+4e49683f7940b67f9e8a49a6bd339060bb1b09d5781a72d780187d3ca0c65f7a  web/agents/implementer.md
 f84090423a17913098ca8c7c0d2aa6939faaf0efb603730096e87b3c1ed377d6  web/agents/planner.md
 6415c02e4c727d6e165f125295fe360e891ee1aef9dd552b006f7c4f64fe3ca6  web/agents/reviewer.md
-c3fcbf91332956aecd816fc1b2187f659c71a91af86a5be7693de06e5a9a46e4  web/agents/test-writer.md
+5e46e3556ab3cfa433275703263cae38cc737b5a57ab57aec555df9854038301  web/agents/test-writer.md
 fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/verifier.md
 14173e9953f9bedd6c3c6a411da067d2ba9a9eec98156bfb0cc2d4b517246e2b  web/skills/decide/SKILL.md
 8540e864b51f8d8a77d02c8213e406204b56ea9841406c1f3b7500bf1c85ccbe  web/skills/formal-model/SKILL.md
@@ -21,10 +22,10 @@ d5eeb704dc6d0ec85df8b8acac2684d66078851a425cd89fc21263e365072cfc  web/skills/onb
 0c900f5d9402ac64ebeeff19e18b81bee350ba344f89d5fe0b2b53d6ab98dfe6  web/skills/spec/SKILL.md
 eaeed6f480004b7bfaee89120bc1dd7e300caaf95c150d001615faf446885641  web/skills/status/SKILL.md
 29bed5d4e17395a6bd2cafdc73bd650a82549fcd6998fc983d26b60afed5bafc  web/skills/verify/SKILL.md
-14560a1091f553dbed56a3e84f4c60ab82ce129dca5e75d41df9ad5a27e251a9  workspace/agents/implementer.md
+5a38dca20c3732037a6c1b82ec9c25bf9a8de981a1c2b4979a266eb28eba3280  workspace/agents/implementer.md
 2d07e50471f64ee0f179c8947fa91abee9b7b6579b57fecd1ff32fa37a697132  workspace/agents/planner.md
 3ebec6fd9bb9bfd17fa2b70cf1da608152f49288f35c7cd93550f6b98630ac19  workspace/agents/reviewer.md
-1723e93fa24daaf2e5bd1c7e31011b9df9df6d857cf42472b219007a5ec35d8b  workspace/agents/test-writer.md
+bd728640dfdca9f37f1d26938647ca0abe34d220694a40218350b8188a91ab26  workspace/agents/test-writer.md
 e3e0b1a1704d3539f8e899526ae86fbf8fb94719011573bfbcc6854ae6df602f  workspace/agents/verifier.md
 d251f31006152e6c64282700afbebf85cc810c8457a1a1807cc3ae944c9ccf66  workspace/skills/decide/SKILL.md
 d19f1ae8803e87d8a097379a61860a642dd533f570c701e74970c2d3621cc066  workspace/skills/formal-model/SKILL.md
