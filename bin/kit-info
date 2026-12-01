@@ -346,7 +346,7 @@ health_stamp_trusted() {
 # beside E (G/<KIT_NAME>-pre-commit) missing, not executable or not the current render is a FAIL too (K-5, S7B-5): a
 # non-executable one also gets health's chmod step. When the hooks path comes from the global or system config, E may
 # hold the guarded line instead of R6's (K-4): the companion is run only when it exists.
-KI_PC_E=() KI_PC_MISSING=() KI_PC_X=()
+KI_PC_E=() KI_PC_MISSING=() KI_PC_X=() KI_PC_G=()
 KI_PC_LINE="" KI_PC_GLINE=""
 # health_precommit <root>: <root> is the kit root cmd_health resolved (a linked worktree outside a workspace included).
 health_precommit() {
@@ -405,9 +405,16 @@ health_precommit() {
         end) wl_end=$w ;;
         gone) hline FAIL pre-commit "$name: git lists the worktree $w, which isn't a directory and isn't prunable: its hook can't be checked (restore it or run git worktree prune)" ;;
         dir)
-          oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks 2>/dev/null </dev/null) || { hline FAIL pre-commit "$name: can't find the hooks of the worktree $w"; continue; }
-          [[ "$oh/pre-commit" != "$e" ]] || continue
-          health_pc_e "$name (worktree $w)" "$oh/pre-commit" "$kf" "$tmp" "$hsc" ;;
+          # The worktree's own hooks path, read whole (a sentinel keeps a trailing newline) and in its own scope (R11, R13 R2-4).
+          oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks 2>/dev/null </dev/null; printf 'S%d' $?); ohs=${oh##*S}; oh=${oh%S*}
+          (( ohs == 0 )) || { hline FAIL pre-commit "$name: can't find the hooks of the worktree $w"; continue; }
+          oh=${oh%$'\n'}
+          if [[ $oh == *$'\n'* ]]; then hline FAIL pre-commit "$name: the worktree $w has a hooks path holding a newline: fix it"; continue; fi
+          wsc=$(kc_hooks_scope "$w"); wst=$?
+          if (( wst == 3 )); then hline FAIL pre-commit "$name: the worktree $w has a hooks path holding a newline: fix it"; continue; fi
+          (( wst == 0 )) || { hline FAIL pre-commit "$name: can't read the git config of the worktree $w"; continue; }
+          [[ "$oh/pre-commit" != "$e" || "$wsc" != "$hsc" ]] || continue
+          health_pc_e "$name (worktree $w)" "$oh/pre-commit" "$kf" "$tmp" "$wsc" ;;
       esac
     done 3< <(kc_worktrees "$r")
     [[ "$wl_end" == 0 ]] || hline FAIL pre-commit "$name: can't list its worktrees"
@@ -434,6 +441,7 @@ health_pc_e() {
   fi
   hline FAIL pre-commit "$label: $e neither is the core's hook nor runs it"
   KI_PC_E+=("$e")
+  if [[ -n $scope ]]; then KI_PC_G+=(1); else KI_PC_G+=(0); fi   # D-4 A: the step prints the guarded line for that scope
   if [[ -e "$e" || -L "$e" ]]; then KI_PC_MISSING+=(0); else KI_PC_MISSING+=(1); fi
   if [[ -e "$e" && ! -x "$e" ]]; then KI_PC_X+=("$e"); fi
 }
@@ -456,7 +464,7 @@ health_precommit_steps() {
     else
       steps_step "Run the core's pre-commit check from $e" "Add this line to $e, before any exit in it:"
     fi
-    steps_body text <<<"$KI_PC_LINE"
+    if (( KI_PC_G[i] )); then steps_body text <<<"$KI_PC_GLINE"; else steps_body text <<<"$KI_PC_LINE"; fi
   done
   steps_end
 }
