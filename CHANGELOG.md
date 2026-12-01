@@ -1,5 +1,97 @@
 # Changelog
 
+## 0.6.1 (2026-12-01)
+
+A patch release that fixes and tightens what 0.6.0 shipped (core-0-6-1). It adds no adapter key, no adapter.sh
+function and no verb; `hawthorne next` gains a `start` field. Every 0.6.0 Hawthorne overlay must be written and
+approved again, and a broken companion pre-commit now FAILs health: [MIGRATION.md](MIGRATION.md) has the section
+`## 0.6.0 to 0.6.1`. These change behaviour:
+
+**Behaviour changes**
+- **A broken companion pre-commit is a FAIL, not a WARN** (K-5; core-enable-personal D-6 A). When a repo's effective
+  hook holds the companion line and `<git hooks dir>/<KIT_NAME>-pre-commit` is missing, not executable, or not the
+  current render, `kit-info health` prints one FAIL pre-commit line naming that file and exits 1. A non-executable one
+  also gets a numbered `chmod` step. `enable` never chmods it.
+- **Every 0.6.0 overlay needs approving again** (FB-1). The run overlay now sets the top-level
+  `"crossSessionInbound": "refuse"`, so an unattended lead no longer accepts messages from the user's other sessions.
+  `hawthorne lint-overlay`, `approve`, `start` and `resume` refuse an overlay without it, or with any other value, and
+  the message names the key and the fix (`hawthorne overlay`, then approve again).
+- **`hawthorne init` refuses a task that is done but not merged** (FB-3; core-0-6-1 D-3 A). A done task whose recorded
+  branch exists and isn't an ancestor of the run's start point for that spec (the existing ship branch, else `--from`,
+  else the base) stops init before it writes anything. In a workspace every repo that has the branch is checked. The
+  message names the spec, the task, the branch and (in a workspace) the repo that lacks it, and offers both fixes:
+  merge it, or pass `--from`. A done task with no recorded branch, or a branch that's gone, still counts as merged.
+- **A plan's task comes only from a task heading** (K-1). `hawthorne init` takes the current task only from a Markdown
+  heading whose first word after the `#`s is a task id; a heading that names no task clears it, and bullets and bold
+  lines no longer change it. core-0.3.1's T3, T7, T13 and T15 verifies, which 0.6.0 filed under T2, T6, T12 and T14,
+  now belong to themselves. Every other plan on main reads as it did.
+- **`enable` notes a `hooks/pre-commit` that `core.hooksPath` silences** (K-7; core-0-6-1 D-2 A). With
+  `ENABLE_PRECOMMIT=hookspath`, when the repo's `hooks/pre-commit` (a file or a link) exists, `enable` adds a note
+  naming it and saying it "stops running once core.hooksPath is set". The file is left as it was.
+
+**Other fixes**
+- **Template conditions stack** (K-2; core-0-6-1 D-1 A): a template line may start with several `{{?KEY}}` or
+  `{{!KEY}}` prefixes. It is kept only if every condition holds, every prefix is stripped, and an unknown key in any of
+  them exits 2. With every key at its default the renders are byte-identical to 0.6.0's. The ship skill's three
+  per-repo lines render only in a workspace whose agents aren't in place, with in-place variants of two of them.
+- **Run fixes:** a path whose name holds a newline now reads a tree as dirty in `hw_tree_dirty` and `hw_repo_dirty`, so
+  fold, preflight, start and resume refuse it (K-6). `hawthorne next` gives a `start` field (the stacked branch, else
+  the run's `base_sha`, a per-repo object in a workspace) and the Hawthorne skill cuts a new ship branch from it, never
+  from the base by name (FB-2).
+- **Enable and health** (K-4, K-8; core-0-6-1 D-4 A): for a `core.hooksPath` from the global or system git config,
+  `enable` prints a step whose line runs the companion only when it exists, once per hooks path, and `health` accepts
+  that guarded line only for those two scopes, read per worktree; health's fix-up step prints the same guarded line.
+  A hook file reached through global or system scope from any checkout is shared: it gets the guarded line and one
+  step everywhere. Worktree hooks are checked whatever the main worktree's hooks path; worktrees are listed
+  NUL-separated, and a listed path that isn't a directory (unless git marks it prunable) FAILs or refuses; a hooks
+  path holding a newline, trailing ones included, FAILs or refuses; a line starting with `exit`, `return` or an `exec`
+  of a command reads as ending the hook, while an `exec` of redirections only (`exec 1>&2`, as in git's sample hook)
+  doesn't; links use `ln -T --`; after a failed `git add`, `enable` reports which paths are staged and which aren't.
+- **Kit verify modes** (K-9): `VERIFY_FAST_MODE` and `VERIFY_FULL_MODE` holding whitespace of any kind reserve each
+  word, so `quick<TAB>-v` makes `quick` unknown to the driver and health (exit 2, no stamp). `agent-verify --help`
+  lists no reserved name. The audit's value and env-file rows escape tab, newline, carriage return and backslash in a
+  path, so each row has four columns, and its `git grep` ignores the user's `grep.column` and `color.grep` settings.
+- **Workspaces** (K-10): the value rules' vendored list is the current repo's, with or without `-v`, and one repo's
+  `VENDORED_PATHS` never exempts another's files. `kit-status --check` reads a workspace plan's repo paths only from
+  `- owns:` bullets and their continuation lines; a plan with no `owns` line is read whole, as before.
+- **Agents** (FB-4): the rendered implementer and test-writer say one git command per Bash call, never chained with
+  `&&`, `;` or `|`, in every isolation mode. The gate is unchanged.
+- AGENTS.md drops the two workaround lessons these fixes make obsolete ("Template conditions don't stack" and "A plan's
+  `verify:` goes straight under its task heading"), and gains one on linting a decision brief before a hand-off.
+
+**Not in this release**
+- **K-3, the run guard refusing less by mistake, moves to 0.6.2** (core-0-6-1 D-6 B). The Hawthorne run guard, the
+  gate and `lib/hawthorne/policy.sh` are byte-identical to 0.6.0's. Four review rounds each found that the new guard
+  allowed a command 0.6.0 refuses, so the change was reverted rather than shipped. 0.6.2 redoes it with a design that
+  reads the raw command line only.
+
+**Tests and tooling**
+- Tests: a contract test per change, in new files: `tests/test-agents-one-git-command.sh`,
+  `tests/test-enable-hookspath-shadow.sh`, `tests/test-enable-personal-global-hookspath.sh`,
+  `tests/test-enable-personal-review-r1.sh`, `tests/test-enable-personal-review-r2.sh`,
+  `tests/test-enable-personal-review-s7b-r2.sh`, `tests/test-hawthorne-dirty-newline-names.sh`,
+  `tests/test-hawthorne-init-unmerged-done.sh`, `tests/test-hawthorne-overlay-cross-session.sh`,
+  `tests/test-hawthorne-plan-verifies.sh`, `tests/test-hawthorne-review-r1.sh`, `tests/test-hawthorne-ship-base-sha.sh`,
+  `tests/test-kit-health-companion-fail.sh`, `tests/test-kit-info-render-stack.sh`,
+  `tests/test-status-check-workspace-owns.sh`, `tests/test-verify-audit-rows.sh`,
+  `tests/test-verify-kit-reserved-ws.sh` and `tests/test-verify-values-ws-vendored.sh`.
+- Locked tests changed at the user's approval: `tests/test-kit-health-precommit.sh` (the WARN becomes a FAIL;
+  core-enable-personal D-6 A), `tests/test-kit-info.sh` (two lines, so a stacked condition renders; core-0-6-1 D-1 A),
+  `tests/test-enable-personal.sh` (one line, for K-7's note; D-2 A) and `tests/test-pipeline-ship-handoff.sh` (one
+  check narrowed to a stack on a `HANDOFF_TEMPLATE` line; D-7 A). Every other 0.6.0 test file passes unchanged.
+- `tests/fixtures/render-0.4.0.sha256` updates the sums of the four agents and two Hawthorne skills whose templates
+  FB-2 and FB-4 changed, with a comment line for each, as the fixture's header asks.
+
+**Known limits** (accepted for 0.6.1)
+- A locked worktree whose directory is gone now FAILs health even with no hooks path.
+- An `exec` whose redirection target holds `$(` or a backtick still reads as ending the hook. This fails closed.
+- A worktree hook that is a symlink to the shared global hook file, or a repo whose local config names the global
+  hooks directory, still gets the plain companion line, not the guarded one, in enable's and health's step (0.6.2).
+- The run guard's known gaps are 0.6.0's, unchanged (K-3, 0.6.2): the base check follows the call's cwd, the hook-skip
+  rule matches `-n` inside quoted text, and these aren't read: wrappers such as `nice`, `setsid`, `stdbuf`, `timeout`
+  or `env -u`; `if`, `while` or `!` before `git commit`; a quoted or glued `git` word (`'git' commit`); `git -p` or
+  `-P`; and the hook-skip option glued to a redirection (`-n>/dev/null`).
+
 ## 0.6.0 (2026-11-30)
 
 Two changes: an overnight fold of a run's own `fixup!` commits (core-hawthorne-fold) and a personal enable for repos a
