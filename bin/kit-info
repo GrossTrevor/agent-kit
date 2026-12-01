@@ -238,6 +238,7 @@ health_verify_keys() {
   local -A km_count=()
   local n rest kp kf err f km_fast km_full
   ka_val km_fast VERIFY_FAST_MODE; ka_val km_full VERIFY_FULL_MODE
+  local km_res=" ${km_fast//[[:space:]]/ } ${km_full//[[:space:]]/ } "   # every word of the two values is reserved (R15)
   while IFS= read -r e; do
     [[ -n "$e" && "$e" == *"|"* ]] || continue
     n=${e%%|*}
@@ -252,7 +253,7 @@ health_verify_keys() {
     err=""
     if [[ ! "$n" =~ ^[a-z][a-z0-9-]*$ ]]; then err="the mode name must match ^[a-z][a-z0-9-]*\$"
     elif [[ " fast full e2e formal diff audit paths " == *" $n "* ]]; then err="is a core mode's name: agent-verify $n runs the core's mode, never the kit's script"
-    elif [[ "$n" == help || "$n" == "$km_fast" || "$n" == "$km_full" ]]; then err="is reserved (help, or the kit's VERIFY_FAST_MODE or VERIFY_FULL_MODE): agent-verify $n never runs the kit's script"
+    elif [[ "$n" == help || "$km_res" == *" $n "* ]]; then err="is reserved (help, or the kit's VERIFY_FAST_MODE or VERIFY_FULL_MODE): agent-verify $n never runs the kit's script"
     elif (( ${km_count[$n]} > 1 )); then err="is listed more than once: agent-verify refuses it"
     elif [[ -z "$kp" ]]; then err="has no path"
     elif [[ "$kp" != /* ]]; then err="path $kp isn't absolute"
