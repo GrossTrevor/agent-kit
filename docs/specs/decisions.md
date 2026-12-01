@@ -55,3 +55,75 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: if v5 D-1 needs only the fix loop overnight, take B.
   If it turns out wrong: the report shows a mismatch; reset to the pre-fold sha.
 **Timeline impact:** A: piece f goes from M to L. B: less. C: the D-9 switch slips.
+
+### D-4: Should 0.6.2 let a kit name the file the core tells users to edit (a new adapter key), so a hint never points at a file the kit can't approve?            [blocks: 0.6.2 planning]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-01 by claude · **Decided:** 2026-12-01
+**Answer (user):** Option A, plus B's sentence: a new adapter key `REPO_CONFIG_EDIT` (default: the first `REPO_CONFIG` entry) that both `ks__repo_cfg` and `kc_config_name` use, and one line in ADAPTER.md's "Approved config": a kit whose `kit_config_file` can answer 2 for a file must offer a way to approve it. In 0.6.2. The key's test case goes in a new test file (test-kit-info.sh is locked); the fixtures get one line each.
+**Unblocked:** nothing else
+**Why it matters now:** the work kit's workspace hit an approval loop after vendoring 0.6.0. The core's hint sent the user to a file that the kit's `kit_config_file` calls unapproved and that its `approve-config` mode never offers to approve.
+**Context:**
+- `ks__repo_cfg` (`lib/slots.sh:118`) and `kc_config_name` (`lib/common.sh:147`) both answer "where a user sets a repo key" with the first `REPO_CONFIG` entry, which defaults to the enable marker. About 15 messages use them: slot fixes, the /onboard brief (`lib/slots/brief.sh:83`), base-branch errors, and report warnings.
+- The core can't tell which file a kit approves: `kit_config_file` only says whether a file is approved now (ADAPTER.md, "Approved config").
+- The real bug is in the work kit, which will be fixed there either way.
+**Options:**
+  A. New key `REPO_CONFIG_EDIT` (default: the first `REPO_CONFIG` entry), used by both helpers. No change for kits that don't set it. Needs the new-key checklist: a default, an ADAPTER.md row, a test-kit-info case and a mock value. About 1 task.
+  B. Document only: a kit whose `kit_config_file` can answer 2 for a file must be able to approve that file. The core is unchanged.
+  C. Defer.
+**Recommendation:** A, plus B's sentence in ADAPTER.md. The hint is what started the loop. Confidence: medium.
+  What would change it: if no other kit approves a subset of its files, B alone is enough.
+  If it turns out wrong: an unused key with its default.
+**Timeline impact:** A: about one task in 0.6.2. B and C: none.
+
+### D-5: Should 0.6.2 make the Hawthorne heartbeat a pinned contract and report notifier failures, instead of failing silently?            [blocks: 0.6.2 planning]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-01 by claude · **Decided:** 2026-12-01
+**Answer (user):** Option A, in 0.6.2: ADAPTER.md's Notifier section states the heartbeat's exact shape and its 12 stop reasons, pinned by a new test; `stop_reason` is clamped to that list where the `stop` file is read; a missing or failing notifier becomes a run note and a line in the morning report; `kit-info health` reports the notifier; new tests cover the `NOTIFY_CMD` lookup and the finish ping.
+**Unblocked:** 0.6.2 planning
+**Why it matters now:** a work machine got no Hawthorne pings, and nothing anywhere said why. A kit's notifier that allowlists the heartbeat's wording now depends on that wording.
+**Context:**
+- `hw_heartbeat` (`lib/hawthorne/session.sh:19`) returns 0 without a word when the notifier isn't set, isn't found, can't be run, fails or times out. It also throws away the notifier's output.
+- `hw_finalize` copies the `stop` file into `stop_reason` unchecked (`session.sh:268`). The run guard protects `.agent/hawthorne/*` (`policy.sh:31`).
+- Only the `HAWTHORNE_NOTIFY` override with the nohup backend is tested (`tests/test-contract.sh:149`). The `NOTIFY_CMD` lookup and the tmux backend aren't.
+- The work machine's diagnosis is still running there; its scrubbed report may add to this.
+**Options:**
+  A. All of it: ADAPTER.md states the heartbeat's exact shape and its 12 stop reasons, with a new test that pins them. `stop_reason` is clamped to that list. A failed notifier becomes a run note and a line in the morning report. `kit-info health` reports the notifier. New tests cover the `NOTIFY_CMD` path and the finish ping. About 2 tasks.
+  B. Only the failure reporting and the health line; the wording stays informal. About 1 task.
+  C. Defer.
+**Recommendation:** A, because a kit's notifier already depends on the wording, and a pinned format makes any change to it deliberate. Confidence: medium.
+  What would change it: the work report finding a core bug, which would come first.
+  If it turns out wrong: a new stop reason needs a docs line and a test update.
+**Timeline impact:** A: about 2 tasks. B: about 1. C: none.
+
+### D-6: Should the core get a formal bug-report path, a `kit-info bug-report` command that writes a scrubbed report?            [blocks: nothing]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-01 by claude · **Decided:** 2026-12-01
+**Answer (user):** Option A, in 0.6.2: `kit-info bug-report [--cmd <failing command>]` writes core and kit versions, health, slots and the failing command's output through `report_scrub` (with the kit's IDENTIFIER_PATTERNS) to `.agent/bug-reports/<ts>.md`, ending with a line asking the user to read it before carrying it to another machine.
+**Unblocked:** nothing
+**Why it matters now:** core bugs found on another machine arrive as raw terminal pastes holding machine names, paths and project names. The core must never carry those, and `tests/test-clean.sh` only knows the words it lists.
+**Context:**
+- `report_scrub` (`lib/status/report.sh:11`) already removes links, paths, IPs, emails and hosts with a known domain ending, plus the kit's `IDENTIFIER_PATTERNS`. It doesn't remove a bare machine name or a project name the kit doesn't list.
+- `kit-info` already prints the core version, `health` and `slots`.
+**Options:**
+  A. `kit-info bug-report [--cmd <failing command>]` writes core and kit versions, health, slots and the failing command's output through `report_scrub` to `.agent/bug-reports/<ts>.md`. It ends with a line asking you to read it before carrying it over. About 1 task.
+  B. A template in `docs/bugs/`, filled in by hand.
+  C. Leave it as it is.
+**Recommendation:** A, because scrubbing by hand is the step that gets skipped. Confidence: medium.
+  What would change it: if bugs from other machines stay rare, B costs less.
+  If it turns out wrong: one subcommand to remove.
+**Timeline impact:** A: about one task in 0.6.2. B: under an hour. C: none.
+
+### D-7: Should 0.6.2 also require a notifier to exit non-zero when nothing was delivered, and add a send test and a start warning (adding to D-5)?            [blocks: 0.6.2 planning]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-01 by claude · **Decided:** 2026-12-01
+**Answer (user):** Option A, in 0.6.2 on top of D-5: a run note for every heartbeat (sent, or why not: not found, not executable, its exit code, a timeout); ADAPTER.md requires the notifier to exit non-zero when nothing was delivered; `kit-info notify-test` sends one fixed test line and prints the exit code; init and start warn when a heartbeat is on but no notifier resolves.
+**Unblocked:** 0.6.2 planning
+**Why it matters now:** the work machine's report traced weeks of silent runs to a notifier that failed and exited 0. D-5's failure reporting can only report the failures it sees.
+**Context:**
+- The scrubbed report (2026-12-01) asks for four things: (a) a run note for every heartbeat, (b) an ADAPTER.md rule that the notifier exits non-zero when nothing was delivered, (c) a test command, (d) a warning at init or start when a heartbeat is on but no notifier resolves.
+- D-5 A already gives failure notes and a health line that sends nothing. (b), (c), (d) and success notes are new.
+- `hw_heartbeat` (`lib/hawthorne/session.sh:19`) ignores the exit code today.
+**Options:**
+  A. All four: a note per heartbeat (sent, or why not), the exit-code rule, `kit-info notify-test` (sends one fixed line and prints the exit code), and the warning at init and start. About 1 more task.
+  B. Only (b) and (d): the rule and the warning. Under half a task.
+  C. Defer.
+**Recommendation:** A, because (b) is what makes D-5 catch this bug, and (c) replaces a hand-typed probe. Confidence: medium.
+  What would change it: if only one kit ever sets NOTIFY_CMD, (c) can wait.
+  If it turns out wrong: a subcommand and a docs line to remove.
+**Timeline impact:** A: about one task on top of D-5. B: under half. C: none.
