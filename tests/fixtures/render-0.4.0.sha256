@@ -7,6 +7,7 @@
 # template. A later spec that changes a source, or a mock value a render reads, updates this file in the same commit.
 # core-status-people T8 changed the decide and hawthorne skills (the floor), so those four sums are updated.
 # core-0-6-1 T6 changed the hawthorne skill (FB-2: a new ship branch is cut from <start>, never the base by name), so those two sums are updated.
+# core-0-6-1 T6 review r1 (finding 9) made the hawthorne skill's step 1 sentence whole, so those two sums are updated again.
 # core-0-6-1 T16 added the one-git-command-per-call line to the implementer and test-writer agents, so those four sums are updated.
 4e49683f7940b67f9e8a49a6bd339060bb1b09d5781a72d780187d3ca0c65f7a  web/agents/implementer.md
 f84090423a17913098ca8c7c0d2aa6939faaf0efb603730096e87b3c1ed377d6  web/agents/planner.md
@@ -15,7 +16,7 @@ f84090423a17913098ca8c7c0d2aa6939faaf0efb603730096e87b3c1ed377d6  web/agents/pla
 fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/verifier.md
 14173e9953f9bedd6c3c6a411da067d2ba9a9eec98156bfb0cc2d4b517246e2b  web/skills/decide/SKILL.md
 8540e864b51f8d8a77d02c8213e406204b56ea9841406c1f3b7500bf1c85ccbe  web/skills/formal-model/SKILL.md
-48ed6e2150776c99e63483a48f8ed09ce98777f7e87a298bc37fb605c2b9e945  web/skills/hawthorne/SKILL.md
+c5cf55b7d90e5c30b5e0879c7a1b385ee508f2e56e3392ecd3cdc96a727a127c  web/skills/hawthorne/SKILL.md
 0bf8ffa8ff8fc1f5e969145c682de1d6855f3c92176b50604ae74c6fece6c36e  web/skills/moab/SKILL.md
 d5eeb704dc6d0ec85df8b8acac2684d66078851a425cd89fc21263e365072cfc  web/skills/onboard/SKILL.md
 287b218e79b2dfa3db3e78065ecf2b1ab6afe1e91b47d32d2b99f589423cb0de  web/skills/ship/SKILL.md
@@ -29,7 +30,7 @@ bd728640dfdca9f37f1d26938647ca0abe34d220694a40218350b8188a91ab26  workspace/agen
 e3e0b1a1704d3539f8e899526ae86fbf8fb94719011573bfbcc6854ae6df602f  workspace/agents/verifier.md
 d251f31006152e6c64282700afbebf85cc810c8457a1a1807cc3ae944c9ccf66  workspace/skills/decide/SKILL.md
 d19f1ae8803e87d8a097379a61860a642dd533f570c701e74970c2d3621cc066  workspace/skills/formal-model/SKILL.md
-85f9f2c6802e826f84707f9812c373a56d12522026220c6dc19de76cec5e2a34  workspace/skills/hawthorne/SKILL.md
+aa1be9bf04f67a3b1ff562130c62148a52ee00c07d99111b1704421ae1f3eb35  workspace/skills/hawthorne/SKILL.md
 7fc4173295decd634928cd18e1a4ff4f572bd65b35658415b4cbec64992e0ca9  workspace/skills/moab/SKILL.md
 085f560ee2420da08e1fbae2baaeac4bcfdeb7d1c7475c7ca072a67102378176  workspace/skills/onboard/SKILL.md
 e6008bfca2bd7663e067a255280a251decd9743ef2de6a6cee16ee91699ccb6b  workspace/skills/ship/SKILL.md

@@ -109,9 +109,9 @@ hawthorne next
 It prints JSON, with an `action`:
 
 **`task`** (`spec`, `ship`, `from`, `start`, `task`, `goal`, `verify`, `attempt`, `of`, `resuming`):
-1. `git switch <ship>`. Create it the first time: `git switch -c <ship> <start>` (`start` is in `next`'s JSON: the stacked branch when the spec has one, else the base's commit when the run started; in a workspace without a stacked branch it is an object of each repo's commit, so use the repo's own) (a stacked campaign
-{{!AGENT_IN_PLACE}}   stage), never `git switch -c <ship>` from the base by name, which may have moved. Worktrees start from the branch you're on, so this is how a task sees the tasks it depends on.
-{{?AGENT_IN_PLACE}}   stage), never `git switch -c <ship>` from the base by name, which may have moved. Every task runs on `<ship>` itself, so this is how it sees the tasks it depends on.
+1. `git switch <ship>`. Create it the first time: `git switch -c <ship> <start>` (`start` is in `next`'s JSON: the stacked branch when the spec has one, else the base's commit when the run started; in a workspace without a stacked branch it is an object of each repo's commit, so use the repo's own), never `git switch -c <ship>` from the base by name, which may have moved.
+{{!AGENT_IN_PLACE}}   Worktrees start from the branch you're on, so this is how a task sees the tasks it depends on.
+{{?AGENT_IN_PLACE}}   Every task runs on `<ship>` itself, so this is how it sees the tasks it depends on.
 {{?WORKSPACE}}   In this workspace each repo has its own branches: do this, and every git step below, in the repo the task works in
 {{?WORKSPACE}}   (`git -C <repo> ...`), and in each repo a task touches. `hawthorne task ... done` finds the branch in whichever repo has it.
 2. `hawthorne task <spec> <task> start`.
