@@ -557,7 +557,7 @@ clean tree, and `VERIFY_BIN <fast mode>` on the base when every repo is clean an
 The core's skills (`skills/*/SKILL.md`), agents (`agents/*.md`) and rules (`rules/CORE-RULES.md`,
 `rules/WORKFLOW-RULES.md`) are templates. A kit's installer renders
 them with `kit-info render <template> <out>`: `{{KEY}}` becomes the key's value, and a line starting `{{?KEY}}` stays
-only when the key is set (`{{!KEY}}`, only when it isn't). `{{?WORKSPACE}}` is set only in a multi-repo workspace, and
+only when the key is set (`{{!KEY}}`, only when it isn't). A line may start with one or more such prefixes, and stays only when all hold. `{{?WORKSPACE}}` is set only in a multi-repo workspace, and
 `{{CORE_VERSION}}` is the core's version. An unknown key is an error, in a condition too, so a typo can't ship.
 
 Four more values are derived, not adapter keys, so a kit can't set them (a line naming one in `adapter.conf` is an

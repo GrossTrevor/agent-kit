@@ -16,7 +16,7 @@
 #   kit-info isolation [<dir>]       where agents run for <dir>'s repo (default: here): worktree, or none (in place)
 #   kit-info specs-ignored [<dir>]   exit 0 when git ignores SPECS_DIR in every repo here, or it's outside them; else 1,
 #                                    printing each repo that would see it, a tab, and the line its exclude file needs
-#   kit-info render <template> [<out>]   fill {{KEY}}; a line starting {{?KEY}} stays only if KEY is set, {{!KEY}} only if not
+#   kit-info render <template> [<out>]   fill {{KEY}}; leading {{?KEY}} / {{!KEY}} prefixes: keep the line if all hold
 #   kit-info forbidden               what a Hawthorne run may never do: the core's list, then the kit's additions
 #   kit-info guards                  the shell and test guards' compiled rules, as core|kit<TAB>list<TAB>label<TAB>value
 #   kit-info slots [<id>] [--json]   each capability slot: filled, declined, unfilled or invalid, and what fills it.
@@ -757,13 +757,13 @@ cmd_render() {
   {
     while IFS= read -r line || [[ -n "$line" ]]; do
       keep=1
-      if [[ "$line" =~ ^\{\{([?!])([A-Z][A-Z0-9_]*)\}\}(.*)$ ]]; then
+      while [[ "$line" =~ ^\{\{([?!])([A-Z][A-Z0-9_]*)\}\}(.*)$ ]]; do
         key=${BASH_REMATCH[2]}
         is_derived "$key" || [[ -n "${KA_KIND[$key]:-}" ]] || { printf 'kit-info: %s names an unknown key {{%s}}\n' "$tpl" "$key" >&2; exit 2; }
         val=$(render_value "$key")
         if [[ "${BASH_REMATCH[1]}" == '?' ]]; then [[ -n "$val" ]] || keep=0; else [[ -z "$val" ]] || keep=0; fi
         line=${BASH_REMATCH[3]}
-      fi
+      done
       (( keep )) || continue
       render_line "$line" || exit 2
     done < "$tpl"
