@@ -1,0 +1,11 @@
+diff --git a/tests/test-pipeline-ship-handoff.sh b/tests/test-pipeline-ship-handoff.sh
+--- a/tests/test-pipeline-ship-handoff.sh
++++ b/tests/test-pipeline-ship-handoff.sh
+@@ -169,6 +169,6 @@
+ out=$(cat "$SRC")
+ has "brief 1: the ship source has a {{?HANDOFF_TEMPLATE}} line" '^\{\{\?HANDOFF_TEMPLATE\}\}'
+ has "brief 1: the ship source has a {{!HANDOFF_TEMPLATE}} line" '^\{\{!HANDOFF_TEMPLATE\}\}'
+-hasnt "the ship source stacks no condition on a HANDOFF_TEMPLATE line (one marker counts)" '^\{\{[?!][A-Z_]+\}\}\{\{[?!]'
++hasnt "the ship source stacks no condition on a HANDOFF_TEMPLATE line (one marker counts)" '^(\{\{[?!][A-Z_]+\}\})*\{\{[?!]HANDOFF_TEMPLATE\}\}\{\{[?!]|^(\{\{[?!][A-Z_]+\}\})+\{\{[?!]HANDOFF_TEMPLATE\}\}'
+
+ finish

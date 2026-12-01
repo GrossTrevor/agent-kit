@@ -7,7 +7,8 @@ name: {{SKILL_SHIP}}
 
 You are the lead: coordination and judgment, not typing code.
 
-{{?WORKSPACE}}This repo is a workspace of several git repos. Every git step below (the clean tree, the branch, the worktrees, the merges, the cleanup) happens in each repo the spec changes, never only at the workspace root.
+{{?WORKSPACE}}{{!AGENT_IN_PLACE}}This repo is a workspace of several git repos. Every git step below (the clean tree, the branch, the worktrees, the merges, the cleanup) happens in each repo the spec changes, never only at the workspace root.
+{{?WORKSPACE}}{{?AGENT_IN_PLACE}}This repo is a workspace of several git repos. Every git step below (the clean tree, the branch, each task's commits) happens in each repo the spec changes, never only at the workspace root.
 
 {{!SPECS_UNTRACKED}}1. **Preconditions.** `{{SPECS_DIR}}/<slug>/` exists and the user approved it (otherwise /{{SKILL_SPEC}}). The
 {{!SPECS_UNTRACKED}}   repo is kit-enabled (`{{VERIFY_CMD}} paths`; its base branch must resolve, with no warning). The spec and the
@@ -84,7 +85,8 @@ You are the lead: coordination and judgment, not typing code.
 {{?AGENT_IN_PLACE}}   `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}` ran after each (dependents of shared packages are checked automatically).
 {{?AGENT_IN_PLACE}}   Failures go back to the owning implementer. `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}` runs here, on `{{BRANCH_PREFIX}}<slug>`
 {{?AGENT_IN_PLACE}}   in the main checkout, once.
-{{?WORKSPACE}}   Merge in each repo, and run the kit's checks in each repo.
+{{?WORKSPACE}}{{!AGENT_IN_PLACE}}   Merge in each repo, and run the kit's checks in each repo.
+{{?WORKSPACE}}{{?AGENT_IN_PLACE}}   Run the kit's checks in each repo.
 7. **Change report.**
 {{?RISK_REPORT_CMD}}   `{{RISK_REPORT_CMD}}`. Risk-path changes, dependency changes or deleted tests the spec didn't call for go back to the implementer.
 {{!RISK_REPORT_CMD}}   This kit has no change report. Read the diff yourself and name anything that touches migrations, auth, API, config, CI, deploy or dependencies. Anything the spec didn't call for goes back to the implementer.
@@ -170,4 +172,4 @@ kit-status mark <slug> deployed <stage>
 {{!AGENT_IN_PLACE}}Inside the sandbox `git worktree remove/prune` fails ("Device or resource busy" on `.git/worktrees/*`), so the last
 {{!AGENT_IN_PLACE}}step runs an action script instead: write it with the file tool (CORE-RULES.md's step format says where and how). It
 {{!AGENT_IN_PLACE}}removes each merged worktree, prunes, and deletes the merged worktree branches, with an `echo` before each command.
-{{?WORKSPACE}}Do this in each repo: one section in the script per repo, each starting with a `cd` into that repo.
+{{?WORKSPACE}}{{!AGENT_IN_PLACE}}Do this in each repo: one section in the script per repo, each starting with a `cd` into that repo.

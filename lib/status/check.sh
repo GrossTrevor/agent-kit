@@ -38,10 +38,19 @@ evidence_any() {  # evidence_any <task_evidence args>: in a workspace, in any re
   return 1
 }
 check_branches_ws() {  # check_branches_ws <slug>: the ship branch in every repo plan.md names, or in none
-  local slug=$1 plan rs r n esc re have="" miss=""
+  local slug=$1 plan owns rs r n esc re have="" miss=""
   plan=$(spec_cat "$slug" plan.md 2>/dev/null || true)
   [[ -n "$plan" ]] || return 0
   rs=$(ws_repos) || return 0
+  # Repo paths come from the `- owns:` bullets and their more-indented continuation lines (design §2); a plan with
+  # no owns bullet is read whole, as in 0.6.0.
+  owns=$(awk '
+    { match($0, /^[ \t]*/); ind = RLENGTH }
+    cont && NF && ind > oind { print; next }
+    { cont = 0 }
+    $0 ~ /^[ \t]*[-*][ \t]+owns:/ { cont = 1; oind = ind; print }
+  ' <<<"$plan")
+  [[ -z "$owns" ]] || plan=$owns
   while IFS= read -r r; do
     [[ -n "$r" ]] || continue
     n=$(kc_repo_name "$r" "$MAIN")

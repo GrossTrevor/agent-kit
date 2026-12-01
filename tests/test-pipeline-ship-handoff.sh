@@ -169,6 +169,6 @@ else bad "R18 (workspace, set): a 'repeat the push' sentence is followed by the 
 out=$(cat "$SRC")
 has "brief 1: the ship source has a {{?HANDOFF_TEMPLATE}} line" '^\{\{\?HANDOFF_TEMPLATE\}\}'
 has "brief 1: the ship source has a {{!HANDOFF_TEMPLATE}} line" '^\{\{!HANDOFF_TEMPLATE\}\}'
-hasnt "the ship source stacks no condition on a HANDOFF_TEMPLATE line (one marker counts)" '^\{\{[?!][A-Z_]+\}\}\{\{[?!]'
+hasnt "the ship source stacks no condition on a HANDOFF_TEMPLATE line (one marker counts)" '^(\{\{[?!][A-Z_]+\}\})*\{\{[?!]HANDOFF_TEMPLATE\}\}\{\{[?!]|^(\{\{[?!][A-Z_]+\}\})+\{\{[?!]HANDOFF_TEMPLATE\}\}'
 
 finish

@@ -16,7 +16,7 @@
 #   kit-info isolation [<dir>]       where agents run for <dir>'s repo (default: here): worktree, or none (in place)
 #   kit-info specs-ignored [<dir>]   exit 0 when git ignores SPECS_DIR in every repo here, or it's outside them; else 1,
 #                                    printing each repo that would see it, a tab, and the line its exclude file needs
-#   kit-info render <template> [<out>]   fill {{KEY}}; a line starting {{?KEY}} stays only if KEY is set, {{!KEY}} only if not
+#   kit-info render <template> [<out>]   fill {{KEY}}; leading {{?KEY}} / {{!KEY}} prefixes: keep the line if all hold
 #   kit-info forbidden               what a Hawthorne run may never do: the core's list, then the kit's additions
 #   kit-info guards                  the shell and test guards' compiled rules, as core|kit<TAB>list<TAB>label<TAB>value
 #   kit-info slots [<id>] [--json]   each capability slot: filled, declined, unfilled or invalid, and what fills it.
@@ -238,6 +238,7 @@ health_verify_keys() {
   local -A km_count=()
   local n rest kp kf err f km_fast km_full
   ka_val km_fast VERIFY_FAST_MODE; ka_val km_full VERIFY_FULL_MODE
+  local km_res=" ${km_fast//[[:space:]]/ } ${km_full//[[:space:]]/ } "   # every word of the two values is reserved (R15)
   while IFS= read -r e; do
     [[ -n "$e" && "$e" == *"|"* ]] || continue
     n=${e%%|*}
@@ -252,7 +253,7 @@ health_verify_keys() {
     err=""
     if [[ ! "$n" =~ ^[a-z][a-z0-9-]*$ ]]; then err="the mode name must match ^[a-z][a-z0-9-]*\$"
     elif [[ " fast full e2e formal diff audit paths " == *" $n "* ]]; then err="is a core mode's name: agent-verify $n runs the core's mode, never the kit's script"
-    elif [[ "$n" == help || "$n" == "$km_fast" || "$n" == "$km_full" ]]; then err="is reserved (help, or the kit's VERIFY_FAST_MODE or VERIFY_FULL_MODE): agent-verify $n never runs the kit's script"
+    elif [[ "$n" == help || "$km_res" == *" $n "* ]]; then err="is reserved (help, or the kit's VERIFY_FAST_MODE or VERIFY_FULL_MODE): agent-verify $n never runs the kit's script"
     elif (( ${km_count[$n]} > 1 )); then err="is listed more than once: agent-verify refuses it"
     elif [[ -z "$kp" ]]; then err="has no path"
     elif [[ "$kp" != /* ]]; then err="path $kp isn't absolute"
@@ -342,12 +343,16 @@ health_stamp_trusted() {
 # repo whose effective hook E is neither the core's rendered hook nor holds R6's line; each one's step is printed at the
 # end of health's output. Also FAIL (S7B-1, -2, -4, -6): E isn't executable, an unconditional exit comes before the line,
 # E differs in a linked worktree (a relative core.hooksPath), or G resolves outside the git directory. The core's hook
-# beside E (G/<KIT_NAME>-pre-commit) missing, not executable or not the current render stays a WARN until D-6 (S7B-5).
-KI_PC_E=() KI_PC_MISSING=() KI_PC_X=()
-KI_PC_LINE=""
+# beside E (G/<KIT_NAME>-pre-commit) missing, not executable or not the current render is a FAIL too (K-5, S7B-5): a
+# non-executable one also gets health's chmod step. When the hooks path comes from the global or system config, E may
+# hold the guarded line instead of R6's (K-4): the companion is run only when it exists.
+KI_PC_E=() KI_PC_MISSING=() KI_PC_X=() KI_PC_G=()
+declare -A KI_PC_GP=()   # hook files reached through global or system scope from any checkout (D-4 A)
+KI_PC_QL=() KI_PC_QE=() KI_PC_QK=()   # deferred checks: label, hook, companion
+KI_PC_LINE="" KI_PC_GLINE=""
 # health_precommit <root>: <root> is the kit root cmd_health resolved (a linked worktree outside a workspace included).
 health_precommit() {
-  local root=$1 mode kit main r c g h e kf tmp cfgenv hook name repos hp s wl wline w oh rc rg rk
+  local root=$1 mode kit main r c g h e kf tmp cfgenv hook name repos hp hpl hsc s wk wl_end w oh rc rg rk
   ka_val mode ENABLE_PRECOMMIT
   [[ "$mode" == gitdir ]] || return 0
   main=$(kc_main "$root") && [[ -n "$main" ]] || { hline FAIL pre-commit "can't find the main checkout of $root"; return 0; }
@@ -367,7 +372,10 @@ health_precommit() {
   printf '%s' "${hook//__CONFIG_ENV_FILES__/"$cfgenv"}" > "$tmp/hook"
   # shellcheck disable=SC2016  # R6's line runs git when the hook runs
   KI_PC_LINE=$(printf '"$(git rev-parse --path-format=absolute --git-common-dir)/hooks/%s-pre-commit" || exit 1' "$kit")
+  # shellcheck disable=SC2016  # the guarded line runs git when the hook runs
+  KI_PC_GLINE=$(printf 'f="$(git rev-parse --path-format=absolute --git-common-dir)/hooks/%s-pre-commit"; [ ! -e "$f" ] || "$f" || exit 1' "$kit")
   repos=$(kc_repos "$main")
+  KI_PC_GP=() KI_PC_QL=() KI_PC_QE=() KI_PC_QK=()
   while IFS= read -r r; do
     [[ -n "$r" ]] || continue
     name=$(kc_repo_name "$r" "$main")
@@ -383,42 +391,69 @@ health_precommit() {
     fi
     h=$(git -C "$r" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || { hline FAIL pre-commit "$name: can't find its hooks"; continue; }
     e="$h/pre-commit"
-    health_pc_e "$name" "$e" "$kf" "$tmp"
-    # A relative core.hooksPath is read from each worktree's top, so E differs per worktree: check every one.
-    hp=$(git -C "$r" config --get core.hooksPath 2>/dev/null); s=$?
+    # The scope the hooks path comes from decides whether the guarded line counts (K-4): "<scope><tab><value>".
+    # Read with a sentinel, so a value ending in a newline isn't trimmed (R2-4).
+    hpl=$(git -C "$r" config --show-scope --get core.hooksPath 2>/dev/null; printf 'S%d' $?); s=${hpl##*S}; hpl=${hpl%S*}
     if (( s > 1 )); then hline FAIL pre-commit "$name: can't read its git config (git exited $s)"; continue; fi
-    # shellcheck disable=SC2088  # the literal ~ is what git expands
-    if [[ -n "$hp" && "$hp" != /* && "$hp" != "~"* ]]; then
-      wl=$(git -C "$r" worktree list --porcelain 2>/dev/null) || { hline FAIL pre-commit "$name: can't list its worktrees"; continue; }
-      while IFS= read -r wline; do
-        [[ "$wline" == 'worktree '* ]] || continue
-        w=${wline#worktree }
-        [[ -d "$w" ]] || continue
-        oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || { hline FAIL pre-commit "$name: can't find the hooks of the worktree $w"; continue; }
-        [[ "$oh/pre-commit" != "$e" ]] || continue
-        health_pc_e "$name (worktree $w)" "$oh/pre-commit" "$kf" "$tmp"
-      done <<<"$wl"
-    fi
+    hpl=${hpl%$'\n'}
+    hp=${hpl#*$'\t'}; hsc=${hpl%%$'\t'*}
+    if [[ "$hp" == *$'\n'* ]]; then hline FAIL pre-commit "$name: its hooks path holds a newline: fix it in the git config"; continue; fi
+    [[ $hsc == global || $hsc == system ]] || hsc=""
+    [[ -z $hsc ]] || KI_PC_GP[$e]=1
+    KI_PC_QL+=("$name"); KI_PC_QE+=("$e"); KI_PC_QK+=("$kf")
+    # E can differ per worktree (a relative hooks path, a per-worktree config, an includeIf): check every one whose
+    # hooks differ from E (R2-1). A listed path that isn't a directory and isn't prunable FAILs (R2-2).
+    wl_end=""
+    while IFS= read -r -d '' wk <&3 && IFS= read -r -d '' w <&3; do
+      case "$wk" in
+        end) wl_end=$w ;;
+        gone) hline FAIL pre-commit "$name: git lists the worktree $w, which isn't a directory and isn't prunable: its hook can't be checked (restore it or run git worktree prune)" ;;
+        dir)
+          # The worktree's own hooks path, read whole (a sentinel keeps a trailing newline) and in its own scope (R11, R13 R2-4).
+          oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks 2>/dev/null </dev/null; printf 'S%d' $?); ohs=${oh##*S}; oh=${oh%S*}
+          (( ohs == 0 )) || { hline FAIL pre-commit "$name: can't find the hooks of the worktree $w"; continue; }
+          oh=${oh%$'\n'}
+          if [[ $oh == *$'\n'* ]]; then hline FAIL pre-commit "$name: the worktree $w has a hooks path holding a newline: fix it"; continue; fi
+          wsc=$(kc_hooks_scope "$w"); wst=$?
+          if (( wst == 3 )); then hline FAIL pre-commit "$name: the worktree $w has a hooks path holding a newline: fix it"; continue; fi
+          (( wst == 0 )) || { hline FAIL pre-commit "$name: can't read the git config of the worktree $w"; continue; }
+          [[ -z $wsc ]] || KI_PC_GP[$oh/pre-commit]=1
+          [[ "$oh/pre-commit" != "$e" ]] || continue
+          KI_PC_QL+=("$name (worktree $w)"); KI_PC_QE+=("$oh/pre-commit"); KI_PC_QK+=("$kf") ;;
+      esac
+    done 3< <(kc_worktrees "$r")
+    [[ "$wl_end" == 0 ]] || hline FAIL pre-commit "$name: can't list its worktrees"
   done <<<"$repos"
+  # A hook file reached through global or system scope from any checkout is shared: its class holds for every check (D-4 A).
+  local i sc
+  for i in "${!KI_PC_QE[@]}"; do
+    sc=""; [[ -z ${KI_PC_GP[${KI_PC_QE[$i]}]:-} ]] || sc=global
+    health_pc_e "${KI_PC_QL[$i]}" "${KI_PC_QE[$i]}" "${KI_PC_QK[$i]}" "$tmp" "$sc"
+  done
   rm -rf "$tmp"
 }
 # health_pc_e <label> <e> <kf> <tmp>: one effective hook E. It passes when it's the core's render, or holds R6's line
 # (kc_holds_line) with the companion kf the current render, and in both cases executable, as git skips one that isn't.
+# <scope> is global or system when the hooks path comes from there (the guarded line passes too), else empty.
 health_pc_e() {
-  local label=$1 e=$2 kf=$3 tmp=$4
+  local label=$1 e=$2 kf=$3 tmp=$4 scope=${5:-} holds=0
   if [[ -f "$e" ]] && cmp -s -- "$tmp/hook" "$e"; then
     if [[ ! -x "$e" ]]; then hline FAIL pre-commit "$label: $e is the core's hook but isn't executable: git skips it"; KI_PC_X+=("$e"); fi
     return 0
   fi
-  if kc_holds_line "$e" "$KI_PC_LINE"; then
+  kc_holds_line "$e" "$KI_PC_LINE" && holds=1
+  if (( ! holds )) && [[ -n $scope ]] && kc_holds_line "$e" "$KI_PC_GLINE"; then holds=1; fi
+  if (( holds )); then
     if [[ ! -x "$e" ]]; then hline FAIL pre-commit "$label: $e runs the core's check but isn't executable: git skips it"; KI_PC_X+=("$e"); fi
-    # A WARN, not a FAIL, until the locked tests/test-kit-health-precommit.sh is edited (D-6; S7B-5 is a known limit).
-    if [[ ! -f "$kf" || ! -x "$kf" ]]; then hline WARN pre-commit "$label: $e runs $kf, which is missing or not executable: every commit fails"
-    elif ! cmp -s -- "$tmp/hook" "$kf"; then hline WARN pre-commit "$label: $kf isn't the current core's hook (an older core's check)"; fi
+    if [[ ! -f "$kf" ]]; then hline FAIL pre-commit "$label: $e runs $kf, which is missing: every commit fails (run kit-enable)"
+    elif [[ ! -x "$kf" ]]; then hline FAIL pre-commit "$label: $e runs $kf, which isn't executable: every commit fails"; KI_PC_X+=("$kf")
+    elif ! cmp -s -- "$tmp/hook" "$kf"; then hline FAIL pre-commit "$label: $kf isn't the current core's hook: delete it and run kit-enable again"; fi
     return 0
   fi
   hline FAIL pre-commit "$label: $e neither is the core's hook nor runs it"
+  local q; for q in "${KI_PC_E[@]+"${KI_PC_E[@]}"}"; do [[ $q != "$e" ]] || return 0; done   # one step per hook file
   KI_PC_E+=("$e")
+  if [[ -n $scope ]]; then KI_PC_G+=(1); else KI_PC_G+=(0); fi   # D-4 A: the step prints the guarded line for that scope
   if [[ -e "$e" || -L "$e" ]]; then KI_PC_MISSING+=(0); else KI_PC_MISSING+=(1); fi
   if [[ -e "$e" && ! -x "$e" ]]; then KI_PC_X+=("$e"); fi
 }
@@ -441,7 +476,7 @@ health_precommit_steps() {
     else
       steps_step "Run the core's pre-commit check from $e" "Add this line to $e, before any exit in it:"
     fi
-    steps_body text <<<"$KI_PC_LINE"
+    if (( KI_PC_G[i] )); then steps_body text <<<"$KI_PC_GLINE"; else steps_body text <<<"$KI_PC_LINE"; fi
   done
   steps_end
 }
@@ -743,13 +778,13 @@ cmd_render() {
   {
     while IFS= read -r line || [[ -n "$line" ]]; do
       keep=1
-      if [[ "$line" =~ ^\{\{([?!])([A-Z][A-Z0-9_]*)\}\}(.*)$ ]]; then
+      while [[ "$line" =~ ^\{\{([?!])([A-Z][A-Z0-9_]*)\}\}(.*)$ ]]; do
         key=${BASH_REMATCH[2]}
         is_derived "$key" || [[ -n "${KA_KIND[$key]:-}" ]] || { printf 'kit-info: %s names an unknown key {{%s}}\n' "$tpl" "$key" >&2; exit 2; }
         val=$(render_value "$key")
         if [[ "${BASH_REMATCH[1]}" == '?' ]]; then [[ -n "$val" ]] || keep=0; else [[ -z "$val" ]] || keep=0; fi
         line=${BASH_REMATCH[3]}
-      fi
+      done
       (( keep )) || continue
       render_line "$line" || exit 2
     done < "$tpl"

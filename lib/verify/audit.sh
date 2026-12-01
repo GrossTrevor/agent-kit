@@ -68,17 +68,23 @@ av_audit_gitleaks() {  # step: gitleaks dir over the files, redacted; appends ro
   return $rc
 }
 
+av_tsv_esc() {  # av_tsv_esc <text>: sets AV_ESC, with \, tab, newline and CR as C-style escapes so a row keeps its columns
+  local t=$1
+  t=${t//\\/\\\\}; t=${t//$'\t'/\\t}; t=${t//$'\n'/\\n}; t=${t//$'\r'/\\r}
+  AV_ESC=$t
+}
+
 av_audit_values() {  # step: tracked dotenv files, and client-exposed secret names in tracked files
   local f path ln
   while IFS= read -r -d '' f; do
-    av_is_real_envfile "$f" && printf 'values\tenv-file-tracked\t%s\t1\n' "$f" >> "$AV_AUDIT_TSV"
+    if av_is_real_envfile "$f"; then av_tsv_esc "$f"; printf 'values\tenv-file-tracked\t%s\t1\n' "$AV_ESC" >> "$AV_AUDIT_TSV"; fi
   done < <(git -C "$ROOT" ls-files -z)
   av_exposed_re
   if [[ -n "$AV_EXPOSED_RE" ]]; then
     while IFS=: read -r path ln _; do
       [[ -n "$path" ]] || continue
-      printf 'values\tpublic-env-secret-name\t%s\t%s\n' "$path" "$ln" >> "$AV_AUDIT_TSV"
-    done < <(git -C "$ROOT" grep -nIE -e "$AV_EXPOSED_RE" -- . ':!*.md' 2>/dev/null)
+      av_tsv_esc "$path"; printf 'values\tpublic-env-secret-name\t%s\t%s\n' "$AV_ESC" "$ln" >> "$AV_AUDIT_TSV"
+    done < <(git -C "$ROOT" -c grep.column=false -c color.grep=never -c color.ui=never grep --no-color -nIE -e "$AV_EXPOSED_RE" -- . ':!*.md' 2>/dev/null)
   fi
   local audit_values
   ka_val audit_values AUDIT_VALUES
@@ -109,7 +115,7 @@ av_audit_value_rules() {  # AUDIT_VALUES=on (R21): tracked lines against VALUE_R
   fi
   cand=$(av_audit_tmp) || return 1
   # -z: NUL after the path and after the line number, so a path holding a colon splits right (review S3 F10)
-  git -C "$ROOT" grep -nIEz "${args[@]}" -- . > "$cand" 2>/dev/null || rc=$?
+  git -C "$ROOT" -c grep.column=false -c color.grep=never -c color.ui=never grep --no-color -nIEz "${args[@]}" -- . > "$cand" 2>/dev/null || rc=$?
   if (( rc > 1 )); then rm -f "$cand"; echo "git grep failed (exit $rc)"; return 1; fi
   while IFS= read -r -d '' path && IFS= read -r -d '' ln && IFS= read -r text; do
     [[ -n "$path" && -z "${seen[$path:$ln]+x}" ]] || continue
@@ -119,7 +125,7 @@ av_audit_value_rules() {  # AUDIT_VALUES=on (R21): tracked lines against VALUE_R
     fi
     [[ "${skip[$path]}" == 0 ]] || continue
     av_value_kind_v "$path" "$text"
-    [[ -z "$AV_VK" ]] || printf 'values\t%s\t%s\t%s\n' "$AV_VK" "$path" "$ln" >> "$AV_AUDIT_TSV"
+    [[ -z "$AV_VK" ]] || { av_tsv_esc "$path"; printf 'values\t%s\t%s\t%s\n' "$AV_VK" "$AV_ESC" "$ln" >> "$AV_AUDIT_TSV"; }
   done < "$cand"
   rm -f "$cand"
   return 0
