@@ -69,6 +69,11 @@ starts from `view_json`, so screens, checks and reports can't disagree.
   merging. Kits' agents must keep those subjects.
 - **Passing text:** kits' guards scan command lines, so briefs and reasons that name a deploy command or env file go
   through `--file`, `--answer-file` and `--reason-file`. Test fixtures hit this too; edit them with the file tools.
+- **Briefs filed later are linted now.** A brief written in a worktree for the lead or the user to file later must
+  pass `dec_lint` (`lib/status/decisions.sh`) before the hand-off, or `decision add` refuses it at the user's step.
+  Write the format's labels in full: "If it turns out wrong:", not "If wrong:". While `ship/<slug>` holds the live
+  `decisions.md`, filing happens on that branch in the main checkout, so a lead whose own worktree has it checked
+  out detaches first (`git switch --detach`) to free it.
 
 ## Hawthorne (`bin/hawthorne` → `lib/hawthorne/`, `hooks/`)
 
