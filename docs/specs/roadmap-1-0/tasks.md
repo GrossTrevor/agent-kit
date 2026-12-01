@@ -14,7 +14,6 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 - [x] H-1 Yours: mark the eight merged specs merged and the finished specs closed, so `kit-status --check` shows only real mismatches
 - [ ] K-1 `hw_plan_verifies` takes a task id from its `### Tn` heading only (followups 1); delete the AGENTS.md lesson
 - [ ] K-2 `kit-info render` stacks `{{?A}}{{!B}}` prefixes, default renders byte-identical; un-gate ship's three in-place lines (followups 2)
-- [ ] K-3 Run guard: `hw_touches_base` only in the run's own repos; `-n` inside a quoted message isn't the hook-skip flag; cases on both sides, +1 review (followups 3)
 - [ ] K-4 Enable: a guarded companion line for a global or system hooks path (core-enable-personal D-5 A, S7B-9)
 - [ ] K-5 Health FAILs on a missing or stale companion (core-enable-personal D-6 A and D-4 A, S7B-5); your edit of 12 locked assertions first
 - [ ] K-6 Fold: `hw_repo_dirty` and `hw_tree_dirty` read newline-named files (core-hawthorne-fold D-6 A)
@@ -43,6 +42,10 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 - [ ] G-11 Pipeline places: glob characters in SPECS_DIR, link chains, newlines, SPECS_DIR as a file (0.5.0 known limits)
 - [ ] G-12 Capability slots D-6 A: the four adapter-only keys stop reading env and repo config; your edit of 9 locked cases first
 - [ ] G-13 Capability slots follow-ups 2 to 5: a repro each (unquoted FILES globs, a bracket class matching `/`, script-only frameworks, mobile depth); fix what reproduces
+- [ ] K-3 Run guard: `hw_touches_base` only in the run's own repos; `-n` inside a quoted message isn't the hook-skip flag; cases on both sides, +1 review (followups 3); moved from 0.6.1 by core-0-6-1 D-6 B, redone in core-0-6-2
+- [ ] K-4.1 Enable and health: a worktree hook linked into the global or system hooks directory, or a local hooks path naming it, gets the guarded line (0.6.1 known limit, review r3 findings 4 and 5); +1 review
+- [ ] RD-5 Hawthorne heartbeat: a pinned contract and its 12 stop reasons, `stop_reason` clamped, failure notes, a report line, a health line, `NOTIFY_CMD` and finish-ping tests (repo D-5 A)
+- [ ] RD-7.1 A run note for every heartbeat, the notifier exit-code rule, and init and start warnings (repo D-7 A, per D-8 A)
 - [ ] REL-0.6.2 VERSION 0.6.2, CHANGELOG, MIGRATION, release-check, tarball
 
 ## v0.7.0
@@ -61,6 +64,9 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 - [ ] C-47 `kit-status --all`, and "needs reviewers" for a spec in pr-open (C-47)
 - [ ] FB-6 Read the kit patches kept inside two project repos' `.agent/` and file what still applies into the backlog (INBOX-2, found along the way)
 - [ ] IA-3 Logs from the PC (INBOX.md 3): the tailnet file drop into `~/inbox` (your box setup) and one rule line
+- [ ] RD-4 `REPO_CONFIG_EDIT`: the file the core's hints send users to edit, and ADAPTER.md's "Approved config" line (repo D-4 A, moved to 0.7.0 by D-8 A)
+- [ ] RD-6 `kit-info bug-report [--cmd <failing command>]`: a scrubbed report under `.agent/bug-reports/` (repo D-6 A, moved to 0.7.0 by D-8 A)
+- [ ] RD-7.2 `kit-info notify-test`: sends one fixed test line and prints the exit code (repo D-7 A, moved to 0.7.0 by D-8 A)
 - [ ] REL-0.7.0 VERSION 0.7.0, CHANGELOG, MIGRATION, release-check, tarball
 
 ## v0.8.0

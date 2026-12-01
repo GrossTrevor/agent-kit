@@ -45,6 +45,8 @@ launcher: +1 review each. One night.
 The known limits 0.4.0 to 0.6.0 accepted "for 0.4.1" or "for a later release". Nearly every row touches a guard: +1
 review each, so this is its own release, not mixed with features. Doing it before the features means the features
 build on guards with no known holes. G-12 needs your locked-test edit first. One night and a fix round.
+Added 2026-12-01: K-3 (moved from 0.6.1, core-0-6-1 D-6 B), K-4.1 (0.6.1's known limit), and the notifier fixes RD-5
+and RD-7.1 (repo D-5 A, D-7 A, D-8 A). Spec: `docs/specs/core-0-6-2/`.
 
 ### 0.7.0: start work safely, and track what's left (minor)
 
@@ -101,7 +103,6 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | H-1 | S | - | v0.6.1 | Yours: mark the eight merged specs merged and the finished specs closed, so `kit-status --check` shows only real mismatches |
 | K-1 | S | - | v0.6.1 | `hw_plan_verifies` takes a task id from its `### Tn` heading only (followups 1); delete the AGENTS.md lesson |
 | K-2 | S | - | v0.6.1 | `kit-info render` stacks `{{?A}}{{!B}}` prefixes, default renders byte-identical; un-gate ship's three in-place lines (followups 2) |
-| K-3 | M | - | v0.6.1 | Run guard: `hw_touches_base` only in the run's own repos; `-n` inside a quoted message isn't the hook-skip flag; cases on both sides, +1 review (followups 3) |
 | K-4 | S | - | v0.6.1 | Enable: a guarded companion line for a global or system hooks path (core-enable-personal D-5 A, S7B-9) |
 | K-5 | S | K-4 | v0.6.1 | Health FAILs on a missing or stale companion (core-enable-personal D-6 A and D-4 A, S7B-5); your edit of 12 locked assertions first |
 | K-6 | S | - | v0.6.1 | Fold: `hw_repo_dirty` and `hw_tree_dirty` read newline-named files (core-hawthorne-fold D-6 A) |
@@ -113,7 +114,7 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | FB-2 | S | - | v0.6.1 | A ship branch cut mid-run starts from the run's `base_sha`, not the base by name (`skills/hawthorne/SKILL.md:112-114`) |
 | FB-3 | S | - | v0.6.1 | Hawthorne init keeps a task that is done but not merged instead of dropping it (`lib/hawthorne/run.sh`, init) |
 | FB-4 | S | - | v0.6.1 | Implementer and test-writer run one git command per call, never `git add && git commit` (core-workflow-s4a item 4: 10 gate denials) |
-| REL-0.6.1 | S | K-1,K-2,K-3,K-5,K-6,K-7,K-8,K-9,K-10,FB-1,FB-2,FB-3,FB-4 | v0.6.1 | VERSION 0.6.1, CHANGELOG, MIGRATION, release-check, tarball |
+| REL-0.6.1 | S | K-1,K-2,K-5,K-6,K-7,K-8,K-9,K-10,FB-1,FB-2,FB-3,FB-4 | v0.6.1 | VERSION 0.6.1, CHANGELOG, MIGRATION, release-check, tarball |
 | G-1 | M | - | v0.6.2 | Raw-rebase refusal covers the `HW_GIT` spellings and wrappers (0.6.0 known limit); +1 review |
 | G-2 | M | - | v0.6.2 | Record-hook rule: the 16 wrapper spellings, multi-line `$(`, `case`, empty expansion; `HW_C` before a push; the ancestor rule beyond `rm` (ADAPTER.md Known gaps); +1 review |
 | G-3 | S | - | v0.6.2 | The bash guard's length cap counts bytes, not characters (core-stamp-trust review s2d r2); +1 review |
@@ -127,7 +128,11 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | G-11 | S | - | v0.6.2 | Pipeline places: glob characters in SPECS_DIR, link chains, newlines, SPECS_DIR as a file (0.5.0 known limits) |
 | G-12 | S | - | v0.6.2 | Capability slots D-6 A: the four adapter-only keys stop reading env and repo config; your edit of 9 locked cases first |
 | G-13 | M | - | v0.6.2 | Capability slots follow-ups 2 to 5: a repro each (unquoted FILES globs, a bracket class matching `/`, script-only frameworks, mobile depth); fix what reproduces |
-| REL-0.6.2 | S | REL-0.6.1,G-1,G-2,G-3,G-4,G-5,G-6,G-7,G-8,G-9,G-10,G-11,G-12,G-13 | v0.6.2 | VERSION 0.6.2, CHANGELOG, MIGRATION, release-check, tarball |
+| K-3 | M | - | v0.6.2 | Run guard: `hw_touches_base` only in the run's own repos; `-n` inside a quoted message isn't the hook-skip flag; cases on both sides, +1 review (followups 3); moved from 0.6.1 by core-0-6-1 D-6 B |
+| K-4.1 | S | - | v0.6.2 | Enable and health: a worktree hook linked into the global or system hooks directory, or a local hooks path naming it, gets the guarded line (0.6.1 known limit); +1 review |
+| RD-5 | M | - | v0.6.2 | Hawthorne heartbeat: pinned contract and 12 stop reasons, `stop_reason` clamped, failure notes, report and health lines, `NOTIFY_CMD` and finish-ping tests (repo D-5 A) |
+| RD-7.1 | S | RD-5 | v0.6.2 | A run note for every heartbeat, the notifier exit-code rule, init and start warnings (repo D-7 A, per D-8 A) |
+| REL-0.6.2 | S | REL-0.6.1,G-1,G-2,G-3,G-4,G-5,G-6,G-7,G-8,G-9,G-10,G-11,G-12,G-13,K-3,K-4.1,RD-5,RD-7.1 | v0.6.2 | VERSION 0.6.2, CHANGELOG, MIGRATION, release-check, tarball |
 | IB-7 | M | - | v0.7.0 | `/ship` becomes `/overstreet` by default (SKILL_SHIP; a MIGRATION renamed-commands row); `ship/` prefix and `--ship` stay; supersedes web D-18 for /ship only |
 | IB-5 | M | - | v0.7.0 | tidy-check and background hygiene (INBOX-2 5 and 6): `kit-info tidy` lists stale worktrees, branches and sessions; the rule "stop what you started, don't poll what notifies you" |
 | IB-12 | L | - | v0.7.0 | backlog-ledger with /triage (INBOX-2 12, with 9's kit-issue kind and redacted export): typed entries; review follow-ups stop being decision briefs |
@@ -142,7 +147,10 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | C-47 | S | - | v0.7.0 | `kit-status --all`, and "needs reviewers" for a spec in pr-open (C-47) |
 | FB-6 | S | IB-12 | v0.7.0 | Read the kit patches kept inside two project repos' `.agent/` and file what still applies into the backlog (INBOX-2, found along the way) |
 | IA-3 | S | - | v0.7.0 | Logs from the PC (INBOX.md 3): the tailnet file drop into `~/inbox` (your box setup) and one rule line |
-| REL-0.7.0 | S | REL-0.6.2,IB-7,IB-5,IB-12.1,C-26,C-35,C-36,C-37,C-38,C-45,C-46,C-47,FB-6,IA-3 | v0.7.0 | VERSION 0.7.0, CHANGELOG, MIGRATION, release-check, tarball |
+| RD-4 | S | - | v0.7.0 | `REPO_CONFIG_EDIT` (default: the first `REPO_CONFIG` entry) for the core's edit hints, plus ADAPTER.md's "Approved config" line (repo D-4 A, per D-8 A) |
+| RD-6 | S | - | v0.7.0 | `kit-info bug-report [--cmd <failing command>]`: versions, health, slots and the command's output through `report_scrub` to `.agent/bug-reports/<ts>.md` (repo D-6 A, per D-8 A) |
+| RD-7.2 | S | - | v0.7.0 | `kit-info notify-test`: sends one fixed test line and prints the exit code (repo D-7 A, per D-8 A) |
+| REL-0.7.0 | S | REL-0.6.2,IB-7,IB-5,IB-12.1,C-26,C-35,C-36,C-37,C-38,C-45,C-46,C-47,FB-6,IA-3,RD-4,RD-6,RD-7.2 | v0.7.0 | VERSION 0.7.0, CHANGELOG, MIGRATION, release-check, tarball |
 | C-21 | M | - | v0.8.0 | Module `attention` verb in the change report (C-21; only the internal AV_ATTENTION_HOOKS exists) |
 | C-23 | S | - | v0.8.0 | Semgrep probe through `kit_probe_tool`, and a SCAN_EXCLUDES adapter key for untracked paths only (C-23; today's SCAN_EXCLUDES is a fixed array) |
 | C-24 | S | - | v0.8.0 | `full` runs every scanner, then fails, listing each (C-24) |
@@ -197,4 +205,4 @@ Critical path (guess, until kit-status computes it): REL-0.6.1 → REL-0.6.2 →
 O-3 → O-7 → REL-1.0.0. Each release waits on the last one's REL row, so they ship in order. Within a release, rows with
 no deps can run in parallel, or in any order on one night.
 
-Points per release: 0.6.1 18 · 0.6.2 21 · 0.7.0 22 · 0.8.0 21 · 0.9.0 23 · 0.10.0 19 · 1.0.0 16 · 1.x 9.
+Points per release: 0.6.1 16 · 0.6.2 27 · 0.7.0 25 · 0.8.0 21 · 0.9.0 23 · 0.10.0 19 · 1.0.0 16 · 1.x 9.
