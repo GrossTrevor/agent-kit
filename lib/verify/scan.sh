@@ -226,8 +226,15 @@ av_exposed_re() {  # sets AV_EXPOSED_RE: the (b) pattern from CLIENT_EXPOSED_PRE
 
 av_values_init() {  # builds the patterns once per run; call it in the step's own shell so its warnings are kept
   local rules e label re allow w
-  [[ -z "${AV_VALUES_READY:-}" ]] || return 0
-  AV_VALUES_READY=1
+  if [[ -n "${AV_VALUES_READY:-}" ]]; then
+    # Another repo of a workspace: only the vendored list is the repo's own (R17); the rules and their warnings stay once per run.
+    if [[ "${AV_VALUES_ROOT:-}" != "$ROOT" ]]; then
+      AV_VALUES_ROOT=$ROOT; AV_VENDORED=()
+      while IFS= read -r e; do [[ -z "$e" ]] || AV_VENDORED+=("$e"); done < <(av_vendored_list)
+    fi
+    return 0
+  fi
+  AV_VALUES_READY=1; AV_VALUES_ROOT=$ROOT
   av_exposed_re
   AV_VR_LABELS=(); AV_VR_RES=(); AV_STRIP=(); AV_VENDORED=()
   ka_val rules VALUE_RULES
