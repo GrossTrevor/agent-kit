@@ -507,31 +507,30 @@ replace a core function or change the core's state. A function the file doesn't 
 the core never guesses its answer.
 
 Known limits of the load check. The checks are tighter than 0.3.2 in the cases the tests cover (a failed load that
-0.3.2 let through now refuses), and not tighter everywhere: some paths below give 0.3.2's answer, and the ones marked
-"Looser than 0.3.2" give a looser one. They are not airtight.
+0.3.2 let through now refuses), and not tighter everywhere: some paths below give 0.3.2's answer. They are not
+airtight.
 - The `KA__*` names (`KA__LISTED`, `KA__LOADED`, `KA__OK`) belong to the core; a kit must not use them. The probe and
-  the call child clear a `KA__OK` they inherited, and a kit that writes `KA__OK` at load time (plainly, readonly or with
-  `declare -g`) gets 99 instead of its function's answer. The probe notices it and the parent shell returns the 99.
-- Looser than 0.3.2: a kit that declares `KA__OK` readonly with no value (`declare -r KA__OK`) and exits 0 from its
-  own EXIT trap answers 0 with no output, where 0.3.2 runs the function.
-- Looser than 0.3.2: a kit that writes `KA__OK` at load time and also keeps a pass-through `builtin()` or `unset()`
-  alive past the source (by `readonly -f`, its own `unset()`, or a disabled `unset`) controls what the probe prints.
-  It can answer 0 with no output where 0.3.2 runs the function, so the test-file guard passes an edit that 0.3.2
-  refused. No probe-side fix is designed.
+  the call child clear a `KA__OK` they inherited, and a kit that writes `KA__OK` (at load time, plainly, readonly or
+  with `declare -g`, or only in the call) or declares it readonly with no value gets 99 instead of its function's
+  answer. That holds when the kit also keeps a pass-through `builtin()` alive past the source (`readonly -f`, its own
+  `unset()`, a disabled `unset`) or exits 0 from its own EXIT trap: the call child reports the reserved name on fd 3
+  with a fatal expansion error, which no function or EXIT trap can rewrite, and the parent shell returns the 99.
 - The probe's `KA__LISTED` and `KA__LOADED` marker lines can be forged by a kit's own EXIT trap, or by a pass-through
   `builtin` kept alive with `readonly -f`, an alias or an `unset()` function. Without `KA__OK` written at load time, a
   forged line gives 0.3.2's answer (a helper-defined function can read as undefined).
 - A clean kit whose own EXIT trap prints the line `KA__LOADED reserved` gets 99 (a refusal, not a looser answer).
-- A kit that disables `builtin`, `unset`, `enable` or `declare` gets 99 for a function the failed load defines. A kit
-  that defines a `builtin()` that drops `declare` and also disables `unset` gets 127 (not 99); this is not prevented.
+- Not closable by a probe that runs in the kit's shell: the probe reaches the real builtins only through `builtin`,
+  `unset`, `enable` and `declare`, so a kit that disables or replaces them decides what the probe lists. A kit that
+  disables one of them gets 99 for a function the failed load defines. A kit that defines a `builtin()` that drops
+  `declare` and also disables `unset` gets 127 (not 99), and its functions read as undefined.
 - A failed load that also disables `echo` refuses (99), even for a kit that defines no 0.4.0 function.
 - A divergence between the probe and the call that a kit's trap or a disabled `exit` swallows gives the same answer as
   0.3.2. That covers a helper that fails only in the call, and a helper that writes `KA__OK` and then exits or fails
-  only in the call: the call returns that exit code, as 0.3.2 does.
-- Looser than 0.3.2: a kit that writes `KA__OK` only in the call (it tells the call from the probe) and exits 0 from
-  its own EXIT trap answers 0 with no output, where 0.3.2 runs the function, so the test-file guard passes where 0.3.2
-  refused. No call-side fix is designed.
-- A kit's DEBUG trap can do the same as above; 0.3.2 is open the same way.
+  only in the call: the call returns that exit code, as 0.3.2 does. Whether the second should refuse (99) instead
+  (core-config-trust's D2, D4 and D5) is pending decision D-6 of core-0-6-2.
+- Not closable by a probe that runs in the kit's shell: a kit's DEBUG trap (with `extdebug`) runs before every command
+  the core runs after the source, the fd 3 line included, so it can exit 0 before the function runs and answer 0 with
+  no output. 0.3.2 is open the same way.
 - A kit that sets shell state the core doesn't reset can still change what the call runs.
 - A kit function that reads `trap -p EXIT` sees the core's EXIT trap, so a kit can read it, and a kit function runs in a
   shell whose builtins the kit may have changed (the core re-enables only the probe's).
