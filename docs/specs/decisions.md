@@ -127,3 +127,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: if only one kit ever sets NOTIFY_CMD, (c) can wait.
   If it turns out wrong: a subcommand and a docs line to remove.
 **Timeline impact:** A: about one task on top of D-5. B: under half. C: none.
+
+### D-8: Which release does each part of D-4 to D-7 land in, given that the roadmap's patch releases add no keys or commands?            [blocks: 0.6.2 spec]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-01 by claude · **Decided:** 2026-12-01
+**Answer (user):** Option A, split by roadmap R2. 0.6.2 gets the fixes: all of D-5, and D-7's run notes, exit-code rule and start warning. 0.7.0 gets D-4's `REPO_CONFIG_EDIT` key and doc line, D-6's `kit-info bug-report`, and D-7's `kit-info notify-test`, added as roadmap rows. This replaces the "in 0.6.2" in D-4, D-6 and D-7's answers for those parts.
+**Unblocked:** 0.6.2 spec
+**Why it matters now:** D-4 to D-7 were answered "in 0.6.2", but roadmap R2 says a patch release only fixes or tightens and adds no adapter key. The 0.6.2 spec can't be scoped until this is settled.
+**Context:**
+- `docs/specs/roadmap-1-0/requirements.md` R2. The 0.6.2 plan ("fixes only, not mixed with features") has G-1 to G-13 (21 points) and K-3, due 2026-12-05. 0.7.0 is due 2026-12-09.
+- Fixes and tightening: D-5 (all of it) and D-7's run notes, exit-code rule and start warning.
+- New key or commands: D-4 (`REPO_CONFIG_EDIT`), D-6 (`kit-info bug-report`) and D-7's `kit-info notify-test`.
+**Options:**
+  A. Split by R2: the fixes go in 0.6.2 (about 2.5 tasks); D-4, D-6 and `notify-test` go in 0.7.0 (about 2 tasks), as roadmap rows.
+  B. Everything in 0.6.2, amending R2 for this release. This is a re-plan of the roadmap (R6, D-2), and it mixes features into the guard release.
+  C. Everything in 0.7.0.
+**Recommendation:** A, because it keeps R2 and gets the silent-notifier fix out first. Confidence: high.
+  What would change it: if the approval hint (D-4) hurts daily at work. The work kit's own fix covers that until 0.7.0.
+  If it turns out wrong: moving a roadmap row between releases.
+**Timeline impact:** A: 0.6.2 grows by about 2.5 tasks; 0.7.0 by about 2. B: 0.6.2 by about 5, so 2026-12-05 likely slips. C: 0.7.0 by about 5.
