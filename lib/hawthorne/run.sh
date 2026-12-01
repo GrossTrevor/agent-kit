@@ -317,14 +317,16 @@ hw_unmerged_done() {  # hw_unmerged_done <slug> <status json> <ship> <from>: die
   local slug=$1 j=$2 ship=${3:-$PREFIX$1} from=$4 id br r st b refusals=""
   while IFS=$'\t' read -r id br; do
     [[ -n "$br" ]] || continue
-    r=$(hw_repo_with_branch "$br") || continue  # a branch that's gone counts as merged
-    st="" b=base
-    if git -C "$r" rev-parse --verify -q "refs/heads/$ship^{commit}" >/dev/null; then st=$ship; b="its ship branch $ship"
-    elif [[ -n "$from" ]] && git -C "$r" rev-parse --verify -q "refs/heads/$from^{commit}" >/dev/null; then st=$from; b="--from $from"
-    else st=$(base_ref "$r" "$MAIN"); b="the base ${st:-?}"; fi
-    [[ -n "$st" ]] || continue
-    git -C "$r" merge-base --is-ancestor "refs/heads/$br" "$st" 2>/dev/null && continue
-    refusals+="  $slug $id: branch $br is not in $b"$'\n'
+    while IFS= read -r r; do  # a branch gone from every repo counts as merged; each repo that has it is checked against its own start
+      git -C "$r" rev-parse --verify -q "refs/heads/$br" >/dev/null || continue
+      st="" b=base
+      if git -C "$r" rev-parse --verify -q "refs/heads/$ship^{commit}" >/dev/null; then st=$ship; b="its ship branch $ship"
+      elif [[ -n "$from" ]] && git -C "$r" rev-parse --verify -q "refs/heads/$from^{commit}" >/dev/null; then st=$from; b="--from $from"
+      else st=$(base_ref "$r" "$MAIN"); b="the base ${st:-?}"; fi
+      [[ -n "$st" ]] || continue
+      git -C "$r" merge-base --is-ancestor "refs/heads/$br" "$st" 2>/dev/null && continue
+      refusals+="  $slug $id: branch $br is not in $b$(kc_multi && printf ' of %s' "$(kc_repo_name "$r" "$MAIN")")"$'\n'
+    done < <(hw_repos)
   done < <(jq -r '.tasks[] | select(.eff == "done" and (.branch // "") != "") | [.id, .branch] | @tsv' <<<"$j")
   [[ -z "$refusals" ]] || die "$slug has a done task whose branch isn't merged into where this run starts, so a new ship branch would lack its code:
 ${refusals}Either merge the branch into the start (git merge <branch>), or start the run on a branch that holds it: hawthorne init $slug --from <a branch that holds it>"
@@ -446,7 +448,7 @@ cmd_next() {
   out=$(jq -c --arg stopped "$stopped" '
     . as $r
     | ((.base_sha // "") as $b | if $b == "" then null
-         elif ($b | test(" ")) then [$b | split("\n")[] | select(. != "") | split(" ") | {(.[0]): .[1]}] | add
+         elif ($b | test(" ")) then [$b | split("\n")[] | select(. != "") | capture("^(?<r>.*) (?<s>[^ ]+)$") | {(.r): .s}] | add
          else $b end) as $base
     | ([.tasks[] | select(.status == "done") | "\(.slug)/\(.id)"]) as $done
     | def ready($slug): [$r.tasks[] | select(.slug == $slug)
