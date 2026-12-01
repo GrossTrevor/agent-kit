@@ -439,3 +439,33 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
   optional step that undoes the newest one before you push.
 - `hawthorne --help` gains the fold line.
 - Known limits for 0.6.0 are listed at the end of the 0.6.0 CHANGELOG entry.
+
+## 0.6.0 to 0.6.1
+Sync the release the same way as step 1 above, with the new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.6.1.tar.gz --into <the kit's checkout>/core
+```
+A patch release: no new adapter key, no new adapter.sh function and no new command. A kit's `adapter.conf` and
+`adapter.sh` stay as they are.
+
+What a kit does after syncing:
+- Write every Hawthorne overlay again with `hawthorne overlay`, and approve it again. 0.6.1's overlay sets
+  `"crossSessionInbound": "refuse"`, and `hawthorne lint-overlay`, `approve`, `start` and `resume` refuse one without
+  it, so a run prepared under 0.6.0 doesn't start until it is.
+- Re-run `kit-info health` in each enabled repo. With a companion pre-commit
+  (`<git hooks dir>/<KIT_NAME>-pre-commit`) that is missing, not executable or not the current render, health now
+  FAILs where 0.6.0 WARNed; follow its step (or run `kit-enable` again) to fix it.
+- For a repo whose `core.hooksPath` comes from the global or system git config, take the guarded line enable and
+  health now print in place of the plain companion line in that shared hook, so repos without the kit keep
+  committing.
+
+What behaves differently, in brief (CHANGELOG.md has each in full):
+- `hawthorne init` refuses a done task whose recorded branch exists but isn't merged into the run's start point, and
+  names both fixes (merge it, or `--from`).
+- A plan's current task is set only by a heading whose first word is a task id; bullets and bold lines no longer
+  change it.
+- Template lines may stack `{{?KEY}}` and `{{!KEY}}` conditions; renders with every key at its default are as 0.6.0's.
+- `hawthorne next` gives a `start` field, and the Hawthorne skill cuts a new ship branch from it.
+- The rendered implementer and test-writer make one git command per Bash call.
+- The run guard is 0.6.0's, unchanged; its fix (K-3) moves to 0.6.2.
+- Known limits for 0.6.1 are listed at the end of the 0.6.1 CHANGELOG entry.
