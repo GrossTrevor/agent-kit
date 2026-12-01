@@ -26,6 +26,13 @@ empty), so T2's fixture is copied from the working tree.
    on the ship branch). This plan is written to its recommendation (A): T17 writes a third patch, applied at U1's
    check-in, and T10 merges only after U1. With B or C, T10 drops the kit-mode part, and its test-writer replaces the
    kit-mode cases with a new test file (the committed one stays locked).
+3. **D-5: R2 vs "Out of scope" on a workspace scratch-repo commit (T2).** Brief `docs/proposals/core-0-6-2-D-5.md`.
+   T2's tests leave the case unpinned; T2 implements the recommendation (A, refuse, as 0.6.0).
+4. **D-6: R18's D2, D4, D5 vs two locked config-trust files (G-7, T12).** Found by T12's test-writer:
+   `tests/test-config-trusted-review-s2d.sh:258-263` and `-s2d-r1.sh:296-301` pin today's answers. Brief
+   `docs/proposals/core-0-6-2-D-6.md`. T12 lands L1-L4 and ADAPTER.md's limits now (its new test accepts either answer
+   for D2/D4/D5). Under D-6 A, a follow-up after U1 (a fourth patch from T17 and a new test file) closes D2, D4 and
+   D5. Under B, they're named in ADAPTER.md's load-check limits instead, by T12.
 
 **Settled by the spec, the code, a decision or a precedent (noted so nobody asks again):**
 - *Folded test ids (the user's answer every time: core-install D-2, core-verify D-2, capability-slots D-2,
