@@ -40,7 +40,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: none beyond K-3's planned +1 review. B: half a task less. C: 0.6.2 drops K-3.
 
 ### D-3: R16 has the installer write `onFailure` on the guards' settings entries, but a locked test pins them without it (R32). How should G-4 land?            [blocks: T8, T17]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-01 by planner
+**Status:** decided · **Raised:** 2026-12-01 by planner · **Decided:** 2026-12-01
+**Answer (user):** A. A second locked edit at U1's check-in: T17 also writes a G-4 patch for tests/test-install-hooks.sh, and T8 lands after the check-in.
+**Unblocked:** T8, T17
 **Why it matters now:** T8 can't pass `agent-verify fast` as specced. The plan needs to know whether T8 waits for a locked edit or leaves 0.6.2.
 **Context:**
 - `tests/test-install-hooks.sh:142-146` pins both guard groups as exactly `{type, command}`. `:165-167` allows only `command`, `timeout` and `type`, and `:180`'s model copies only those (read on `0f37f77`).
@@ -54,3 +56,58 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: no check-in before 2026-12-05. Then take C.
   If it turns out wrong: the patched test fails on T8's branch, which costs one more check-in or dropping T8.
 **Timeline impact:** A: T8 lands after the check-in, with T18, which M2 already waits on. B: none. C: none for 0.6.2, and 0.7.0 gains a task.
+
+### D-4: R17 says a kit mode's script gets no guard key, but a locked test pins that it gets them all (R32). How should G-6's kit-mode part land?            [blocks: T10]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-01 by test-writer · **Decided:** 2026-12-01
+**Answer (user):** A. A third patch at U1's check-in: T17 patches tests/test-verify-config-guard-keys.sh:230-234 to expect the guard keys unset for a kit mode's script; T10 merges after U1.
+**Unblocked:** T10
+**Why it matters now:** T10 can't pass `agent-verify fast` as specced: the kit-mode fix fails 8 locked cases.
+**Context:**
+- `tests/test-verify-config-guard-keys.sh:230-234` (both mocks) pins "a kit mode's script gets every key", the four guard keys loaded from repo config included.
+- A scratch prototype of R17 passed T10's new test (113/113) and failed only those 8 locked cases (test-writer, 2026-12-01).
+- R32 allows only G-12's locked edit; only the user edits a locked test, at a check-in. D-3 A already adds a second patch there.
+**Options:**
+  A. A third patch at U1's check-in: T17 also patches `:234` to expect the guard keys unset. T10 moves after T18 (its new test holds the kit-mode cases, so it can't merge in halves).
+  B. Drop R17's kit-mode clause from 0.6.2: it stays a known limit, and T10's test loses its kit-mode cases.
+  (C. defer: as B, and the kit-mode part moves to 0.7.0.)
+**Recommendation:** A, because the check-in happens anyway and the leak through a nested `agent-verify` is the limit's worst part. Confidence: medium.
+  What would change it: no check-in before the release. Then take B.
+  If it turns out wrong: the patched case fails on T10's branch, costing one more check-in.
+**Timeline impact:** A: T10 waits on U1, as T18 and T8 do, and T26 behind it. B and C: none.
+
+### D-5: In a workspace, is a plain `git commit` in a scratch repo that isn't one of kc_repos' (the hook's cwd in it, on a branch named like the base) refused?            [blocks: T2 (one test case per mock file)]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-01 by test-writer · **Decided:** 2026-12-01
+**Answer (user):** A. Refuse, as 0.6.0: the cwd's own repo always counts as one of the run's repos, in a workspace too.
+**Unblocked:** T2 (one test case per mock file)
+**Why it matters now:** T2's tests can't pin this verdict, because two parts of the spec give opposite answers. Guessing wrong either refuses an agent's harmless scratch commits or allows one the user meant to keep refused.
+**Context:**
+- R2 (requirements.md): the base check refuses a shape-S line "only when" its repo shares a common dir with one of the run's repos; in a workspace those are what `kc_repos` lists (also design §1(c)).
+- requirements.md "Out of scope": such a commit is "still refused (the cwd's repo counts as the run's, as in 0.6.0)".
+- On web both agree (refused): the cwd's main checkout is the scratch repo itself. In the workspace mock (`WORKSPACE_REPOS=src/*`), a repo at `<root>/.agent/tmp/scratch` or outside the root isn't in `kc_repos`. 0.6.1 refuses it.
+- R9's property allows either answer (shape S, R2's other repo).
+**Options:**
+  A. Refuse, as 0.6.0: the cwd's own repo always counts as one of the run's repos. Safer; one extra rule.
+  B. Allow, as R2 reads: only `kc_repos` count in a workspace. Fewer false refusals; differs from web.
+  (C. defer: the tests leave the case unpinned and the implementer picks.)
+**Recommendation:** A because it matches web and 0.6.0, and the spec's own Out of scope says so. Confidence: medium.
+  What would change it: workspace agents routinely committing in scratch repos under the root.
+  If it turns out wrong: a run parks a task on that refusal; one more rule to remove.
+**Timeline impact:** none for A, B or C: one test case per file.
+
+### D-6: R18 wants 99 for D2, D4 and D5, but locked tests pin their current answers (R32). How should G-7 land?            [blocks: T12]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-01 by test-writer · **Decided:** 2026-12-01
+**Answer (user):** A. A locked edit at U1's check-in: T17 also writes a patch for the D2, D4 and D5 rows (tests/test-config-trusted-review-s2d.sh:258-263, -s2d-r1.sh:296-301), and a follow-up after U1 closes them; if one needs a parser, it stays a known limit named in ADAPTER.md, as R18 allows.
+**Unblocked:** T12
+**Why it matters now:** if T12 closes D2, D4 or D5, two locked files fail. T12 can't pass its own verify line as specced.
+**Context:**
+- `tests/test-config-trusted-review-s2d.sh:258-263` and `-s2d-r1.sh:296-301` require exactly 3, 127 and 0 for D2, D4 and D5. The S3, F4 and CX2 rows pin related CHANGELOG shapes the same way (s2d `:169,:297`; s2d-r1 `:205,:318-320,:356`).
+- R32 and "Must not change" allow no locked edit besides G-12's. D-3 asks the same for G-4.
+- `tests/test-config-trusted-review-0-6-2.sh` (T11's file) expects 99 for L1-L4, which no locked test pins. It pins the rows above to their current answer or 99.
+**Options:**
+  A. Add a locked edit at U1's check-in: T17 also writes a patch for these rows, and T12's D-shape fix moves after T18. Costs one more patch and another new test file.
+  B. Narrow R18 so D2, D4, D5 and the pinned shapes stay known limits in ADAPTER.md, and T12 closes L1-L4 only.
+  (C. defer: same as B for 0.6.2.)
+**Recommendation:** A, because the check-in happens anyway and R18 names D2, D4 and D5. Confidence: medium.
+  What would change it: no check-in before 2026-12-05, or a fix that needs a parser. Then take B.
+  If it turns out wrong: the patched rows fail on T12's branch. That costs one more check-in, or falling back to B.
+**Timeline impact:** A: T12's second half lands after the check-in, with T18. B and C: none.
