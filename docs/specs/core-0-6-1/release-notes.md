@@ -19,9 +19,9 @@ A patch release: it only fixes or tightens. It adds no adapter key and no adapte
   value, and the message names the key and the fix (`hawthorne overlay`, then approve again).
 - **FB-3: `hawthorne init` refuses a task that is done but not merged** (core-0-6-1 D-3 A). A done task whose recorded
   branch exists and isn't an ancestor of the run's start point for that spec (the existing ship branch, else `--from`,
-  else the base) stops init before it writes anything. The message names the spec, the task and the branch, and offers
-  both fixes: merge it, or pass `--from`. A done task with no recorded branch, or a branch that's gone, still counts as
-  merged.
+  else the base) stops init before it writes anything. In a workspace every repo that has the branch is checked. The
+  message names the spec, the task, the branch and (in a workspace) the repo that lacks it, and offers both fixes:
+  merge it, or pass `--from`. A done task with no recorded branch, or a branch that's gone, still counts as merged.
 - **K-1: four of core-0.3.1's verifies move to their own tasks.** `hawthorne init` takes the current task only from a
   Markdown heading whose first word after the `#`s is a task id; a heading that names no task clears it, and bullets and
   bold lines no longer change it. core-0.3.1's T3, T7, T13 and T15, which 0.6.0 filed under T2, T6, T12 and T14, now
@@ -35,6 +35,11 @@ A patch release: it only fixes or tightens. It adds no adapter key and no adapte
   longer matches a `-n` that is only inside quoted text such as a commit message; it still matches `-n` as an option
   outside quotes, inside a `bash -c '...'` string, and on any line the quote scanner can't parse. `kit-info forbidden`
   gets one note line; the entry's label and pattern are unchanged.
+- **The run guard knows the run's checkout and bounds its cost.** Both Hawthorne hooks take the run's checkout from
+  `CLAUDE_PROJECT_DIR` when it is an absolute directory holding the run (else from the call's cwd, as before), so a
+  command run from a scratch repo nested inside the checkout can't commit onto the base. A command over 32768
+  characters is refused unread (write it to a file under `.agent/tmp/` and run that); above 4096 characters the quote
+  scanner is skipped and the line is read raw, and the gate doesn't answer allow on its own.
 
 **Other fixes**
 - **Template conditions stack** (K-2; core-0-6-1 D-1 A): a template line may start with several `{{?KEY}}` or `{{!KEY}}`
@@ -47,11 +52,12 @@ A patch release: it only fixes or tightens. It adds no adapter key and no adapte
   it, never from the base by name (FB-2).
 - **Enable and health** (K-4, K-8): for a `core.hooksPath` from the global or system git config, `enable` prints a step
   whose line runs the companion only when it exists, once per hooks path, and `health` accepts that guarded line only
-  for those two scopes. Worktree hooks are checked whatever the main worktree's hooks path; worktrees are listed
-  NUL-separated, and a listed path that isn't a directory (unless git marks it prunable) FAILs or refuses; a hooks path
-  holding a newline FAILs or refuses; a line starting with `exit`, `return` or an `exec` of a command reads as ending
-  the hook; links use `ln -T --`; after a failed `git add`, `enable` reports which paths are staged and which aren't; a
-  shadowed hook is noted.
+  for those two scopes, read per worktree; health's fix-up step prints the same guarded line for them (core-0-6-1
+  D-4 A). Worktree hooks are checked whatever the main worktree's hooks path; worktrees are listed NUL-separated, and a
+  listed path that isn't a directory (unless git marks it prunable) FAILs or refuses; a hooks path holding a newline,
+  trailing ones included, FAILs or refuses; a line starting with `exit`, `return` or an `exec` of a command reads as
+  ending the hook, while an `exec` of redirections only (`exec 1>&2`, as in git's sample hook) doesn't; links use
+  `ln -T --`; after a failed `git add`, `enable` reports which paths are staged and which aren't.
 - **Kit verify modes** (K-9): `VERIFY_FAST_MODE` and `VERIFY_FULL_MODE` holding whitespace of any kind reserve each word,
   so `quick<TAB>-v` makes `quick` unknown to the driver and health (exit 2, no stamp). `agent-verify --help` lists no
   reserved name. The audit's value and env-file rows escape tab, newline, carriage return and backslash in a path, so
@@ -71,12 +77,15 @@ All mode 100755, `shellcheck -x -S style` clean, no twelve-digit runs:
 - `tests/test-agents-one-git-command.sh`
 - `tests/test-enable-hookspath-shadow.sh`
 - `tests/test-enable-personal-global-hookspath.sh`
+- `tests/test-enable-personal-review-r1.sh`
 - `tests/test-enable-personal-review-s7b-r2.sh`
 - `tests/test-hawthorne-dirty-newline-names.sh`
 - `tests/test-hawthorne-guard-commit-misreads.sh`
+- `tests/test-hawthorne-guard-review-r1.sh`
 - `tests/test-hawthorne-init-unmerged-done.sh`
 - `tests/test-hawthorne-overlay-cross-session.sh`
 - `tests/test-hawthorne-plan-verifies.sh`
+- `tests/test-hawthorne-review-r1.sh`
 - `tests/test-hawthorne-ship-base-sha.sh`
 - `tests/test-kit-health-companion-fail.sh`
 - `tests/test-kit-info-render-stack.sh`
@@ -105,8 +114,10 @@ Every 0.6.0 Hawthorne overlay must be written again with `hawthorne overlay` and
 
 ## Known limits
 
-- `kit-info health`'s step for a global or system hooks path still prints R6's line (the unguarded one, not K-4's
-  guarded line). Whether health should print the guarded line there is an open question for the user.
 - A locked worktree whose directory is gone now FAILs health even with no hooks path (R13 read literally).
-- `exec 2>&1` or `exec 3<file` before the companion line reads as ending the hook, so health reports the companion as
-  not run. This fails closed.
+- The hook-skip rule reads every quoted string as a possible command, so `echo 'git commit -n is disabled'` is refused
+  where 0.6.0 allowed it. This fails closed.
+- The gate parks (doesn't allow) any command over 4096 characters, such as a long commit message passed inline; write
+  the message to a file and use `git commit -F`.
+- If `CLAUDE_PROJECT_DIR` is unset or doesn't hold the run, the hooks fall back to the call's cwd, as 0.6.0 did.
+- An `exec` whose redirection target holds `$(` or a backtick still reads as ending the hook. This fails closed.
