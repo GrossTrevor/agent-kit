@@ -48,7 +48,8 @@ PARK="Nobody can approve this tonight. Don't look for a way around it: park the 
 [[ -f "$overlay" ]] || answer deny "This run has no overlay at $overlay. $PARK"
 if why=$(hw_forbidden "$cmd"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
 # `cd <dir> && <one command>`, with <dir> inside the run's checkout (a task's worktree, say): judged as that command, there.
-if ! hw_simple_command "$cmd" && hw_split_cd "$cmd"; then
+if why=$(hw_cd_unsplit "$cmd"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
+if ! hw_simple_command "$cmd" && hw_split_cd "$cmd" && hw_simple_command "$HW_CD_REST"; then
   d=$HW_CD_DIR; [[ "$d" == /* ]] || d="$cwd/$d"
   d=$(cd "$d" 2>/dev/null && pwd -P) || answer deny "cd $HW_CD_DIR: no such directory. Run the command from your own working directory instead. $PARK"
   m=$(cd "$main" 2>/dev/null && pwd -P)

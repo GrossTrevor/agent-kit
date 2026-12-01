@@ -153,23 +153,41 @@ HW_SCAN_MAX=4096
 # The longest whole command hw_forbidden reads. The patterns cost more than linearly (20k chars 0.15 s, 60k 1.1 s, 200k
 # 12 s), and a guard that times out lets the call through, so a longer command is refused outright, for its size.
 HW_CMD_MAX=32768
+# The most lines hw_forbidden reads. Every pattern is compiled again for every line (16384 short lines took 62 s, under
+# the character cap), so a command over this many lines is refused unread, for its size, as a longer one is.
+HW_LINES_MAX=300
 
 # hw_run_checkout <cwd>: sets HW_ROOT (the root found from the checkout or <cwd>) and HW_MAIN (the run's main checkout in
 # repo mode, the workspace root in a workspace). The run's checkout comes from CLAUDE_PROJECT_DIR, which Claude Code sets
-# to the directory the session started in, NOT from the tool call's cwd: a cwd inside a scratch repo nested in the
+# to the directory the session started in, rather than from the tool call's cwd: a cwd inside a scratch repo nested in the
 # checkout would otherwise make that scratch repo "the run" (review r1, finding 1). The variable is used only when it is
-# an absolute directory that is a git checkout (repo mode) or inside the kit's workspace, and whose main holds a run
-# (.agent/hawthorne). Anything else, or no variable, falls back to deriving it from <cwd>: today's behaviour, so a bad
-# value never lets the guard allow more than it did.
+# an absolute directory that is a git checkout (repo mode) or inside the kit's workspace, whose main holds a run
+# (.agent/hawthorne), AND the call's cwd is inside it (resolved paths) or its git common dir is one of that run's repos'
+# common dirs (a task worktree elsewhere). Otherwise it is ignored and everything is derived from <cwd>, as it was before
+# the variable was read: a value naming some other run's directory can't move the check off the run the call is in
+# (review r2). A wrong value that does contain the cwd is trusted: this guard can't tell it from Claude Code's own.
 # shellcheck disable=SC2034  # HW_ROOT and HW_MAIN are read by the two hooks that source this file
 hw_run_checkout() {
-  local cwd=$1 p="${CLAUDE_PROJECT_DIR:-}" r m
+  local cwd=$1 p="${CLAUDE_PROJECT_DIR:-}" r m="" pr="" rp rc cc c ok=""
   HW_ROOT="" HW_MAIN=""
   if [[ -n "$p" && "$p" == /* && -d "$p" ]]; then
     if kc_multi; then
-      r=$(kc_find_root "$p" 2>/dev/null) && [[ -n "$r" && -d "$r/.agent/hawthorne" ]] && { HW_ROOT=$r; HW_MAIN=$r; return 0; }
+      r=$(kc_find_root "$p" 2>/dev/null) && [[ -n "$r" && -d "$r/.agent/hawthorne" ]] && { pr=$r; m=$r; }
     else
-      r=$(repo_root "$p") && [[ -n "$r" ]] && m=$(main_root "$r") && [[ -n "$m" && -d "$m/.agent/hawthorne" ]] && { HW_ROOT=$r; HW_MAIN=$m; return 0; }
+      r=$(repo_root "$p") && [[ -n "$r" ]] && m=$(main_root "$r") && [[ -n "$m" && -d "$m/.agent/hawthorne" ]] && pr=$r
+    fi
+    if [[ -n "$pr" ]]; then
+      rp=$(realpath -e -- "$p" 2>/dev/null) && rc=$(realpath -e -- "$cwd" 2>/dev/null) || rp=""
+      if [[ -n "$rp" && ( "$rc" == "$rp" || "$rc" == "${rp%/}/"* ) ]]; then ok=1
+      else
+        cc=$(git -C "$cwd" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || cc=""
+        if [[ -n "$cc" ]]; then
+          while IFS= read -r r; do
+            c=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ "$c" == "$cc" ]] && ok=1
+          done < <(kc_repos "$m")
+        fi
+      fi
+      [[ -n "$ok" ]] && { HW_ROOT=$pr; HW_MAIN=$m; return 0; }
     fi
   fi
   if kc_multi; then HW_ROOT=$(kc_find_root "$cwd" || true); HW_MAIN=${HW_ROOT:-$cwd}
@@ -210,8 +228,13 @@ hw_quote_scan() {
 hw_skip_n() {
   local t
   # hw_quote_scan walks the line a character at a time and costs more than linearly (a 40k line took ~9 s), and a guard
-  # that times out lets the call through. Past HW_SCAN_MAX the line is read raw, which only refuses more.
-  if (( ${#1} > HW_SCAN_MAX )) || ! hw_quote_scan "$1"; then [[ "$1" =~ $HW_SKIP_N ]]; return; fi
+  # that times out lets the call through. Past HW_SCAN_MAX quotes are not read at all: the line is refused when it holds
+  # `commit` anywhere and a word of the -n shape (a dash, letters with an n, then a space, quote, separator or the end),
+  # in or out of quotes and whatever runs the command. That is every spelling the short path refuses, and more.
+  if (( ${#1} > HW_SCAN_MAX )); then
+    [[ "$1" == *commit* && "$1" =~ [[:space:]\"\'\(\;\&\|]-[a-zA-Z]*n[a-zA-Z]*([[:space:]\"\'\)\;\&\|]|$) ]]; return
+  fi
+  if ! hw_quote_scan "$1"; then [[ "$1" =~ $HW_SKIP_N ]]; return; fi
   [[ "$HW_QB" =~ $HW_SKIP_N ]] && return 0
   for t in "${HW_QS[@]+"${HW_QS[@]}"}"; do [[ "$t" =~ $HW_SKIP_N ]] && return 0; done
   return 1
@@ -221,6 +244,10 @@ hw_forbidden() {  # hw_forbidden <command>: prints why and returns 0 when a run 
   local r ere line
   if (( ${#HW_FORBIDDEN_BAD[@]} )); then printf "the kit's forbidden list has an entry that isn't a valid pattern (%s), so nothing is allowed until the adapter is fixed\n" "${HW_FORBIDDEN_BAD[*]}"; return 0; fi
   if (( ${#1} > HW_CMD_MAX )); then printf 'a command over %s characters is past the guard'"'"'s size limit, so it is refused unread; write it to a file under .agent/tmp/ and run that\n' "$HW_CMD_MAX"; return 0; fi
+  if (( ${#1} > HW_LINES_MAX )); then  # a command can't hold more lines than characters
+    r=${1//[!$'\n']/}
+    if (( ${#r} >= HW_LINES_MAX )); then printf 'a command over %s lines is past the guard'"'"'s size limit, so it is refused unread; write it to a file under .agent/tmp/ and run that\n' "$HW_LINES_MAX"; return 0; fi
+  fi
   # In-process, line by line (^ means the start of a line, as in grep): this runs on every Bash call.
   while IFS= read -r line || [[ -n "$line" ]]; do
     for r in "${HW_FORBIDDEN[@]}"; do
@@ -290,13 +317,24 @@ hw_simple_command() {
 
 # Subagents in a worktree often write `cd <worktree> && git commit ...`. That's one command run somewhere else, so it
 # is split off and judged as the command alone, run in that directory. Only a plain `cd` to a plain or quoted path
-# qualifies; the caller checks where the directory is. Sets HW_CD_DIR and HW_CD_REST.
+# qualifies; the caller checks where the directory is, and whether the rest is simple (hw_simple_command). Sets HW_CD_DIR
+# and HW_CD_REST whatever the rest is: the guard needs a cd's target even when the rest is long or not simple.
 hw_split_cd() {  # hw_split_cd <command>
   local re='^[[:space:]]*cd[[:space:]]+("[^"$`\\]+"|'"'"'[^'"'"']+'"'"'|[A-Za-z0-9_./@%+=:,-]+)[[:space:]]*(&&|;)[[:space:]]*(.+)$'
   [[ "$1" =~ $re ]] || return 1
   HW_CD_DIR=${BASH_REMATCH[1]}; HW_CD_REST=${BASH_REMATCH[3]}
   HW_CD_DIR=${HW_CD_DIR#[\"\']}; HW_CD_DIR=${HW_CD_DIR%[\"\']}
-  hw_simple_command "$HW_CD_REST"
+}
+# hw_cd_unsplit <command>: prints why and returns 0 when the command starts with a cd that hw_split_cd can't take, or
+# whose rest is a second cd, and then runs a git command that changes a branch. The directory it would run in is
+# unknown, so the base branch can't be checked: refused, never read at the cwd.
+hw_cd_unsplit() {
+  local c=$1 cdre='^[[:space:]]*cd([[:space:]]|$)'
+  HW_CD_DIR="" HW_CD_REST=""
+  [[ "$c" =~ $cdre ]] || return 1
+  if hw_split_cd "$c"; then [[ "$HW_CD_REST" =~ $cdre ]] || return 1; fi
+  grep -Eq -- "${HW_C}${HW_GIT}(merge|rebase|commit|cherry-pick|revert|am|reset|branch|switch|checkout)${HW_E}" <<<"$c" || return 1
+  printf "a cd the guard can't read (or two in a row) before a git command that changes a branch, so where it runs can't be checked against the base branch\n"
 }
 
 # Does a Bash(...) permission rule match this one command? Same reading as Claude Code's docs: a trailing " *" or
