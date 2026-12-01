@@ -32,3 +32,4 @@ relevant part of design.md, plus {{PROJECT_NOTES_FILE}} and any `.claude/rules/`
 {{?AGENT_IN_WORKTREE}}- Commit on your worktree branch: `feat(<task-id>): <summary>`. Never push. `kit-status --check` looks for
 {{!AGENT_IN_WORKTREE}}- Commit on the branch the lead started you on: `feat(<task-id>): <summary>`. Never push. `kit-status --check` looks for
   that subject after the branch is deleted, so keep it exact.
+  One git command per Bash call: `git add <files>`, then `git commit -m '…'`. Never chain them with `&&`, `;` or `|`: a Hawthorne run's gate denies chains.
