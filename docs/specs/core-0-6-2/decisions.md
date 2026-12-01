@@ -38,3 +38,19 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: round 1's review finding an A-shaped line that 0.6.0 refuses and A allows, other than the two intended cases. Then take B for this release.
   If it turns out wrong: the corpus test or the review shows it; removing the recognizer leaves B.
 **Timeline impact:** A: none beyond K-3's planned +1 review. B: half a task less. C: 0.6.2 drops K-3.
+
+### D-3: R16 has the installer write `onFailure` on the guards' settings entries, but a locked test pins them without it (R32). How should G-4 land?            [blocks: T8, T17]  [reversible: yes]
+**Status:** open · **Raised:** 2026-12-01 by planner
+**Why it matters now:** T8 can't pass `agent-verify fast` as specced. The plan needs to know whether T8 waits for a locked edit or leaves 0.6.2.
+**Context:**
+- `tests/test-install-hooks.sh:142-146` pins both guard groups as exactly `{type, command}`. `:165-167` allows only `command`, `timeout` and `type`, and `:180`'s model copies only those (read on `0f37f77`).
+- R32 allows only G-12's locked edit. Only the user edits a locked test, at a check-in (AGENTS.md).
+- U1 (T17's G-12 patch) already needs a check-in, and T18 waits on it.
+**Options:**
+  A. A second locked edit at U1's check-in: T17 also writes a G-4 patch, and T8 moves after T18. Costs one more patch.
+  B. Ship the registry field and the docs only, with no installer write and no health WARN. The guards still fail open.
+  (C. defer: G-4 moves to 0.7.0, and the plan drops T8.)
+**Recommendation:** A, because the check-in happens anyway, and making the guards block on failure is the point of G-4. Confidence: medium.
+  What would change it: no check-in before 2026-12-05. Then take C.
+  If it turns out wrong: the patched test fails on T8's branch, which costs one more check-in or dropping T8.
+**Timeline impact:** A: T8 lands after the check-in, with T18, which M2 already waits on. B: none. C: none for 0.6.2, and 0.7.0 gains a task.
