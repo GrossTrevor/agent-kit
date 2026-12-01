@@ -19,6 +19,13 @@ empty), so T2's fixture is copied from the working tree.
    (nothing depends on it), and AGENTS.md's timeout bullet stays as it is. With B, T8 keeps only
    `hooks/kit-hooks.json`, `lib/install/hooks.sh`'s validation and the docs, with no installer write and no health
    WARN.
+2. **D-4: R17's kit-mode clause contradicts R32 (G-6, T10).** Found by T10's test-writer, 2026-12-01: the locked
+   `tests/test-verify-config-guard-keys.sh:230-234` (both mocks) pins "a kit mode's script gets every key", the four
+   guard keys from repo config included. A prototype of R17 failed exactly those 8 cases. Brief:
+   `docs/proposals/core-0-6-2-D-4.md`, filed as D-4 by the user's step (the lead's session can't put the main checkout
+   on the ship branch). This plan is written to its recommendation (A): T17 writes a third patch, applied at U1's
+   check-in, and T10 merges only after U1. With B or C, T10 drops the kit-mode part, and its test-writer replaces the
+   kit-mode cases with a new test file (the committed one stays locked).
 
 **Settled by the spec, the code, a decision or a precedent (noted so nobody asks again):**
 - *Folded test ids (the user's answer every time: core-install D-2, core-verify D-2, capability-slots D-2,
@@ -242,7 +249,10 @@ empty), so T2's fixture is copied from the working tree.
     and now refuses.
   - code (implementer): `bin/agent-verify` (the step runner only, with its header length unchanged),
     `lib/verify/config.sh`, `lib/verify/run.sh`. Not `lib/verify/e2e.sh`, which is T19's.
-- deps: none
+- deps: none in the index; under D-4 A it also waits on U1 (the patched `tests/test-verify-config-guard-keys.sh:234`)
+  before it can merge. Its implementer may finish on its branch first, with only those 8 locked cases red.
+  `AV_GUARD_KEYS` stays exactly the four (`:125` pins it): `VENDORED_PATHS` and `IDENTIFIER_PATTERNS` go in a
+  second list.
 - risk: medium. It is the verify driver that every kit's definition of done runs through.
 
 ### T12: The config-trust probe's shapes, and ADAPTER.md's load-check limits (tasks.md T11 + T12)
@@ -289,7 +299,9 @@ empty), so T2's fixture is copied from the working tree.
     entry waits on, with its prefix unchanged; `USER_LABEL` holding `P²` fails health under a UTF-8 locale; a 100 KB
     Recommendation line answered in under 1 s.
   - code (implementer): `lib/status/decisions.sh`, `lib/status/render.jq`, `lib/status/render.sh` (`cmd_repo_line`
-    only, added here), `skills/decide/SKILL.md`, `bin/kit-info` (the `USER_LABEL` line, `:511`, only).
+    only, added here), `skills/decide/SKILL.md`, `bin/kit-info` (the `USER_LABEL` line, `:511`, only),
+    `lib/hawthorne/run.sh` (`hw_brief_floor` and its helpers, `:600-711`, only; added 2026-12-01, because the floor
+    lives there, not in `decisions.sh`. T25 owns the rest of `run.sh` and runs after T16 in the chain).
 - locked tests to run before committing: `tests/test-hawthorne-decide-floor.sh`, `tests/test-status-*.sh`,
   `tests/test-kit-info-status-people.sh`
 - deps: none (it was T8; see Needs attention 1)
@@ -310,6 +322,9 @@ empty), so T2's fixture is copied from the working tree.
   - The hand-off lists the commands that checked each patch on a scratch copy under `$TMPDIR`: the patch applied,
     the one-line code change made (`lib/slots.sh:80`; for G-4, `_ki_hooks_entries` writing the field), and both
     patched files passing. No locked file in the checkout is touched.
+  - `docs/proposals/core-0-6-2-G-6-locked-edit.patch` (D-4 A only): `tests/test-verify-config-guard-keys.sh:230-234`
+    expects a kit mode's script to get no guard key from repo config, and keeps `GK_SENTINEL=kept`. Checked on a
+    scratch copy with the kit mode's environment stripped of the guard keys.
 - deps: none
 - risk: low. It writes proposals only. If a patch is wrong, it costs a second check-in.
 
