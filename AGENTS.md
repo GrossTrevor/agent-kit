@@ -29,9 +29,6 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently. A new `AGENT_*`
   or `SKILL_*` key also needs a row under MIGRATION.md's "Renamed commands" (marked when it isn't a rename):
   `tests/test-migration.sh` treats every such key as a renamed command.
-- **Template conditions don't stack.** `kit-info render` strips one `{{?KEY}}` or `{{!KEY}}` prefix per line
-  (`cmd_render` in `bin/kit-info`), so in `{{?A}}{{?B}}` the second one is printed as text. A line that needs two
-  conditions needs a change to `cmd_render` first.
 - Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,30`, `kit-status` `2,34`,
   `kit-info` `3,28`, `kit-metrics` `3,13`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
 - **A review's fix round gets its own review** before the merge when it touches a guard, a hook or the installer.
@@ -86,9 +83,6 @@ and `report.sh` the morning report. `policy.sh` says what a run may never do, an
   subagents (their calls are denied), so only one foreground task runs at a time. `dontAsk` denies before the hook
   runs, so the run uses `--permission-mode auto`. Don't "fix" either without re-probing Claude Code.
 - **Nothing in the core can turn a run's sandbox off.**
-- **A plan's `verify:` goes straight under its task heading.** `hw_plan_verifies` (`lib/hawthorne/run.sh`) files a
-  `verify:` line under the last task id named in any heading or bullet before it, so a `- deps: T2` bullet above it
-  gives the verify to T2. Planners write `- verify:` right after `### Tn`.
 - **Check an option against the locked tests before deciding it.** An option that needs a locked test changed can't
   land in the run that decides it (only the user edits a locked test, at a check-in). Park it, naming the locked edit,
   rather than deciding it and shipping the old behaviour as a known limit.
