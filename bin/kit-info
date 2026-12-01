@@ -508,7 +508,7 @@ cmd_health() {
   health_stamp_trusted
   health_isolation
   case "$(ka_get SPECS_TRACKED)" in yes|no) ;; *) hline FAIL adapter "SPECS_TRACKED must be yes or no, not '$(ka_get SPECS_TRACKED)'" ;; esac
-  [[ "$(ka_get USER_LABEL)" =~ ^[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0-9._-]{0,31}$ ]] || hline FAIL adapter "USER_LABEL must start with a letter and hold only letters, digits, . _ and -, at most 32 characters, not '$(ka_get USER_LABEL)'"
+  (LC_ALL=C; [[ "$(ka_get USER_LABEL)" =~ ^[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-]{0,31}$ ]]) || hline FAIL adapter "USER_LABEL must start with a letter and hold only letters, digits, . _ and -, at most 32 characters, not '$(ka_get USER_LABEL)'"
   case "$(ka_get CHECK_WORKSPACE_REPOS)" in off|on) ;; *) hline FAIL adapter "CHECK_WORKSPACE_REPOS must be off or on, not '$(ka_get CHECK_WORKSPACE_REPOS)'" ;; esac
   case "$(ka_get RUN_FOLD_FIXUPS)" in off|on) ;; *) hline FAIL adapter "RUN_FOLD_FIXUPS must be off or on, not '$(ka_get RUN_FOLD_FIXUPS)'" ;; esac
   case "$(ka_get ENABLE_CORE_FILES)" in on|off) ;; *) hline FAIL adapter "ENABLE_CORE_FILES must be on or off, not '$(ka_get ENABLE_CORE_FILES)'" ;; esac

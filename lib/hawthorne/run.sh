@@ -626,6 +626,7 @@ hw_confs() {  # hw_confs <line>: the value after every "confidence:" on it (any 
   while [[ "$s" =~ $re ]]; do  # a value is read after Overconfidence: too, so it can only make the floor stricter
     v=${BASH_REMATCH[1]}; s=${BASH_REMATCH[2]}
     v=${v,,}; v=${v//\*/}; v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
+    while [[ "$v" == *']' || "$v" == *')' ]]; do v=${v%?}; v=${v%"${v##*[![:space:]]}"}; done  # [Confidence: low] and (…)
     printf '%s\n' "${v:-missing}"
   done
 }
@@ -642,7 +643,7 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   local LC_ALL=C  # R1's labels and the option letters are ASCII, whatever the locale
   local line head="" next=0 inopts=0 defer=" " letters=" " ask="" o="" ul lc l t rest nrec=0 recs="" confs="" tag present=0
   local ore='^[[:space:]]*([-*+][[:space:]]+)?([*][*])?([(])?([*][*])?([A-Z])([*][*])?[.):]'
-  local dre='^[[:space:]*_(]*defer' joined=0
+  local dre="^[[:space:]*_(\`\"']*defer" joined=0  # one level of backticks or quotes before the word
   local sep='([Oo][Rr]|[Aa][Nn][Dd]|/|\+|&|,|;|\|)' re1 re2 rtexts=() rt s lead
   re1='^[[:space:]*(]*([Oo]ption[[:space:]]+)?[(]?([A-Z])'
   re2="^[^A-Za-z]*(${sep}[^A-Za-z]*)+([Oo][Pp][Tt][Ii][Oo][Nn][Ss]?[^A-Za-z]+)?([A-Z])([^A-Za-z]|\$)"
@@ -651,6 +652,10 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   [[ "$ul" =~ ^[A-Za-z][A-Za-z0-9._-]{0,31}$ ]] || ul=user
   o=$(hw_letter "$2")
   while IFS= read -r line; do
+    # Before any pattern touches it: a Recommendation line, or the one after it, over 8 KB (bytes, under LC_ALL=C)
+    if (( next )) || [[ "$line" == '**Recommendation:**'* ]]; then
+      if (( ${#line} > 8192 )); then echo "a Recommendation line is too long (over 8192 bytes) to check: leave it open"; return 1; fi
+    fi
     if [[ -z "$head" && "$line" == "### D-"* ]]; then head=$line; continue; fi
     if (( next )); then next=0; confs+=$(hw_confs "$line")$'\n'; hw_conf_present "$line" && present=1; fi
     if [[ "$line" == '**Options:**'* ]]; then inopts=1; continue; fi
@@ -685,6 +690,14 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   while [[ "$rest" =~ $tre ]]; do
     tag=${BASH_REMATCH[1]}; rest=${rest#*"${BASH_REMATCH[0]}"}
     [[ -z "$ask" && "$tag" != user && "$tag" != "$ul" ]] && ask=$tag
+  done
+  # An [ask:] tag, or what the status views would read as one (they fold case, so a Kelvin sign spells "ask"), may hold
+  # only ASCII: any bracket group with a colon and a byte above 0x7F is refused.
+  local gre='\[[^]]*[^] -~][^]]*\]'
+  rest=$head
+  while [[ "$rest" =~ $gre ]]; do
+    tag=${BASH_REMATCH[0]}; rest=${rest#*"$tag"}
+    if [[ "$tag" == *:* ]]; then echo "the brief has a bracketed tag with a non-ASCII character, which may be an [ask:] for someone else, not you"; return 1; fi
   done
   # Confidence: every value, on the recommendation and the line after it, is exactly high or medium, and they agree.
   local cv="" bad="" c n=0
