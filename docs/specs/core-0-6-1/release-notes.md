@@ -29,20 +29,6 @@ A patch release: it only fixes or tightens. It adds no adapter key and no adapte
 - **K-7: `enable` notes a `hooks/pre-commit` that `core.hooksPath` silences.** With `ENABLE_PRECOMMIT=hookspath`, when
   the repo's `hooks/pre-commit` (a file or a link) exists, `enable` adds a note naming it and saying it "stops running
   once core.hooksPath is set". The file is left as it was.
-- **The run guard refuses less by mistake** (K-3). The gate and the run guard check a command for a branch named like
-  the base only in the run's own repos, so a scratch repo on a base-named branch is no longer refused (a linked
-  worktree of a run repo is still checked, and an unreadable run common dir still refuses). The hook-skip rule no
-  longer matches a `-n` that is only inside quoted text such as a commit message; it still matches `-n` as an option
-  outside quotes, inside a `bash -c '...'` string, and on any line the quote scanner can't parse. `kit-info forbidden`
-  gets one note line; the entry's label and pattern are unchanged.
-- **The run guard knows the run's checkout and bounds its cost.** Both Hawthorne hooks take the run's checkout from
-  `CLAUDE_PROJECT_DIR` when it is an absolute directory holding the run and the call's cwd is inside it (or in one of
-  the run's repos); else from the call's cwd, as before. So a command run from a scratch repo nested inside the
-  checkout can't commit onto the base. A `cd <dir> && …` always checks `<dir>`, whatever follows; a leading `cd` the
-  guard can't split, followed by a git command that changes a branch, is refused. A command over 32768 characters or
-  with 300 or more lines is refused unread (write it to a file under `.agent/tmp/` and run that). Above 4096
-  characters a line isn't quote-scanned: any `commit` with a `-…n…` word on it is refused. The gate never allows what
-  the guard refuses for size.
 
 **Other fixes**
 - **Template conditions stack** (K-2; core-0-6-1 D-1 A): a template line may start with several `{{?KEY}}` or `{{!KEY}}`
@@ -72,8 +58,14 @@ A patch release: it only fixes or tightens. It adds no adapter key and no adapte
 - **Agents** (FB-4): the rendered implementer and test-writer say one git command per Bash call, never chained with
   `&&`, `;` or `|`, in every isolation mode. The gate is unchanged.
 - AGENTS.md drops the two workaround lessons these fixes make obsolete ("Template conditions don't stack" and "A plan's
-  `verify:` goes straight under its task heading"). The user removes CLAUDE.local.md's "run guard misreads" lesson, as
-  that file isn't tracked.
+  `verify:` goes straight under its task heading").
+
+**Not in this release**
+- **K-3, the run guard refusing less by mistake, moves to 0.6.2** (core-0-6-1 D-6 B). The Hawthorne run guard, the
+  gate and `lib/hawthorne/policy.sh` are byte-identical to 0.6.0's. Four review rounds each found that the new guard
+  allowed a command 0.6.0 refuses (reviews r1 to r4 on the ship branch, under `.agent/review/ship/`), so the change
+  was reverted rather than shipped. 0.6.2 redoes it with a design that reads the raw command line only; the reviews'
+  repros and corpora are its starting tests. CLAUDE.local.md's "run guard misreads" lesson stays until then.
 
 ## New test files
 
@@ -85,9 +77,6 @@ All mode 100755, `shellcheck -x -S style` clean, no twelve-digit runs:
 - `tests/test-enable-personal-review-r2.sh`
 - `tests/test-enable-personal-review-s7b-r2.sh`
 - `tests/test-hawthorne-dirty-newline-names.sh`
-- `tests/test-hawthorne-guard-commit-misreads.sh`
-- `tests/test-hawthorne-guard-review-r1.sh`
-- `tests/test-hawthorne-guard-review-r2.sh`
 - `tests/test-hawthorne-init-unmerged-done.sh`
 - `tests/test-hawthorne-overlay-cross-session.sh`
 - `tests/test-hawthorne-plan-verifies.sh`
@@ -111,7 +100,10 @@ edits to locked test files, each with its decision:
   K-5, K-2 and K-7 are all in commit 2db3223 on main.
 - **K-2b**: `tests/test-pipeline-ship-handoff.sh` line 172, narrowed to a stack on a `HANDOFF_TEMPLATE` line, since the
   ship skill's per-repo lines now stack legitimately. Decided A by the user during this run. It is the user's edit from
-  `docs/proposals/core-0-6-1-K-2b-locked-edit.patch`; its commit may land after this branch's code tasks.
+  `docs/proposals/core-0-6-1-K-2b-locked-edit.patch`.
+- **K-3 removal**: `tests/test-hawthorne-guard-commit-misreads.sh`, `tests/test-hawthorne-guard-review-r1.sh`,
+  `tests/test-hawthorne-guard-review-r2.sh` and `tests/test-hawthorne-guard-review-r3.sh`, written for the reverted
+  guard change, are removed. core-0-6-1 D-6 B.
 
 ## Migration
 
@@ -121,13 +113,8 @@ Every 0.6.0 Hawthorne overlay must be written again with `hawthorne overlay` and
 ## Known limits
 
 - A locked worktree whose directory is gone now FAILs health even with no hooks path (R13 read literally).
-- The hook-skip rule reads every quoted string as a possible command, so `echo 'git commit -n is disabled'` is refused
-  where 0.6.0 allowed it. This fails closed.
-- The gate parks (doesn't allow) any command over 4096 characters, such as a long commit message passed inline; write
-  the message to a file and use `git commit -F`.
-- If `CLAUDE_PROJECT_DIR` is unset, doesn't hold the run, or doesn't contain the call's cwd, the hooks fall back to
-  the call's cwd, as 0.6.0 did; a wrong value that does contain the cwd and holds a run is trusted.
-- The run guard refuses, unread, a command of 300 or more lines (a long heredoc or commit message): write it to a
-  file. Past 4096 characters it refuses any line holding `commit` and a `-…n…` word, even inside quoted prose. A
-  leading `cd "$VAR" && git commit …`, or a `cd` then a newline then a commit, is refused. All fail closed.
 - An `exec` whose redirection target holds `$(` or a backtick still reads as ending the hook. This fails closed.
+- A worktree hook that is a symlink to the shared global hook file, or a repo whose local config names the global hooks
+  directory, still gets R6's unguarded line in enable's and health's step (reviews r3 findings 4 and 5; 0.6.2).
+- The run guard's known gaps are 0.6.0's, unchanged: the base check follows the call's cwd, the hook-skip rule matches
+  `-n` inside quoted text, and wrappers such as `nice` or `if git commit …` aren't read (K-3, 0.6.2).
