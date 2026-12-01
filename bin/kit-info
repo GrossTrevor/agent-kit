@@ -347,6 +347,8 @@ health_stamp_trusted() {
 # non-executable one also gets health's chmod step. When the hooks path comes from the global or system config, E may
 # hold the guarded line instead of R6's (K-4): the companion is run only when it exists.
 KI_PC_E=() KI_PC_MISSING=() KI_PC_X=() KI_PC_G=()
+declare -A KI_PC_GP=()   # hook files reached through global or system scope from any checkout (D-4 A)
+KI_PC_QL=() KI_PC_QE=() KI_PC_QK=()   # deferred checks: label, hook, companion
 KI_PC_LINE="" KI_PC_GLINE=""
 # health_precommit <root>: <root> is the kit root cmd_health resolved (a linked worktree outside a workspace included).
 health_precommit() {
@@ -373,6 +375,7 @@ health_precommit() {
   # shellcheck disable=SC2016  # the guarded line runs git when the hook runs
   KI_PC_GLINE=$(printf 'f="$(git rev-parse --path-format=absolute --git-common-dir)/hooks/%s-pre-commit"; [ ! -e "$f" ] || "$f" || exit 1' "$kit")
   repos=$(kc_repos "$main")
+  KI_PC_GP=() KI_PC_QL=() KI_PC_QE=() KI_PC_QK=()
   while IFS= read -r r; do
     [[ -n "$r" ]] || continue
     name=$(kc_repo_name "$r" "$main")
@@ -396,7 +399,8 @@ health_precommit() {
     hp=${hpl#*$'\t'}; hsc=${hpl%%$'\t'*}
     if [[ "$hp" == *$'\n'* ]]; then hline FAIL pre-commit "$name: its hooks path holds a newline: fix it in the git config"; continue; fi
     [[ $hsc == global || $hsc == system ]] || hsc=""
-    health_pc_e "$name" "$e" "$kf" "$tmp" "$hsc"
+    [[ -z $hsc ]] || KI_PC_GP[$e]=1
+    KI_PC_QL+=("$name"); KI_PC_QE+=("$e"); KI_PC_QK+=("$kf")
     # E can differ per worktree (a relative hooks path, a per-worktree config, an includeIf): check every one whose
     # hooks differ from E (R2-1). A listed path that isn't a directory and isn't prunable FAILs (R2-2).
     wl_end=""
@@ -413,12 +417,19 @@ health_precommit() {
           wsc=$(kc_hooks_scope "$w"); wst=$?
           if (( wst == 3 )); then hline FAIL pre-commit "$name: the worktree $w has a hooks path holding a newline: fix it"; continue; fi
           (( wst == 0 )) || { hline FAIL pre-commit "$name: can't read the git config of the worktree $w"; continue; }
-          [[ "$oh/pre-commit" != "$e" || "$wsc" != "$hsc" ]] || continue
-          health_pc_e "$name (worktree $w)" "$oh/pre-commit" "$kf" "$tmp" "$wsc" ;;
+          [[ -z $wsc ]] || KI_PC_GP[$oh/pre-commit]=1
+          [[ "$oh/pre-commit" != "$e" ]] || continue
+          KI_PC_QL+=("$name (worktree $w)"); KI_PC_QE+=("$oh/pre-commit"); KI_PC_QK+=("$kf") ;;
       esac
     done 3< <(kc_worktrees "$r")
     [[ "$wl_end" == 0 ]] || hline FAIL pre-commit "$name: can't list its worktrees"
   done <<<"$repos"
+  # A hook file reached through global or system scope from any checkout is shared: its class holds for every check (D-4 A).
+  local i sc
+  for i in "${!KI_PC_QE[@]}"; do
+    sc=""; [[ -z ${KI_PC_GP[${KI_PC_QE[$i]}]:-} ]] || sc=global
+    health_pc_e "${KI_PC_QL[$i]}" "${KI_PC_QE[$i]}" "${KI_PC_QK[$i]}" "$tmp" "$sc"
+  done
   rm -rf "$tmp"
 }
 # health_pc_e <label> <e> <kf> <tmp>: one effective hook E. It passes when it's the core's render, or holds R6's line
@@ -440,6 +451,7 @@ health_pc_e() {
     return 0
   fi
   hline FAIL pre-commit "$label: $e neither is the core's hook nor runs it"
+  local q; for q in "${KI_PC_E[@]+"${KI_PC_E[@]}"}"; do [[ $q != "$e" ]] || return 0; done   # one step per hook file
   KI_PC_E+=("$e")
   if [[ -n $scope ]]; then KI_PC_G+=(1); else KI_PC_G+=(0); fi   # D-4 A: the step prints the guarded line for that scope
   if [[ -e "$e" || -L "$e" ]]; then KI_PC_MISSING+=(0); else KI_PC_MISSING+=(1); fi
