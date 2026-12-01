@@ -20,9 +20,8 @@ cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null)
 cwd=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null); cwd=${cwd:-$PWD}
 agent=$(jq -r '.agent_type // "lead"' <<<"$input" 2>/dev/null)
 nosb=$(jq -r '.tool_input.dangerouslyDisableSandbox // false' <<<"$input" 2>/dev/null)
-# The base branch of the repo the command runs in: in a workspace each repo has its own.
+# The run(s) the command could touch (HW_RUN_MAINS), and the one whose log and overlay this call uses (HW_MAIN).
 hw_run_checkout "$cwd"; root=$HW_ROOT; main=$HW_MAIN  # from CLAUDE_PROJECT_DIR when it names a run, else from cwd
-if kc_multi; then base=$(r=$(repo_root "$cwd") && base_branch "$r" "$main"); else base=$(base_branch "$main"); fi
 dir="$main/.agent/hawthorne"; overlay="$dir/settings.json"
 
 full=$cmd  # what the agent ran, as the log and the report show it; $cmd may become the part after a cd
@@ -47,17 +46,17 @@ PARK="Nobody can approve this tonight. Don't look for a way around it: park the 
 [[ "$nosb" != true ]] || answer deny "This run never leaves the sandbox. $PARK"
 [[ -f "$overlay" ]] || answer deny "This run has no overlay at $overlay. $PARK"
 if why=$(hw_forbidden "$cmd"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
+# Every directory the command could act in (the cwd, each cd target, each git -C path) is checked against the base branch of
+# every run; one that refuses denies the call. What follows decides only whether the command may be approved.
+if why=$(hw_base_verdict "$cmd" "$cwd"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
 # `cd <dir> && <one command>`, with <dir> inside the run's checkout (a task's worktree, say): judged as that command, there.
-if why=$(hw_cd_unsplit "$cmd"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
 if ! hw_simple_command "$cmd" && hw_split_cd "$cmd" && hw_simple_command "$HW_CD_REST"; then
   d=$HW_CD_DIR; [[ "$d" == /* ]] || d="$cwd/$d"
   d=$(cd "$d" 2>/dev/null && pwd -P) || answer deny "cd $HW_CD_DIR: no such directory. Run the command from your own working directory instead. $PARK"
   m=$(cd "$main" 2>/dev/null && pwd -P)
   [[ -n "$m" && ( "$d" == "$m" || "$d" == "$m/"* ) ]] || answer deny "cd $HW_CD_DIR leaves the run's checkout ($main). $PARK"
   cwd=$d; cmd=$HW_CD_REST
-  if kc_multi; then base=$(r=$(repo_root "$cwd") && base_branch "$r" "$main"); fi
 fi
-if why=$(hw_touches_base "$cmd" "$cwd" "$base" "$main"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
 hw_simple_command "$cmd" || answer deny "Only one plain command at a time can be approved: no &&, ;, pipes, redirects, \$(...), globs or heredocs. Run each step on its own. For a commit message use git commit -m 'single line', or write it to .agent/tmp/ and use git commit -F <file>."
 while IFS= read -r rule; do
   [[ -n "$rule" ]] && hw_rule_matches "$rule" "$cmd" && answer allow
