@@ -349,7 +349,7 @@ KI_PC_E=() KI_PC_MISSING=() KI_PC_X=()
 KI_PC_LINE="" KI_PC_GLINE=""
 # health_precommit <root>: <root> is the kit root cmd_health resolved (a linked worktree outside a workspace included).
 health_precommit() {
-  local root=$1 mode kit main r c g h e kf tmp cfgenv hook name repos hp hpl hsc s wl wline w oh rc rg rk
+  local root=$1 mode kit main r c g h e kf tmp cfgenv hook name repos hp hpl hsc s wk wl_end w oh rc rg rk
   ka_val mode ENABLE_PRECOMMIT
   [[ "$mode" == gitdir ]] || return 0
   main=$(kc_main "$root") && [[ -n "$main" ]] || { hline FAIL pre-commit "can't find the main checkout of $root"; return 0; }
@@ -388,24 +388,28 @@ health_precommit() {
     h=$(git -C "$r" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || { hline FAIL pre-commit "$name: can't find its hooks"; continue; }
     e="$h/pre-commit"
     # The scope the hooks path comes from decides whether the guarded line counts (K-4): "<scope><tab><value>".
-    hpl=$(git -C "$r" config --show-scope --get core.hooksPath 2>/dev/null); s=$?
+    # Read with a sentinel, so a value ending in a newline isn't trimmed (R2-4).
+    hpl=$(git -C "$r" config --show-scope --get core.hooksPath 2>/dev/null; printf 'S%d' $?); s=${hpl##*S}; hpl=${hpl%S*}
     if (( s > 1 )); then hline FAIL pre-commit "$name: can't read its git config (git exited $s)"; continue; fi
+    hpl=${hpl%$'\n'}
     hp=${hpl#*$'\t'}; hsc=${hpl%%$'\t'*}
+    if [[ "$hp" == *$'\n'* ]]; then hline FAIL pre-commit "$name: its hooks path holds a newline: fix it in the git config"; continue; fi
     [[ $hsc == global || $hsc == system ]] || hsc=""
     health_pc_e "$name" "$e" "$kf" "$tmp" "$hsc"
-    # A relative core.hooksPath is read from each worktree's top, so E differs per worktree: check every one.
-    # shellcheck disable=SC2088  # the literal ~ is what git expands
-    if [[ -n "$hp" && "$hp" != /* && "$hp" != "~"* ]]; then
-      wl=$(git -C "$r" worktree list --porcelain 2>/dev/null) || { hline FAIL pre-commit "$name: can't list its worktrees"; continue; }
-      while IFS= read -r wline; do
-        [[ "$wline" == 'worktree '* ]] || continue
-        w=${wline#worktree }
-        [[ -d "$w" ]] || continue
-        oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks 2>/dev/null) || { hline FAIL pre-commit "$name: can't find the hooks of the worktree $w"; continue; }
-        [[ "$oh/pre-commit" != "$e" ]] || continue
-        health_pc_e "$name (worktree $w)" "$oh/pre-commit" "$kf" "$tmp" "$hsc"
-      done <<<"$wl"
-    fi
+    # E can differ per worktree (a relative hooks path, a per-worktree config, an includeIf): check every one whose
+    # hooks differ from E (R2-1). A listed path that isn't a directory and isn't prunable FAILs (R2-2).
+    wl_end=""
+    while IFS= read -r -d '' wk <&3 && IFS= read -r -d '' w <&3; do
+      case "$wk" in
+        end) wl_end=$w ;;
+        gone) hline FAIL pre-commit "$name: git lists the worktree $w, which isn't a directory and isn't prunable: its hook can't be checked (restore it or run git worktree prune)" ;;
+        dir)
+          oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks 2>/dev/null </dev/null) || { hline FAIL pre-commit "$name: can't find the hooks of the worktree $w"; continue; }
+          [[ "$oh/pre-commit" != "$e" ]] || continue
+          health_pc_e "$name (worktree $w)" "$oh/pre-commit" "$kf" "$tmp" "$hsc" ;;
+      esac
+    done 3< <(kc_worktrees "$r")
+    [[ "$wl_end" == 0 ]] || hline FAIL pre-commit "$name: can't list its worktrees"
   done <<<"$repos"
   rm -rf "$tmp"
 }

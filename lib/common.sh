@@ -312,12 +312,34 @@ kc_claude_login() {  # kc_claude_login <hours>
 # shape is a known limit. A missing or unreadable file: 1 (core-enable-personal S7B-4).
 kc_holds_line() {
   local f=$1 want=$2 l
+  # A line that ends the hook: exit or return (then a blank, a ; or the end), or exec of a command (not a bare
+  # redirection such as exec <file or exec >&2). A heredoc or conditional stays a known limit (R2-3, S7B-4).
+  local ends='^[[:space:]]*((exit|return)([[:space:];]|$)|exec[[:space:]]+[^<>[:space:]])'
   [[ -f $f && -r $f ]] || return 1
   while IFS= read -r l || [[ -n $l ]]; do
     [[ $l == "$want" ]] && return 0
-    [[ $l =~ ^[[:space:]]*exit([[:space:]]|$) ]] && return 1
+    [[ $l =~ $ends ]] && return 1
   done < "$f"
   return 1
+}
+# kc_worktrees <repo>: the repo's worktrees as NUL-separated pairs on stdout, from `git worktree list --porcelain -z`
+# (a path may hold anything but NUL): "dir <path>" for a listed directory, "gone <path>" for a listed path that isn't one
+# and that git doesn't mark prunable; a prunable one is skipped. The last pair is "end <git's exit status>". A caller
+# that never sees "end", or sees a status other than 0, can't trust the list (fail closed).
+kc_worktrees() {
+  local f p="" pr=0 st=1
+  while IFS= read -r -d '' f; do
+    case $f in
+      'worktree '*|'@@kc-exit '*)
+        if [[ -n $p ]]; then
+          if [[ -d $p ]]; then printf 'dir\0%s\0' "$p"; elif (( ! pr )); then printf 'gone\0%s\0' "$p"; fi
+        fi
+        p="" pr=0
+        if [[ $f == '@@kc-exit '* ]]; then st=${f#@@kc-exit }; else p=${f#worktree }; fi ;;
+      prunable|'prunable '*) pr=1 ;;
+    esac
+  done < <(git -C "$1" worktree list --porcelain -z 2>/dev/null; printf '@@kc-exit %d\0' $?)
+  printf 'end\0%s\0' "$st"
 }
 hook_root() {  # repo root for a hook payload: the edited file's repo, else cwd's
   local file=$1 cwd=$2 r=""
