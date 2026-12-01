@@ -10,14 +10,17 @@ decision brief in `docs/specs/capability-slots/decisions.md` and a task with its
    in `lib/slots.sh` plus 9 locked cases (`tests/test-slots.sh:155-175, 244-268`, `tests/test-slots-kit-info.sh:250`),
    which needs the user's OK to edit locked tests. About 30 minutes plus verify.
 2. **Unquoted FILES globs.** `ksf_fw_match` (`lib/slots/surface.sh:55`) expands a framework's FILES globs unquoted,
-   against the current directory rather than the repo root (the S3c fixer's note). Unverified: write a repro first.
+   against the current directory rather than the repo root (the S3c fixer's note). Reproduced and fixed in core-0-6-2 T19: `ksf_fw_match` splits the globs with `read -ra`, so none expands against the cwd
+   (`tests/test-slots-followups.sh`, "item 2 repro" cases).
 3. **Bracket classes matching a slash.** `ksf_glob_match` (`lib/slots/surface.sh:13`): a positive bracket class
-   can match `/`, which a shell glob never does (the S3c fixer's note). Unverified: write a repro first.
+   can match `/`, which a shell glob never does (the S3c fixer's note). Reproduced and fixed in core-0-6-2 T19: a positive class drops `/` from its body (`tests/test-slots-followups.sh`,
+   "item 3 repro" cases).
 4. **Script-only frameworks.** Codex P2 in the S3c re-review: `lib/verify/e2e.sh:87-90` (from T4) doesn't run a
    framework that is only a package script. Dropped there as out of scope. No repro yet.
 5. **Native-mobile detection depth.** Codex in the S3c re-review: an AndroidManifest at depth 5 plus an
    `ios/*.xcodeproj` directory isn't detected, because the mobile signals use `-maxdepth 4` (design §6.1's bound).
-   Unverified; it may be the intended bound.
+   Reproduced and fixed in core-0-6-2 T19: `ksf__scan` checks the root for `android/app/src/main/AndroidManifest.xml`
+   plus `ios/*.xcodeproj` directly; the walk's depth is unchanged (`tests/test-slots-followups.sh`, "item 5 repro").
 
 Sources: `.agent/review/ship/core-workflow-s3c-capability-slots.md` (Dropped), `moab journal core-workflow`
 (2026-11-19T21:06 lesson), capability-slots D-6.

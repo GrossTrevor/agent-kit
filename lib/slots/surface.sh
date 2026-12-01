@@ -39,8 +39,12 @@ ksf_glob_match() {
           else
             if [[ -n "$neg" ]]; then
               if [[ "$body" == *- && "$body" != - ]]; then body="${body%-}/-"; elif [[ "$body" == - ]]; then body='/-'; else body+='/'; fi
+              re+="[${neg}${body}]"
+            else
+              body=${body//\//}  # a positive class never matches `/` either: drop it (an empty class matches nothing)
+              if [[ -z "$body" ]]; then re+='x^'; else re+="[${body}]"; fi
             fi
-            re+="[${neg}${body}]"; i=$j
+            i=$j
           fi ;;
         [a-zA-Z0-9_/-]) re+=$c ;;
         *) re+="\\$c" ;;
@@ -54,7 +58,9 @@ ksf_glob_match() {
 # ksf_fw_match <framework> <relative path>: the path matches one of the framework's FILES globs.
 ksf_fw_match() {
   local g
-  for g in ${KS_FW_FILES[$1]:-}; do ksf_glob_match "$2" "$g" && return 0; done
+  local -a globs
+  read -ra globs <<<"${KS_FW_FILES[$1]:-}"  # split without pathname expansion: the globs are patterns, not cwd files
+  for g in "${globs[@]}"; do ksf_glob_match "$2" "$g" && return 0; done
   return 1
 }
 
@@ -94,6 +100,11 @@ ksf__scan() {
     if [[ "$r" =~ (^|/)bin/[^/]+$ && -x "$f" ]] && [[ "$(head -c2 "$f" 2>/dev/null)" == '#!' ]]; then KSF_HAS[cli]=1; fi
   done < <(find "$dir" -mindepth 1 -maxdepth 4 \( -type d \( "${prune[@]}" \) -prune \) -o \
              \( -type f ! -name '.env*' -print0 \))
+  # native mobile (design §6.1): a targeted root check, as the walk stops at depth 4 and the manifest is at depth 5
+  if [[ -f "$dir/android/app/src/main/AndroidManifest.xml" && -d "$dir/ios" ]] &&
+    [[ -n "$(find "$dir/ios" -mindepth 1 -maxdepth 1 -name '*.xcodeproj' -print -quit 2>/dev/null)" ]]; then
+    KSF_HAS[mobile]=1
+  fi
   if [[ -n "${KSF_PWDEP:-}" && -z "${KSF_COUNT[playwright]:-}" ]]; then KSF_COUNT[playwright]=1; fi
   return 0
 }
