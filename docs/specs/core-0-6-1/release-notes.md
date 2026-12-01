@@ -36,10 +36,13 @@ A patch release: it only fixes or tightens. It adds no adapter key and no adapte
   outside quotes, inside a `bash -c '...'` string, and on any line the quote scanner can't parse. `kit-info forbidden`
   gets one note line; the entry's label and pattern are unchanged.
 - **The run guard knows the run's checkout and bounds its cost.** Both Hawthorne hooks take the run's checkout from
-  `CLAUDE_PROJECT_DIR` when it is an absolute directory holding the run (else from the call's cwd, as before), so a
-  command run from a scratch repo nested inside the checkout can't commit onto the base. A command over 32768
-  characters is refused unread (write it to a file under `.agent/tmp/` and run that); above 4096 characters the quote
-  scanner is skipped and the line is read raw, and the gate doesn't answer allow on its own.
+  `CLAUDE_PROJECT_DIR` when it is an absolute directory holding the run and the call's cwd is inside it (or in one of
+  the run's repos); else from the call's cwd, as before. So a command run from a scratch repo nested inside the
+  checkout can't commit onto the base. A `cd <dir> && …` always checks `<dir>`, whatever follows; a leading `cd` the
+  guard can't split, followed by a git command that changes a branch, is refused. A command over 32768 characters or
+  with 300 or more lines is refused unread (write it to a file under `.agent/tmp/` and run that). Above 4096
+  characters a line isn't quote-scanned: any `commit` with a `-…n…` word on it is refused. The gate never allows what
+  the guard refuses for size.
 
 **Other fixes**
 - **Template conditions stack** (K-2; core-0-6-1 D-1 A): a template line may start with several `{{?KEY}}` or `{{!KEY}}`
@@ -53,7 +56,8 @@ A patch release: it only fixes or tightens. It adds no adapter key and no adapte
 - **Enable and health** (K-4, K-8): for a `core.hooksPath` from the global or system git config, `enable` prints a step
   whose line runs the companion only when it exists, once per hooks path, and `health` accepts that guarded line only
   for those two scopes, read per worktree; health's fix-up step prints the same guarded line for them (core-0-6-1
-  D-4 A). Worktree hooks are checked whatever the main worktree's hooks path; worktrees are listed NUL-separated, and a
+  D-4 A). A hook file reached through global or system scope from any checkout is shared: it gets the guarded line
+  and one step everywhere. Worktree hooks are checked whatever the main worktree's hooks path; worktrees are listed NUL-separated, and a
   listed path that isn't a directory (unless git marks it prunable) FAILs or refuses; a hooks path holding a newline,
   trailing ones included, FAILs or refuses; a line starting with `exit`, `return` or an `exec` of a command reads as
   ending the hook, while an `exec` of redirections only (`exec 1>&2`, as in git's sample hook) doesn't; links use
@@ -78,10 +82,12 @@ All mode 100755, `shellcheck -x -S style` clean, no twelve-digit runs:
 - `tests/test-enable-hookspath-shadow.sh`
 - `tests/test-enable-personal-global-hookspath.sh`
 - `tests/test-enable-personal-review-r1.sh`
+- `tests/test-enable-personal-review-r2.sh`
 - `tests/test-enable-personal-review-s7b-r2.sh`
 - `tests/test-hawthorne-dirty-newline-names.sh`
 - `tests/test-hawthorne-guard-commit-misreads.sh`
 - `tests/test-hawthorne-guard-review-r1.sh`
+- `tests/test-hawthorne-guard-review-r2.sh`
 - `tests/test-hawthorne-init-unmerged-done.sh`
 - `tests/test-hawthorne-overlay-cross-session.sh`
 - `tests/test-hawthorne-plan-verifies.sh`
@@ -119,5 +125,9 @@ Every 0.6.0 Hawthorne overlay must be written again with `hawthorne overlay` and
   where 0.6.0 allowed it. This fails closed.
 - The gate parks (doesn't allow) any command over 4096 characters, such as a long commit message passed inline; write
   the message to a file and use `git commit -F`.
-- If `CLAUDE_PROJECT_DIR` is unset or doesn't hold the run, the hooks fall back to the call's cwd, as 0.6.0 did.
+- If `CLAUDE_PROJECT_DIR` is unset, doesn't hold the run, or doesn't contain the call's cwd, the hooks fall back to
+  the call's cwd, as 0.6.0 did; a wrong value that does contain the cwd and holds a run is trusted.
+- The run guard refuses, unread, a command of 300 or more lines (a long heredoc or commit message): write it to a
+  file. Past 4096 characters it refuses any line holding `commit` and a `-…n…` word, even inside quoted prose. A
+  leading `cd "$VAR" && git commit …`, or a `cd` then a newline then a commit, is refused. All fail closed.
 - An `exec` whose redirection target holds `$(` or a backtick still reads as ending the hook. This fails closed.
