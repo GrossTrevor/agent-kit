@@ -39,6 +39,8 @@ case "$tool" in
     [[ "$(jq -r '.tool_input.dangerouslyDisableSandbox // false' <<<"$input" 2>/dev/null)" != true ]] || block "$cmd" "this run never leaves the sandbox"
     if why=$(hw_forbidden "$cmd"); then block "$cmd" "a run never does this: $why"; fi
     # `cd <dir> && git commit ...` commits in <dir>, so that's where the base branch is checked.
+    # A cd that can't be split (or a second cd after it) before a branch-changing git command is refused: where it runs is unknown.
+    if why=$(hw_cd_unsplit "$cmd"); then block "$cmd" "a run never does this: $why"; fi
     at=$cwd; one=$cmd
     if hw_split_cd "$cmd"; then
       at=$HW_CD_DIR; [[ "$at" == /* ]] || at="$cwd/$at"; one=$HW_CD_REST
