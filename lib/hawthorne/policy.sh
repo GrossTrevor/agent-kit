@@ -113,6 +113,9 @@ fi
 unset HW_ACTIONS_DIR
 HW_CORE_N=${#HW_FORBIDDEN[@]}
 HW_SKIP_FULL="${HW_SKIP_RAW}|${HW_SKIP_N}"
+# The same option read raw, past HW_SCAN_MAX (hw_skip_n): the word may follow a space, a quote, a separator, a ( , a { or a
+# backtick, and ends as HW_E ends it, so the long and the short readings can't drift apart.
+HW_SKIP_N_LONG="[[:space:]\"'(;&|\`{]-[a-zA-Z]*n[a-zA-Z]*${HW_E}"
 # The kit's own: "label|cmd:<words>" (in command position; a space matches any run of spaces) or "label|re:<ERE>".
 # An entry whose ERE doesn't compile would match nothing, so it fails closed instead: every command is refused.
 HW_FORBIDDEN_BAD=()
@@ -157,19 +160,23 @@ HW_CMD_MAX=32768
 # the character cap), so a command over this many lines is refused unread, for its size, as a longer one is.
 HW_LINES_MAX=300
 
-# hw_run_checkout <cwd>: sets HW_ROOT (the root found from the checkout or <cwd>) and HW_MAIN (the run's main checkout in
-# repo mode, the workspace root in a workspace). The run's checkout comes from CLAUDE_PROJECT_DIR, which Claude Code sets
-# to the directory the session started in, rather than from the tool call's cwd: a cwd inside a scratch repo nested in the
-# checkout would otherwise make that scratch repo "the run" (review r1, finding 1). The variable is used only when it is
-# an absolute directory that is a git checkout (repo mode) or inside the kit's workspace, whose main holds a run
-# (.agent/hawthorne), AND the call's cwd is inside it (resolved paths) or its git common dir is one of that run's repos'
-# common dirs (a task worktree elsewhere). Otherwise it is ignored and everything is derived from <cwd>, as it was before
-# the variable was read: a value naming some other run's directory can't move the check off the run the call is in
-# (review r2). A wrong value that does contain the cwd is trusted: this guard can't tell it from Claude Code's own.
-# shellcheck disable=SC2034  # HW_ROOT and HW_MAIN are read by the two hooks that source this file
+# hw_run_checkout <cwd>: sets HW_ROOT (the root found from the checkout or <cwd>), HW_MAIN (the run's main checkout in
+# repo mode, the workspace root in a workspace) and HW_RUN_MAINS (every run's main checkout the base-branch check must
+# protect). HW_ROOT and HW_MAIN, which name the overlay and the log, come from CLAUDE_PROJECT_DIR when it names a run and
+# the call's cwd is inside it (resolved paths) or shares a git common dir with one of that run's repos (a task worktree
+# elsewhere), else from <cwd>. Claude Code sets the variable to the directory the session started in; a cwd inside a
+# scratch repo nested in the checkout would otherwise make that scratch repo "the run" (review r1, finding 1).
+# HW_RUN_MAINS is the union of two runs (review r3, D-5 A): the one CLAUDE_PROJECT_DIR names (an absolute directory that is
+# a git checkout, or inside the kit's workspace, whose main holds .agent/hawthorne), wherever the cwd is, and the one the
+# cwd is in, only if its main holds .agent/hawthorne. A wrong variable can only add a run to protect, never take one away.
+# With neither, it is the cwd-derived main, as it was before the variable was read.
+# shellcheck disable=SC2034  # HW_ROOT, HW_MAIN and HW_RUN_MAINS are read by the two hooks that source this file
 hw_run_checkout() {
-  local cwd=$1 p="${CLAUDE_PROJECT_DIR:-}" r m="" pr="" rp rc cc c ok=""
-  HW_ROOT="" HW_MAIN=""
+  local cwd=$1 p="${CLAUDE_PROJECT_DIR:-}" r m="" pr="" rp rc cc c ok="" x
+  HW_ROOT="" HW_MAIN="" HW_RUN_MAINS=() HW_RUN_FOUND=0
+  if kc_multi; then HW_ROOT=$(kc_find_root "$cwd" || true); HW_MAIN=${HW_ROOT:-$cwd}
+  else HW_ROOT=$(repo_root "$cwd" || true); HW_MAIN=$(main_root "${HW_ROOT:-$cwd}"); fi
+  [[ -d "$HW_MAIN/.agent/hawthorne" ]] && HW_RUN_MAINS+=("$HW_MAIN")
   if [[ -n "$p" && "$p" == /* && -d "$p" ]]; then
     if kc_multi; then
       r=$(kc_find_root "$p" 2>/dev/null) && [[ -n "$r" && -d "$r/.agent/hawthorne" ]] && { pr=$r; m=$r; }
@@ -177,6 +184,9 @@ hw_run_checkout() {
       r=$(repo_root "$p") && [[ -n "$r" ]] && m=$(main_root "$r") && [[ -n "$m" && -d "$m/.agent/hawthorne" ]] && pr=$r
     fi
     if [[ -n "$pr" ]]; then
+      for x in "${HW_RUN_MAINS[@]+"${HW_RUN_MAINS[@]}"}"; do [[ "$x" == "$m" ]] && ok=dup; done
+      [[ -n "$ok" ]] || HW_RUN_MAINS+=("$m")
+      ok=""
       rp=$(realpath -e -- "$p" 2>/dev/null) && rc=$(realpath -e -- "$cwd" 2>/dev/null) || rp=""
       if [[ -n "$rp" && ( "$rc" == "$rp" || "$rc" == "${rp%/}/"* ) ]]; then ok=1
       else
@@ -187,11 +197,11 @@ hw_run_checkout() {
           done < <(kc_repos "$m")
         fi
       fi
-      [[ -n "$ok" ]] && { HW_ROOT=$pr; HW_MAIN=$m; return 0; }
+      [[ -n "$ok" ]] && { HW_ROOT=$pr; HW_MAIN=$m; }
     fi
   fi
-  if kc_multi; then HW_ROOT=$(kc_find_root "$cwd" || true); HW_MAIN=${HW_ROOT:-$cwd}
-  else HW_ROOT=$(repo_root "$cwd" || true); HW_MAIN=$(main_root "${HW_ROOT:-$cwd}"); fi
+  HW_RUN_FOUND=1
+  (( ${#HW_RUN_MAINS[@]} )) || { HW_RUN_FOUND=0; HW_RUN_MAINS=("$HW_MAIN"); }
   return 0
 }
 
@@ -232,7 +242,7 @@ hw_skip_n() {
   # `commit` anywhere and a word of the -n shape (a dash, letters with an n, then a space, quote, separator or the end),
   # in or out of quotes and whatever runs the command. That is every spelling the short path refuses, and more.
   if (( ${#1} > HW_SCAN_MAX )); then
-    [[ "$1" == *commit* && "$1" =~ [[:space:]\"\'\(\;\&\|]-[a-zA-Z]*n[a-zA-Z]*([[:space:]\"\'\)\;\&\|]|$) ]]; return
+    [[ "$1" == *commit* && "$1" =~ $HW_SKIP_N_LONG ]]; return
   fi
   if ! hw_quote_scan "$1"; then [[ "$1" =~ $HW_SKIP_N ]]; return; fi
   [[ "$HW_QB" =~ $HW_SKIP_N ]] && return 0
@@ -325,16 +335,283 @@ hw_split_cd() {  # hw_split_cd <command>
   HW_CD_DIR=${BASH_REMATCH[1]}; HW_CD_REST=${BASH_REMATCH[3]}
   HW_CD_DIR=${HW_CD_DIR#[\"\']}; HW_CD_DIR=${HW_CD_DIR%[\"\']}
 }
-# hw_cd_unsplit <command>: prints why and returns 0 when the command starts with a cd that hw_split_cd can't take, or
-# whose rest is a second cd, and then runs a git command that changes a branch. The directory it would run in is
-# unknown, so the base branch can't be checked: refused, never read at the cwd.
-hw_cd_unsplit() {
-  local c=$1 cdre='^[[:space:]]*cd([[:space:]]|$)'
-  HW_CD_DIR="" HW_CD_REST=""
-  [[ "$c" =~ $cdre ]] || return 1
-  if hw_split_cd "$c"; then [[ "$HW_CD_REST" =~ $cdre ]] || return 1; fi
-  grep -Eq -- "${HW_C}${HW_GIT}(merge|rebase|commit|cherry-pick|revert|am|reset|branch|switch|checkout)${HW_E}" <<<"$c" || return 1
-  printf "a cd the guard can't read (or two in a row) before a git command that changes a branch, so where it runs can't be checked against the base branch\n"
+# ---- The base branch, checked in every directory a command could act in (review r3, D-5 A) ---------------------------
+# Three rounds of fixes each chose ONE directory to check and left another unchecked. hw_base_verdict instead collects every
+# directory the line could act in (the cwd; the target of a cd; each git -C, --git-dir and --work-tree path, and GIT_DIR and
+# GIT_WORK_TREE) and refuses when the check in ANY of them refuses. A directory it can't resolve (nonexistent, `cd -`, a
+# $VAR, a glob, a ~) refuses when the line holds a branch-changing git command, and so does a line it can't attribute to a
+# short list of directories (a second cd-like word, eval, CDPATH, env -C). The checks run against every run that
+# hw_run_checkout found (HW_RUN_MAINS). A cd-like command is found in command position (HW_C and the keywords of a
+# compound), so a commit message that mentions cd is not read as one. This is a tripwire, as the rest of this file is.
+HW_CD_CAP=16  # the most directories one line is checked in: more is refused
+# A word of a git option: pieces of plain text and quoted strings, glued (-c user.name="x y"). HW_GITX is git with its global
+# options, each taking its argument as a separate word or glued, and a path in front of it (/usr/bin/git): a superset of
+# HW_GIT, for this check only.
+HW_TOK="([^[:space:];&|\"')]|\"[^\"]*\"|'[^']*')+"
+HW_GITX="([^[:space:];&|\"']*/)?git([[:space:]]+(-[cC][[:space:]]+${HW_TOK}|--(git-dir|work-tree|namespace|exec-path|super-prefix|config-env|attr-source)([=[:space:]]+${HW_TOK})|--[a-z-]+(=${HW_TOK})?))*[[:space:]]+"
+HW_BR_TIGHT="${HW_C}${HW_GITX}(merge|rebase|commit|cherry-pick|revert|am|reset)${HW_E}"
+HW_BR_BROAD="${HW_C}${HW_GITX}(merge|rebase|commit|cherry-pick|revert|am|reset|branch|switch|checkout)${HW_E}"
+HW_BR_LOOSE_T='(^|[^[:alnum:]_-])(merge|rebase|commit|cherry-pick|revert|am|reset)([^[:alnum:]_-]|$)'
+HW_BR_LOOSE_B='(^|[^[:alnum:]_-])(merge|rebase|commit|cherry-pick|revert|am|reset|branch|switch|checkout)([^[:alnum:]_-]|$)'
+HW_CDC="${HW_C%)}|(^|[[:space:]])(then|do|else|elif|if|while|until|!)[[:space:]]+)"
+HW_CD_RE="${HW_CDC}(\\\\?(builtin|command)[[:space:]]+(-[a-zA-Z-]+[[:space:]]+)*)*[\"']?\\\\?(cd|pushd|popd)(([^[:alnum:]_./-][^;&|]*)|\$)"
+HW_GIT_OPTS_RE="(^|[^[:alnum:]_.-])git([[:space:]]+(-[cC][[:space:]]+${HW_TOK}|--(git-dir|work-tree)([=[:space:]]+${HW_TOK})|--[a-z-]+(=${HW_TOK})?))*"
+HW_EVAL_RE="${HW_C}eval([^[:alnum:]_./-]|\$)"
+HW_ENVC_RE="${HW_C}(env|sudo)[[:space:]]+([^;&|]*[[:space:]])?(-C|--chdir|-D)([[:space:]=]|\$)"
+
+# hw_words <text>: sets HW_W to the words of <text>, quotes removed. Returns 1 for a quote left open or glued to other text.
+# A word ends at a space or a ) ; a ) that starts a word ends the text.
+hw_words() {
+  local s=$1 w p
+  HW_W=()
+  while :; do
+    s=${s#"${s%%[![:space:]]*}"}
+    [[ -n "$s" && "${s:0:1}" != ')' ]] || return 0
+    w=""
+    while [[ -n "$s" && "${s:0:1}" != [[:space:]\)] ]]; do  # a word: plain text and quoted strings, glued
+      case "${s:0:1}" in
+        '"') p=${s:1}; [[ "$p" == *'"'* ]] || return 1; p=${p%%'"'*}; s=${s:${#p}+2} ;;
+        "'") p=${s:1}; [[ "$p" == *"'"* ]] || return 1; p=${p%%"'"*}; s=${s:${#p}+2} ;;
+        *) p=${s%%[[:space:])\"\']*}; s=${s:${#p}} ;;
+      esac
+      w+=$p
+    done
+    HW_W+=("$w")
+    (( ${#HW_W[@]} <= 32 )) || return 1
+  done
+}
+# hw_mask <line>: sets HW_M to the line with the text of each quoted string that is prose (a commit message) replaced by
+# underscores, so that `git commit -m "fix; cd x"` holds no cd and `-m 'use git -C dir'` no -C. A string is kept when it
+# is one plain path-like word, when it follows -c or eval (bash -c 'cd x; git commit'), or, in double quotes, when it holds
+# $( or a backtick. Returns 1, with HW_M the line itself, when the line can't be read (a backslash, an open quote, or past
+# HW_SCAN_MAX): the caller then reads every word.
+hw_mask() {
+  local s=$1 i c q="" n=${#1} out="" cur="" pre="" keep
+  HW_M=$s
+  [[ "$s" == *[\"\']* ]] || return 0
+  (( n <= HW_SCAN_MAX )) || return 1
+  for (( i = 0; i < n; i++ )); do
+    c=${s:i:1}
+    if [[ -z "$q" ]]; then
+      case "$c" in
+        '\') return 1 ;;
+        "'"|'"') q=$c; cur=""; pre=${s:0:i} ;;
+      esac
+      out+=$c
+    elif [[ "$c" == "$q" ]]; then
+      keep=0
+      [[ "$cur" =~ ^[A-Za-z0-9_./@%+=:,~-]*$ ]] && keep=1
+      # shellcheck disable=SC2016  # the literal $( is the text looked for
+      [[ "$q" == '"' && ( "$cur" == *'$('* || "$cur" == *'`'* ) ]] && keep=1
+      [[ "$pre" =~ (-[a-z]*c|eval)[[:space:]]+$ ]] && keep=1
+      if (( keep )); then out+=$cur; else out+=${cur//?/_}; fi
+      out+=$c; q=""
+    else
+      [[ "$c" == '\' ]] && return 1
+      cur+=$c
+    fi
+  done
+  [[ -z "$q" ]] || return 1
+  HW_M=$out
+}
+# hw_views <command>: HW_V is the line as written and, when its quotes can be read, the line with each quoted string's text
+# removed (so a message holding `git -C "a b" commit`'s path is read as a path); HW_V_LOOSE is set when they can't be, or
+# the line is past HW_SCAN_MAX, and then the words alone decide.
+hw_views() {
+  HW_V=("$1") HW_V_LOOSE=1
+  if (( ${#1} <= HW_SCAN_MAX )) && hw_quote_scan "$1"; then HW_V+=("$HW_QB"); HW_V_LOOSE=0; fi
+}
+hw_vmatch() {  # hw_vmatch <ERE>: does any view of the line match it?
+  local v
+  for v in "${HW_V[@]}"; do grep -Eq -- "$1" <<<"$v" && return 0; done
+  return 1
+}
+# hw_git_flags <command>: HW_F_TIGHT: a git command that commits on the checked-out branch (what hw_touches_base reads);
+# HW_F_BROAD: any git command that changes a branch (the ones whose directory can't be left unknown).
+hw_git_flags() {
+  HW_F_TIGHT=0 HW_F_BROAD=0
+  [[ "$1" == *git* ]] || return 0
+  hw_views "$1"
+  if hw_vmatch "$HW_BR_TIGHT"; then HW_F_TIGHT=1 HW_F_BROAD=1; return 0; fi
+  hw_vmatch "$HW_BR_BROAD" && HW_F_BROAD=1
+  # A line that can't be read, or that runs git under env -C (which no pattern above follows), counts when it holds a word.
+  if (( HW_V_LOOSE )) || grep -Eq -- "$HW_ENVC_RE" <<<"$1"; then
+    [[ "$1" =~ $HW_BR_LOOSE_T ]] && { HW_F_TIGHT=1 HW_F_BROAD=1; }
+    [[ "$1" =~ $HW_BR_LOOSE_B ]] && HW_F_BROAD=1
+  fi
+  return 0
+}
+# hw_moves_base <base>: does a view of the line move or delete the base branch?
+hw_moves_base() {
+  hw_vmatch "${HW_C}${HW_GITX}branch[[:space:]]+[^;&|]*-[a-zA-Z]*[fdDmM][a-zA-Z]*[[:space:]]+([^;&|]*[[:space:]])?${1}${HW_E}|${HW_C}${HW_GITX}(switch|checkout)[[:space:]]+-[CB][[:space:]]+${1}${HW_E}"
+}
+# hw_cd_targets <command>: HW_CDN is the number of cd-like commands (cd, pushd, popd, with builtin/command/\ in front) in
+# command position, HW_CDT their first non-option word, "" when there is none. Returns 1 when the line can't be read.
+hw_cd_targets() {
+  local ms m x
+  HW_CDN=0 HW_CDT=()
+  ms=$(grep -oE -- "$HW_CD_RE" <<<"$1"); (( $? <= 1 )) || return 1
+  while IFS= read -r m; do
+    [[ -n "$m" ]] || continue
+    HW_CDN=$((HW_CDN + 1)); (( HW_CDN <= HW_CD_CAP )) || return 1
+    if ! [[ "$m" =~ (^|[^[:alnum:]_./-])(cd|pushd|popd)(.*)$ ]]; then HW_CDT+=(""); continue; fi
+    if [[ "${BASH_REMATCH[2]}" == popd ]] || ! hw_words "${BASH_REMATCH[3]}"; then HW_CDT+=(""); continue; fi
+    x=""
+    for m in "${HW_W[@]+"${HW_W[@]}"}"; do case "$m" in --|-[A-Za-z@]*) ;; *) x=$m; break ;; esac; done
+    HW_CDT+=("$x")
+  done <<<"$ms"
+  return 0
+}
+# hw_git_dirs <command>: HW_GD is "<D|G>|<word>" for each git -C, --work-tree (D: a directory) and --git-dir (G: a git
+# directory) word, and GIT_WORK_TREE and GIT_DIR. Returns 1 when the line can't be read, or one git has two -C.
+hw_git_dirs() {
+  local ms m i w nc gd
+  HW_GD=() HW_GN=0 HW_GNDIR=0
+  ms=$(grep -oE -- "$HW_GIT_OPTS_RE" <<<"$1"); (( $? <= 1 )) || return 1
+  while IFS= read -r m; do
+    [[ -n "$m" ]] || continue
+    (( ${#m} < 2000 )) || return 1
+    [[ "$m" == git* ]] || m=${m#?}
+    hw_words "$m" || return 1
+    nc=0 gd=0; HW_GN=$((HW_GN + 1))
+    for (( i = 1; i < ${#HW_W[@]}; i++ )); do
+      w=${HW_W[i]}
+      case "$w" in
+        -C) nc=$((nc + 1)); HW_GD+=("D|${HW_W[i+1]-}"); i=$((i + 1)) ;;
+        -c) i=$((i + 1)) ;;
+        --git-dir=*) gd=1; HW_GD+=("G|${w#*=}") ;;
+        --git-dir) gd=1; HW_GD+=("G|${HW_W[i+1]-}"); i=$((i + 1)) ;;
+        --work-tree=*) HW_GD+=("D|${w#*=}") ;;
+        --work-tree) HW_GD+=("D|${HW_W[i+1]-}"); i=$((i + 1)) ;;
+      esac
+    done
+    (( nc < 2 )) || return 1
+    (( nc + gd > 0 )) && HW_GNDIR=$((HW_GNDIR + 1))
+  done <<<"$ms"
+  ms=$(grep -oE -- "GIT_(DIR|WORK_TREE)=(\"[^\"]*\"|'[^']*'|[^[:space:];&|)\"']*)" <<<"$1"); (( $? <= 1 )) || return 1
+  while IFS= read -r m; do
+    [[ -n "$m" ]] || continue
+    hw_words "${m#*=}" || return 1
+    if [[ "$m" == GIT_DIR=* ]]; then HW_GD+=("G|${HW_W[0]-}"); else HW_GD+=("D|${HW_W[0]-}"); fi
+  done <<<"$ms"
+  return 0
+}
+# hw_cand_path <word> <base dir>: sets HW_P to the existing directory the word names (absolute, or under <base dir>), or
+# returns 1: empty, `-`, an option, a glob, a $, a backtick, a ~, a backslash and the like name no one directory.
+hw_cand_path() {
+  local t=$1
+  [[ -n "$t" && "$t" != -* && "$t" != \~* ]] || return 1
+  case "$t" in
+    *'$'*|*'`'*|*'\'*|*'*'*|*'?'*|*'['*|*'{'*|*'('*|*')'*|*'<'*|*'>'*|*'!'*|*'#'*|*';'*|*'&'*|*'|'*|*$'\n'*) return 1 ;;
+  esac
+  [[ "$t" == /* ]] || t="$2/$t"
+  [[ -d "$t" ]] || return 1
+  HW_P=$t
+}
+
+# hw_base_verdict <command> <cwd>: prints why and returns 0 when the command could change the base branch of a run
+# (HW_RUN_MAINS) in any directory it could act in; returns 1 when it can't.
+hw_base_verdict() {
+  local cmd=$1 cwd=$2 t e k w b main r c i base exempt=0 found n
+  local -a bases=() cands=() ckind=() cpath=() ccd=() chead=() rrepo=() rcd=() rbase=()
+  hw_git_flags "$cmd"
+  (( HW_F_BROAD )) || return 1
+  if (( ${#cmd} > HW_CMD_MAX )); then printf 'a command over %s characters is past the guard'"'"'s size limit\n' "$HW_CMD_MAX"; return 0; fi
+  # Where it runs can't be known, or can't be tied to a short list of directories.
+  hw_mask "$cmd"  # prose in quotes is not read below; HW_M is the line itself when it can't be masked
+  if [[ "$HW_M" == *CDPATH* ]] || grep -Eq -- "$HW_EVAL_RE" <<<"$HW_M" || grep -Eq -- "$HW_ENVC_RE" <<<"$HW_M"; then
+    printf "an eval, CDPATH or env -C before a git command that changes a branch: where it runs can't be listed, so it can't be checked against the base branch\n"; return 0
+  fi
+  if ! hw_cd_targets "$HW_M"; then
+    printf "a cd the guard can't read before a git command that changes a branch, so where it runs can't be checked against the base branch\n"; return 0
+  fi
+  if (( HW_CDN >= 2 )); then
+    printf "two or more cd-like commands (cd, pushd, popd) before a git command that changes a branch: where it runs can't be attributed to one directory, so it can't be checked against the base branch\n"; return 0
+  fi
+  # A line that starts with one plain cd and goes on with one plain command runs it in that directory alone (a cd that fails
+  # stops the && and ; reads an existing directory). Anything else runs in the cwd or the cd's target.
+  t=${HW_CDT[0]-}
+  if (( HW_CDN == 1 )) && hw_split_cd "$cmd" && hw_simple_command "$HW_CD_REST"; then exempt=1; t=$HW_CD_DIR; fi
+  (( exempt )) || bases+=("$cwd")
+  if (( HW_CDN == 1 )); then
+    if ! hw_cand_path "$t" "$cwd"; then
+      printf "the directory a cd goes to (%s) can't be resolved to one existing directory, so a git command that changes a branch can't be checked against the base branch\n" "$t"; return 0
+    fi
+    bases+=("$HW_P")
+  fi
+  if ! hw_git_dirs "$HW_M"; then
+    printf "a git -C, --git-dir or --work-tree the guard can't read (or two -C in one command) before a git command that changes a branch, so where it runs can't be checked against the base branch\n"; return 0
+  fi
+  # The cwd and the cd's target are where git acts unless every git word in the line names its own directory (-C or
+  # --git-dir). A git word that doesn't (or that is prose: a message naming git) keeps them. A relative -C is read from each.
+  if (( HW_GN == 0 || HW_GN != HW_GNDIR )); then for b in "${bases[@]}"; do cands+=("D|$b"); done; fi
+  for e in "${HW_GD[@]+"${HW_GD[@]}"}"; do
+    k=${e%%|*}; w=${e#*|}; found=0
+    for b in "${bases[@]}"; do hw_cand_path "$w" "$b" && { cands+=("$k|$HW_P"); found=1; }; done
+    if (( ! found )); then
+      printf "a directory (%s) named for git can't be resolved to an existing one, so a git command that changes a branch can't be checked against the base branch\n" "$w"; return 0
+    fi
+    (( ${#cands[@]} <= 4 * HW_CD_CAP )) || break
+  done
+  # One entry per directory, and not too many.
+  for e in "${cands[@]}"; do
+    found=0; for k in "${cpath[@]+"${cpath[@]}"}"; do [[ "$k" == "${e#*|}" ]] && found=1; done
+    if (( ! found )); then ckind+=("${e%%|*}"); cpath+=("${e#*|}"); fi
+  done
+  if (( ${#cpath[@]} > HW_CD_CAP )); then
+    printf "a command that could act in %s directories (at most %s are checked) before a git command that changes a branch, so it can't be checked against the base branch\n" "${#cpath[@]}" "$HW_CD_CAP"; return 0
+  fi
+  for i in "${!cpath[@]}"; do
+    if [[ "${ckind[i]}" == G ]]; then
+      c=$(git --git-dir="${cpath[i]}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || c=""
+      b=$(git --git-dir="${cpath[i]}" symbolic-ref --short -q HEAD 2>/dev/null) || b=""
+    else
+      c=$(git -C "${cpath[i]}" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || c=""
+      b=$(git -C "${cpath[i]}" symbolic-ref --short -q HEAD 2>/dev/null) || b=""
+    fi
+    ccd+=("$c"); chead+=("$b")
+  done
+  # No run found (neither CLAUDE_PROJECT_DIR nor the cwd is in one): as before the run's repos were read, any directory on
+  # the base branch of the kit's config, which is the cwd's main checkout's, or in a workspace each repo's, is refused.
+  if (( ! ${HW_RUN_FOUND:-1} )); then
+    main=${HW_RUN_MAINS[0]}
+    if ! kc_multi; then base=$(base_branch "$main"); fi
+    for i in "${!cpath[@]}"; do
+      if kc_multi; then
+        if [[ "${ckind[i]}" == G ]]; then r=${ccd[i]%/.git}; else r=$(repo_root "${cpath[i]}") || r=""; fi
+        [[ -n "$r" ]] || continue
+        base=$(base_branch "$r" "$main")
+      fi
+      [[ -n "$base" ]] || continue
+      if hw_moves_base "$base"; then printf 'moving or deleting the base branch (%s)\n' "$base"; return 0; fi
+      if (( HW_F_TIGHT )) && [[ "${chead[i]}" == "$base" ]]; then
+        printf 'changing the base branch (%s): commit and merge on %s<slug> or a task branch\n' "$base" "$HW_PREFIX"; return 0
+      fi
+    done
+    return 1
+  fi
+  # Each run: its repos' git directories (one that can't be read refuses), and each one's base branch.
+  for main in "${HW_RUN_MAINS[@]}"; do
+    rrepo=() rcd=() rbase=()
+    r=$(kc_repos "$main" 2>/dev/null) || true  # its status is its last glob's: a repo it lists that can't be read refuses below
+    while IFS= read -r e; do
+      [[ -n "$e" ]] || continue
+      c=$(git -C "$e" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ -n "$c" ]] \
+        || { printf "the run's git directory (%s) can't be read, so a commit can't be checked against the base branch\n" "$e"; return 0; }
+      if kc_multi; then base=$(base_branch "$e" "$main"); else base=$(base_branch "$main"); fi
+      rrepo+=("$e") rcd+=("$c") rbase+=("$base")
+      if [[ -n "$base" ]] && hw_moves_base "$base"; then printf 'moving or deleting the base branch (%s)\n' "$base"; return 0; fi
+    done <<<"$r"
+    (( HW_F_TIGHT )) || continue
+    for i in "${!cpath[@]}"; do
+      [[ -n "${ccd[i]}" ]] || continue
+      for n in "${!rcd[@]}"; do
+        [[ "${ccd[i]}" == "${rcd[n]}" && -n "${rbase[n]}" && "${chead[i]}" == "${rbase[n]}" ]] || continue
+        printf 'changing the base branch (%s): commit and merge on %s<slug> or a task branch\n' "${rbase[n]}" "$HW_PREFIX"; return 0
+      done
+    done
+  done
+  return 1
 }
 
 # Does a Bash(...) permission rule match this one command? Same reading as Claude Code's docs: a trailing " *" or
