@@ -127,7 +127,7 @@ printf '%s' "${hook//__CONFIG_ENV_FILES__/"$cfgenv"}" > "$TMP/hook"
 r6line=$(printf '"$(git rev-parse --path-format=absolute --git-common-dir)/hooks/%s-pre-commit" || exit 1' "$kitname")
 # shellcheck disable=SC2016  # the guarded line (K-4) runs git when the hook runs, not here
 glline=$(printf 'f="$(git rev-parse --path-format=absolute --git-common-dir)/hooks/%s-pre-commit"; [ ! -e "$f" ] || "$f" || exit 1' "$kitname")
-declare -A gd_act=() gd_e=() gd_g=() gd_o=() gd_sc=()
+declare -A gd_act=() gd_e=() gd_g=() gd_o=() gd_sc=() gpaths=()
 if [[ $precommit == gitdir ]]; then
   # KIT_NAME becomes part of a file name in the git directory: a name, not a path (S7B-6).
   [[ $kitname =~ ^[A-Za-z0-9][A-Za-z0-9._-]*$ && $kitname != *..* ]] ||
@@ -154,6 +154,7 @@ if [[ $precommit == gitdir ]]; then
     [[ $hp != *$'\n'* ]] || ki_die "$r's hooks path holds a newline: fix it in the git config and run this again"
     [[ $hsc == global || $hsc == system ]] || hsc=""
     gd_sc[$r]=$hsc
+    [[ -z $hsc ]] || gpaths[$e]=1   # a hook file reached through global or system scope is shared: global everywhere (D-4 A)
     # Every linked worktree is checked, whatever the hooks path: a relative path, a per-worktree config or an includeIf
     # gives each its own E (S7B-2, R2-1). Worktrees come NUL-separated; a listed path that isn't a directory and isn't
     # prunable refuses (R2-2), as does a hooks path holding a newline, which the list of hooks below can't carry.
@@ -171,7 +172,8 @@ if [[ $precommit == gitdir ]]; then
           wsc=$(kc_hooks_scope "$w"); wst=$?
           [[ $wst != 3 ]] || ki_die "the worktree $w has a hooks path holding a newline: fix it and run this again"
           [[ $wst == 0 ]] || ki_die "can't read the git config of the worktree $w"
-          [[ $oh/pre-commit == "$e" && $wsc == "$hsc" ]] && continue
+          [[ -z $wsc ]] || gpaths[$oh/pre-commit]=1
+          [[ $oh/pre-commit == "$e" ]] && continue
           others+="$([[ -n $wsc ]] && echo 1 || echo 0)$oh/pre-commit"$'\n' ;;
       esac
     done 3< <(kc_worktrees "$r")
@@ -263,15 +265,13 @@ while IFS= read -r r; do
     # worktree's worktree-config hooks path never takes the guarded line (R11).
     while IFS= read -r x; do
       [[ -n $x ]] || continue
-      xg=${x:0:1}; x=${x:1}
+      x=${x:1}; xg=${gpaths[$x]:-0}   # the file's class, from every scope that reaches it (D-4 A), not this checkout's mark
       if { [[ -f $x ]] && cmp -s -- "$TMP/hook" "$x"; } || kc_holds_line "$x" "$r6line" ||
          { [[ $xg == 1 ]] && kc_holds_line "$x" "$glline"; }; then :
       else
-        if [[ $xg == 1 ]]; then
-          [[ -z ${step_seen[$x]+x} ]] || continue
-          step_seen[$x]=1
-          step_gl+=(1)
-        else step_gl+=(0); fi
+        [[ -z ${step_seen[$x]+x} ]] || continue   # one step per hook file
+        step_seen[$x]=1
+        step_gl+=("$xg")
         step_e+=("$x")
         if [[ -e $x || -L $x ]]; then step_missing+=(0); else step_missing+=(1); fi
       fi
