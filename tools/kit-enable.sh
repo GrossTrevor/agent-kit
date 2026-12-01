@@ -163,10 +163,16 @@ if [[ $precommit == gitdir ]]; then
         end) wl_end=$w ;;
         gone) ki_die "git lists the worktree $w, which isn't a directory and isn't prunable: restore it or run git worktree prune, then run this again" ;;
         dir)
-          oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks </dev/null) || ki_die "can't find the hooks of the worktree $w"
-          [[ $oh/pre-commit == "$e" ]] && continue
+          # The worktree's own hooks path, read whole (a sentinel keeps a trailing newline), and its own scope (R11, R13 R2-4).
+          oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks </dev/null; printf 'S%d' $?); ohs=${oh##*S}; oh=${oh%S*}
+          (( ohs == 0 )) || ki_die "can't find the hooks of the worktree $w"
+          oh=${oh%$'\n'}
           [[ $oh != *$'\n'* ]] || ki_die "the worktree $w has a hooks path holding a newline: fix it and run this again"
-          others+="$oh/pre-commit"$'\n' ;;
+          wsc=$(kc_hooks_scope "$w"); wst=$?
+          [[ $wst != 3 ]] || ki_die "the worktree $w has a hooks path holding a newline: fix it and run this again"
+          [[ $wst == 0 ]] || ki_die "can't read the git config of the worktree $w"
+          [[ $oh/pre-commit == "$e" && $wsc == "$hsc" ]] && continue
+          others+="$([[ -n $wsc ]] && echo 1 || echo 0)$oh/pre-commit"$'\n' ;;
       esac
     done 3< <(kc_worktrees "$r")
     [[ $wl_end == 0 ]] || ki_die "can't list $r's worktrees"
@@ -174,6 +180,7 @@ if [[ $precommit == gitdir ]]; then
     other_ok=1
     while IFS= read -r o; do
       [[ -n $o ]] || continue
+      o=${o:1}
       [[ -f $o ]] && cmp -s -- "$TMP/hook" "$o" || other_ok=0
     done <<<"$others"
     if [[ -f $e ]] && cmp -s -- "$TMP/hook" "$e" && (( other_ok )); then act="keep"
@@ -252,12 +259,15 @@ while IFS= read -r r; do
     esac
     # Every hook E git runs here must run the core's check, and be executable: git skips one that isn't. For a hooks
     # path from the global or system config the guarded line counts, and one step covers every repo sharing a hook.
+    # Each line is a scope mark (1: that hook's own hooks path is global or system, else 0) and a path, so a linked
+    # worktree's worktree-config hooks path never takes the guarded line (R11).
     while IFS= read -r x; do
       [[ -n $x ]] || continue
+      xg=${x:0:1}; x=${x:1}
       if { [[ -f $x ]] && cmp -s -- "$TMP/hook" "$x"; } || kc_holds_line "$x" "$r6line" ||
-         { [[ -n ${gd_sc[$r]} ]] && kc_holds_line "$x" "$glline"; }; then :
+         { [[ $xg == 1 ]] && kc_holds_line "$x" "$glline"; }; then :
       else
-        if [[ -n ${gd_sc[$r]} ]]; then
+        if [[ $xg == 1 ]]; then
           [[ -z ${step_seen[$x]+x} ]] || continue
           step_seen[$x]=1
           step_gl+=(1)
@@ -266,7 +276,7 @@ while IFS= read -r r; do
         if [[ -e $x || -L $x ]]; then step_missing+=(0); else step_missing+=(1); fi
       fi
       if [[ -e $x && ! -x $x ]]; then step_x+=("$x"); fi
-    done <<<"$e"$'\n'"${gd_o[$r]}"
+    done <<<"$([[ -n ${gd_sc[$r]} ]] && echo 1 || echo 0)$e"$'\n'"${gd_o[$r]}"
   else
   if [[ -e $r/.githooks/pre-commit || -L $r/.githooks/pre-commit ]]; then kept+=("$rel.githooks/pre-commit")
   else

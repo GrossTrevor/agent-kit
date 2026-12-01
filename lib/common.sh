@@ -312,15 +312,52 @@ kc_claude_login() {  # kc_claude_login <hours>
 # shape is a known limit. A missing or unreadable file: 1 (core-enable-personal S7B-4).
 kc_holds_line() {
   local f=$1 want=$2 l
-  # A line that ends the hook: exit or return (then a blank, a ; or the end), or exec of a command (not a bare
-  # redirection such as exec <file or exec >&2). A heredoc or conditional stays a known limit (R2-3, S7B-4).
-  local ends='^[[:space:]]*((exit|return)([[:space:];]|$)|exec[[:space:]]+[^<>[:space:]])'
+  # A line that ends the hook: exit or return (then a blank, a ; or the end), or an exec of a command (kc_exec_ends: not
+  # one made only of redirections). A heredoc or conditional stays a known limit (R2-3, S7B-4).
+  local ends='^[[:space:]]*(exit|return)([[:space:];]|$)'
   [[ -f $f && -r $f ]] || return 1
   while IFS= read -r l || [[ -n $l ]]; do
     [[ $l == "$want" ]] && return 0
     [[ $l =~ $ends ]] && return 1
+    kc_exec_ends "$l" && return 1
   done < "$f"
   return 1
+}
+# kc_exec_ends <line>: 0 when <line> is an exec that replaces the shell with a command, so no later line runs; 1 when it
+# isn't an exec, is a bare exec, or has only redirections as words (exec 1>&2, exec 2>/dev/null, exec 3<file, exec 2>&1:
+# the shell goes on). A word it can't classify (a quote, $, ;, | and the like) counts as a command: fail closed.
+kc_exec_ends() {
+  local l=$1 w i=0 n op='(>>?|<>?|>\||<&|>&|&>>?)' tg='[A-Za-z0-9_./+~:"$'"'"'{}-]+'
+  local full="^[0-9]*${op}${tg}\$" bare="^[0-9]*${op}\$" target="^${tg}\$"
+  local -a words
+  [[ $l =~ ^[[:space:]]*exec([[:space:]]|$) ]] || return 1
+  set -f
+  read -ra words <<<"${l#*exec}"
+  set +f
+  n=${#words[@]}
+  while (( i < n )); do
+    w=${words[i]}
+    [[ $w != '#'* ]] || return 1
+    if [[ $w =~ $full ]]; then i=$((i + 1))
+    elif [[ $w =~ $bare ]]; then
+      (( i + 1 < n )) && [[ ${words[i + 1]} =~ $target ]] || return 0
+      i=$((i + 2))
+    else return 0; fi
+  done
+  return 1
+}
+# kc_hooks_scope <dir>: prints global or system when <dir>'s own hooks path comes from that config scope, else nothing
+# (unset, local, worktree, command). Read in <dir>, whole, with a sentinel so a trailing newline survives. Exit 0 ok,
+# 2 git couldn't read the config, 3 the value holds a newline (git runs that hook from a name the core can't check).
+kc_hooks_scope() {
+  local v s sc
+  v=$(git -C "$1" config --show-scope --get core.hooksPath 2>/dev/null </dev/null; printf 'S%d' $?); s=${v##*S}; v=${v%S*}
+  (( s <= 1 )) || return 2
+  v=${v%$'\n'}
+  [[ ${v#*$'\t'} != *$'\n'* ]] || return 3
+  sc=${v%%$'\t'*}
+  [[ $s != 0 || ( $sc != global && $sc != system ) ]] || printf '%s' "$sc"
+  return 0
 }
 # kc_worktrees <repo>: the repo's worktrees as NUL-separated pairs on stdout, from `git worktree list --porcelain -z`
 # (a path may hold anything but NUL): "dir <path>" for a listed directory, "gone <path>" for a listed path that isn't one
