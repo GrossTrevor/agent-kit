@@ -114,6 +114,8 @@ production action. Interpretations the plan makes are under Settled, for the rev
 
 ### T2: The run guard: base checks only in the run's repos, and `-n` read outside quotes (tasks.md T1 + T2)
 - verify: `bash tests/test-hawthorne-guard-commit-misreads.sh && agent-verify fast`
+- reverted: by the user's decision core-0-6-1 D-6 B (revert 516852a; the user's removal of its tests, 87e9762). The
+  guard is 0.6.0's and K-3 (R6-R8) moves to 0.6.2; the verify above names a test file that no longer exists.
 - goal: stop the gate and run guard refusing commits in unrelated repos on a base-named branch, and `-n` inside a
   quoted message, while every 0.6.0 refusal on a run repo and every real `-n` still refuses
 - requirements: R6, R7, R8 (and R23 for the locked contract tests)

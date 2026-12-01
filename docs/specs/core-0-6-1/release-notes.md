@@ -99,7 +99,7 @@ edits to locked test files, each with its decision:
 - **K-7**: `tests/test-enable-personal.sh` (one line, for the new note). core-0-6-1 D-2 A.
   K-5, K-2 and K-7 are all in commit 2db3223 on main.
 - **K-2b**: `tests/test-pipeline-ship-handoff.sh` line 172, narrowed to a stack on a `HANDOFF_TEMPLATE` line, since the
-  ship skill's per-repo lines now stack legitimately. Decided A by the user during this run. It is the user's edit from
+  ship skill's per-repo lines now stack legitimately. core-0-6-1 D-7 A. It is the user's edit from
   `docs/proposals/core-0-6-1-K-2b-locked-edit.patch`.
 - **K-3 removal**: `tests/test-hawthorne-guard-commit-misreads.sh`, `tests/test-hawthorne-guard-review-r1.sh`,
   `tests/test-hawthorne-guard-review-r2.sh` and `tests/test-hawthorne-guard-review-r3.sh`, written for the reverted
@@ -117,4 +117,7 @@ Every 0.6.0 Hawthorne overlay must be written again with `hawthorne overlay` and
 - A worktree hook that is a symlink to the shared global hook file, or a repo whose local config names the global hooks
   directory, still gets R6's unguarded line in enable's and health's step (reviews r3 findings 4 and 5; 0.6.2).
 - The run guard's known gaps are 0.6.0's, unchanged: the base check follows the call's cwd, the hook-skip rule matches
-  `-n` inside quoted text, and wrappers such as `nice` or `if git commit …` aren't read (K-3, 0.6.2).
+  `-n` inside quoted text, and these aren't read (K-3, 0.6.2): wrappers such as `nice`, `setsid`, `stdbuf`,
+  `timeout` or `env -u`; `if`, `while` or `!` before `git commit`; a quoted or glued `git` word (`'git' commit`);
+  `git -p` or `-P`; and the hook-skip option glued to a redirection (`-n>/dev/null`). Reviews r3 and r4 confirmed each
+  on 0.6.0 too.
