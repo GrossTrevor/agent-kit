@@ -145,25 +145,31 @@ if [[ $precommit == gitdir ]]; then
       ki_die "$g or $kf resolves outside $c ($rg_): ENABLE_PRECOMMIT=gitdir writes only inside the git directory"
     h=$(git -C "$r" rev-parse --path-format=absolute --git-path hooks) || ki_die "can't find $r's hooks"
     e="$h/pre-commit"
-    hpl=$(git -C "$r" config --show-scope --get core.hooksPath); s=$?
+    # Read with a sentinel, so a value ending in a newline isn't trimmed (R2-4): "<scope><tab><value>".
+    hpl=$(git -C "$r" config --show-scope --get core.hooksPath; printf 'S%d' $?); s=${hpl##*S}; hpl=${hpl%S*}
     (( s == 0 || s == 1 )) || ki_die "can't read $r's git config (git exited $s)"
-    # "<scope><tab><value>": a hooks path from the global or system config gets the guarded line (K-4).
+    hpl=${hpl%$'\n'}
+    # A hooks path from the global or system config gets the guarded line (K-4).
     hp=${hpl#*$'\t'}; hsc=${hpl%%$'\t'*}
+    [[ $hp != *$'\n'* ]] || ki_die "$r's hooks path holds a newline: fix it in the git config and run this again"
     [[ $hsc == global || $hsc == system ]] || hsc=""
     gd_sc[$r]=$hsc
-    # A relative core.hooksPath is read from each worktree's top: E differs per worktree (S7B-2).
-    others=""
-    # shellcheck disable=SC2088  # the literal ~ is what git expands
-    if [[ -n $hp && $hp != /* && $hp != "~"* ]]; then
-      wl=$(git -C "$r" worktree list --porcelain) || ki_die "can't list $r's worktrees"
-      while IFS= read -r wline; do
-        [[ $wline == 'worktree '* ]] || continue
-        w=${wline#worktree }
-        [[ -d $w ]] || continue
-        oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks) || ki_die "can't find the hooks of the worktree $w"
-        [[ $oh/pre-commit == "$e" ]] || others+="$oh/pre-commit"$'\n'
-      done <<<"$wl"
-    fi
+    # Every linked worktree is checked, whatever the hooks path: a relative path, a per-worktree config or an includeIf
+    # gives each its own E (S7B-2, R2-1). Worktrees come NUL-separated; a listed path that isn't a directory and isn't
+    # prunable refuses (R2-2), as does a hooks path holding a newline, which the list of hooks below can't carry.
+    others="" wl_end=""
+    while IFS= read -r -d '' wk <&3 && IFS= read -r -d '' w <&3; do
+      case $wk in
+        end) wl_end=$w ;;
+        gone) ki_die "git lists the worktree $w, which isn't a directory and isn't prunable: restore it or run git worktree prune, then run this again" ;;
+        dir)
+          oh=$(git -C "$w" rev-parse --path-format=absolute --git-path hooks </dev/null) || ki_die "can't find the hooks of the worktree $w"
+          [[ $oh/pre-commit == "$e" ]] && continue
+          [[ $oh != *$'\n'* ]] || ki_die "the worktree $w has a hooks path holding a newline: fix it and run this again"
+          others+="$oh/pre-commit"$'\n' ;;
+      esac
+    done 3< <(kc_worktrees "$r")
+    [[ $wl_end == 0 ]] || ki_die "can't list $r's worktrees"
     gd_o[$r]=$others
     other_ok=1
     while IFS= read -r o; do
@@ -191,7 +197,7 @@ create_new() {
   local t s
   mkdir -p -- "$(dirname -- "$2")" || return 1
   t=$(mktemp "$(dirname -- "$2")/.kit-enable.XXXXXX") || return 1
-  { cp -- "$1" "$t" && chmod 755 "$t" && ln -- "$t" "$2"; } 2>/dev/null; s=$?
+  { cp -- "$1" "$t" && chmod 755 "$t" && ln -T -- "$t" "$2"; } 2>/dev/null; s=$?
   rm -f -- "$t"
   return $s
 }
@@ -270,7 +276,13 @@ while IFS= read -r r; do
     (( multi )) || to_stage+=(.githooks/pre-commit)
   fi
   hp=$(git -C "$r" config --get core.hooksPath) || hp=""
-  if [[ -z $hp ]]; then git -C "$r" config core.hooksPath .githooks
+  if [[ -z $hp ]]; then
+    # The hook in the common git directory stops running once the hooks path is set (K-7): name it, leave it as it is.
+    sc=$(git -C "$r" rev-parse --path-format=absolute --git-common-dir) || ki_die "can't find $r's git directory"
+    if [[ -e $sc/hooks/pre-commit || -L $sc/hooks/pre-commit ]]; then
+      notes+=("$rel$sc/hooks/pre-commit stops running once core.hooksPath is set to .githooks: copy its checks into .githooks/pre-commit")
+    fi
+    git -C "$r" config core.hooksPath .githooks
   elif [[ $hp != .githooks ]]; then
     notes+=("${rel}core.hooksPath is '$hp': left alone; add the checks in .githooks/pre-commit there yourself")
   fi
@@ -298,7 +310,14 @@ if (( ! multi )) && [[ -n ${to_stage[*]+x} ]]; then
   if [[ -n ${to_stage[*]+x} ]]; then
     if ! git -C "$root" add -- "${to_stage[@]}"; then
       notes+=("couldn't stage what it created: stage it yourself")
-      unstaged=("${to_stage[@]}")
+      # git add can fail part-way: what the index holds is staged, the rest isn't (R2-6).
+      declare -A in_idx=()
+      idx_end=""
+      while IFS= read -r -d '' ip <&3; do
+        if [[ $ip == '@@kit-exit '* ]]; then idx_end=${ip#@@kit-exit }; else in_idx[$ip]=1; fi
+      done 3< <(git -C "$root" diff --cached --name-only -z -- "${to_stage[@]}" 2>/dev/null; printf '@@kit-exit %d\0' $?)
+      [[ $idx_end == 0 ]] || in_idx=()
+      for p in "${to_stage[@]}"; do [[ -n ${in_idx[$p]+x} ]] || unstaged+=("$p"); done
     fi
   fi
   if [[ -n ${ignored[*]+x} || -n ${unstaged[*]+x} ]]; then
