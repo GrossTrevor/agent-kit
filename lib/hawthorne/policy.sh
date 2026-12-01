@@ -147,6 +147,36 @@ hw_protected_path() {  # hw_protected_path <path relative to a root>: does an ed
   return 1
 }
 
+# The longest line (characters) any per-character scan here reads. A longer line is read raw, or refused where there is
+# no raw reading (hw_simple_command). 4096 keeps the scan near 0.1 s; a real command line is far shorter.
+HW_SCAN_MAX=4096
+# The longest whole command hw_forbidden reads. The patterns cost more than linearly (20k chars 0.15 s, 60k 1.1 s, 200k
+# 12 s), and a guard that times out lets the call through, so a longer command is refused outright, for its size.
+HW_CMD_MAX=32768
+
+# hw_run_checkout <cwd>: sets HW_ROOT (the root found from the checkout or <cwd>) and HW_MAIN (the run's main checkout in
+# repo mode, the workspace root in a workspace). The run's checkout comes from CLAUDE_PROJECT_DIR, which Claude Code sets
+# to the directory the session started in, NOT from the tool call's cwd: a cwd inside a scratch repo nested in the
+# checkout would otherwise make that scratch repo "the run" (review r1, finding 1). The variable is used only when it is
+# an absolute directory that is a git checkout (repo mode) or inside the kit's workspace, and whose main holds a run
+# (.agent/hawthorne). Anything else, or no variable, falls back to deriving it from <cwd>: today's behaviour, so a bad
+# value never lets the guard allow more than it did.
+# shellcheck disable=SC2034  # HW_ROOT and HW_MAIN are read by the two hooks that source this file
+hw_run_checkout() {
+  local cwd=$1 p="${CLAUDE_PROJECT_DIR:-}" r m
+  HW_ROOT="" HW_MAIN=""
+  if [[ -n "$p" && "$p" == /* && -d "$p" ]]; then
+    if kc_multi; then
+      r=$(kc_find_root "$p" 2>/dev/null) && [[ -n "$r" && -d "$r/.agent/hawthorne" ]] && { HW_ROOT=$r; HW_MAIN=$r; return 0; }
+    else
+      r=$(repo_root "$p") && [[ -n "$r" ]] && m=$(main_root "$r") && [[ -n "$m" && -d "$m/.agent/hawthorne" ]] && { HW_ROOT=$r; HW_MAIN=$m; return 0; }
+    fi
+  fi
+  if kc_multi; then HW_ROOT=$(kc_find_root "$cwd" || true); HW_MAIN=${HW_ROOT:-$cwd}
+  else HW_ROOT=$(repo_root "$cwd" || true); HW_MAIN=$(main_root "${HW_ROOT:-$cwd}"); fi
+  return 0
+}
+
 # hw_quote_scan <line>: sets HW_QB (the line with each quoted string's text removed) and HW_QS (those texts). Returns 1
 # when the line can't be read with certainty: an unbalanced quote, $'...', a backslash, or a quote glued to other text
 # (-"n"). The caller then reads the raw line, which fails closed. One pass, no subshells.
@@ -179,7 +209,9 @@ hw_quote_scan() {
 # quoted string is also read on its own (bash -c 'git commit -n'). A line the scanner can't read is read raw.
 hw_skip_n() {
   local t
-  if ! hw_quote_scan "$1"; then [[ "$1" =~ $HW_SKIP_N ]]; return; fi
+  # hw_quote_scan walks the line a character at a time and costs more than linearly (a 40k line took ~9 s), and a guard
+  # that times out lets the call through. Past HW_SCAN_MAX the line is read raw, which only refuses more.
+  if (( ${#1} > HW_SCAN_MAX )) || ! hw_quote_scan "$1"; then [[ "$1" =~ $HW_SKIP_N ]]; return; fi
   [[ "$HW_QB" =~ $HW_SKIP_N ]] && return 0
   for t in "${HW_QS[@]+"${HW_QS[@]}"}"; do [[ "$t" =~ $HW_SKIP_N ]] && return 0; done
   return 1
@@ -188,6 +220,7 @@ hw_skip_n() {
 hw_forbidden() {  # hw_forbidden <command>: prints why and returns 0 when a run must never do it
   local r ere line
   if (( ${#HW_FORBIDDEN_BAD[@]} )); then printf "the kit's forbidden list has an entry that isn't a valid pattern (%s), so nothing is allowed until the adapter is fixed\n" "${HW_FORBIDDEN_BAD[*]}"; return 0; fi
+  if (( ${#1} > HW_CMD_MAX )); then printf 'a command over %s characters is past the guard'"'"'s size limit, so it is refused unread; write it to a file under .agent/tmp/ and run that\n' "$HW_CMD_MAX"; return 0; fi
   # In-process, line by line (^ means the start of a line, as in grep): this runs on every Bash call.
   while IFS= read -r line || [[ -n "$line" ]]; do
     for r in "${HW_FORBIDDEN[@]}"; do
@@ -239,6 +272,7 @@ hw_touches_base() {  # hw_touches_base <command> <cwd> <base branch> <main check
 hw_simple_command() {
   local s=$1 i c q="" n=${#1}
   [[ -n "$s" ]] || return 1
+  (( n <= HW_SCAN_MAX )) || return 1  # a per-character loop (20k chars took 2 s): past this it is refused, never read
   for (( i = 0; i < n; i++ )); do
     c=${s:i:1}
     case "$q" in
