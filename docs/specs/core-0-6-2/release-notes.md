@@ -131,8 +131,10 @@ file passes unchanged.
 - The shell guard is still a pattern on one command line, not a parser. A wrapper outside its list isn't seen, and its
   cost still grows with a long line; the cap bounds length (bytes), not the number of lines, `cd` commands or a kit's
   deny lines. ADAPTER.md's "Known gaps" holds what is left.
-- Config trust: D2, D4 and D5 (a helper that fails only in the call, and one that writes `KA__OK` then exits) still
-  answer as 0.3.2 does; D-6 A's follow-up after the user's edit closes them, and one that needs a parser stays named in
-  ADAPTER.md.
+- Config trust (D-6 A, T27): **a kit whose helper writes `KA__OK` and then exits non-zero or trips `set -u` while
+  adapter.sh sources in the call now gets 99** (D2, D4), where its exit code came through before; so does a non-zero
+  answer from a kit that both replaces `trap` with a function that sets nothing and disables `command`. D5 (the same
+  helper exiting 0) still answers 0: the locked S3 rows pin its twin at 0, and `docs/proposals/T27.md` asks for that
+  edit. ADAPTER.md's load-check limits name what stays open.
 - An older Claude Code ignores `onFailure`, so a guard timeout there lets the call through, as in 0.6.1.
 - None of the guards is a boundary: the sandbox is.

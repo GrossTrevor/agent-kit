@@ -533,9 +533,16 @@ airtight.
   `declare` and also disables `unset` gets 127 (not 99), and its functions read as undefined.
 - A failed load that also disables `echo` refuses (99), even for a kit that defines no 0.4.0 function.
 - A divergence between the probe and the call that a kit's trap or a disabled `exit` swallows gives the same answer as
-  0.3.2. That covers a helper that fails only in the call, and a helper that writes `KA__OK` and then exits or fails
-  only in the call: the call returns that exit code, as 0.3.2 does. Whether the second should refuse (99) instead
-  (core-config-trust's D2, D4 and D5) is pending decision D-6 of core-0-6-2.
+  0.3.2: a helper that fails only in the call returns that exit code. A helper that writes `KA__OK` and then ends the
+  call's shell with a non-zero status while adapter.sh sources (an exit or a `set -u` trip: core-config-trust's D2 and
+  D4) gets 99 (decision D-6 of core-0-6-2): the call child's EXIT trap writes the fd 3 line then, so a `builtin()` or a
+  disabled `exit` can't turn it back. Still open: one that exits 0 there (D5) answers 0 with no output, as 0.3.2 does,
+  because the locked tests pin the same shape written without `declare -g` (their S3) at exactly 0, and no fix can
+  close one without the other (`docs/proposals/T27.md`); one that replaces the EXIT trap first decides its exit; and
+  one that also closes the copy of fd 3 bash keeps while adapter.sh sources, and keeps a `builtin()` alive, gets its
+  exit code back. After a clean source the core puts back the EXIT trap a function sees with `command trap` or
+  `trap`; a kit that defeats both (a `trap()` that sets nothing, and a disabled `command`) gets 99 for a non-zero
+  answer.
 - Not closable by a probe that runs in the kit's shell: a kit's DEBUG trap (with `extdebug`) runs before every command
   the core runs after the source, the fd 3 line included, so it can exit 0 before the function runs and answer 0 with
   no output. 0.3.2 is open the same way.

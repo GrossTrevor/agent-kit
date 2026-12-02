@@ -214,8 +214,16 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 # CORE_HOME, KIT_ROOT) and the same shell options (set -uo pipefail, exit 99 on a failed source). A load counts as
 # clean only when the probe prints KA__LOADED after its listing, so a kit's own EXIT trap can't hide a failure. After
 # a clean source the core clears the EXIT trap only while it is still its own, so a kit's top-level trap still runs.
+#
+# The call child's EXIT trap while adapter.sh sources (core-0-6-2 D-6, R18): a kit that writes KA__OK and then ends
+# the shell there with a non-zero status (an exit, a set -u trip: core-config-trust's D2 and D4) gets the fd 3 verdict
+# below: bash puts fd 3 back from its saved copy when the shell leaves the source that way, before the trap runs. When
+# fd 3 can't be written (the kit closed that copy) it is 99 by exit code. A fatal error in an EXIT trap ends the trap,
+# so nothing after the verdict runs. One that ends it with status 0 keeps 0.3.2's answer (D5, which the locked S3 rows
+# hold open; ADAPTER.md's load-check limits). After a clean source KA_CALL_BODY puts back the trap a kit function
+# sees, the one 0.4.0 had, while the source's trap is still in place.
 # shellcheck disable=SC2016  # the child bash expands these, not this shell
-KA_CHILD_PRE='unset KA__OK; set -uo pipefail; trap "[[ -n \${KA__OK:-} ]] || builtin exit 99" EXIT; '
+KA_CHILD_PRE='unset KA__OK; set -uo pipefail; trap "[[ \$? == 0 || -z \${KA__OK:-} ]] || { { [[ \$((1/0)) ]]; } 2>&3; builtin exit 99 3>&-; }; [[ -n \${KA__OK:-} ]] || builtin exit 99 3>&-" EXIT; '
 KA_PROBE_PRE='unset KA__OK; set -uo pipefail; trap "unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99" EXIT; '
 KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99; }; unset -f builtin; builtin enable echo declare trap exit 2>/dev/null; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99' EXIT\" ]] || builtin trap - EXIT; builtin declare -F && builtin echo \"KA__LOADED\${KA__OK+ reserved}\""
 # The call's verdict on a reserved KA__OK (set by the kit, or one `KA__OK=1` can't write: a readonly one) doesn't rest
@@ -223,8 +231,21 @@ KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { unset -f builtin; builtin dec
 # fd 3 that ka_call reads: the error text of a fatal arithmetic expansion, which no function or alias can intercept
 # and no EXIT trap can undo (a DEBUG trap still can: ADAPTER.md's load-check limits). fd 3 is closed while adapter.sh sources and while the function runs, and restored in between, so neither
 # can write it, close it for the core, or keep ka_call waiting on it.
+# The trap swap after a clean source runs with fd 3 closed too, since `enable`, `command` and `trap` may be the kit's
+# functions. It reads the trap in a subshell (trap re-enabled there only), and sets the function's trap with `command
+# trap`, a plain `trap` (when `command` is disabled), or `trap` re-enabled for the swap and disabled again. When all
+# fail (a kit that replaces trap and disables command), the source's trap stays: a non-zero answer reads as 99.
 # shellcheck disable=SC2016  # the child bash expands these, not this shell
-KA_CALL_BODY='source "$1" 3>&- || { unset -f builtin; builtin exit 99; }; if [[ -z ${KA__OK+x}${KA__OK[*]+x} ]] && ( KA__OK=1 ) 2>/dev/null && KA__OK=1 && [[ ${KA__OK-} == 1 ]]; then "${@:2}" 3>&-; else { [[ $((1/0)) ]]; } 2>&3; unset -f builtin; builtin exit 99; fi'
+KA_CALL_BODY='source "$1" 3>&- || { unset -f builtin; builtin exit 99; }; '\
+'if [[ -z ${KA__OK+x}${KA__OK[*]+x} ]] && ( KA__OK=1 ) 2>/dev/null && KA__OK=1 && [[ ${KA__OK-} == 1 ]] && '\
+'{ [[ $(enable trap 2>/dev/null; command trap -p EXIT 2>/dev/null || trap -p EXIT 2>/dev/null) != '\
+'"trap -- '\''[[ \$? == 0 || -z \${KA__OK:-} ]] || { { [[ \$((1/0)) ]]; } 2>&3; builtin exit 99 3>&-; }; '\
+'[[ -n \${KA__OK:-} ]] || builtin exit 99 3>&-'\'' EXIT" ]] '\
+'|| command trap -- '\''[[ -n ${KA__OK:-} ]] || builtin exit 99'\'' EXIT 2>/dev/null '\
+'|| trap -- '\''[[ -n ${KA__OK:-} ]] || builtin exit 99'\'' EXIT 2>/dev/null '\
+'|| { enable trap 2>/dev/null && trap -- '\''[[ -n ${KA__OK:-} ]] || builtin exit 99'\'' EXIT; enable -n trap; } 2>/dev/null '\
+'|| [[ 1 ]]; } 3>&-; '\
+'then "${@:2}" 3>&-; else { [[ $((1/0)) ]]; } 2>&3; unset -f builtin; builtin exit 99; fi'
 ka__child() {  # ka__child <script> [args...]: bash -c <script> _ args, with ka_call's environment
   KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" bash -c "$@"
 }
