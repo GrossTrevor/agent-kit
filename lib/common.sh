@@ -346,8 +346,10 @@ kc_exec_ends() {
   done
   return 1
 }
-# kc_hooks_scope <dir>: prints global or system when <dir>'s own hooks path comes from that config scope, else nothing
-# (unset, local, worktree, command). Read in <dir>, whole, with a sentinel so a trailing newline survives. Exit 0 ok,
+# kc_hooks_scope <dir>: prints global or system when the hook <dir> runs is shared: its own hooks path comes from that
+# config scope; or the hook file is a link into the global or system hooks directory S; or <dir>'s hooks directory is S
+# (the same value, through a link, or by its realpath) or lies inside it (K-4.1, R23). Else nothing (unset, local,
+# worktree, command, and not S). Read in <dir>, whole, with a sentinel so a trailing newline survives. Exit 0 ok,
 # 2 git couldn't read the config, 3 the value holds a newline (git runs that hook from a name the core can't check).
 kc_hooks_scope() {
   local v s sc
@@ -356,7 +358,33 @@ kc_hooks_scope() {
   v=${v%$'\n'}
   [[ ${v#*$'\t'} != *$'\n'* ]] || return 3
   sc=${v%%$'\t'*}
-  [[ $s != 0 || ( $sc != global && $sc != system ) ]] || printf '%s' "$sc"
+  if [[ $s == 0 && ( $sc == global || $sc == system ) ]]; then printf '%s' "$sc"; return 0; fi
+  kc__hooks_in_shared "$1"
+  return 0
+}
+# kc__hooks_in_shared <dir>: prints global or system when <dir>'s hooks directory, or its pre-commit file, resolves
+# (realpath) to the global or system hooks directory or inside it. A directory prefix ends in "/", so S-x isn't inside S.
+kc__hooks_in_shared() {
+  local hd rhd rhf e v sc rs arr=() i n
+  hd=$(git -C "$1" rev-parse --path-format=absolute --git-path hooks 2>/dev/null </dev/null) || return 0
+  [[ -n $hd ]] || return 0
+  rhd=$(realpath -m -- "$hd" 2>/dev/null) || return 0
+  rhf=$(realpath -m -- "$hd/pre-commit" 2>/dev/null) || return 0
+  # scope NUL value NUL pairs, then "@@end" NUL and git's status; a failed read is no match (the caller read the config).
+  mapfile -d '' -t arr < <(git -C "$1" config --show-scope -z --type=path --get-all core.hooksPath 2>/dev/null </dev/null
+    printf '@@end\0%d\0' $?)
+  n=${#arr[@]}
+  (( n >= 2 )) || return 0
+  e=${arr[n - 1]}
+  [[ ${arr[n - 2]} == @@end && $e =~ ^[01]$ ]] || return 0
+  for (( i = 0; i + 2 < n; i += 2 )); do
+    sc=${arr[i]}; v=${arr[i + 1]}
+    [[ $sc == global || $sc == system ]] && [[ -n $v ]] || continue
+    [[ $v == /* ]] || v=$(cd -- "$1" 2>/dev/null && pwd -P)/$v
+    rs=$(realpath -m -- "$v" 2>/dev/null) || continue
+    [[ -n $rs && $rs != / ]] || continue
+    if [[ $rhd == "$rs" || $rhd == "$rs"/* || $rhf == "$rs"/* ]]; then printf '%s' "$sc"; return 0; fi
+  done
   return 0
 }
 # kc_worktrees <repo>: the repo's worktrees as NUL-separated pairs on stdout, from `git worktree list --porcelain -z`
