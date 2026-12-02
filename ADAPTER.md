@@ -412,6 +412,21 @@ the kit hooks here, which the core ships.
 |---|---|---|
 | `NOTIFY_CMD` | none | reads one JSON line, `{"message": …}`, on stdin. The core sends counts and a state, never a repo name or task text. `$HAWTHORNE_NOTIFY` overrides it |
 
+The notifier reads one compact JSON line on stdin, always this shape:
+
+```
+{"message":"hawthorne: <d>/<t> tasks done, <p> parked, <state>","cwd":"/hawthorne"}
+```
+
+`<d>`, `<t>` and `<p>` are counts. `<state>` is `running`, or `stopped: <reason>` with one of the 12 stop reasons:
+`stopped`, `budget`, `all-done`, `all-parked`, `same-failure`, `lead-stalled`, `spend-cap`, `usage-limit`,
+`verify-broken`, `context`, `usage` and `other`. Anything else in a stop file reads as `other`.
+
+A notifier exits 0 only when it delivered the message, and non-zero when nothing was delivered. The core never reads
+the notifier's output (stdout and stderr go to `/dev/null`), so the exit code is all it learns. It waits 20 s, then
+gives up. Each heartbeat leaves one run note saying it was sent or why it wasn't, the morning report counts the ones
+that weren't, and `kit-info health` prints one `notifier` line without sending anything.
+
 ### Health
 
 | key | default | |

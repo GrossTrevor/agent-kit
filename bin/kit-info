@@ -489,6 +489,19 @@ health_precommit_steps() {
   done
   steps_end
 }
+# health_notifier (R29): one notifier line. It looks the notifier up and never runs it.
+health_notifier() {
+  local n=${HAWTHORNE_NOTIFY:-} k src
+  k=$(ka_get NOTIFY_CMD)
+  if [[ -n "$n" ]]; then src="HAWTHORNE_NOTIFY"
+    [[ -e "$n" ]] || { hline WARN notifier "$src $n isn't found: heartbeats won't be sent"; return 0; }
+  elif [[ -n "$k" ]]; then src="NOTIFY_CMD $k"
+    n=$(command -v "$k" 2>/dev/null) || n=""
+    [[ -n "$n" ]] || { hline WARN notifier "$src isn't found on PATH: heartbeats won't be sent"; return 0; }
+  else hline PASS notifier "none set (no heartbeats are sent; set HAWTHORNE_NOTIFY or the kit's NOTIFY_CMD)"; return 0; fi
+  [[ -x "$n" ]] || { hline WARN notifier "$src: $n isn't executable: heartbeats won't be sent"; return 0; }
+  hline PASS notifier "$src: $n"
+}
 cmd_health() {
   local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min
   while (( $# )); do
@@ -551,6 +564,7 @@ cmd_health() {
   for tool in $(ka_get REQUIRED_TOOLS); do
     if command -v "$tool" >/dev/null 2>&1; then hline PASS tool "$tool"; else hline FAIL tool "$tool isn't on PATH"; fi
   done
+  health_notifier
   # The repo or workspace here.
   # A workspace repo's linked worktree can sit outside the workspace dir: find the root through its main checkout, as the guard does.
   # In a workspace the bash guard takes the root from kit_scope, so health does too, wherever the worktree sits.

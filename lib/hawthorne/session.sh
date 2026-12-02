@@ -16,12 +16,40 @@ hw_alive() {  # the pid may be in another namespace (a sandboxed `hawthorne stat
 hw_counts() {  # "<done>/<total> tasks done, <n> parked"
   jq -r '"\([.tasks[] | select(.status == "done")] | length)/\(.tasks | length) tasks done, \([.tasks[] | select(.status == "parked")] | length) parked"' "$RUN_JSON"
 }
-hw_heartbeat() {  # only counts, and no repo name: the push goes through a third party
-  local state=$1 n=${HAWTHORNE_NOTIFY:-} k
-  k=$(ka_get NOTIFY_CMD)
-  [[ -n "$n" ]] || { [[ -n "$k" ]] && n=$(command -v "$k" 2>/dev/null); } || return 0
-  [[ -x "$n" ]] || return 0
-  jq -cn --arg m "hawthorne: $(hw_counts), $state" '{message: $m, cwd: "/hawthorne"}' | timeout 20 "$n" >/dev/null 2>&1 || true
+hw_notifier() {  # sets HW_NOTIFY_PATH, or HW_NOTIFY_WHY (and returns 1): $HAWTHORNE_NOTIFY, else NOTIFY_CMD on PATH
+  local n=${HAWTHORNE_NOTIFY:-} k
+  HW_NOTIFY_PATH=""; HW_NOTIFY_WHY=""
+  k=$(ka_get NOTIFY_CMD); HW_NOTIFY_KEY=$k
+  if [[ -n "$n" ]]; then
+    [[ -e "$n" ]] || { HW_NOTIFY_WHY="HAWTHORNE_NOTIFY $n not found"; return 1; }
+  else
+    [[ -n "$k" ]] || { HW_NOTIFY_WHY="no notifier set"; return 1; }
+    n=$(command -v "$k" 2>/dev/null) || n=""
+    [[ -n "$n" ]] || { HW_NOTIFY_WHY="NOTIFY_CMD $k not found"; return 1; }
+  fi
+  [[ -x "$n" ]] || { HW_NOTIFY_WHY="$n not executable"; return 1; }
+  HW_NOTIFY_PATH=$n
+}
+hw_warn_notifier() {  # R30: heartbeats are on and nothing resolves: say so on stderr, and go on
+  (( $(st -r '.heartbeat_seconds // 0') > 0 )) || return 0
+  hw_notifier && return 0
+  printf 'hawthorne: warning: heartbeats are on, but no notifier resolves (%s). Set HAWTHORNE_NOTIFY to an executable%s, or init with --heartbeat 0.\n' \
+    "$(printf '%s' "$HW_NOTIFY_WHY" | tr -d '\000-\037\177')" "${HW_NOTIFY_KEY:+, or put $HW_NOTIFY_KEY on PATH}" >&2
+  return 0
+}
+hw_heartbeat() {  # only counts, and no repo name: the push goes through a third party. One run note says what happened
+  local state=$1 rc=0 why
+  if ! hw_notifier; then
+    why=$(printf '%s' "$HW_NOTIFY_WHY" | tr -d '\000-\037\177')
+    st_update 'note("heartbeat not sent: \($w)")' --arg w "$why"; return 0
+  fi
+  jq -cn --arg m "hawthorne: $(hw_counts), $state" '{message: $m, cwd: "/hawthorne"}' | timeout 20 "$HW_NOTIFY_PATH" >/dev/null 2>&1 || rc=${PIPESTATUS[1]}
+  case $rc in
+    0) st_update 'note("heartbeat sent (\($s))")' --arg s "$state" ;;
+    124) st_update 'note("heartbeat not sent: timed out after 20 s")' ;;
+    *) st_update 'note("heartbeat not sent: exited \($c)")' --arg c "$rc" ;;
+  esac
+  return 0
 }
 hw_fmt() {  # the stream, as one short line per event, for whoever is watching the pane
   jq -R --unbuffered -r '
@@ -113,6 +141,7 @@ cmd_start() {
   rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
   st_update '.base_sha = $b | .refs_sha = $r | .gate_lines_at_start = $g | note("started")' --arg b "$base_sha" --arg r "$(hw_refs_hash)" --argjson g "$( { wc -l < "$HW_DIR/gate.log"; } 2>/dev/null || echo 0)"
   printf '%s\n' "$RUN" > "$HW_DIR/current"
+  hw_warn_notifier
   hw_launch
   say "hawthorne: run $RUN started. $(hw_counts). Morning report: ${HW_DIR#"$MAIN"/}/report-$RUN.md"
 }
@@ -265,13 +294,17 @@ hw_finalize() {
   [[ "$base_now" == "$(st -r '.base_sha // ""')" ]] || moved=true
   [[ "$(hw_refs_hash)" == "$(st -r '.refs_sha // ""')" ]] || refs=true
   pushes=$(awk -F'\t' '$2 == "allow" && $4 ~ /(^|[[:space:]])push([[:space:]]|$)/' "$HW_DIR/gate.log" 2>/dev/null | wc -l)
-  [[ -f "$HW_DIR/stop" && "$(st -r '.stop_reason // ""')" == "" ]] && st_update '.stop_reason = $r' --arg r "$(cat "$HW_DIR/stop")"
+  if [[ -f "$HW_DIR/stop" && "$(st -r '.stop_reason // ""')" == "" ]]; then
+    local sw; sw=$(cat "$HW_DIR/stop" 2>/dev/null); [[ -n "$sw" ]] || sw=stopped
+    if hw_stop_reason_ok "$sw"; then st_update '.stop_reason = $r' --arg r "$sw"
+    else st_update '.stop_reason = "other" | note("the stop file held an unknown reason; read as other")'; fi
+  fi
   st_update '.stop_reason = (.stop_reason // "lead-stalled") | .finished_at = $at | .segment_started = null
     | .safety = {base_moved: ($m == "true"), remote_refs_moved: ($f == "true"), pushes_approved: ($p | tonumber), checkout: $co}
     | note("finished, stopped: \(.stop_reason)")' --arg m "$moved" --arg f "$refs" --arg p "$pushes" --argjson co "$checkout"
   rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
+  hw_heartbeat "stopped: $(st -r .stop_reason)"   # before the report, so the report counts it
   hw_write_report
-  hw_heartbeat "stopped: $(st -r .stop_reason)"
   rm -f "$HW_DIR/pid" "$HW_DIR/alive"
   say "hawthorne: run $RUN finished, stopped: $(st -r .stop_reason). $(hw_counts)."
   say "report: ${HW_DIR#"$MAIN"/}/report-$RUN.md"
