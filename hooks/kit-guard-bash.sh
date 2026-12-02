@@ -253,7 +253,45 @@ if [[ "$cmd" == *.env* ]] && kg_m "$envref"; then
     done
     _v="$out$rest"
   }
+  # kg_hd (G-9, R15, D-1 A): stripped becomes the command without the body of each heredoc that only writes text to one
+  # named file. Its start line is exactly `cat > F <<'X'`, `cat <<'X' > F`, `tee F <<'X'` or `tee F <<'X' >/dev/null`
+  # ("X" and <<- too), with no leading blank and nothing else on it: F is one plain name that envref doesn't match, not
+  # an option and not under /dev or /proc. The body runs to the first line equal to X (under <<-, tabs then X, which
+  # bash also takes as the end). The start and closing lines are kept, and so is every other line. Fail-closed: with no
+  # closing line nothing more is dropped, and neither is anything after a line, outside a dropped body, that could put
+  # the next line outside a command position (a quote, backslash, $, backtick, parenthesis, brace, bracket or another
+  # <<) or change what cat or tee runs (=, alias, hash, enable, function, source or ., eval, shopt, PATH). One pass.
+  kg_hd() {
+    local b='[[:blank:]]' f='([A-Za-z0-9_.~+,@%:/][A-Za-z0-9_.~+,@%:/-]*)' q="('[A-Za-z0-9_]+'|\"[A-Za-z0-9_]+\")"
+    local s1 s2 s3 plain redef cl l t d x n=${#KG_LINES[@]} i=0 j drop=0 tb=$'\t' IFS=$'\n'
+    local -a kept=()
+    s1="^cat${b}+>${b}+${f}${b}+<<(-?)${q}${b}*\$"
+    s2="^cat${b}+<<(-?)${q}${b}+>${b}+${f}${b}*\$"
+    s3="^tee${b}+${f}${b}+<<(-?)${q}(${b}+>/dev/null)?${b}*\$"
+    plain='^[A-Za-z0-9_.~+,@%:/*?!#&|;<>[:blank:]-]*$'
+    redef='(^|[^A-Za-z0-9_])(alias|hash|enable|function|source|eval|shopt|PATH)([^A-Za-z0-9_]|$)|(^|[;&|])[[:blank:]]*\.([[:blank:]]|$)'
+    while (( i < n )); do
+      l=${KG_LINES[i]}
+      if [[ "$l" =~ $s1 ]]; then t=${BASH_REMATCH[1]} d=${BASH_REMATCH[2]} x=${BASH_REMATCH[3]}
+      elif [[ "$l" =~ $s2 ]]; then d=${BASH_REMATCH[1]} x=${BASH_REMATCH[2]} t=${BASH_REMATCH[3]}
+      elif [[ "$l" =~ $s3 ]]; then t=${BASH_REMATCH[1]} d=${BASH_REMATCH[2]} x=${BASH_REMATCH[3]}
+      else
+        [[ "$l" =~ $plain && ! "$l" =~ $redef ]] || break
+        kept+=("$l"); i=$(( i + 1 )); continue
+      fi
+      [[ "$t" =~ $envref || "$t" == /dev/* || "$t" == /proc/* ]] && break
+      x=${x:1:${#x}-2}; cl="^${x}\$"; [[ -n "$d" ]] && cl="^${tb}*${x}\$"
+      kept+=("$l"); i=$(( i + 1 )); j=$i
+      while (( j < n )) && [[ ! "${KG_LINES[j]}" =~ $cl ]]; do j=$(( j + 1 )); done
+      (( j < n )) || break
+      kept+=("${KG_LINES[j]}"); drop=1; i=$(( j + 1 ))
+    done
+    (( drop )) || return 0
+    (( i < n )) && kept+=("${KG_LINES[@]:i}")
+    stripped="${kept[*]}"
+  }
   stripped=$cmd
+  [[ "$cmd" == *'<<'* ]] && kg_hd
   # A template copy (cp <template> <env file>) exempts only its own two operands, not the rest of the command.
   kg_sub stripped '(^|[;&|[:space:]])cp[[:space:]]+[^[:space:]]*\.env\.(example|sample|template)[[:space:]]+[^[:space:]]*\.env(\.local)?([[:space:]]|$)' '\1X\4' 4
   kg_sub stripped '\.env\.(example|sample|template|defaults)([^A-Za-z0-9_-]|$)' 'X\2' 2
