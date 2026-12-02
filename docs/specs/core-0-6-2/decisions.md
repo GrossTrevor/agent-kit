@@ -111,3 +111,89 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: no check-in before 2026-12-05, or a fix that needs a parser. Then take B.
   If it turns out wrong: the patched rows fail on T12's branch. That costs one more check-in, or falling back to B.
 **Timeline impact:** A: T12's second half lands after the check-in, with T18. B and C: none.
+
+### D-7: With a script-only e2e framework (SCRIPT, no CMD) and no `test:e2e`, should the js module run that package script for `agent-verify e2e`?            [blocks: T19]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-12-02 by implementer · **Decided:** 2026-12-02
+**Answer (user):** A, refined (per the Codex second opinion): the verifier passes the chosen framework's SCRIPT to the js module as a private input (no new adapter key, function, command or verb), and `js_e2e_plan` plans `<pm> run <SCRIPT>` only after both existing test:e2e paths (root, then affected packages) find nothing. No locked edit.
+**Unblocked:** T19
+
+**Why it matters now:** T19's items 2, 3 and 5 are fixed, but its committed repro file also asserts item 4 (the script runs), so T19 can't merge until this is settled. Changing direction after it merges needs a locked edit.
+
+**Context:**
+- `docs/specs/capability-slots/design.md:149`: SCRIPT is "shown by kit-info slots e2e. The e2e mode doesn't run it itself": the enabled modules do. The js module runs only `test:e2e` (`lib/stacks/js.sh:162-172`).
+- `lib/verify/e2e.sh:87-90`: with no CMD it warns "no e2e tests here (looked for a package script X)" and passes "nothing to check", even when package.json has X. Follow-up item 4 names this; core-0-6-2 R20 says one that reproduces is fixed.
+- T19's first try ran the script from `lib/verify/e2e.sh`. It passed all 27 repro cases, but the locked `tests/test-verify-js.sh:175` (R18) refuses any `package.json` in `lib/verify/*.sh`, so it was reverted (T19 implementer, 2026-12-01).
+**Options:**
+  A. The js module runs it: when the root has no `test:e2e` and the chosen framework's SCRIPT exists in the root package.json, `js_e2e_plan` plans `<pm> run <SCRIPT>`. That matches design §4.2 ("the modules do"). T19 gains `lib/stacks/js.sh`; about 15 lines (a guess until the implementer reads how the module learns the chosen framework).
+  B. Keep SCRIPT display-only and fix only the message. T19's committed repro asserts the script runs, so its tests are rewritten in a new file without those three cases.
+  (C. defer: as B for 0.6.2; item 4 is named "not fixed" in the follow-ups file.)
+**Recommendation:** A because it fixes the defect where the design already puts script running, and needs no locked edit. Confidence: medium.
+  What would change it: a locked js-module test that pins `js_e2e_plan` to `test:e2e` only. Then B.
+  If it turns out wrong: a kit's e2e run starts a script it didn't expect; undoing it is the module change plus a locked edit to the repro.
+**Timeline impact:** none for A or B; T19 merges a few hours later than its other items.
+
+### D-8: R17 hides two repo-config keys from every step, but a second locked test reads those keys from a step to check the config parser. How should that land?            [blocks: T10]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-02 by implementer · **Decided:** 2026-12-02
+**Answer (user):** A. A fifth patch at U1's check-in: docs/proposals/core-0-6-2-G-6-verify-core-locked-edit.patch moves the two parser probes onto VALUE_ALLOW and VALUE_EXCLUDE and asserts the hidden pair reads <unset>; T10 merges after U1.
+**Unblocked:** T10
+
+**Why it matters now:** T10 can't pass `agent-verify fast`. It fails 2 locked cases that D-4's patch doesn't cover, so it can't merge at U1 as D-4 planned.
+
+**Context:**
+- `tests/test-verify-core.sh:277-293` (r-cfg, R6/R8/D-1 of an earlier spec). `EXTRA_FAST_CMD` prints its environment. `:292` expects `IDENTIFIER_PATTERNS='quoted $HOME value'` to arrive whole, and `:293` expects `export VENDORED_PATHS="vendor/x # kept"` to keep the `#`. These are checks of the parser, read through a step.
+- R17 (G-6) says a step's environment never holds a repo-config `VENDORED_PATHS` or `IDENTIFIER_PATTERNS`. T10 does that, and the two cases read `<unset>` (T10 implementer, 2026-12-01).
+- D-4 A covered only `tests/test-verify-config-guard-keys.sh:230-234`.
+- The plan verb still sees the parsed values, so the parser is unchanged.
+**Options:**
+  A. A fifth patch at U1's check-in: `docs/proposals/core-0-6-2-G-6-verify-core-locked-edit.patch`. It moves the two parsing probes onto `VALUE_ALLOW` and `VALUE_EXCLUDE`, which R17 leaves visible to steps, and asserts the hidden pair reads `<unset>`. Checked on scratch copies: 137/137 on T10's code, and on today's ship it fails only the 2 new R17 cases. T10 still merges after U1, as D-4 planned.
+  B. Narrow R17: the two keys stay hidden from plan steps and the e2e step, but still reach `EXTRA_FAST_CMD`'s step. No locked edit, but G-6 stays half open for the commonest step.
+  (C. defer: as B for 0.6.2, and the rest of G-6 moves to 0.7.0.)
+**Recommendation:** A because the parser checks keep their meaning on other keys, and R17 holds for every step. Confidence: high.
+  What would change it: the user wanting `test-verify-core.sh` kept byte-for-byte. Then B.
+  If it turns out wrong: the patched case fails after U1, and it's caught by `agent-verify fast` before T10 merges. Undoing it means reverting the patch.
+**Timeline impact:** none for A or B. T10 already waits on U1 under D-4.
+
+### D-9: R22 escapes a glob in SPECS_DIR's exclude line, but a locked test pins the old known limit that the line still fails. How should that land?            [blocks: T21]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-02 by implementer · **Decided:** 2026-12-02
+**Answer (user):** A. A patch at U1's check-in: docs/proposals/core-0-6-2-G-11-s4-r2-locked-edit.patch changes tests/test-pipeline-places-review-s4-r2.sh:281 to want exit 0; T21 merges after U1.
+**Unblocked:** T21
+
+**Why it matters now:** T21 is done but fails one locked case, so it can't merge until this is settled.
+
+**Context:**
+- `tests/test-pipeline-places-review-s4-r2.sh:281` (R31 B2, core-pipeline-places): with `SPECS_DIR=docs/sp[e]cs`, after the step `specs-ignored` "still exits 1 (fail-closed; a known limit)".
+- R22 (G-11) closes that limit: the step now writes `/docs/sp\[e]cs/`, git ignores the real directory, and `specs-ignored` exits 0. T21's new test pins this, 260/260 (T21 implementer, 2026-12-02).
+- Only `:281` conflicts. `:279`, before the step, still exits 1.
+- R32 allows no other locked edit without the user. The user took A for the same kind of conflict in D-3, D-4 and D-6.
+**Options:**
+  A. A patch at U1's check-in: `docs/proposals/core-0-6-2-G-11-s4-r2-locked-edit.patch` changes `:281` to want exit 0. On a scratch copy with T21's code the file passes 243/243. T21 merges after U1.
+  B. Leave glob escaping out of 0.6.2: B2 stays a known limit, and T21 drops the glob part, so its new test loses those cases.
+  (C. defer: as B, and the glob part moves to 0.7.0.)
+**Recommendation:** A because the locked case pins the exact defect R22 fixes, and the edit is one line. Confidence: high.
+  What would change it: the user wanting the 0.5.0 tests kept byte-for-byte. Then B.
+  If it turns out wrong: undoing it means reverting one line and T21's escape.
+**Timeline impact:** A: T21 merges with the U1 batch, which M2 already waits on. B: none.
+
+### D-10: R29 adds a notifier line to `kit-info health`, but a locked test pins health's output to an older copy. How should R29 land?            [blocks: T25]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-02 by test-writer · **Decided:** 2026-12-02
+**Answer (user):** A. A locked edit at U1's check-in: docs/proposals/core-0-6-2-R29-precommit-locked-edit.patch makes the test's norm drop notifier lines too; T25 merges after U1.
+**Unblocked:** T25
+
+**Why it matters now:** T25's health line fails five locked cases, so T25 can't merge as specified.
+
+**Context:**
+- `tests/test-kit-health-precommit.sh:986` (`def_case`, `:995-1020`) wants health's output to equal a `kit-info` pinned "as it was when T6 started" (`:44`). Its `norm` (`:977`) drops only the tool and disk lines.
+- R29 always prints one notifier line, so all five cases fail. With R24-R31 simulated on a scratch copy, these were the only locked failures caused by T25.
+- `if_kit` copies the web mock, which sets `NOTIFY_CMD`.
+- The user chose A for the same kind of conflict in D-3, D-4 and D-6.
+
+**Options:**
+  A. Make a locked edit at U1's check-in. `docs/proposals/core-0-6-2-R29-precommit-locked-edit.patch` makes `norm` drop `notifier` lines too, and the scratch copy then passes 181/181. T25 merges after U1.
+  B. Print the line only when something is set. That fixes just the two workspace cases, so the edit is still needed.
+  (C. defer: T25 ships without the health line, and R29 moves to 0.7.0.)
+
+**Recommendation:** A, because the pin freezes the pre-commit check, not every line of health. Confidence: high.
+  What would change it: you want that pin kept byte for byte. Then C.
+  If it turns out wrong: reverting the two-line patch undoes it.
+
+**Timeline impact:** A: T25 joins the U1 batch, which M2 already waits on. B and C: none.

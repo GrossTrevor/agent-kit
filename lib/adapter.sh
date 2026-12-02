@@ -218,8 +218,13 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 KA_CHILD_PRE='unset KA__OK; set -uo pipefail; trap "[[ -n \${KA__OK:-} ]] || builtin exit 99" EXIT; '
 KA_PROBE_PRE='unset KA__OK; set -uo pipefail; trap "unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99" EXIT; '
 KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99; }; unset -f builtin; builtin enable echo declare trap exit 2>/dev/null; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99' EXIT\" ]] || builtin trap - EXIT; builtin declare -F && builtin echo \"KA__LOADED\${KA__OK+ reserved}\""
+# The call's verdict on a reserved KA__OK (set by the kit, or one `KA__OK=1` can't write: a readonly one) doesn't rest
+# on an exit code, which a kit's EXIT trap or a builtin() kept alive past the source can rewrite (R18). It is a line on
+# fd 3 that ka_call reads: the error text of a fatal arithmetic expansion, which no function or alias can intercept
+# and no EXIT trap can undo (a DEBUG trap still can: ADAPTER.md's load-check limits). fd 3 is closed while adapter.sh sources and while the function runs, and restored in between, so neither
+# can write it, close it for the core, or keep ka_call waiting on it.
 # shellcheck disable=SC2016  # the child bash expands these, not this shell
-KA_CALL_BODY='source "$1" || { unset -f builtin; builtin exit 99; }; [[ -z ${KA__OK+x} ]] || { unset -f builtin; builtin exit 99; }; KA__OK=1; "${@:2}"'
+KA_CALL_BODY='source "$1" 3>&- || { unset -f builtin; builtin exit 99; }; if [[ -z ${KA__OK+x}${KA__OK[*]+x} ]] && ( KA__OK=1 ) 2>/dev/null && KA__OK=1 && [[ ${KA__OK-} == 1 ]]; then "${@:2}" 3>&-; else { [[ $((1/0)) ]]; } 2>&3; unset -f builtin; builtin exit 99; fi'
 ka__child() {  # ka__child <script> [args...]: bash -c <script> _ args, with ka_call's environment
   KIT_DIR="$KIT_DIR" CORE_HOME="$CORE_HOME" KIT_ROOT="${MAIN:-${KIT_ROOT:-$PWD}}" bash -c "$@"
 }
@@ -262,11 +267,13 @@ ka_has() {
   if (( KA_UNREAD )); then for f in "${KA_FUNCTIONS[@]}"; do [[ "$f" != "$1" ]] || return 0; done; fi
   return 1
 }
-ka_call() {
-  local fn=$1; shift
+ka_call() {  # anything on the child's fd 3 is KA_CALL_BODY's refusal: 99, whatever the exit code says
+  local fn=$1 v="" rc=99; shift
   ka_has "$fn" || return 127
   [[ "$KA_SH_FAIL" != 1 && "${KA_RES:-0}" != 1 ]] || return 99
-  ka__child "$KA_CHILD_PRE$KA_CALL_BODY" _ "$KA_SH" "$fn" "$@"
+  { v=$(ka__child "$KA_CHILD_PRE$KA_CALL_BODY" _ "$KA_SH" "$fn" "$@" 3>&1 1>&4 4>&-); rc=$?; } 4>&1
+  [[ -z "$v" ]] || return 99
+  return "$rc"
 }
 
 ka_kit_name() { ka_get KIT_NAME; }

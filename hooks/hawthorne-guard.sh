@@ -12,6 +12,8 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 . "$CORE_HOME/lib/common.sh"
 # shellcheck source=../lib/hawthorne/policy.sh
 . "$CORE_HOME/lib/hawthorne/policy.sh"
+# A hook that times out lets the call through: a big command gets what's left of 7 s, then is refused (R10).
+HW_DEADLINE=$((EPOCHSECONDS + 7))
 
 input=$(cat)
 tool=$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)
@@ -41,13 +43,9 @@ case "$tool" in
     cmd=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null); [[ -n "$cmd" ]] || exit 0
     [[ "$(jq -r '.tool_input.dangerouslyDisableSandbox // false' <<<"$input" 2>/dev/null)" != true ]] || block "$cmd" "this run never leaves the sandbox"
     if why=$(hw_forbidden "$cmd"); then block "$cmd" "a run never does this: $why"; fi
-    # `cd <dir> && git commit ...` commits in <dir>, so that's where the base branch is checked.
-    at=$cwd; one=$cmd
-    if hw_split_cd "$cmd"; then
-      at=$HW_CD_DIR; [[ "$at" == /* ]] || at="$cwd/$at"; one=$HW_CD_REST
-      if kc_multi; then base=$(r=$(repo_root "$at") && base_branch "$r" "$main"); fi
-    fi
-    if why=$(hw_touches_base "$one" "$at" "$base"); then block "$cmd" "a run never does this: $why"; fi
+    # The whole line: hw_touches_base reads `cd <dir> && git commit ...` as a commit in <dir> itself, and checks the
+    # base only in the run's repos (from the main checkout and CLAUDE_PROJECT_DIR).
+    if why=$(hw_touches_base "$cmd" "$cwd" "$base" "$main"); then block "$cmd" "a run never does this: $why"; fi
     ;;
   Edit|Write|MultiEdit|NotebookEdit)
     file=$(jq -r '.tool_input.file_path // .tool_input.notebook_path // empty' <<<"$input" 2>/dev/null); [[ -n "$file" ]] || exit 0

@@ -275,12 +275,12 @@ hasnt "the note names no kit's own file or script" 'verify\.env|enable-repo|web-
 # =================================================================================================================
 # R6, R8, D-1: later REPO_CONFIG files win, then the environment; quotes, comments and export parse; nothing expands
 R=$(mkrepo r-cfg \
-  'EXTRA_FAST_CMD=vstub env FAKE_IDS RUFF_SECURITY_RULES IDENTIFIER_PATTERNS DIFF_CMD VENDORED_PATHS E2E_CMD' \
+  'EXTRA_FAST_CMD=vstub env FAKE_IDS RUFF_SECURITY_RULES VALUE_ALLOW DIFF_CMD VALUE_EXCLUDE E2E_CMD IDENTIFIER_PATTERNS VENDORED_PATHS' \
   'FAKE_IDS=from-committed' 'RUFF_SECURITY_RULES=from-committed' \
-  "IDENTIFIER_PATTERNS='quoted ${D}HOME value'" \
+  "VALUE_ALLOW='quoted ${D}HOME value'" \
   "DIFF_CMD=echo ${D}(touch PWNED-cfg) ${BT}touch PWNED-cfg2${BT} # trailing comment" \
-  'export VENDORED_PATHS="vendor/x # kept"' \
-  "E2E_CMD=${D}HOME/run-e2e") || exit 2
+  'export VALUE_EXCLUDE="vendor/x # kept"' \
+  "E2E_CMD=${D}HOME/run-e2e" 'IDENTIFIER_PATTERNS=gk-ident-[0-9]+' 'VENDORED_PATHS=vendor/y') || exit 2
 mkdir -p "$R/.agent" || exit 2
 printf 'FAKE_IDS=from-local\nRUFF_SECURITY_RULES=from-local\n' > "$R/.agent/mock.local.conf"
 RUFF_SECURITY_RULES=from-env av "$R" fast
@@ -288,9 +288,11 @@ code "fast with a parsed config: exit 0" 0
 lgs=("$R"/.agent/logs/fast-01-extra-*.log); lg=${lgs[0]:-$R/.agent/logs/none}
 file_has "a later REPO_CONFIG file wins" "$lg" 'FAKE_IDS=from-local'
 file_has "the environment wins over every file" "$lg" 'RUFF_SECURITY_RULES=from-env'
-file_has "a single-quoted value is kept whole, unexpanded" "$lg" "IDENTIFIER_PATTERNS=quoted ${D}HOME value"
+file_has "a single-quoted value is kept whole, unexpanded" "$lg" "VALUE_ALLOW=quoted ${D}HOME value"
 file_has "an unquoted value drops a trailing comment and expands nothing" "$lg" "DIFF_CMD=echo ${D}(touch PWNED-cfg) ${BT}touch PWNED-cfg2${BT}"
-file_has "export KEY=\"...\" parses, # inside quotes kept" "$lg" 'VENDORED_PATHS=vendor/x # kept'
+file_has "export KEY=\"...\" parses, # inside quotes kept" "$lg" 'VALUE_EXCLUDE=vendor/x # kept'
+file_has "R17: a repo-config IDENTIFIER_PATTERNS does not reach the step" "$lg" "IDENTIFIER_PATTERNS=<unset>"
+file_has "R17: nor VENDORED_PATHS" "$lg" "VENDORED_PATHS=<unset>"
 file_has "\$HOME in a value isn't expanded" "$lg" "E2E_CMD=${D}HOME/run-e2e"
 pw=("$R"/PWNED* "$R"/.agent/PWNED* "$WORK"/PWNED*)
 eq "nothing in a config value ran" "${#pw[@]}" 0

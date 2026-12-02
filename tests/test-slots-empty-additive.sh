@@ -43,10 +43,10 @@ out=$(slot "$R" client-prefixes)
 has "an empty client prefix line keeps the kit's MOCKPUB" 'MOCKPUB'
 has "and says the kit supplied it" '\(kit\)'
 
-# a non-empty repo value still adds to the kit's list
+# G-12 (capability-slots D-6 A): CLIENT_EXPOSED_PREFIXES reads the adapter only, so a non-empty repo value adds nothing
 R="$WORK/r-add"; mkrepo "$R" 'CLIENT_EXPOSED_PREFIXES=SYNTHPUB'
 out=$(slot "$R" client-prefixes)
-has "a repo value adds SYNTHPUB" 'SYNTHPUB'
+hasnt "G-12: a repo value doesn't add SYNTHPUB" 'SYNTHPUB'
 has "and the kit's MOCKPUB stays" 'MOCKPUB'
 
 # D-7 stands for the non-additive key: an empty E2E_FRAMEWORK= still wins over the kit's default
