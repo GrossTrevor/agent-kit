@@ -152,15 +152,23 @@ kc_specs_dir() {  # kc_specs_dir <main>: the repo's own SPECS_DIR wins over the 
   local s; s=$(cfg_get "$1" SPECS_DIR); s=${s:-$(ka_get SPECS_DIR)}; echo "${s%/}"
 }
 # kc_specs_exclude <repo> [<main>]: the .git/info/exclude lines that keep <main>'s SPECS_DIR out of git in <repo>, one a
-# line, relative to <repo> and anchored. The path is walked a component at a time, the way the kernel resolves it,
-# starting at <main>'s physical path (or at / for an absolute SPECS_DIR): "." is skipped, ".." goes to the parent of the
-# physical path so far, and a component that is a symlink inside <repo>'s physical top prints /<rel> (no slash, since
-# git sees a link as a file and never matches a directory pattern to it) and the walk follows it. The physical end, when
-# inside the top, prints /<rel>/. Exit 0 printing the lines; 3 printing nothing when SPECS_DIR ends outside <repo> with
-# no link of it inside, or <repo> isn't a git repo (a workspace root); 1 when anything is unexpected (git failing, a
-# path it can't resolve, SPECS_DIR the top itself). <main> is the kit root that holds SPECS_DIR (default: <repo>).
-kc_specs_exclude() {
-  local repo=$1 main=${2:-$1} s top cur next part
+# line, relative to <repo> and anchored, with [, \, * and ? escaped by \ (git reads an exclude line as a glob). The path
+# is walked a component at a time, the way the kernel resolves it, starting at <main>'s physical path (or at / for an
+# absolute SPECS_DIR): "." is skipped, ".." goes to the parent of the physical path so far, and a component that is a
+# symlink inside <repo>'s physical top prints /<rel> (no slash, since git sees a link as a file and never matches a
+# directory pattern to it) and the walk follows it, link after link (at most 40), each inside the top getting its own
+# line. The physical end, when inside the top, prints /<rel>/. Exit 0 printing the lines; 3 printing nothing when
+# SPECS_DIR ends outside <repo> with no link of it inside, or <repo> isn't a git repo (a workspace root); 1 when
+# anything is unexpected (git failing, a path it can't resolve, SPECS_DIR the top itself, a name holding a newline, a
+# chain over 40 links, SPECS_DIR a regular file inside the top), naming the cause on stderr. <main> is the kit root that
+# holds SPECS_DIR (default: <repo>).
+kc_glob_escape() {  # kc_glob_escape <text>: <text> with [, \, * and ? each behind a backslash
+  local t=$1
+  t=${t//\\/\\\\}; t=${t//\[/\\[}; t=${t//\*/\\*}; t=${t//\?/\\?}
+  printf '%s' "$t"
+}
+kc_specs_walk() {  # kc_specs_walk <repo> [<main>]: kc_specs_exclude's lines before escaping (the literal paths)
+  local repo=$1 main=${2:-$1} s top cur next part t cand n
   local -a parts out=()
   s=$(kc_specs_dir "$main") || return 1
   [[ -n "$s" && -d "$repo" ]] || return 1
@@ -177,25 +185,45 @@ kc_specs_exclude() {
       ..) cur=${cur%/*}; cur=${cur:-/}; continue ;;
     esac
     if [[ "$cur" == / ]]; then next=/$part; else next=$cur/$part; fi
-    if [[ -L "$next" ]]; then
+    n=0
+    while [[ -L "$next" ]]; do
+      if (( ++n > 40 )); then echo "specs-ignored: too many links (over 40) in the chain at $next" >&2; return 1; fi
+      if [[ "$next" == *$'\n'* ]]; then echo "specs-ignored: a link whose name holds a newline: ${next//$'\n'/\\n}" >&2; return 1; fi
       [[ "$next" == "$top"/* ]] && out+=("/${next#"$top"/}")
-      cur=$(realpath -m -- "$next" 2>/dev/null) && [[ -n "$cur" ]] || return 1
-    else cur=$next; fi
+      t=$(readlink -- "$next" 2>/dev/null; printf x) || return 1
+      t=${t%x}; t=${t%$'\n'}
+      if [[ "$t" == *$'\n'* ]]; then echo "specs-ignored: $next is a link whose target holds a newline: ${t//$'\n'/\\n}" >&2; return 1; fi
+      [[ -n "$t" ]] || return 1
+      if [[ "$t" == /* ]]; then cand=$t; else cand=${next%/*}/$t; fi
+      cand=$(realpath -m -s -- "$cand" 2>/dev/null) && [[ -n "$cand" ]] || return 1
+      next=$cand
+    done
+    next=$(realpath -m -- "$next" 2>/dev/null) && [[ -n "$next" ]] || return 1
+    cur=$next
   done
+  if [[ "$cur" == *$'\n'* ]]; then echo "specs-ignored: SPECS_DIR resolves to a path holding a newline: ${cur//$'\n'/\\n}" >&2; return 1; fi
   if [[ "$cur" == "$top" ]]; then return 1   # SPECS_DIR is the repo itself
-  elif [[ "$cur" == "$top"/* ]]; then out+=("/${cur#"$top"/}/")
+  elif [[ "$cur" == "$top"/* ]]; then
+    if [[ -f "$cur" ]]; then echo "specs-ignored: SPECS_DIR is a regular file, not a directory: $cur" >&2; return 1; fi
+    out+=("/${cur#"$top"/}/")
   elif (( ${#out[@]} == 0 )); then return 3; fi
   printf '%s\n' "${out[@]}"
 }
+kc_specs_exclude() {
+  local lines rc l
+  lines=$(kc_specs_walk "$@"); rc=$?
+  (( rc == 0 )) && [[ -n "$lines" ]] || return "$rc"
+  while IFS= read -r l; do printf '%s\n' "$(kc_glob_escape "$l")"; done <<<"$lines"
+}
 # kc_specs_ignored <repo> [<main>]: true when git ignores every line kc_specs_exclude names for <main>'s SPECS_DIR inside
 # <repo>, when SPECS_DIR is outside <repo>, or when <repo> isn't a git repo (a workspace root). Fail-closed: anything
-# unexpected (git failing, an unreadable SPECS_DIR) is "not ignored". Each line is asked about literally: git
-# check-ignore refuses GIT_LITERAL_PATHSPECS ("pathspec magic not supported"), so the path gets a ./ in front, which
-# keeps a name such as :specs from being read as magic. An existing directory is asked without its slash, a missing
-# one with it, a link as the link itself.
+# unexpected (git failing, an unreadable SPECS_DIR) is "not ignored". Each line is asked about literally (the walk's
+# unescaped path): git check-ignore refuses GIT_LITERAL_PATHSPECS ("pathspec magic not supported"), so the path gets a
+# ./ in front, which keeps a name such as :specs from being read as magic. An existing directory is asked without its
+# slash, a missing one with it, a link as the link itself.
 kc_specs_ignored() {
   local lines rc top l p
-  lines=$(kc_specs_exclude "$@"); rc=$?
+  lines=$(kc_specs_walk "$@" 2>/dev/null); rc=$?
   (( rc == 3 )) && return 0
   (( rc == 0 )) && [[ -n "$lines" ]] || return 1
   top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || return 1
