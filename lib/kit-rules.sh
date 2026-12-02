@@ -18,6 +18,8 @@
 #   KR_TRUST KR_TRUST_ML     "why|ERE", the trusted-stamp rules (only with VERIFY_STAMP_TRUSTED); _ML is tried with a ) as
 #                            the start, on a command holding a $( or a case, for a $( or arm split over lines (G-2)
 #   KR_UMODE                 "<mode>|ERE", one for each VERIFY_KIT_MODES entry marked user (G-5)
+#   KR_UMODE_KEY             for KR_UMODE's entry at the same index, the script's file name (- for a mode with none): every
+#                            match of the entry holds it or agent-verify, so the guard skips a line holding neither
 #   KR_BAD                   one element a broken entry: "<KEY> entry '<label>' ..." or "<file>:<line> isn't a valid ERE"
 
 # The shell guard's command start and end (the web kit's guard-bash.sh:29-30).
@@ -50,7 +52,7 @@ KR_BUILTIN_GLOBS=(
   'formal/*.cfg'
 )
 
-KR_PROD=(); KR_DB=(); KR_SNAP=(); KR_LOCAL_HOSTS=(); KR_ENV_EXEMPT=(); KR_TEST_GLOBS=(); KR_DENY=(); KR_ALLOW=(); KR_BAD=(); KR_UMODE=(); KR_TRUST_ML=()
+KR_PROD=(); KR_DB=(); KR_SNAP=(); KR_LOCAL_HOSTS=(); KR_ENV_EXEMPT=(); KR_TEST_GLOBS=(); KR_DENY=(); KR_ALLOW=(); KR_BAD=(); KR_UMODE=(); KR_UMODE_KEY=(); KR_TRUST_ML=()
 
 # kr__rule <ARRAY> <where> <entry>: compiles one entry into <ARRAY>, or says why not in KR_BAD. <where> names the key.
 kr__rule() {
@@ -137,29 +139,43 @@ kr_compile() {
 
 # kr__umodes (G-5): for each VERIFY_KIT_MODES entry marked user, "<mode>|<ERE>" in KR_UMODE. The ERE matches agent-verify by
 # any path with the mode as its first argument (the only one that dispatches), and the mode's script in command position
-# (bare, quoted, or behind bash/sh/source and the usual wrappers) by its file name after any path or none: the same file
-# has many spellings (<kit>/./x.sh, <kit>//x.sh, ./x.sh after a cd), so a script elsewhere with that name is refused too.
-# It applies in every session, and an allow-commands line doesn't exempt it. The core's modes, a kit mode not marked user
-# and a malformed item add nothing (a path ending in / names no file, so only agent-verify <mode> is matched for it).
-KR_UMODE=()
+# (bare, quoted, or behind bash/sh/source and the usual wrappers) by its path as configured, quoted or not, and by its
+# file name after any path or none: the same file has many spellings (<kit>/./x.sh, <kit>//x.sh, ./x.sh after a cd), so
+# a script elsewhere with that name is refused too. The path before the file name is read as a shell word: unquoted
+# characters, \-escaped ones and whole '...' or "..." strings, then a / outside quotes or inside one opened last, so a
+# kit directory holding a space is matched in every quoting ("<dir>/x.sh", "<dir>"/x.sh, '<dir>'/'x.sh', <d>\ <ir>/x.sh,
+# $'<dir>/x.sh'). Every match holds agent-verify or the file name exactly as configured (kr__esc keeps both literal), so
+# the guard tests an entry only on a line holding one of them (KR_UMODE_KEY): the pattern costs more than linear in a
+# line's length, and that check keeps ordinary long lines away from it. It applies in every session, and an
+# allow-commands line doesn't exempt it. The core's modes, a kit mode not marked user and a malformed item add nothing (a
+# path ending in / names no file, so only agent-verify <mode> is matched for it).
+KR_UMODE=(); KR_UMODE_KEY=()
 kr__umodes() {
-  local list it n rest p f ne pe st wr sh re rc
-  KR_UMODE=()
+  local list it n rest p f ne pe be st cs wr sh pw tl re rc
+  KR_UMODE=(); KR_UMODE_KEY=()
   ka_val list VERIFY_KIT_MODES
   [[ -n "$list" ]] || return 0
   st="(^|[;&|(\`'\"[:space:]{])"
+  cs="(^|[;&|(\`{]|\\\$\\()[[:space:]]*"
+  pw="([^[:space:];&|\"'\\]|\\\\.|\"[^\"]*\"|'[^']*')*"
+  tl="(/|[\"'][^\"';&|]*/)[\"']?"
   wr='((env|sudo|nohup|exec|command|time|timeout|nice|setsid|xargs|stdbuf)(([[:space:]]+-[uCSgh][[:space:]]+[^-[:space:]][^[:space:]]*)|([[:space:]]+-[^[:space:]]*)|([[:space:]]+[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*))*([[:space:]]+[0-9][0-9a-z.]*)?[[:space:]]+|[A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*'
   sh='(((ba|z|da|k)?sh|source|\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?'
   while IFS= read -r it; do
     [[ "$it" == *'|'*'|'* ]] || continue
     n=${it%%|*}; rest=${it#*|}; p=${rest%%|*}; f=${rest#*|}
     [[ ",$f," == *,user,* && "$n" =~ ^[a-z][a-z0-9-]*$ && "$p" == /* ]] || continue
-    kr__esc "$n" ne; kr__esc "${p##*/}" pe
+    kr__esc "$n" ne; kr__esc "$p" pe; kr__esc "${p##*/}" be
     re="${st}[\"']?([^[:space:];&|\"']*/)?agent-verify[\"']?[[:space:]]+${ne}([[:space:]\"';&|)\`]|\$)"
-    [[ -z "$pe" ]] || re+="|(^|[;&|(\`{]|\\\$\\()[[:space:]]*${wr}${sh}[\"']?([^[:space:];&|]*/)?[\"']?${pe}([[:space:]\"';&|)\`]|\$)"
+    if [[ -n "$be" ]]; then
+      re+="|${cs}${wr}${sh}[\"']?${pe}([[:space:]\"';&|)\`]|\$)"
+      re+="|${cs}${wr}${sh}[\"']?([^[:space:];&|]*/)?[\"']?${be}([[:space:]\"';&|)\`]|\$)"
+      re+="|${cs}${wr}${sh}${pw}${tl}${be}([[:space:]\"';&|)\`]|\$)"
+    fi
     [[ "" =~ $re ]]; rc=$?
     if (( rc == 2 )); then KR_BAD+=("VERIFY_KIT_MODES mode '$n' makes a guard pattern that doesn't compile"); continue; fi
     KR_UMODE+=("$n|$re")
+    if [[ -n "$be" ]]; then KR_UMODE_KEY+=("${p##*/}"); else KR_UMODE_KEY+=(-); fi
   done <<<"$list"
 }
 
