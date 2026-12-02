@@ -42,10 +42,22 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   (wrapper options that take an argument, wrappers by path, `builtin`, `coproc`, `unshare`, redirections before the
   command, `env -u X`), a `$(` or `case` arm split over lines, and an empty expansion before the hook (`${x-} <hook>`,
   `$x <hook>`). The ancestor rule now covers `mv`, `rmdir`, `find ... -delete` and `rsync --delete`, as it covers `rm`.
-- **R13, R14: more refusals in every session.** The shell guard refuses `agent-verify <mode>` and the script path of a
-  verify mode marked `user`, and the user's Hawthorne and Moab commands on a line that also puts `systemd-run`, `at`,
-  `batch` or `crontab` in command position or clears or sets `CLAUDECODE` (`env -u CLAUDECODE`, `env -i`,
-  `CLAUDECODE=`, `unset CLAUDECODE`).
+- **R13, R14: more refusals in every session.** The shell guard refuses `agent-verify <mode>` and the script of a
+  verify mode marked `user`, run by its file name after any path (`<kit>/./x.sh`, `<kit>//x.sh`, `./x.sh` after a
+  `cd`), so **a script elsewhere with the same file name is refused too: give a user mode's script a distinctive name**.
+  It refuses the user's Hawthorne and Moab commands on a line that also puts `systemd-run`, `at`, `batch` or `crontab`
+  in command position or clears or sets `CLAUDECODE` (`env -u CLAUDECODE` in any spelling, `env -i`, `env -`,
+  `CLAUDECODE=`, `export CLAUDECODE=`, `unset`, `export -n`, `declare +x`, also by path, inside `bash -c '...'` or
+  `eval '...'`, and with the name quoted or not written out), and a user command run anywhere in a command that names
+  `CLAUDECODE` or clears a name on another line (a newline is a `;`), behind a wrapper (`sudo`, `script`, `watch`,
+  `find -exec`, `xargs` and the like) or with the command or verb not written out (`$M start`, a function's `"$@"`,
+  `$(...)`, a backtick, `mo''ab`, `moab${IFS}start`, a glob, `{moab,start}`, `alias`, `hash -p`). A user command run
+  behind `sudo`, `su`, `runuser`, `doas`, `setpriv` or `exec -c` (which reset the environment) is refused on its own,
+  and so is a name built at run time (`local $n`, `export "$n"=`, `read "$n"`, `printf -v "$n"`) beside one. The check
+  reads the command with its quotes taken out, so a quoted `;` or newline counts: a commit message holding
+  `; moab start`, or a line starting `moab start`, that also names `CLAUDECODE` is refused. Nothing is refused by it
+  unless the command, quotes and backslashes taken out, names `hawthorne`, `moab` or `CLAUDECODE`. It needs `awk`: a
+  command with a quote or backslash, or naming one of those, is refused while `awk` fails.
 - **R12, G-3: the length cap counts bytes** (while `VERIFY_STAMP_TRUSTED` is set). The limits stay 131072 and 16384 and
   the messages say bytes. A command of multibyte text that fit under the old character count and is over the byte
   count is now refused, as it can approach the hook's timeout.
@@ -53,7 +65,9 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   quoted and whose start line is only `cat` or `tee` writing one file that isn't an env file (`cat > f <<'X'`,
   `cat <<'X' > f`, `tee f <<'X' >/dev/null`) is not read. Every other line reads as in 0.6.1, the heredoc's start line
   included, and a commit message or `echo` that names an env file is still refused. A line that could move the next
-  line out of command position stops any further skipping.
+  line out of command position or end a body where the skip doesn't stops any further skipping: a quote, `$`,
+  bracket, `<` or `>` (a heredoc or here-string of its own), a glob, or `history`/`histexpand` (a later `!!` could
+  rerun a dropped body's words).
 - **G-4: the guards' settings entries carry `"onFailure": "block"`** (R16, D-3 A). `hooks/kit-hooks.json` and the
   installer give `shell-guard` and `test-guard` the field, so a guard that can't start, crashes or times out blocks the
   call instead of letting it through. **An existing install needs a reinstall to get it**, and `kit-info health` WARNs
@@ -106,6 +120,7 @@ it hardens guards that every kit shares, so most behaviour changes below are new
 New, all mode 100755, shellcheck clean, with no twelve-digit run (R33): `test-hawthorne-guard-k3-r1.sh` to `-r4.sh`,
 `test-hawthorne-guard-k3-misreads.sh`, `test-hawthorne-guard-k3-property.sh` (with `tests/fixtures/policy-0.6.1.sh`),
 `test-hawthorne-guard-tighten.sh`, `test-kit-guard-bash-0-6-2.sh`, `test-kit-guard-env-heredoc.sh`,
+`test-kit-guard-review-0-6-2.sh`,
 `test-install-onfailure.sh`, `test-verify-guard-keys-0-6-2.sh`, `test-config-trusted-review-0-6-2.sh`,
 `test-slots-adapter-only-0-6-2.sh`, `test-slots-followups.sh`, `test-verify-e2e-script-0-6-2.sh`,
 `test-status-decide-floor-0-6-2.sh`, `test-kit-info-specs-ignored-0-6-2.sh`, `test-enable-personal-shared-hook.sh`,
@@ -132,7 +147,13 @@ file passes unchanged.
 
 - The shell guard is still a pattern on one command line, not a parser. A wrapper outside its list isn't seen, and its
   cost still grows with a long line; the cap bounds length (bytes), not the number of lines, `cd` commands or a kit's
-  deny lines. ADAPTER.md's "Known gaps" holds what is left.
+  deny lines. ADAPTER.md's "Known gaps" holds what is left. The Hawthorne and Moab check (R14) costs time linear in
+  the command, with no length cap (one `awk` pass, then word splitting; under 10 s for each 1 MB command tried, under
+  gawk and mawk). A wrapper outside its list, a command whose names are all built at run time (neither `hawthorne`,
+  `moab` nor `CLAUDECODE` written, even split by quotes), a script file or a copy of `moab` or `hawthorne` under
+  another name run with `CLAUDECODE` cleared, and a copy of a user mode's script under another name aren't seen. The
+  shell guard's other rules still cost more than linear on some long commands (100 KB of `(` or `{` takes over 40 s,
+  as on main); only `onFailure: block` (G-4) stops one that times out from passing.
 - Config trust (D-6 A, T27): **a kit whose helper writes `KA__OK` and then exits non-zero or trips `set -u` while
   adapter.sh sources in the call now gets 99** (D2, D4), where its exit code came through before; so does a non-zero
   answer from a kit that both replaces `trap` with a function that sets nothing and disables `command`. D5 (the same

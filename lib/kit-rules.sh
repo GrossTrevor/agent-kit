@@ -136,9 +136,11 @@ kr_compile() {
 }
 
 # kr__umodes (G-5): for each VERIFY_KIT_MODES entry marked user, "<mode>|<ERE>" in KR_UMODE. The ERE matches agent-verify by
-# any path with the mode as its first argument (the only one that dispatches), and the mode's script path in command
-# position (bare, quoted, or behind bash/sh/source and the usual wrappers). It applies in every session, and an
-# allow-commands line doesn't exempt it. The core's modes, a kit mode not marked user and a malformed item add nothing.
+# any path with the mode as its first argument (the only one that dispatches), and the mode's script in command position
+# (bare, quoted, or behind bash/sh/source and the usual wrappers) by its file name after any path or none: the same file
+# has many spellings (<kit>/./x.sh, <kit>//x.sh, ./x.sh after a cd), so a script elsewhere with that name is refused too.
+# It applies in every session, and an allow-commands line doesn't exempt it. The core's modes, a kit mode not marked user
+# and a malformed item add nothing (a path ending in / names no file, so only agent-verify <mode> is matched for it).
 KR_UMODE=()
 kr__umodes() {
   local list it n rest p f ne pe st wr sh re rc
@@ -152,9 +154,9 @@ kr__umodes() {
     [[ "$it" == *'|'*'|'* ]] || continue
     n=${it%%|*}; rest=${it#*|}; p=${rest%%|*}; f=${rest#*|}
     [[ ",$f," == *,user,* && "$n" =~ ^[a-z][a-z0-9-]*$ && "$p" == /* ]] || continue
-    kr__esc "$n" ne; kr__esc "$p" pe
+    kr__esc "$n" ne; kr__esc "${p##*/}" pe
     re="${st}[\"']?([^[:space:];&|\"']*/)?agent-verify[\"']?[[:space:]]+${ne}([[:space:]\"';&|)\`]|\$)"
-    re+="|(^|[;&|(\`{]|\\\$\\()[[:space:]]*${wr}${sh}[\"']?${pe}([[:space:]\"';&|)\`]|\$)"
+    [[ -z "$pe" ]] || re+="|(^|[;&|(\`{]|\\\$\\()[[:space:]]*${wr}${sh}[\"']?([^[:space:];&|]*/)?[\"']?${pe}([[:space:]\"';&|)\`]|\$)"
     [[ "" =~ $re ]]; rc=$?
     if (( rc == 2 )); then KR_BAD+=("VERIFY_KIT_MODES mode '$n' makes a guard pattern that doesn't compile"); continue; fi
     KR_UMODE+=("$n|$re")

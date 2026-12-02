@@ -79,23 +79,168 @@ fi
 for r in "${KR_UMODE[@]}"; do
   kg_m "${r#*|}" && block "this is the user's own verify mode ${r%%|*} (VERIFY_KIT_MODES marks it user); give the user the command: agent-verify ${r%%|*}"
 done
-# G-8: a user verb of Hawthorne or Moab behind a scheduler (systemd-run, at, batch, crontab), or with CLAUDECODE cleared or
-# set (env -u CLAUDECODE, env -i, CLAUDECODE=, unset CLAUDECODE), on one line; at and batch also read a heredoc, so a
-# verb after one counts. Keep these verb lists like HW_FORBIDDEN's two entries in lib/hawthorne/policy.sh ("the user's own
-# Hawthorne commands" and "the user's own Moab commands"); hooks don't source each other's libraries, so they are copied.
-if [[ "$cmd" == *hawthorne* || "$cmd" == *moab* ]]; then
-  g8_v='(^|[^A-Za-z0-9_.-])(hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init)|moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin))([[:space:];&|)<>"'"'"'`]|$)'
-  NL=$'\n'
-  g8_c="(^|[;&|(\`{${NL}]|\\\$\\()"'[[:space:]]*((if|then|elif|else|do|while|until|!)[[:space:]]+)*([A-Za-z_][A-Za-z0-9_]*=[^[:space:]]*[[:space:]]+)*((sudo|nohup|exec|command|time|timeout|nice|setsid)([[:space:]]+-?[A-Za-z0-9.]+)*[[:space:]]+)*'
-  g8_s="${g8_c}(systemd-run|crontab)([[:space:]]|\$)|${g8_c}at[[:space:]]+(-|now|noon|midnight|teatime|tomorrow|today|next|[0-9])|${g8_c}batch([[:space:]]+(-|<|[0-9])|[[:space:]]*(\$|[;&|)<]))"
-  g8_e="${g8_c}(env[[:space:]]+([^;&|]*[[:space:]])?(-[A-Za-z]*i[A-Za-z]*|-u[[:space:]]*CLAUDECODE|--ignore-environment|--unset=CLAUDECODE)([[:space:]]|\$)|CLAUDECODE=|unset[[:space:]]+([^;&|]*[[:space:]])?CLAUDECODE([[:space:];&|)]|\$))"
-  g8_h="${g8_c}(systemd-run|crontab|at|batch)([[:space:]]|\$)[^${NL}]*<<.*"
-  why8="this puts the user's own Hawthorne or Moab command behind a scheduler or into an environment with CLAUDECODE cleared or set. Those commands refuse an agent for a reason: give the user the exact command to run themselves."
-  for r in "${KG_LINES[@]}"; do
-    [[ "$r" =~ $g8_v ]] || continue
-    [[ "$r" =~ $g8_s || "$r" =~ $g8_e ]] && block "$why8"
+# G-8 (R14): the user's own Hawthorne and Moab verbs behind a scheduler (systemd-run, at, batch, crontab), or with
+# CLAUDECODE cleared or set. Keep the verb lists like HW_FORBIDDEN's two entries in lib/hawthorne/policy.sh ("the user's
+# own Hawthorne commands" and "the user's own Moab commands"); hooks don't source each other's libraries, so they are
+# copied. kg_g8 reads the command with its quotes and backslashes taken out (unset "CLAUDECODE", CLAUDE''CODE and mo''ab
+# read as the names; bash -c '...' and eval '...' read as the commands they run), cut into simple commands at
+# ; & | ( ) { } ` and newlines. In each, the command word is found behind keywords, assignments, redirections, numbers,
+# options (and a word after one) and wrappers (env, sudo, nohup, exec, command, time, timeout, nice, setsid, eval,
+# builtin, xargs, stdbuf, ionice, chrt, taskset, flock, unshare, coproc, a shell, script, su, runuser, doas, watch, tmux,
+# screen, parallel, find, setpriv, chroot, nsenter, sg), by path too. A user verb counts as run when the command word is
+# hawthorne or moab (by path too) and the next word is a user verb, isn't written out ($x, "$@", none) or is an option;
+# and when the command word holds an expansion, a glob or a comma ($m, "$M", $(...), m${x}oab, mo?b, {moab,start}), is
+# alias or hash, or the line holds a backtick. One run behind a wrapper that clears the environment (sudo, su, runuser,
+# doas, setpriv, exec -c, env -i) clears CLAUDECODE. Refused:
+#   - a line naming a user verb (anywhere, as before) that also runs a scheduler, runs env with -i, - or --i...,
+#     assigns CLAUDECODE, or runs unset, export -n, declare/typeset/local + or -n or a name not written out, printf -v,
+#     read, or env -u/--u... while the line holds CLAUDECODE (env -uCLAUDECODE too) or a $, backtick, brace, glob or [
+#     (a name not written out): unset FOO beside a mention passes;
+#   - a scheduler run on a line holding <<, and a user verb on that line or any later one (its heredoc);
+#   - a user verb run (or named on a line piped into a shell, source, eval or xargs) anywhere in the command, with
+#     CLAUDECODE named anywhere in it or a line clearing a name as above: a newline is a ; to the shell.
+# Nothing is refused unless the command, with quotes and backslashes taken out, names hawthorne, moab or CLAUDECODE.
+# A quoted ; counts as a separator: a commit message that holds "; moab start" and names CLAUDECODE is refused.
+# Cost (AGENTS.md: keep a guard's cost bounded): linear in the command's length, with no length limit. One awk pass does
+# the pattern work (bash's ${x//[...]/}, ${x#...}, ${x%%...} and a [[ =~ ]] per line cost more than linear on a long
+# string); bash then reads only the lines and simple commands awk prints, with word splitting, case globs (word,
+# */word, -*x*, *[$]*) and ${x:0:n}, and cuts a word to a few hundred bytes before any ${x%%...}.
+kg_g8() {
+  local - out x v y t n i j r nd li envc opt xs pv clr exc pw nl=${#KG_LINES[@]} hd=0 pa=0 ca=0 ua=0 IFS=$' \t\n'
+  local -a DL w L_v L_n L_c L_h L_s L_i L_u L_a L_p L_q L_b
+  set -f
+  # awk prints, for a line (0-based index i) with a flag set, "F i" and six flags: v names a user verb, c names
+  # CLAUDECODE as a word (quotes taken out), n holds CLAUDECODE anywhere or $ ` { * ? [, h holds <<, q pipes into a
+  # shell, source, eval or xargs (behind sudo, env, exec, command or nohup), b holds a backtick. Then "S i" and each
+  # simple command of the line (quotes and backslashes taken out, cut at ; & | ( ) { } `) that holds a word the scan
+  # looks at or a $ * ? [ , (once per line: the same text on one line reads the same); last, "N", the number of lines
+  # and g: 1 when the command, quotes and backslashes taken out, names hawthorne, moab or CLAUDECODE. A line with no
+  # record has every flag 0. The patterns go through the environment, which awk doesn't unescape, and match a line
+  # padded with spaces.
+  local vm='[^A-Za-z0-9_.-](hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init)|moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin))[[:space:];&|)<>"'"'"'`]'
+  local cc='[^A-Za-z0-9_]CLAUDECODE[^A-Za-z0-9_]' sp='[][$`{*?]'
+  local pq='[|][[:space:]]*((sudo|env|exec|command|nohup)[[:space:]]+)*([^[:space:];&|]*/)?(bash|sh|dash|ksh|zsh|source|[.]|eval|xargs)[[:space:];&|)<>]'
+  local kw='env|unset|export|declare|typeset|local|printf|read|mapfile|readarray|alias|hash|systemd-run|crontab|at|batch|hawthorne|moab|CLAUDECODE|sudo|su|runuser|doas|setpriv|exec|[$*?[,]'
+  local aw=$'BEGIN { g = 0 }\n{ r = $0; d = r; gsub(/\001/, " ", d); gsub(/[\'"\\\\]/, "", d)\n'
+  aw+=$'  if (index(d, "hawthorne") || index(d, "moab") || index(d, "CLAUDECODE")) g = 1\n'
+  aw+=$'  v = ((" " r " ") ~ ENVIRON["KG8_VM"] || (" " d " ") ~ ENVIRON["KG8_VM"]) ? 1 : 0; c = ((" " d " ") ~ ENVIRON["KG8_CC"]) ? 1 : 0\n'
+  aw+=$'  f = v "" c "" ((index(d, "CLAUDECODE") || r ~ ENVIRON["KG8_SP"]) ? 1 : 0) "" (index(r, "<<") ? 1 : 0) "" (((d " ") ~ ENVIRON["KG8_PQ"]) ? 1 : 0) "" (index(d, "`") ? 1 : 0)\n'
+  aw+=$'  if (f != "000000") print "F " (NR - 1) " " f\n'
+  aw+=$'  gsub(/[;&|(){}`]/, "\001", d); n = split(d, P, "\001")\n'
+  aw+=$'  split("", U); for (k = 1; k <= n; k++) if (!(P[k] in U) && P[k] ~ ENVIRON["KG8_KW"]) { U[P[k]] = 1; print "S " (NR - 1) " " P[k] } }\n'
+  aw+=$'END { print "N " NR " " g }'
+  out=$(KG8_VM=$vm KG8_CC=$cc KG8_SP=$sp KG8_PQ=$pq KG8_KW=$kw awk "$aw" <<<"$cmd") || return 2
+  mapfile -t DL <<<"$out"
+  nd=${#DL[@]}
+  (( nd > 0 )) || return 2
+  # The last record is N, with the line count bash sees and g; with g 0 nothing here can refuse.
+  read -r -a w <<<"${DL[nd - 1]}"
+  [[ ${#w[@]} == 3 && "${w[0]}" == N && "${w[1]}" == "$nl" && "${w[2]}" == [01] ]] || return 2
+  [[ "${w[2]}" == 1 ]] || return 0
+  for (( r = 0; r < nd - 1; r++ )); do
+    read -r -a w <<<"${DL[r]}"
+    n=${#w[@]}
+    (( n >= 3 )) || return 2
+    li=${w[1]}
+    [[ "$li" == [0-9]* && "$li" != *[!0-9]* && ${#li} -le 9 ]] && (( 10#$li < nl )) || return 2
+    li=$(( 10#$li ))
+    [[ -n "${L_v[li]:-}" ]] || { L_v[li]=0 L_c[li]=0 L_n[li]=0 L_h[li]=0 L_q[li]=0 L_b[li]=0 L_s[li]=0 L_i[li]=0 L_u[li]=0 L_a[li]=0 L_p[li]=0; }
+    case "${w[0]}" in
+      F)
+        (( n == 3 )) && [[ "${w[2]}" == [01][01][01][01][01][01] ]] || return 2
+        x=${w[2]}
+        L_v[li]=${x:0:1} L_c[li]=${x:1:1} L_n[li]=${x:2:1} L_h[li]=${x:3:1} L_q[li]=${x:4:1} L_b[li]=${x:5:1}
+        continue ;;
+      S) ;;
+      *) return 2 ;;
+    esac
+    envc=0 opt=0 xs=0 clr=0 exc=0 i=2
+    while (( i < n )); do
+      x=${w[i]}; [[ "$x" == '$'* ]] && x=${x:1}
+      case "$x" in
+        if|then|elif|else|do|while|until|'!'|time) i=$(( i + 1 )); opt=0; continue ;;
+        [0-9]*|'<'*|'>'*) i=$(( i + 1 )); opt=0; continue ;;
+        -*)
+          if (( envc )); then
+            case "$x" in -|-*i*) L_i[li]=1 ;; esac
+            case "$x" in -*u*) L_u[li]=1 ;; esac
+          fi
+          (( exc )) && [[ "$x" == -*c* ]] && clr=1  # exec -c runs the command with an empty environment
+          i=$(( i + 1 )); opt=1; continue ;;
+        env|*/env) envc=1; i=$(( i + 1 )); opt=1; continue ;;
+        sudo|su|runuser|doas|setpriv|*/sudo|*/su|*/runuser|*/doas|*/setpriv)  # these reset the environment (sudo by default)
+          clr=1; i=$(( i + 1 )); opt=1; continue ;;
+        exec|*/exec) exc=1; i=$(( i + 1 )); opt=1; continue ;;
+        nohup|command|timeout|nice|setsid|eval|builtin|xargs|stdbuf|ionice|chrt|taskset|flock|unshare|coproc|\
+        bash|sh|dash|ksh|zsh|script|watch|tmux|screen|parallel|find|chroot|nsenter|sg|\
+        */nohup|*/timeout|*/nice|*/setsid|*/xargs|*/stdbuf|*/ionice|*/chrt|*/taskset|*/flock|*/unshare|*/time|\
+        */bash|*/sh|*/dash|*/ksh|*/zsh|*/script|*/watch|*/tmux|*/screen|*/parallel|*/find|*/chroot|*/nsenter)
+          i=$(( i + 1 )); opt=1; continue ;;
+      esac
+      if [[ "$x" == [A-Za-z_]*=* ]]; then
+        # The name is the part before the first =; cut first, as ${x%%=*} costs more than linear on a long word.
+        y=${x:0:256}; [[ "$y" == *=* ]] && y=${y%%=*}
+        if [[ "$y" != *[!A-Za-z0-9_]* ]]; then
+          [[ "$y" == CLAUDECODE ]] && L_a[li]=1
+          i=$(( i + 1 )); opt=0; continue
+        fi
+      fi
+      # x is a command word, or the argument of the option before it. One holding an expansion, a glob or a comma
+      # ($m, "$M", $(...), m${x}oab, mo?b, {moab,start}) may run a user verb: counted as one, as are alias and hash.
+      pw=0
+      case "${w[i]}" in '['|'[['|']]') ;; *[\$\*\?\[,]*) pw=1 ;; esac
+      case "$x" in
+        unset|*/unset) L_u[li]=1 ;;
+        alias|hash) pw=1 ;;
+        export|declare|typeset|local|printf|read|mapfile|readarray)
+          # Their words are read once per simple command: a later export in it (sudo export sudo export ...) would only
+          # reread a tail already read, and rereading made the scan quadratic. A name not written out (local $n,
+          # export "$n"=, read "$n", printf -v "$n") counts as clearing one; so do + and -n.
+          (( xs )) && j=$n || j=$(( i + 1 )); xs=1; pv=0
+          for (( ; j < n; j++ )); do
+            y=${w[j]}
+            case "$y" in
+              CLAUDECODE=*) L_a[li]=1 ;;
+              -v*) [[ "$x" == printf ]] && pv=1 ;;
+              +*|-*n*) case "$x" in export|declare|typeset|local) L_u[li]=1 ;; esac ;;
+              *)
+                # the name: the part before the first = (cut first: ${y%%=*} costs more than linear on a long word)
+                t=${y:0:256}; [[ "$t" == *=* ]] && t=${t%%=*}
+                case "$t" in *[\$\`\*\?\[]*) [[ "$x" != printf ]] || (( pv )) && L_u[li]=1 ;; esac ;;
+            esac
+          done ;;
+        systemd-run|crontab|at|batch|*/systemd-run|*/crontab|*/at|*/batch) L_s[li]=1 ;;
+        hawthorne|moab|*/hawthorne|*/moab)
+          v=${w[i+1]:-}; v=${v:0:16}; v=${v%%[<>]*}
+          case "$v" in ''|'$'*|-*) pw=1 ;; esac  # a verb not written out (moab "$@", moab {} c1) counts
+          case "$x" in
+            *hawthorne) case "$v" in approve|start|resume|stop|overlay|init) pw=1 L_v[li]=1 ;; esac ;;
+            *) case "$v" in plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin) pw=1 L_v[li]=1 ;; esac ;;
+          esac ;;
+      esac
+      if (( pw )); then L_p[li]=1; (( clr )) && L_i[li]=1; fi
+      (( opt )) || break
+      i=$(( i + 1 )); opt=0
+    done
   done
-  [[ "$cmd" =~ ${g8_h}${g8_v} ]] && block "$why8"
+  for i in "${!L_v[@]}"; do  # in line order; a line with no record adds nothing
+    (( L_h[i] && L_s[i] )) && hd=1
+    if (( L_v[i] )); then
+      (( hd || L_s[i] || L_i[i] || L_a[i] || (L_u[i] && L_n[i]) )) && return 1
+      (( L_q[i] )) && pa=1
+    fi
+    (( L_p[i] || L_b[i] )) && pa=1
+    (( L_i[i] || (L_u[i] && L_n[i]) )) && ua=1
+    (( L_c[i] )) && ca=1
+  done
+  (( pa && (ca || ua) )) && return 1
+  return 0
+}
+# A command with no quote or backslash that doesn't name them can't name them with those taken out either.
+if [[ "$cmd" == *hawthorne* || "$cmd" == *moab* || "$cmd" == *CLAUDECODE* || "$cmd" == *[\'\"\\]* ]]; then
+  kg_g8; rc=$?
+  (( rc != 2 )) || block "the guard can't read this command for its Hawthorne and Moab check (awk failed, or its lines didn't add up). Nothing with a quote or backslash, or that names hawthorne, moab or CLAUDECODE, passes until it can: kit-info health"
+  (( rc == 0 )) || block "this puts the user's own Hawthorne or Moab command behind a scheduler or into an environment with CLAUDECODE cleared or set. Those commands refuse an agent for a reason: give the user the exact command to run themselves."
 fi
 # kg_esc <string> <var>: the string as a literal inside an ERE.
 kg_esc() {
@@ -259,8 +404,10 @@ if [[ "$cmd" == *.env* ]] && kg_m "$envref"; then
   # an option and not under /dev or /proc. The body runs to the first line equal to X (under <<-, tabs then X, which
   # bash also takes as the end). The start and closing lines are kept, and so is every other line. Fail-closed: with no
   # closing line nothing more is dropped, and neither is anything after a line, outside a dropped body, that could put
-  # the next line outside a command position (a quote, backslash, $, backtick, parenthesis, brace, bracket or another
-  # <<) or change what cat or tee runs (=, alias, hash, enable, function, source or ., eval, shopt, PATH). One pass.
+  # the next line outside a command position or end a body where this pass doesn't (a quote, backslash, $, backtick,
+  # parenthesis, brace, bracket, < or > (a heredoc of its own, whose closing line could sit in a body dropped here), or a
+  # glob), change what cat or tee runs (=, alias, hash, enable, function, source or ., eval, shopt, PATH), or turn on
+  # history (history, histexpand: a later !! could rerun a dropped body's words). One pass.
   kg_hd() {
     local b='[[:blank:]]' f='([A-Za-z0-9_.~+,@%:/][A-Za-z0-9_.~+,@%:/-]*)' q="('[A-Za-z0-9_]+'|\"[A-Za-z0-9_]+\")"
     local s1 s2 s3 plain redef cl l t d x n=${#KG_LINES[@]} i=0 j drop=0 tb=$'\t' IFS=$'\n'
@@ -268,8 +415,8 @@ if [[ "$cmd" == *.env* ]] && kg_m "$envref"; then
     s1="^cat${b}+>${b}+${f}${b}+<<(-?)${q}${b}*\$"
     s2="^cat${b}+<<(-?)${q}${b}+>${b}+${f}${b}*\$"
     s3="^tee${b}+${f}${b}+<<(-?)${q}(${b}+>/dev/null)?${b}*\$"
-    plain='^[A-Za-z0-9_.~+,@%:/*?!#&|;<>[:blank:]-]*$'
-    redef='(^|[^A-Za-z0-9_])(alias|hash|enable|function|source|eval|shopt|PATH)([^A-Za-z0-9_]|$)|(^|[;&|])[[:blank:]]*\.([[:blank:]]|$)'
+    plain='^[A-Za-z0-9_.~+,@%:/!#&|;[:blank:]-]*$'
+    redef='(^|[^A-Za-z0-9_])(alias|hash|enable|function|source|eval|shopt|PATH|history|histexpand)([^A-Za-z0-9_]|$)|(^|[;&|])[[:blank:]]*\.([[:blank:]]|$)'
     while (( i < n )); do
       l=${KG_LINES[i]}
       if [[ "$l" =~ $s1 ]]; then t=${BASH_REMATCH[1]} d=${BASH_REMATCH[2]} x=${BASH_REMATCH[3]}
