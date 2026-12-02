@@ -352,7 +352,7 @@ KI_PC_QL=() KI_PC_QE=() KI_PC_QK=()   # deferred checks: label, hook, companion
 KI_PC_LINE="" KI_PC_GLINE=""
 # health_precommit <root>: <root> is the kit root cmd_health resolved (a linked worktree outside a workspace included).
 health_precommit() {
-  local root=$1 mode kit main r c g h e kf tmp cfgenv hook name repos hp hpl hsc s wk wl_end w oh rc rg rk
+  local root=$1 mode kit main r c g h e kf tmp cfgenv hook name repos hp hpl hsc hst s wk wl_end wsc wst ohs w oh rc rg rk
   ka_val mode ENABLE_PRECOMMIT
   [[ "$mode" == gitdir ]] || return 0
   main=$(kc_main "$root") && [[ -n "$main" ]] || { hline FAIL pre-commit "can't find the main checkout of $root"; return 0; }
@@ -396,9 +396,12 @@ health_precommit() {
     hpl=$(git -C "$r" config --show-scope --get core.hooksPath 2>/dev/null; printf 'S%d' $?); s=${hpl##*S}; hpl=${hpl%S*}
     if (( s > 1 )); then hline FAIL pre-commit "$name: can't read its git config (git exited $s)"; continue; fi
     hpl=${hpl%$'\n'}
-    hp=${hpl#*$'\t'}; hsc=${hpl%%$'\t'*}
+    hp=${hpl#*$'\t'}
     if [[ "$hp" == *$'\n'* ]]; then hline FAIL pre-commit "$name: its hooks path holds a newline: fix it in the git config"; continue; fi
-    [[ $hsc == global || $hsc == system ]] || hsc=""
+    # Shared (K-4.1, R23): the hooks path from global or system scope, a hook linked into that hooks directory, or a
+    # local hooks path naming it (same value, through a link, or by realpath).
+    hsc=$(kc_hooks_scope "$r"); hst=$?
+    (( hst == 0 )) || { hline FAIL pre-commit "$name: can't read its git config"; continue; }
     [[ -z $hsc ]] || KI_PC_GP[$e]=1
     KI_PC_QL+=("$name"); KI_PC_QE+=("$e"); KI_PC_QK+=("$kf")
     # E can differ per worktree (a relative hooks path, a per-worktree config, an includeIf): check every one whose
@@ -451,7 +454,13 @@ health_pc_e() {
     return 0
   fi
   hline FAIL pre-commit "$label: $e neither is the core's hook nor runs it"
-  local q; for q in "${KI_PC_E[@]+"${KI_PC_E[@]}"}"; do [[ $q != "$e" ]] || return 0; done   # one step per hook file
+  # One step per hook file; a shared one is the same file by realpath, however many names reach it (K-4.1, R23).
+  local q re=$e rq
+  if [[ -n $scope ]]; then re=$(realpath -m -- "$e" 2>/dev/null) || re=$e; fi
+  for q in "${KI_PC_E[@]+"${KI_PC_E[@]}"}"; do
+    rq=$q; [[ -z ${KI_PC_GP[$q]:-} ]] || rq=$(realpath -m -- "$q" 2>/dev/null) || rq=$q
+    [[ $rq != "$re" && $q != "$e" ]] || return 0
+  done
   KI_PC_E+=("$e")
   if [[ -n $scope ]]; then KI_PC_G+=(1); else KI_PC_G+=(0); fi   # D-4 A: the step prints the guarded line for that scope
   if [[ -e "$e" || -L "$e" ]]; then KI_PC_MISSING+=(0); else KI_PC_MISSING+=(1); fi
