@@ -380,30 +380,21 @@ lowercase hex characters. Anything else counts as no stamp.
   tree swapped after verify's fingerprint is not recorded (the printed value is the one verify computed, not a re-read
   of the stamp file). One window stays open: a swap before verify's fingerprint is taken is recorded as that run's pass.
   Output with the key unset is unchanged.
-  With the key set, the bash guard also refuses a command over 131072 characters, or with any line over 16384, before
+  With the key set, the bash guard also refuses a command over 131072 bytes, or with any line over 16384, before
   any pattern runs, and says it is too long. The cap keeps the guard well inside Claude Code's 600 s default timeout
   (per its hooks docs). Since 0.6.2 a guard that times out blocks the call, because the installer registers both guards
-  with `onFailure: "block"` (Claude Code v2.1.295 or later; reinstall the kit to get it). It counts characters in the hook's locale, not bytes,
-  and it bounds ASCII input: it is not a guarantee against the timeout (see "Known gaps (0.4.1)"). It doesn't make the
-  patterns a parser. With the key empty the cap does not apply.
-- Known gaps (0.4.1). The guard's rule against running the record hook by hand is a pattern on one command line, not a
-  parser. It does not see: wrapper options that take an argument; wrappers given by path; `builtin` or `coproc`;
-  wrappers it doesn't list, such as `unshare`; redirections before the command; `env -u X`. (These are the 16 wrapper
-  spellings the S2c re-review found.) A `)` starts a command only after `case ... in` on the same line or after
-  `;;`, `;&` or `;;&`, so a multi-line `case` whose arm is on its own line is not seen as a case arm: the guard
-  matches line by line. The same holds for prose: a line with `case ... in` before a `)`, or `case` inside a word such
-  as `showcase`, is refused only when the hook path follows the `)`, as on main. Any `$(` followed later on the line by
-  a `)` starts a command, but a `$(` whose `)` is on a later line is not seen, for the same line-by-line reason. An
-  empty expansion before the hook, such as `${x-} <hook>` or `$x <hook>`, is not seen, as on main. The pattern's `.*`
-  makes a long line cost more, which is why the length cap above exists. The run guard's `HW_C`
-  (`lib/hawthorne/policy.sh`) also lacks wrappers before a push; its fix needs an edit to the locked
-  `tests/test-contract.sh`, so it is a later task. The ancestor rule (a `rm` of a directory above the trusted
-  directory) covers only `rm`, not `mv` or the like. The length cap counts characters, so multibyte text under it can
-  still approach the 600 s timeout (a measured case took 506 s, the same as on main, which has no cap); the proposed
-  fix, counting bytes, is in `docs/proposals/core-stamp-trust-review-s2d-r2.md`. The cap bounds length, not the number
-  of lines or `cd` commands, and the number of a kit's deny lines is not bounded. The `onFailure: "block"` field
-  this list once named as missing is in the registry and the installer's output (0.6.2), for the two guards only.
-  None of this is a boundary: the sandbox is.
+  with `onFailure: "block"` (Claude Code v2.1.295 or later; reinstall the kit to get it). It counts bytes (`LC_ALL=C`,
+  since 0.6.2), so multibyte text can't hide under the limit, and its messages say bytes. It bounds the length of what
+  the patterns read, not the number of lines or `cd` commands (see "Known gaps"). It doesn't make the patterns a
+  parser. With the key empty the cap does not apply.
+- Known gaps (0.4.1, trimmed in 0.6.2). The guard's rule against running the record hook by hand is a pattern on one
+  command line, not a parser. 0.6.2 closed the 16 wrapper spellings, a `$(` or `case` arm split over lines, an empty
+  expansion before the hook, the run guard's `HW_C` wrappers before a push, `mv`, `rmdir`, `find -delete` and `rsync
+  --delete` under the ancestor rule, and the character count of the length cap. What is still open: a wrapper outside
+  the list the pattern knows is not seen, and prose is read as the pattern reads it (a line with `case ... in` before a
+  `)`, or `case` inside a word such as `showcase`, is refused only when the hook path follows the `)`). The pattern's
+  `.*` makes a long line cost more, and the cap counts bytes of length, not the number of lines or `cd` commands; the
+  number of a kit's deny lines is not bounded either. None of this is a boundary: the sandbox is.
 
 **`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
 the kit hooks here, which the core ships.
