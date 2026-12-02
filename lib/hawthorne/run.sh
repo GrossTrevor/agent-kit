@@ -5,6 +5,12 @@
 
 die() { printf 'hawthorne: %s\n' "$*" >&2; exit 2; }
 say() { printf '%s\n' "$*"; }
+# The 12 stop reasons (R24): a run's stop_reason is null or one of these. ADAPTER.md's Notifier section names them too.
+HW_STOP_REASONS=(stopped budget all-done all-parked same-failure lead-stalled spend-cap usage-limit verify-broken context usage other)
+hw_stop_reason_ok() {  # hw_stop_reason_ok <text>: exactly one of the 12
+  local x; for x in "${HW_STOP_REASONS[@]}"; do [[ "$1" == "$x" ]] && return 0; done
+  return 1
+}
 LOCKED=""
 hw_unlock() { if [[ -n "$LOCKED" ]]; then kc_lock_release "$LOCKED"; LOCKED=""; fi; return 0; }
 trap hw_unlock EXIT
@@ -433,6 +439,7 @@ cmd_init() {
   hw_render
   say "run $RUN: $(jq '.tasks | length' "$RUN_JSON") tasks, $(jq '[.tasks[] | select(.status == "parked")] | length' "$RUN_JSON") already waiting on a decision"
   say "run file: ${RUN_MD#"$MAIN"/}"
+  hw_warn_notifier
 }
 
 # ---- What the lead does next -------------------------------------------------------------------------
@@ -443,6 +450,8 @@ cmd_next() {
   hw_run "${1:-}"
   local left stopped="" out reason
   [[ -f "$HW_DIR/stop" ]] && stopped=$(cat "$HW_DIR/stop" 2>/dev/null); [[ -f "$HW_DIR/stop" && -z "$stopped" ]] && stopped=stopped
+  local clamped=0   # R25: anything but an exact reason (trailing newlines aside) reads as other, without its text
+  if [[ -n "$stopped" ]] && ! hw_stop_reason_ok "$stopped"; then stopped=other; clamped=1; fi
   left=$(hw_deadline)
   [[ -z "$stopped" && -n "$left" ]] && (( ${left%.*} <= 0 )) && stopped=budget
   out=$(jq -c --arg stopped "$stopped" '
@@ -469,7 +478,10 @@ cmd_next() {
     end' "$RUN_JSON") || die "couldn't read $RUN_JSON"
   if [[ "$(jq -r .action <<<"$out")" == stop ]]; then
     reason=$(jq -r .reason <<<"$out")
-    [[ "$(st -r '.stop_reason // ""')" == "$reason" ]] || st_update '.stop_reason = $r | note("stopping: \($r)")' --arg r "$reason"
+    if [[ "$(st -r '.stop_reason // ""')" != "$reason" ]]; then
+      st_update '.stop_reason = $r | note("stopping: \($r)")' --arg r "$reason"
+      if (( clamped )) && [[ "$reason" == other ]]; then st_update 'note("the stop file held an unknown reason; read as other")'; fi
+    fi
   fi
   printf '%s\n' "$out"
 }
