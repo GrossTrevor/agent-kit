@@ -26,20 +26,27 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   `--work-tree`) is one of the run's repos on its base. **A safe `cd sub && git commit` chain is also refused** when the
   parent checkout is on the base and the line isn't shape S (for example a second command in the chain): the scan fails
   closed rather than guess which directory the commit lands in. Past 32 such directories it refuses. Chained `-C`
-  values compose as git composes them (`git -C <parent> -C b` is checked as `<parent>/b`), and a relative `--git-dir`
-  or `--work-tree` after a `-C` resolves from it.
+  values compose as git composes them (`git -C <parent> -C b` is checked as `<parent>/b`), also past another global
+  option's value (`git -C <parent> --attr-source merge -C b`), and a relative `--git-dir` or `--work-tree` after a
+  `-C` resolves from it. A value or path is read as the shell joins its pieces (`-C "$p"/b`, `--attr-source x"y"`).
+  On such a line, a global option the guard doesn't know before a later `-C` is refused, since its value could hide
+  that `-C`, and so is an option word with quote marks or a backslash (`"--no-pager"`), which the shell drops.
 - **R5, R6: the run guard's command position and git word are wider, so more lines are refused.** `HW_C` accepts the
   shell guard's wrappers (`nice`, `ionice`, `setsid`, `stdbuf`, `chrt`, `taskset`, `flock`, `timeout` and `env` with
   options, `!`, and the keywords `if`, `then`, `elif`, `else`, `do`, `while`, `until`), also before a push. `HW_GIT`
   accepts a quoted or glued `git`, a path ending in `/git`, `-p`, `-P`, `--no-pager`, a space-separated `--git-dir`,
-  `--work-tree` or `--namespace`, and a quoted `-C "a b"`. A command ends at `<` and `>` too. An inline
-  `git -c alias.x=...rebase...` and a user alias whose expansion holds `rebase`, `push`, `pull` or `commit` with a
-  hook-skip option are refused (aliases are read from git's config once per call that has `git` in command position).
+  `--work-tree`, `--namespace`, `--attr-source` or `--shallow-file`, and a quoted `-C "a b"`. A command ends at `<`
+  and `>` too. An inline `git -c alias.x=...rebase...` and a user alias whose expansion holds `rebase`, `push`, `pull`
+  or `commit` with a hook-skip option are refused (aliases are read from git's config once per call that has `git` in
+  command position).
   **An alias is resolved only on a plain line** (`git`, then only `-p`, `-P`, `--paginate`, `--no-pager` or `-c
   <word>`, then an unquoted word, and nothing else), where git reads the config the guard reads. On any other line with
   git in command position, a subcommand that isn't one of git's built-in commands (`git --list-cmds=builtins`) is
-  refused: an alias from another repo's config (`-C`, `--git-dir`, `cd`, `GIT_DIR`, `HOME`), **and also `git lfs`,
-  `git submodule` or the user's own harmless alias after a `cd` or a `-C`**; run those as a plain line. A quoted,
+  refused. The subcommand is the word after git's global options as git 2.53 reads them, each with its value
+  (`--attr-source <tree-ish>` and `--shallow-file <file>` too, so `git --attr-source status p` reads `p`), and a global
+  option the guard doesn't know is refused there, since it may take the next word as its value. Refused: an alias
+  from another repo's config (`-C`, `--git-dir`, `cd`, `GIT_DIR`, `HOME`), **and also `git lfs`, `git submodule` or
+  the user's own harmless alias after a `cd` or a `-C`**; run those as a plain line. A quoted,
   escaped or expanded subcommand (`git 'push'`, `git pu\sh`, `git $x`), git behind `xargs` with no subcommand, a line
   that sets git config through the environment (`GIT_CONFIG_COUNT`, `_KEY_<n>`, `_PARAMETERS`, `_GLOBAL`, `_SYSTEM`)
   or `--config-env`, and `-c include...` are refused, and `core.hooksPath` is read in any case and with its quote
