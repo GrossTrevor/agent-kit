@@ -1,0 +1,46 @@
+diff --git a/skills/decide/SKILL.md b/skills/decide/SKILL.md
+index 22855b7..9a84729 100644
+--- a/skills/decide/SKILL.md
++++ b/skills/decide/SKILL.md
+@@ -10,6 +10,9 @@ comes from reading the real code and docs. You don't resume the pipeline: at the
+ ## 1. What's open
+ - With a spec: `kit-status decision list <spec> --open --json`. Use `repo` for the cross-cutting log.
+ - Without one: `kit-status decision list --all --open --json`, and go in that order (each row names its `spec`).
++- A row with an `ask` field waits on that person, not the user. If the user names someone ("/decide for Pat"), walk that
++  person's entries (the rows whose `ask` is that name) instead, one at a time, so the user can answer on their behalf or
++  see what to send them. The session-start line says who is waited on ("1 waiting on Pat").
+ - Nothing open: say so, show `kit-status <spec> --line`, and stop. But check step 6 first: an overnight run may have left answers to review.
+ 
+ Tell the user how many are open and what the earliest one blocks. Name any that can safely take the default:
+@@ -67,8 +70,9 @@ the entry as `decision show` prints it. It has what was chosen, why, how to reve
+ The floor is the script's, not the delegation text's: `hawthorne decide` refuses, for every kit, a brief whose confidence isn't
+ high or medium, an option other than the brief's own recommendation, the deferral option, and a brief whose `[ask: <who>]` names
+ someone other than the user. The brief's `Confidence:` line is required: without it, the run parks the question for you. The
+-script reads a deferral only as a parenthesised option or one whose text starts "defer"; `C. Wait` and `C. Leave it open` aren't
+-read as the deferral (a known limit).
++script reads a deferral only as a parenthesised option or one whose text starts "defer" (one level of backticks or quotes
++around the word is allowed); `C. Wait` and `C. Leave it open` aren't read as the deferral (a known limit). It also refuses an
++`[ask:]` tag holding any non-ASCII character, and a Recommendation line over 8 KB.
+ - **The user keeps it:** `kit-status decision answer <log> D-<n> --status decided --answer-file <f>`, in their words.
+ - **The user changes it:** record their answer with the same command, then say what has to change and who does it: the built work still
+   follows the old answer until someone changes it. Add that as a task or a spec change. Don't change the code from here.
+--- a/tests/fixtures/render-0.4.0.sha256	2026-12-01 22:44:19.446211112 +0000
++++ b/tests/fixtures/render-0.4.0.sha256	2026-12-01 22:44:19.446669931 +0000
+@@ -14,7 +14,7 @@
+ 6415c02e4c727d6e165f125295fe360e891ee1aef9dd552b006f7c4f64fe3ca6  web/agents/reviewer.md
+ 5e46e3556ab3cfa433275703263cae38cc737b5a57ab57aec555df9854038301  web/agents/test-writer.md
+ fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/verifier.md
+-14173e9953f9bedd6c3c6a411da067d2ba9a9eec98156bfb0cc2d4b517246e2b  web/skills/decide/SKILL.md
++832e4894a36ebaa35a96c859e6fe663c6a096665a59fa5da504465a493e64953  web/skills/decide/SKILL.md
+ 8540e864b51f8d8a77d02c8213e406204b56ea9841406c1f3b7500bf1c85ccbe  web/skills/formal-model/SKILL.md
+ c5cf55b7d90e5c30b5e0879c7a1b385ee508f2e56e3392ecd3cdc96a727a127c  web/skills/hawthorne/SKILL.md
+ 0bf8ffa8ff8fc1f5e969145c682de1d6855f3c92176b50604ae74c6fece6c36e  web/skills/moab/SKILL.md
+@@ -28,7 +28,7 @@
+ 3ebec6fd9bb9bfd17fa2b70cf1da608152f49288f35c7cd93550f6b98630ac19  workspace/agents/reviewer.md
+ bd728640dfdca9f37f1d26938647ca0abe34d220694a40218350b8188a91ab26  workspace/agents/test-writer.md
+ e3e0b1a1704d3539f8e899526ae86fbf8fb94719011573bfbcc6854ae6df602f  workspace/agents/verifier.md
+-d251f31006152e6c64282700afbebf85cc810c8457a1a1807cc3ae944c9ccf66  workspace/skills/decide/SKILL.md
++21dd0b3f9782573ce9f8b1979b7a9f0296dae046e3cd094f81e4d39ebd2bc2a1  workspace/skills/decide/SKILL.md
+ d19f1ae8803e87d8a097379a61860a642dd533f570c701e74970c2d3621cc066  workspace/skills/formal-model/SKILL.md
+ aa1be9bf04f67a3b1ff562130c62148a52ee00c07d99111b1704421ae1f3eb35  workspace/skills/hawthorne/SKILL.md
+ 7fc4173295decd634928cd18e1a4ff4f572bd65b35658415b4cbec64992e0ca9  workspace/skills/moab/SKILL.md
