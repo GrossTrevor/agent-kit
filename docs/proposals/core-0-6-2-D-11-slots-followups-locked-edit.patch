@@ -1,0 +1,11 @@
+--- a/tests/test-slots-followups.sh
++++ b/tests/test-slots-followups.sh
+@@ -148,7 +148,7 @@
+ chmod +x "$WORK/bin/smoke-run" || exit 2
+ SMOKE_FW=('LABEL=Smoke' 'SCRIPT=e2e:smoke' 'EVIDENCE=^smoke: [1-9]' 'SURFACES=web-ui' 'TESTS=one smoke journey a test')
+ PKG='{"name":"item4","private":true,"scripts":{"e2e:smoke":"touch smoke-ran && echo \"smoke: 1 passed\""}}'
+-K4="$WORK/k4"; mkkit "$K4" 'E2E_FRAMEWORK=smoke'
++K4="$WORK/k4"; mkkit "$K4" 'E2E_FRAMEWORK=smoke' 'VERIFY_STACKS=js'
+ fwconf "$K4" smoke "${SMOKE_FW[@]}"
+ K4C="$WORK/k4c"; mkkit "$K4C" 'E2E_FRAMEWORK=smokecmd'
+ fwconf "$K4C" smokecmd 'LABEL=Smoke cmd' 'CMD=smoke-run' 'EVIDENCE=^smoke: [1-9]' 'SURFACES=web-ui' 'TESTS=one smoke journey a test'
