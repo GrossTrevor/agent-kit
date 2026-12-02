@@ -39,9 +39,20 @@ HW_E="([[:space:];&|)\"'\`<>]|\$)"  # the command ends: a space, a separator, a 
 # git with its global options: git -C dir, git -c a=b, git --git-dir=x; and (R6) a quoted or glued git ('git', "git",
 # g''it, g\it), a path ending in /git, -p, -P and any one-letter option, --git-dir, --work-tree or --namespace with a
 # space before the value, and a quoted value (-C "a b").
+# Review round 2: git's global options, from git(1) and git.c as of git 2.53. Those that take the next word as their
+# value (HW_GO_VAL: git reads `git --attr-source status p` as the tree-ish status, then the subcommand p), those that
+# take one only after = (HW_GO_EQ), and those that take none (HW_GO_NONE; -v, -h, --version and --help also end the
+# options, as the commands version and help). HW_GOPT reads any other long option as one without a value, which only
+# widens HW_GIT, so the entries below refuse more. HW_GOPT_K knows only these, for R6's subcommand check: there an
+# option git may know and the guard doesn't is read as the subcommand, and refused.
+HW_GO_VAL="git-dir|work-tree|namespace|attr-source|shallow-file|config-env"
+HW_GO_EQ="git-dir|work-tree|namespace|attr-source|config-env|exec-path|list-cmds"
+HW_GO_NONE="paginate|no-pager|bare|no-replace-objects|no-lazy-fetch|literal-pathspecs|no-literal-pathspecs|glob-pathspecs"
+HW_GO_NONE+="|noglob-pathspecs|icase-pathspecs|no-optional-locks|no-advice|exec-path|html-path|man-path|info-path|version|help"
 HW_GW="([^[:space:];&|<>()\`]*/)?[\\\"']*g[\\\"']*i[\\\"']*t[\\\"']*"
 hw_gv="(\"[^\"]*\"|'[^']*'|[^[:space:]])+"
-HW_GOPT="(-[cC][[:space:]]+${hw_gv}|--(git-dir|work-tree|namespace)[[:space:]]+${hw_gv}|-[A-Za-z]|--[a-z-]+(=${hw_gv})?)"
+HW_GOPT="(-[cC][[:space:]]+${hw_gv}|--(${HW_GO_VAL})[[:space:]]+${hw_gv}|-[A-Za-z]|--[a-z-]+(=${hw_gv})?)"
+HW_GOPT_K="(-[cC][[:space:]]+${hw_gv}|--(${HW_GO_VAL})[[:space:]]+${hw_gv}|--(${HW_GO_EQ})=${hw_gv}|-[pPvh]|--(${HW_GO_NONE}))"
 HW_GIT="${HW_GW}([[:space:]]+${HW_GOPT})*[[:space:]]+"
 unset hw_gv
 
@@ -265,15 +276,19 @@ HW_CD_RE='^[[:space:]]*cd[[:space:]]+("[^"$`\\]+"|'"'"'[^'"'"']+'"'"'|[A-Za-z0-9
 # R4: a branch-changing git subcommand anywhere on a line (not only in command position), and the directories a line
 # names literally: each cd or pushd target, each -C, --git-dir and --work-tree value, a plain or quoted word.
 hw_dw="(\"[^\"]*\"|'[^']*'|[^[:space:];&|<>()\"'\`]+)"
-HW_R4_GIT="(^|[^A-Za-z0-9_.-])git[\"']?([[:space:]]+(-[cC][[:space:]]+${hw_dw}|--?[A-Za-z][A-Za-z-]*(=[^[:space:]]*)?|--(git-dir|work-tree|namespace|exec-path)[[:space:]]+${hw_dw}))*[[:space:]]+[\"']?(merge|rebase|commit|cherry-pick|revert|am|reset)${HW_E}"
+HW_R4_GIT="(^|[^A-Za-z0-9_.-])git[\"']?([[:space:]]+(-[cC][[:space:]]+${hw_dw}|--?[A-Za-z][A-Za-z-]*(=[^[:space:]]*)?|--(${HW_GO_VAL}|exec-path)[[:space:]]+${hw_dw}))*[[:space:]]+[\"']?(merge|rebase|commit|cherry-pick|revert|am|reset)${HW_E}"
 HW_R4_DIRS="(^|[^A-Za-z0-9_.-])((cd|pushd)([[:space:]]+-[A-Za-z-]*)*[[:space:]]+|-C[[:space:]]+|--(git-dir|work-tree)(=|[[:space:]]+))${hw_dw}"
 HW_R4_ONE="^[^A-Za-z0-9_.-]?((cd|pushd)([[:space:]]+-[A-Za-z-]*)*[[:space:]]+|-C[[:space:]]+|--(git-dir|work-tree)(=|[[:space:]]+))${hw_dw}\$"
 HW_R4_MAX=32
 # hw__git_runs' patterns (the review round's finding 3): a git and its run of options, and one option of that run.
-HW_R4_RUN="(^|[^A-Za-z0-9_.-])git[\"']?([[:space:]]+(-[cC][[:space:]]+${hw_dw}|--(git-dir|work-tree|namespace|exec-path)(=|[[:space:]]+)${hw_dw}|--?[A-Za-z][A-Za-z-]*(=[^[:space:]]*)?))+"
+HW_R4_RUN="(^|[^A-Za-z0-9_.-])git[\"']?([[:space:]]+(-[cC][[:space:]]+${hw_dw}|--(${HW_GO_VAL}|exec-path)(=|[[:space:]]+)${hw_dw}|--?[A-Za-z][A-Za-z-]*(=[^[:space:]]*)?))+"
 HW_R4_OC="^[[:space:]]+-C[[:space:]]+(${hw_dw})"
 HW_R4_OD="^[[:space:]]+--(git-dir|work-tree)(=|[[:space:]]+)(${hw_dw})"
-HW_R4_OX="^[[:space:]]+(-c[[:space:]]+${hw_dw}|--(namespace|exec-path)(=|[[:space:]]+)${hw_dw}|--?[A-Za-z][A-Za-z-]*(=[^[:space:]]*)?)"
+# Review round 2: an option's value never ends the scan. HW_R4_OX is a known option with its value, HW_R4_ON a known
+# option without one; any other option may take the next word as its value, which would hide a later -C: refused.
+HW_R4_OX="^[[:space:]]+(-c[[:space:]]+${hw_dw}|--(namespace|attr-source|shallow-file|config-env|exec-path)[[:space:]]+${hw_dw}|--(namespace|attr-source|config-env|exec-path|list-cmds)=[^[:space:]]*)"
+HW_R4_ON="^[[:space:]]+(-[pPvh]|--(${HW_GO_NONE}))([[:space:]]|\$)"
+HW_R4_OU="^[[:space:]]+(-[^[:space:]]*)"
 # The time bound (R10). Some entries take time that grows with the square of a line's length, so a big command (past
 # HW_BIG characters or HW_BIG_LINES lines) is read in a child bash under `timeout`, in the time the hook has left
 # (HW_DEADLINE, epoch seconds, set by each hook; else 8 s). One that can't be read in that time is refused, never
@@ -421,7 +436,9 @@ HW_ALIAS_DEPTH=4 HW_ALIAS_MAX=64
 #   alias can hide (git --list-cmds=builtins). Anything else is refused: an alias, an external command (git lfs, git
 #   submodule), a quoted, escaped or expanded word (git 'push', git pu\sh, git $x), and git behind xargs or parallel,
 #   which supply the subcommand. Trailing quote marks are dropped first: in `bash -c 'git status'` the ' closes the -c.
-HW_GITSUB="${HW_C}${HW_GW}([[:space:]]+${HW_GOPT})*([[:space:]]+([^[:space:];&|<>()\`]*))?"
+#   The word is the one after git's global options as git reads them (HW_GOPT_K, with each value: review round 2's
+#   --attr-source and --shallow-file); a global option the guard doesn't know is refused, since its value may be next.
+HW_GITSUB="${HW_C}${HW_GW}([[:space:]]+${HW_GOPT_K})*([[:space:]]+([^[:space:];&|<>()\`]*))?"
 HW_GITANY="${HW_C}${HW_GW}${HW_E}"  # git in command position, with or without a word after it (xargs git)
 HW_GITSUB_MAX=64
 HW_INC_RE="(^|[[:space:]])-c[[:space:]]*include"
@@ -497,6 +514,9 @@ hw__gitwords() {  # hw__gitwords <command>: prints why and returns 0 when git ma
           *xargs*|*parallel*) printf "git behind xargs or parallel, which supply its subcommand: the guard can't read it\n"; return 0 ;;
         esac
         continue
+      fi
+      if [[ "$tok" == -* ]]; then
+        printf "a git option the guard doesn't know (%s): it may take the next word as its value, so the word after it can't be read as the subcommand\n" "$tok"; return 0
       fi
       if [[ "$tok" == *[!A-Za-z0-9_.-]* ]]; then
         printf "a git subcommand the guard can't read (%s): write it as a plain word\n" "$tok"; return 0
@@ -781,6 +801,9 @@ hw__git_runs() {  # hw__git_runs <command> <cwd> <base> <main checkout>: prints 
           hw__r4_val "${BASH_REMATCH[3]}" v || continue
           if [[ "$v" == /* ]]; then cands+=("$v"); else cands+=("$d/$v"); fi
         elif [[ "$rest" =~ $HW_R4_OX ]]; then rest=${rest:${#BASH_REMATCH[0]}}
+        elif [[ "$rest" =~ $HW_R4_ON ]]; then rest=${rest:${#BASH_REMATCH[0]}-${#BASH_REMATCH[-1]}}
+        elif [[ "$rest" =~ $HW_R4_OU ]]; then
+          printf "a git option the guard doesn't know (%s) on a line that changes a branch: it may take the next word as its value and hide a later -C\n" "${BASH_REMATCH[1]}"; return 0
         else break; fi
       done
       for t in "${cands[@]+"${cands[@]}"}"; do
