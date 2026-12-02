@@ -20,7 +20,9 @@
 #       {"hooks":   {"<event>": [<group>, ...], ...},     the value T6 puts in the generated layer's .hooks
 #        "skipped": [{"id": "<id>", "missing": ["<KEY>", ...]}, ...]}
 #     A group is one entry: {"matcher": <its matcher>, "hooks": [{"type": "command", "command": <path>}]}, with no
-#     "matcher" key when it's null, and "timeout": <n> in the inner object only when it isn't null. No other keys. The
+#     "matcher" key when it's null, and "timeout": <n> in the inner object only when it isn't null. The core's
+#     shell-guard and test-guard also get "onFailure": "block" in the inner object (G-4, R16; core-0-6-2 D-3 A), and
+#     no other entry does. No other keys. The
 #     command is <install_home>/core/<script> for the core's entries and <install_home>/<script> for the kit's,
 #     absolute. Within an event the groups keep file order, the core's first, then the kit's. An event with no group
 #     is absent. An entry is skipped when any of its needs reads empty through ka_val; "skipped" lists those entries
@@ -102,16 +104,19 @@ refused() {
   out=$err; has "$1: says why on stderr" "$2"
 }
 norm() { jq -S . <<<"$1" 2>/dev/null; }
-# model <core hooks file> <kit hooks file> <set keys, a JSON array> <install home>: R22 as jq computes it.
+# model <core hooks file> <kit hooks file> <set keys, a JSON array> <install home>: R22 as jq computes it, with G-4's
+# "onFailure": "block" on the core's shell-guard and test-guard only (R16, core-0-6-2 D-3 A).
 model() {
   jq -cn --slurpfile c "$1" --slurpfile k "$2" --argjson set "$3" --arg ih "$4" '
     def isset($n): any($set[]; . == $n);
     def ok: all(.needs[]; isset(.));
-    def grp($b): (if .matcher == null then {} else {matcher: .matcher} end)
+    def grp($b; $g): (if .matcher == null then {} else {matcher: .matcher} end)
       + {hooks: [{type: "command", command: ($b + "/" + .script)}
-                 + (if .timeout == null then {} else {timeout: .timeout} end)]};
-    ([$c[0].hooks[] | {e: ., b: ($ih + "/core")}] + [$k[0].hooks[] | {e: ., b: $ih}]) as $all
-    | {hooks: (reduce ($all[] | select(.e | ok)) as $x ({}; .[$x.e.event] += [$x.e | grp($x.b)])),
+                 + (if .timeout == null then {} else {timeout: .timeout} end)
+                 + (if $g then {onFailure: "block"} else {} end)]};
+    ([$c[0].hooks[] | {e: ., b: ($ih + "/core"), g: (.id == "shell-guard" or .id == "test-guard")}]
+      + [$k[0].hooks[] | {e: ., b: $ih, g: false}]) as $all
+    | {hooks: (reduce ($all[] | select(.e | ok)) as $x ({}; .[$x.e.event] += [$x.e | grp($x.b; $x.g)])),
        skipped: [$all[] | select(.e | ok | not) | .e | {id, missing: [.needs[] | select(isset(.) | not)]}]}'
 }
 # setkeys <adapter.conf> <hooks files...>: the needs keys those files name that the adapter sets, as a JSON array.
@@ -138,12 +143,12 @@ eq "web mock: nothing on stderr" "$err" ""
 J=$out; web=$out
 jt "web mock: one JSON object with exactly hooks and skipped" 'type == "object" and keys == ["hooks", "skipped"]'
 jt "web mock: VERIFY_STAMP and FORMATTERS are set, so nothing is skipped" '.skipped == []'
-G='{type: "command", command: ($ih + "/core/hooks/kit-guard-bash.sh")}'
-jt "shell-guard: one PreToolUse group, matcher Bash, the absolute core path, no timeout" \
+G='{type: "command", command: ($ih + "/core/hooks/kit-guard-bash.sh"), onFailure: "block"}'
+jt "shell-guard: one PreToolUse group, matcher Bash, the absolute core path, no timeout, onFailure block (G-4)" \
   "[.hooks.PreToolUse[] | select(.hooks[0].command == \$ih + \"/core/hooks/kit-guard-bash.sh\")] == [{matcher: \"Bash\", hooks: [$G]}]"
-jt "test-guard: one PreToolUse group, matcher Edit|Write|MultiEdit, no timeout" \
+jt "test-guard: one PreToolUse group, matcher Edit|Write|MultiEdit, no timeout, onFailure block (G-4)" \
   '[.hooks.PreToolUse[] | select(.hooks[0].command == $ih + "/core/hooks/kit-guard-tests.sh")]
-   == [{matcher: "Edit|Write|MultiEdit", hooks: [{type: "command", command: ($ih + "/core/hooks/kit-guard-tests.sh")}]}]'
+   == [{matcher: "Edit|Write|MultiEdit", hooks: [{type: "command", command: ($ih + "/core/hooks/kit-guard-tests.sh"), onFailure: "block"}]}]'
 jt "the core's entries keep file order: shell-guard before test-guard" \
   '.hooks.PreToolUse | map(.hooks[0].command) | index($ih + "/core/hooks/kit-guard-bash.sh") < index($ih + "/core/hooks/kit-guard-tests.sh")'
 jt "stop-gate: a Stop group with no matcher key (null) and no timeout" \
@@ -162,9 +167,12 @@ jt "in every event no core group follows a kit group" \
      | all(range(1; $c | length); $c[. - 1] or ($c[.] | not)))'
 n=$(jq -s '[.[].hooks[]] | length' "$REAL" "$WEB_H")
 jt "one group an entry: $n entries, $n groups" "[.hooks[][]] | length == $n"
-jt "every group is matcher and hooks only, one command hook of type command, timeout the only other key" \
+jt "every group is matcher and hooks only, one command hook of type command, timeout the only other key, but onFailure block on the two guards (G-4)" \
   'all(.hooks[][]; (keys - ["hooks", "matcher"]) == [] and (.hooks | length) == 1
-     and (.hooks[0] | (keys - ["command", "timeout", "type"]) == [] and .type == "command" and (.command | type) == "string"))'
+     and (.hooks[0] | .command as $c | any([$ih + "/core/hooks/kit-guard-bash.sh", $ih + "/core/hooks/kit-guard-tests.sh"][]; . == $c) as $g
+       | (keys - ["command", "timeout", "type"] - (if $g then ["onFailure"] else [] end)) == []
+       and (if has("onFailure") then .onFailure == "block" else true end)
+       and .type == "command" and (.command | type) == "string"))'
 jt "no matcher key holds null, no timeout key holds null" \
   '[.hooks[][] | select((has("matcher") and .matcher == null) or (.hooks[0] | has("timeout") and .timeout == null))] == []'
 jt "an event with no group is absent" 'all(.hooks[]; length > 0)'

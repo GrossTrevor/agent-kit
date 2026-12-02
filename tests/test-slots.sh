@@ -154,14 +154,17 @@ resolve() {  # resolve <root> <KEY>: ks_value, with KS_V and KS_SRC reset first 
 }
 for key in E2E_FRAMEWORK VERIFY_GRAPHS; do
   errs=""
+  # G-12 (capability-slots D-6 A): VERIFY_GRAPHS reads the adapter only, so the environment, local and repo layers
+  # are set below but never win; E2E_FRAMEWORK still reads every layer.
+  layered=1; [[ $key == VERIFY_GRAPHS ]] && layered=0
   for mask in $(seq 0 15); do
     unset "$key"; : > "$R/.kit/mock.conf"; : > "$R/.agent/mock.local.conf"
     want_v=""; want_src='^core$'
     if (( mask & 1 )); then use_kit "$K_KITE2E"; want_v=kitval; [[ $key == VERIFY_GRAPHS ]] && want_v=kitgraph; want_src='^kit$'
     else use_kit "$K_WEB"; fi
-    (( mask & 2 )) && { printf '%s=repoval\n' "$key" > "$R/.kit/mock.conf"; want_v=repoval; want_src=$REPO_RE; }
-    (( mask & 4 )) && { printf '%s=localval\n' "$key" > "$R/.agent/mock.local.conf"; want_v=localval; want_src=$LOCAL_RE; }
-    (( mask & 8 )) && { export "$key=envval"; want_v=envval; want_src='^environment$'; }
+    (( mask & 2 )) && { printf '%s=repoval\n' "$key" > "$R/.kit/mock.conf"; (( layered )) && { want_v=repoval; want_src=$REPO_RE; }; }
+    (( mask & 4 )) && { printf '%s=localval\n' "$key" > "$R/.agent/mock.local.conf"; (( layered )) && { want_v=localval; want_src=$LOCAL_RE; }; }
+    (( mask & 8 )) && { export "$key=envval"; (( layered )) && { want_v=envval; want_src='^environment$'; }; }
     resolve "$R" "$key"
     [[ "$KS_V" == "$want_v" && "$KS_SRC" =~ $want_src ]] || errs+="layers=$mask: KS_V=$KS_V KS_SRC=$KS_SRC (wanted $want_v /$want_src/)"$'\n'
     # An empty environment variable doesn't win.
@@ -172,7 +175,11 @@ for key in E2E_FRAMEWORK VERIFY_GRAPHS; do
     fi
   done
   unset "$key"
-  out=$errs; [[ -z "$errs" ]] && ok || bad "$key: the highest layer set wins (environment, local, repo, kit, core), its source recorded; an empty environment value never wins"
+  if (( layered )); then
+    out=$errs; [[ -z "$errs" ]] && ok || bad "$key: the highest layer set wins (environment, local, repo, kit, core), its source recorded; an empty environment value never wins"
+  else
+    out=$errs; [[ -z "$errs" ]] && ok || bad "$key: the adapter only (kit, then core), its source recorded; the environment, local and repo config never win (G-12)"
+  fi
 done
 use_kit "$K_WEB"
 
@@ -244,26 +251,27 @@ out=$(tr '\n' ' ' <<<"$KS_VALUE"); has "its value is every line the kit added, i
 export CLIENT_EXPOSED_PREFIXES=ENVPUB
 state "$S" client-prefixes; out=$(tr '\n' ' ' <<<"$KS_VALUE")
 has "an environment value doesn't remove what the kit set" '(^| )MOCKPUB[ ,]+MOCKPUBTWO( |$|[ ,])'
-has "it adds to it, after the kit's" 'MOCKPUBTWO[ ,]+(.*[ ,])?ENVPUB( |$)'
+hasnt "G-12: nor adds to it: CLIENT_EXPOSED_PREFIXES reads the adapter only" 'ENVPUB'
 unset CLIENT_EXPOSED_PREFIXES
 printf 'CLIENT_EXPOSED_PREFIXES=REPOPUB\n' > "$S/.kit/mock.conf"
 state "$S" client-prefixes; out=$(tr '\n' ' ' <<<"$KS_VALUE")
 has "a repo config value doesn't remove what the kit set either" '(^| )MOCKPUB[ ,]+MOCKPUBTWO( |$|[ ,])'
 : > "$S/.kit/mock.conf"
 
-# R25: a plain key filled outside the committed config says so.
+# R25, narrowed by G-12 (capability-slots D-6 A): VERIFY_GRAPHS reads the adapter only, so a value in the environment,
+# a local file or the repo config doesn't fill the slot, and graph (optional) has no attention line.
 use_kit "$K_WEB"
 export VERIFY_GRAPHS='js|envgraph'
-state "$S" graph; eq "graph: VERIFY_GRAPHS from the environment fills it" "$KS_STATE" "filled"
-eq "its source is environment" "$KS_SRC" "environment"
-attention "$S"; has "R25: an attention line names the key and the environment" '^graph:.*VERIFY_GRAPHS.*environment'
+state "$S" graph; eq "G-12: graph: VERIFY_GRAPHS from the environment doesn't fill it" "$KS_STATE" "unfilled"
+eq "it has no source, not environment" "$KS_SRC" ""
+attention "$S"; hasnt "G-12: no attention line for an environment VERIFY_GRAPHS" '^graph:'
 unset VERIFY_GRAPHS
 printf 'VERIFY_GRAPHS=js|localgraph\n' > "$S/.agent/mock.local.conf"
-state "$S" graph; out=$KS_SRC; has "graph from a local file: its source is local:<file>" "$LOCAL_RE"
-attention "$S"; has "R25: an attention line names the key and the local file" '^graph:.*VERIFY_GRAPHS.*(local|mock\.local\.conf)'
+state "$S" graph; eq "G-12: graph from a local file stays unfilled, not local:<file>" "$KS_STATE" "unfilled"
+attention "$S"; hasnt "G-12: no attention line for a local-file VERIFY_GRAPHS" '^graph:'
 : > "$S/.agent/mock.local.conf"
 printf 'VERIFY_GRAPHS=js|repograph\n' > "$S/.kit/mock.conf"
-state "$S" graph; out=$KS_SRC; has "graph from the committed repo config: its source is repo:<file>" "$REPO_RE"
+state "$S" graph; eq "G-12: graph from the committed repo config stays unfilled, not repo:<file>" "$KS_STATE" "unfilled"
 attention "$S"; hasnt "and then graph has no attention line" '^graph:'
 : > "$S/.kit/mock.conf"
 
