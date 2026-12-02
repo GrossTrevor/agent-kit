@@ -38,15 +38,16 @@ hw_warn_notifier() {  # R30: heartbeats are on and nothing resolves: say so on s
   return 0
 }
 hw_heartbeat() {  # only counts, and no repo name: the push goes through a third party. One run note says what happened
-  local state=$1 rc=0 why
+  local state=$1 rc=0 why secs=${HW_NOTIFY_SECS:-20}
+  [[ $secs =~ ^[0-9]+$ ]] && (( secs > 0 )) || secs=20
   if ! hw_notifier; then
     why=$(printf '%s' "$HW_NOTIFY_WHY" | tr -d '\000-\037\177')
     st_update 'note("heartbeat not sent: \($w)")' --arg w "$why"; return 0
   fi
-  jq -cn --arg m "hawthorne: $(hw_counts), $state" '{message: $m, cwd: "/hawthorne"}' | timeout 20 "$HW_NOTIFY_PATH" >/dev/null 2>&1 || rc=${PIPESTATUS[1]}
+  jq -cn --arg m "hawthorne: $(hw_counts), $state" '{message: $m, cwd: "/hawthorne"}' | timeout -k 2 "$secs" "$HW_NOTIFY_PATH" >/dev/null 2>&1 || rc=${PIPESTATUS[1]}
   case $rc in
     0) st_update 'note("heartbeat sent (\($s))")' --arg s "$state" ;;
-    124) st_update 'note("heartbeat not sent: timed out after 20 s")' ;;
+    124|137) st_update 'note("heartbeat not sent: timed out after \($n) s")' --arg n "$secs" ;;
     *) st_update 'note("heartbeat not sent: exited \($c)")' --arg c "$rc" ;;
   esac
   return 0
