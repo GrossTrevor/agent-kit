@@ -79,13 +79,19 @@ mode_e2e() {
   fi
   # A script-only framework (SCRIPT, no CMD) is handed to the modules as a private input; the js module runs it
   # after its own test:e2e paths find nothing.
-  AV_E2E_SCRIPT=${KS_FW_SCRIPT[$fw]:-} e2e_run_modules
+  local script=""
+  [[ -z "$fw" ]] || script=${KS_FW_SCRIPT[$fw]:-}
+  AV_E2E_SCRIPT=$script e2e_run_modules
   if [[ "$KS_STATE" == unfilled ]]; then
     if (( E2E_PLANNED == 0 )); then note "no stack module plans e2e (and E2E_CMD is empty)"; return 0; fi
     (( ${#TEST_LOGS[@]} > before )) || warn "no e2e tests ran (no applied module planned an e2e step)"
     tests_check; return 0
   fi
-  if (( ${#TEST_LOGS[@]} > before )); then tests_check; return 0; fi
+  if (( ${#TEST_LOGS[@]} > before )); then
+    # the script-only fallback's output is checked against the framework's own EVIDENCE, as a CMD framework's step is
+    [[ -z "$script" || -z "${KS_FW_EVIDENCE[$fw]:-}" ]] || TEST_EVIDENCE_REGEX=${E2E_EVIDENCE_REGEX:-${KS_FW_EVIDENCE[$fw]}}
+    tests_check; return 0
+  fi
   files=${KS_FW_FILES[$fw]:-}
   if [[ -z "${KS_FW_CMD[$fw]:-}" ]] || { [[ -n "$files" ]] && ! (e2e_files_match "$files"); }; then
     warn "e2e: $fw chosen but no e2e tests here (looked for ${files:-a package script ${KS_FW_SCRIPT[$fw]:-}})"
