@@ -275,20 +275,27 @@ HW_S_AMEND_RE="${hw_pre}${hw_q}-${hw_q}-${hw_q}a(${hw_q}m(${hw_q}e(${hw_q}n(${hw
 HW_CD_RE='^[[:space:]]*cd[[:space:]]+("[^"$`\\]+"|'"'"'[^'"'"']+'"'"'|[A-Za-z0-9_./@%+=:,-]+)[[:space:]]*(&&|;)[[:space:]]*(.+)$'
 # R4: a branch-changing git subcommand anywhere on a line (not only in command position), and the directories a line
 # names literally: each cd or pushd target, each -C, --git-dir and --work-tree value, a plain or quoted word.
-hw_dw="(\"[^\"]*\"|'[^']*'|[^[:space:];&|<>()\"'\`]+)"
-HW_R4_GIT="(^|[^A-Za-z0-9_.-])git[\"']?([[:space:]]+(-[cC][[:space:]]+${hw_dw}|--?[A-Za-z][A-Za-z-]*(=[^[:space:]]*)?|--(${HW_GO_VAL}|exec-path)[[:space:]]+${hw_dw}))*[[:space:]]+[\"']?(merge|rebase|commit|cherry-pick|revert|am|reset)${HW_E}"
+# A word is its quoted and unquoted pieces, glued (-C "$p"/b, --attr-source x"y"): review round 2. An option word may be
+# written with quote marks or backslashes (hw_go: "--no-pager", \--attr-source), which the shell drops.
+hw_dw="(\"[^\"]*\"|'[^']*'|[^[:space:];&|<>()\"'\`])+"
+hw_oq="[\"'\\\\]*"
+hw_go="${hw_oq}-${hw_oq}-?${hw_oq}[A-Za-z][A-Za-z\"'\\\\-]*(=[^[:space:]]*)?"
+# Such an option word can't be told from one that takes a value ("-C" b, \--attr-source x), so HW_R4_GIT reads it both
+# ways: a line is read as changing a branch when either reading finds the subcommand. hw__git_runs refuses it.
+hw_goq="([\"'\\\\]+-[^[:space:]]*|-[^[:space:]\"'\\\\]*[\"'\\\\][^[:space:]]*)[[:space:]]+${hw_dw}"
+HW_R4_GIT="(^|[^A-Za-z0-9_.-])git[\"']?([[:space:]]+(-[cC][[:space:]]+${hw_dw}|${hw_go}|${hw_goq}|--(${HW_GO_VAL}|exec-path)[[:space:]]+${hw_dw}))*[[:space:]]+[\"']?(merge|rebase|commit|cherry-pick|revert|am|reset)${HW_E}"
 HW_R4_DIRS="(^|[^A-Za-z0-9_.-])((cd|pushd)([[:space:]]+-[A-Za-z-]*)*[[:space:]]+|-C[[:space:]]+|--(git-dir|work-tree)(=|[[:space:]]+))${hw_dw}"
-HW_R4_ONE="^[^A-Za-z0-9_.-]?((cd|pushd)([[:space:]]+-[A-Za-z-]*)*[[:space:]]+|-C[[:space:]]+|--(git-dir|work-tree)(=|[[:space:]]+))${hw_dw}\$"
+HW_R4_ONE="^[^A-Za-z0-9_.-]?((cd|pushd)([[:space:]]+-[A-Za-z-]*)*[[:space:]]+|-C[[:space:]]+|--(git-dir|work-tree)(=|[[:space:]]+))(${hw_dw})\$"  # the word: group 6
 HW_R4_MAX=32
 # hw__git_runs' patterns (the review round's finding 3): a git and its run of options, and one option of that run.
-HW_R4_RUN="(^|[^A-Za-z0-9_.-])git[\"']?([[:space:]]+(-[cC][[:space:]]+${hw_dw}|--(${HW_GO_VAL}|exec-path)(=|[[:space:]]+)${hw_dw}|--?[A-Za-z][A-Za-z-]*(=[^[:space:]]*)?))+"
+HW_R4_RUN="(^|[^A-Za-z0-9_.-])git[\"']?([[:space:]]+(-[cC][[:space:]]+${hw_dw}|--(${HW_GO_VAL}|exec-path)(=|[[:space:]]+)${hw_dw}|${hw_go}))+"
 HW_R4_OC="^[[:space:]]+-C[[:space:]]+(${hw_dw})"
 HW_R4_OD="^[[:space:]]+--(git-dir|work-tree)(=|[[:space:]]+)(${hw_dw})"
 # Review round 2: an option's value never ends the scan. HW_R4_OX is a known option with its value, HW_R4_ON a known
 # option without one; any other option may take the next word as its value, which would hide a later -C: refused.
 HW_R4_OX="^[[:space:]]+(-c[[:space:]]+${hw_dw}|--(namespace|attr-source|shallow-file|config-env|exec-path)[[:space:]]+${hw_dw}|--(namespace|attr-source|config-env|exec-path|list-cmds)=[^[:space:]]*)"
 HW_R4_ON="^[[:space:]]+(-[pPvh]|--(${HW_GO_NONE}))([[:space:]]|\$)"
-HW_R4_OU="^[[:space:]]+(-[^[:space:]]*)"
+HW_R4_OU="^[[:space:]]+(${hw_oq}-[^[:space:]]*)"
 # The time bound (R10). Some entries take time that grows with the square of a line's length, so a big command (past
 # HW_BIG characters or HW_BIG_LINES lines) is read in a child bash under `timeout`, in the time the hook has left
 # (HW_DEADLINE, epoch seconds, set by each hook; else 8 s). One that can't be read in that time is refused, never
@@ -303,7 +310,7 @@ hw_src=${BASH_SOURCE[0]}
 [[ "$hw_src" == /* ]] || hw_src="$PWD/$hw_src"
 HW_POLICY_FILE=$hw_src HW_LIB=${hw_src%/*}/..
 HW_DEADLINE="" HW_BOUNDED=""  # never from the environment: a hook sets the first, the bounded child the second
-unset hw_t hw_pre hw_end hw_l hw_q hw_to hw_dw hw_src
+unset hw_t hw_pre hw_end hw_l hw_q hw_to hw_dw hw_oq hw_go hw_goq hw_src
 
 hw__big() {  # hw__big <command>: is it read under the time bound?
   local nl st
@@ -742,11 +749,8 @@ hw__literal_dirs() {  # hw__literal_dirs <command> <cwd> <base> <main checkout>:
   fi
   for m in "${found[@]}"; do
     [[ "$m" =~ $HW_R4_ONE ]] || continue
-    k=${BASH_REMATCH[2]} v=${BASH_REMATCH[6]}
-    if [[ "$v" == \'*\' || "$v" == \"*\" ]] && (( ${#v} >= 2 )); then v=${v:1:${#v}-2}; fi
-    [[ -n "$v" && "$v" != -* ]] || continue
-    case "$v" in *[\$\`*?[]*) continue ;; esac  # not resolved; 0.6.1's check still covers the cwd
-    [[ "$v" == \~ || "$v" == \~/* ]] && v="$HOME${v#\~}"
+    k=${BASH_REMATCH[2]}
+    hw__r4_val "${BASH_REMATCH[6]}" v || continue  # not resolved; 0.6.1's check still covers the cwd
     if [[ "$v" == /* ]]; then cands=("$v"); else cands=("$cwd/$v" "$cur/$v"); fi
     for t in "${cands[@]}"; do
       [[ -z "${tried["x$t"]+x}" ]] || continue
@@ -761,12 +765,12 @@ hw__literal_dirs() {  # hw__literal_dirs <command> <cwd> <base> <main checkout>:
 # a relative --git-dir or --work-tree relative to them. The loop above resolves each value on its own; this reads each
 # git and its run of options (HW_R4_RUN) and composes them as git does, from the cwd and from the cd or pushd
 # directory before it, then checks the composed directories too. It only adds directories to check.
-hw__r4_val() {  # hw__r4_val <word> <var>: the word with one pair of quotes taken off; 1 when it can't be resolved
-  local hw_rv=$1
-  if [[ "$hw_rv" == \'*\' || "$hw_rv" == \"*\" ]] && (( ${#hw_rv} >= 2 )); then hw_rv=${hw_rv:1:${#hw_rv}-2}; fi
+hw__r4_val() {  # hw__r4_val <word> <var>: the word as the shell passes it, its quoted pieces joined (review round 2); 1
+  local hw_rv  # when it can't be resolved (an expansion, a glob, more than 64 pieces, a word starting with -)
+  case "$1" in *[\$\`*?[]*) return 1 ;; esac
+  hw__unq "$1" hw_rv || return 1
   [[ -n "$hw_rv" && "$hw_rv" != -* ]] || return 1
-  case "$hw_rv" in *[\$\`*?[]*) return 1 ;; esac
-  [[ "$hw_rv" == \~ || "$hw_rv" == \~/* ]] && hw_rv="$HOME${hw_rv#\~}"
+  [[ "$1" == \~ || "$1" == \~/* ]] && hw_rv="$HOME${hw_rv#\~}"
   printf -v "$2" '%s' "$hw_rv"
 }
 hw__git_runs() {  # hw__git_runs <command> <cwd> <base> <main checkout>: prints why when a composed directory is on its base

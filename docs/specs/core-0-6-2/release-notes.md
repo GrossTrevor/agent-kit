@@ -28,8 +28,9 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   closed rather than guess which directory the commit lands in. Past 32 such directories it refuses. Chained `-C`
   values compose as git composes them (`git -C <parent> -C b` is checked as `<parent>/b`), also past another global
   option's value (`git -C <parent> --attr-source merge -C b`), and a relative `--git-dir` or `--work-tree` after a
-  `-C` resolves from it. On such a line, a global option the guard doesn't know before a later `-C` is refused, since
-  its value could hide that `-C`.
+  `-C` resolves from it. A value or path is read as the shell joins its pieces (`-C "$p"/b`, `--attr-source x"y"`).
+  On such a line, a global option the guard doesn't know before a later `-C` is refused, since its value could hide
+  that `-C`, and so is an option word with quote marks or a backslash (`"--no-pager"`), which the shell drops.
 - **R5, R6: the run guard's command position and git word are wider, so more lines are refused.** `HW_C` accepts the
   shell guard's wrappers (`nice`, `ionice`, `setsid`, `stdbuf`, `chrt`, `taskset`, `flock`, `timeout` and `env` with
   options, `!`, and the keywords `if`, `then`, `elif`, `else`, `do`, `while`, `until`), also before a push. `HW_GIT`
