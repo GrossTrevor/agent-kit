@@ -75,10 +75,28 @@ for r in "${KR_TRUST[@]}"; do kg_m "${r#*|}" && block "${r%%|*}"; done
 if (( ${#KR_TRUST_ML[@]} > 0 && ${#KG_LINES[@]} > 1 )) && [[ "$cmd" == *\$\(* || "$cmd" =~ case[[:space:]].*[[:space:]]in([[:space:]]|$) ]]; then
   for r in "${KR_TRUST_ML[@]}"; do kg_m "${r#*|}" && block "${r%%|*}"; done
 fi
-# G-5: a kit verify mode marked user is the user's, in every session (the entries are built in lib/kit-rules.sh).
-for r in "${KR_UMODE[@]}"; do
-  kg_m "${r#*|}" && block "this is the user's own verify mode ${r%%|*} (VERIFY_KIT_MODES marks it user); give the user the command: agent-verify ${r%%|*}"
-done
+# G-5: a kit verify mode marked user is the user's, in every session (the entries are built in lib/kit-rules.sh). Every
+# match of an entry holds agent-verify or its KR_UMODE_KEY as written, so a line holding neither (a plain substring test,
+# linear) never reaches the pattern, whose cost grows faster than a line's length. A line holding one and over 16384
+# bytes is refused before the pattern runs, so the cost stays bounded: a hook that times out lets the call through. An
+# entry with no key (KR_UMODE_KEY out of step) is tried on every line.
+kg_bytes() { local LC_ALL=C; printf -v "$2" '%s' "${#1}"; }  # kg_bytes <string> <var>: its length in bytes
+kg_umode() {
+  local i r k l n why
+  for i in "${!KR_UMODE[@]}"; do
+    r=${KR_UMODE[i]}; k=${KR_UMODE_KEY[i]-}
+    why="this is the user's own verify mode ${r%%|*} (VERIFY_KIT_MODES marks it user); give the user the command: agent-verify ${r%%|*}"
+    for l in "${KG_LINES[@]}"; do
+      [[ -z "$k" || "$l" == *agent-verify* || ( "$k" != - && "$l" == *"$k"* ) ]] || continue
+      kg_bytes "$l" n
+      [[ "$n" =~ ^[0-9]+$ ]] || n=-1
+      (( n >= 0 && n <= 16384 )) || block "this command has a line of $n bytes that names agent-verify or the script of the user's own verify mode ${r%%|*}; the limit for such a line is 16384 bytes. Split it, or write it to a file with the file tools."
+      [[ "$l" =~ ${r#*|} ]] && block "$why"
+    done
+  done
+  return 0
+}
+(( ${#KR_UMODE[@]} == 0 )) || kg_umode
 # G-8 (R14): the user's own Hawthorne and Moab verbs behind a scheduler (systemd-run, at, batch, crontab), or with
 # CLAUDECODE cleared or set. Keep the verb lists like HW_FORBIDDEN's two entries in lib/hawthorne/policy.sh ("the user's
 # own Hawthorne commands" and "the user's own Moab commands"); hooks don't source each other's libraries, so they are
@@ -92,11 +110,12 @@ done
 # and when the command word holds an expansion, a glob or a comma ($m, "$M", $(...), m${x}oab, mo?b, {moab,start}), is
 # alias or hash, or the line holds a backtick. One run behind a wrapper that clears the environment (sudo, su, runuser,
 # doas, setpriv, exec -c, env -i) clears CLAUDECODE. Refused:
-#   - a line naming a user verb (anywhere, as before) that also runs a scheduler, runs env with -i, - or --i...,
+#   - a line naming a user verb (anywhere, as before) that also runs a scheduler (or a command word holding an
+#     expansion, a glob or a comma, which may be one, or env -i: $b, $(echo at), $e -i), runs env with -i, - or --i...,
 #     assigns CLAUDECODE, or runs unset, export -n, declare/typeset/local + or -n or a name not written out, printf -v,
 #     read, or env -u/--u... while the line holds CLAUDECODE (env -uCLAUDECODE too) or a $, backtick, brace, glob or [
 #     (a name not written out): unset FOO beside a mention passes;
-#   - a scheduler run on a line holding <<, and a user verb on that line or any later one (its heredoc);
+#   - a scheduler (or such a command word) run on a line holding <<, and a user verb on that line or any later one;
 #   - a user verb run (or named on a line piped into a shell, source, eval or xargs) anywhere in the command, with
 #     CLAUDECODE named anywhere in it or a line clearing a name as above: a newline is a ; to the shell.
 # Nothing is refused unless the command, with quotes and backslashes taken out, names hawthorne, moab or CLAUDECODE.
@@ -187,8 +206,10 @@ kg_g8() {
       fi
       # x is a command word, or the argument of the option before it. One holding an expansion, a glob or a comma
       # ($m, "$M", $(...), m${x}oab, mo?b, {moab,start}) may run a user verb: counted as one, as are alias and hash.
+      # It may as well run a scheduler or env -i (b=batch; $b, $(echo env) -i): counted as a scheduler too, so a line
+      # naming a user verb beside it is refused, and so is a later line after one holding << (its heredoc).
       pw=0
-      case "${w[i]}" in '['|'[['|']]') ;; *[\$\*\?\[,]*) pw=1 ;; esac
+      case "${w[i]}" in '['|'[['|']]') ;; *[\$\*\?\[,]*) pw=1 L_s[li]=1 ;; esac
       case "$x" in
         unset|*/unset) L_u[li]=1 ;;
         alias|hash) pw=1 ;;

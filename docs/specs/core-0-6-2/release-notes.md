@@ -56,11 +56,17 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   command, `env -u X`), a `$(` or `case` arm split over lines, and an empty expansion before the hook (`${x-} <hook>`,
   `$x <hook>`). The ancestor rule now covers `mv`, `rmdir`, `find ... -delete` and `rsync --delete`, as it covers `rm`.
 - **R13, R14: more refusals in every session.** The shell guard refuses `agent-verify <mode>` and the script of a
-  verify mode marked `user`, run by its file name after any path (`<kit>/./x.sh`, `<kit>//x.sh`, `./x.sh` after a
-  `cd`), so **a script elsewhere with the same file name is refused too: give a user mode's script a distinctive name**.
-  It refuses the user's Hawthorne and Moab commands on a line that also puts `systemd-run`, `at`, `batch` or `crontab`
-  in command position or clears or sets `CLAUDECODE` (`env -u CLAUDECODE` in any spelling, `env -i`, `env -`,
-  `CLAUDECODE=`, `export CLAUDECODE=`, `unset`, `export -n`, `declare +x`, also by path, inside `bash -c '...'` or
+  verify mode marked `user`, run by its path as configured or by its file name after any path (`<kit>/./x.sh`,
+  `<kit>//x.sh`, `./x.sh` after a `cd`, and a kit directory holding a space, quoted or escaped: `"<dir>/x.sh"`,
+  `'<dir>'/'x.sh'`, `<d>\ <ir>/x.sh`), so **a script elsewhere with the same file name is refused too: give a user
+  mode's script a distinctive name**. With a user mode set, **a line that names `agent-verify` or a user mode's script
+  file name and is over 16384 bytes is refused** before the pattern runs (its cost grows faster than the line's
+  length); a line naming neither never reaches it, at any length. It refuses the user's Hawthorne and Moab commands on
+  a line that also puts `systemd-run`, `at`, `batch` or `crontab` in command position (or a command word holding an
+  expansion, a glob or a comma, which may be one: `b=batch; $b`, `$(echo at)`, `$e -i` with `e=env`; also on a line
+  holding `<<` before a later line naming one) or clears or sets `CLAUDECODE` (`env -u CLAUDECODE` in any spelling,
+  `env -i`, `env -`, `CLAUDECODE=`, `export CLAUDECODE=`, `unset`, `export -n`, `declare +x`, also by path, inside
+  `bash -c '...'` or
   `eval '...'`, and with the name quoted or not written out), and a user command run anywhere in a command that names
   `CLAUDECODE` or clears a name on another line (a newline is a `;`), behind a wrapper (`sudo`, `script`, `watch`,
   `find -exec`, `xargs` and the like) or with the command or verb not written out (`$M start`, a function's `"$@"`,
@@ -166,8 +172,10 @@ file passes unchanged.
   gawk and mawk). A wrapper outside its list, a command whose names are all built at run time (neither `hawthorne`,
   `moab` nor `CLAUDECODE` written, even split by quotes), a script file or a copy of `moab` or `hawthorne` under
   another name run with `CLAUDECODE` cleared, and a copy of a user mode's script under another name aren't seen. The
-  shell guard's other rules still cost more than linear on some long commands (100 KB of `(` or `{` takes over 40 s,
-  as on main); only `onFailure: block` (G-4) stops one that times out from passing.
+  shell guard's other rules still cost more than linear on some long commands (100 KB of `(` takes over 40 s, with or
+  without a user mode, as on main; 100 KB of `{` takes under 1 s); only `onFailure: block` (G-4) stops one that times
+  out from passing. A user mode's rule (R13) reads only a line naming `agent-verify` or the mode's script, and refuses
+  one over 16384 bytes: under that cap, its slowest line tried (16000 `{` then `agent-verify`) takes about 3 s.
 - Config trust (D-6 A, T27): **a kit whose helper writes `KA__OK` and then exits non-zero or trips `set -u` while
   adapter.sh sources in the call now gets 99** (D2, D4), where its exit code came through before; so does a non-zero
   answer from a kit that both replaces `trap` with a function that sets nothing and disables `command`. D5 (the same
