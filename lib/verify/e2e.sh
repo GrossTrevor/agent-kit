@@ -39,6 +39,14 @@ e2e_run_modules() {
   return 0
 }
 
+e2e_ran_script() {  # e2e_ran_script <script>: a module's plan from this run says its e2e step ran the framework's script
+  local f
+  for f in "$LOGDIR"/stack-*.plan; do
+    if [[ -f "$f" ]] && grep -qxF "note"$'\t'"e2e framework script: $1" "$f"; then return 0; fi
+  done
+  return 1
+}
+
 e2e_slot_state() {  # the slot's state, with only the environment's own values as "environment"
   local E2E_FRAMEWORK=${E2E_ENV0[E2E_FRAMEWORK]-} E2E_CMD=${E2E_ENV0[E2E_CMD]-} \
     E2E_NONE_REASON=${E2E_ENV0[E2E_NONE_REASON]-} E2E_EVIDENCE_REGEX=${E2E_ENV0[E2E_EVIDENCE_REGEX]-}
@@ -81,6 +89,7 @@ mode_e2e() {
   # after its own test:e2e paths find nothing.
   local script=""
   [[ -z "$fw" ]] || script=${KS_FW_SCRIPT[$fw]:-}
+  rm -f "$LOGDIR"/stack-*.plan
   AV_E2E_SCRIPT=$script e2e_run_modules
   if [[ "$KS_STATE" == unfilled ]]; then
     if (( E2E_PLANNED == 0 )); then note "no stack module plans e2e (and E2E_CMD is empty)"; return 0; fi
@@ -88,8 +97,9 @@ mode_e2e() {
     tests_check; return 0
   fi
   if (( ${#TEST_LOGS[@]} > before )); then
-    # the script-only fallback's output is checked against the framework's own EVIDENCE, as a CMD framework's step is
-    [[ -z "$script" || -z "${KS_FW_EVIDENCE[$fw]:-}" ]] || TEST_EVIDENCE_REGEX=${E2E_EVIDENCE_REGEX:-${KS_FW_EVIDENCE[$fw]}}
+    # only the script-only fallback's output is checked against the framework's own EVIDENCE, as a CMD framework's step
+    # is; a module that ran it says so in its plan (a note line), and a project's own test:e2e keeps the generic one
+    [[ -z "$script" || -z "${KS_FW_EVIDENCE[$fw]:-}" ]] || ! e2e_ran_script "$script" || TEST_EVIDENCE_REGEX=${E2E_EVIDENCE_REGEX:-${KS_FW_EVIDENCE[$fw]}}
     tests_check; return 0
   fi
   files=${KS_FW_FILES[$fw]:-}
