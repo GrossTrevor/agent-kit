@@ -75,9 +75,8 @@ ks__file_get() {
 }
 
 # Keys that consumers read only from the adapter (kit, then core), so a repo file or the environment can't set them
-# (D-5, D-6). VERIFY_GRAPHS, FORMATTERS, SCAN_RULE_PACKS and CLIENT_EXPOSED_PREFIXES stay layered for now: locked
-# tests pin that, and a follow-up will move them here.
-KS_ADAPTER_ONLY=(VERIFY_STACKS GUARD_PROD_RULES GUARD_DESTRUCTIVE_DB GUARD_LOCAL_DB_HOSTS GUARD_SNAPSHOT_RULES PROTECTED_TEST_GLOBS)
+# (D-5, D-6, G-12).
+KS_ADAPTER_ONLY=(VERIFY_STACKS GUARD_PROD_RULES GUARD_DESTRUCTIVE_DB GUARD_LOCAL_DB_HOSTS GUARD_SNAPSHOT_RULES PROTECTED_TEST_GLOBS VERIFY_GRAPHS FORMATTERS SCAN_RULE_PACKS CLIENT_EXPOSED_PREFIXES)
 
 # ks__layered <KEY>: 0 when the environment and repo config files can set the key; 1 for an adapter-only key.
 ks__layered() {
