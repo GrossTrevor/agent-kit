@@ -13,6 +13,8 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 . "$CORE_HOME/lib/common.sh"
 # shellcheck source=../lib/hawthorne/policy.sh
 . "$CORE_HOME/lib/hawthorne/policy.sh"
+# A big command gets what's left of 7 s to be read, then is denied (R10).
+HW_DEADLINE=$((EPOCHSECONDS + 7))
 
 input=$(cat)
 tool=$(jq -r '.tool_name // empty' <<<"$input" 2>/dev/null)
@@ -56,10 +58,10 @@ if ! hw_simple_command "$cmd" && hw_split_cd "$cmd"; then
   d=$(cd "$d" 2>/dev/null && pwd -P) || answer deny "cd $HW_CD_DIR: no such directory. Run the command from your own working directory instead. $PARK"
   m=$(cd "$main" 2>/dev/null && pwd -P)
   [[ -n "$m" && ( "$d" == "$m" || "$d" == "$m/"* ) ]] || answer deny "cd $HW_CD_DIR leaves the run's checkout ($main). $PARK"
-  cwd=$d; cmd=$HW_CD_REST
-  if kc_multi; then base=$(r=$(repo_root "$cwd") && base_branch "$r" "$main"); fi
+  cmd=$HW_CD_REST
 fi
-if why=$(hw_touches_base "$cmd" "$cwd" "$base"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
+# The whole line, from the hook's own cwd: hw_touches_base reads the cd form itself, as the run guard does.
+if why=$(hw_touches_base "$full" "$cwd" "$base" "$main"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
 hw_simple_command "$cmd" || answer deny "Only one plain command at a time can be approved: no &&, ;, pipes, redirects, \$(...), globs or heredocs. Run each step on its own. For a commit message use git commit -m 'single line', or write it to .agent/tmp/ and use git commit -F <file>."
 while IFS= read -r rule; do
   [[ -n "$rule" ]] && hw_rule_matches "$rule" "$cmd" && answer allow
