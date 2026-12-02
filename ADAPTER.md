@@ -204,11 +204,12 @@ its modules like any other key, but they never reach a step command (`EXTRA_FAST
 agent-verify's own environment held them with a non-empty value (this is on by default). A kit hook reads them through
 `cfg_get`, where an environment value wins, so an outer repo's config no longer changes what a hook decides on another
 repo a step works in. This isn't a boundary:
-- Other repo-config keys still reach steps and can change what a hook answers: `VENDORED_PATHS` and
-  `IDENTIFIER_PATTERNS` (known limits for 0.4.1).
-- A repo's own `EXTRA_FAST_CMD` can set a key for its step (`PROTECTED_TESTS=x <step>`).
-- A kit mode's script gets the guard keys (the driver exports the whole config to it), so anything it starts, including
-  a nested `agent-verify`, passes them on to its steps.
+- `VENDORED_PATHS` and `IDENTIFIER_PATTERNS` no longer reach a step either: a step's environment holds neither unless
+  agent-verify's own environment did.
+- A repo's own `EXTRA_FAST_CMD` that begins with a guard key assignment (`PROTECTED_TESTS=x <step>`) exits 2 naming the
+  key. Later spellings are not read and still set a key for the step (`env PROTECTED_TESTS=x <step>`,
+  `export X=...; <step>`, `true && X=... <step>`).
+- A kit mode's script gets no guard key.
 
 ### Reviews
 

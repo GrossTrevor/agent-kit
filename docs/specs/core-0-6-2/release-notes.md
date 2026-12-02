@@ -61,7 +61,9 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   older version's behaviour for the unknown field is undocumented. Stop and PostToolUse entries don't get it.
 - **G-6: guard keys no longer reach a verify step** (R17, D-4 A, D-8 A). A step's environment holds no repo-config
   `VENDORED_PATHS` or `IDENTIFIER_PATTERNS`, so a step's hooks answer as a direct run does; an `EXTRA_FAST_CMD` that
-  assigns a guard key exits 2 naming it; a kit mode's script gets no guard key. A kit that read these from a step
+  begins with a guard key assignment (`PROTECTED_TESTS=x <step>`) exits 2 naming it, while later spellings
+  (`env KEY=x <step>`, `export KEY=…; <step>`, `true && KEY=x <step>`) are still not read (ADAPTER.md, D-13); a kit
+  mode's script gets no guard key. A kit that read these from a step
   now gets them unset.
 - **G-12: `VERIFY_GRAPHS`, `FORMATTERS`, `SCAN_RULE_PACKS` and `CLIENT_EXPOSED_PREFIXES` now read the adapter only**
   (R19, capability-slots D-6 A). **A kit that set one of them in repo config, local config or the environment loses

@@ -167,6 +167,21 @@ kc_glob_escape() {  # kc_glob_escape <text>: <text> with [, \, * and ? each behi
   t=${t//\\/\\\\}; t=${t//\[/\\[}; t=${t//\*/\\*}; t=${t//\?/\\?}
   printf '%s' "$t"
 }
+kc_resolve_target() {  # kc_resolve_target <abs path>: the path with each .. applied after the link before it is
+  # followed; a final link is left for the caller's loop (its chain count and its own line)
+  local p=$1 cur=/ part q
+  local -a parts
+  IFS=/ read -ra parts <<<"$p"
+  for part in "${parts[@]}"; do
+    case "$part" in
+      ""|.) continue ;;
+      ..) q=$(realpath -m -- "$cur" 2>/dev/null) && [[ -n "$q" ]] || return 1
+          cur=${q%/*}; cur=${cur:-/}; continue ;;
+    esac
+    if [[ "$cur" == / ]]; then cur=/$part; else cur=$cur/$part; fi
+  done
+  printf '%s' "$cur"
+}
 kc_specs_walk() {  # kc_specs_walk <repo> [<main>]: kc_specs_exclude's lines before escaping (the literal paths)
   local repo=$1 main=${2:-$1} s top cur next part t cand n
   local -a parts out=()
@@ -195,7 +210,9 @@ kc_specs_walk() {  # kc_specs_walk <repo> [<main>]: kc_specs_exclude's lines bef
       if [[ "$t" == *$'\n'* ]]; then echo "specs-ignored: $next is a link whose target holds a newline: ${t//$'\n'/\\n}" >&2; return 1; fi
       [[ -n "$t" ]] || return 1
       if [[ "$t" == /* ]]; then cand=$t; else cand=${next%/*}/$t; fi
-      cand=$(realpath -m -s -- "$cand" 2>/dev/null) && [[ -n "$cand" ]] || return 1
+      # The kernel's order: follow the links in the target, then apply a .. to the resolved path. A .. is applied to
+      # the realpath -m of the prefix before it, never folded lexically over a link not yet followed.
+      cand=$(kc_resolve_target "$cand") && [[ -n "$cand" ]] || return 1
       next=$cand
     done
     next=$(realpath -m -- "$next" 2>/dev/null) && [[ -n "$next" ]] || return 1
