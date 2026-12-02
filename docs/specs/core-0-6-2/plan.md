@@ -467,6 +467,23 @@ empty), so T2's fixture is copied from the working tree.
 - risk: medium to high. It is the installer and the user's settings, with +1 review. On a Claude Code older than
   v2.1.295, the field's behaviour is undocumented.
 
+### T27: Config-trust D2, D4 and D5 (D-6 A's follow-up after U1)
+- verify: `bash tests/test-config-trusted-d6-0-6-2.sh && agent-verify fast`
+- goal: `ka_call` answers 99 for core-config-trust's D2, D4 and D5 kits, as R18 asks; any of the three that needs a
+  parser stays a known limit, named in ADAPTER.md (D-6 A)
+- requirements: R18 (D-6 A)
+- size: M (test about 100, code about 30, docs about 10)
+- milestones: M2
+- owns (one agent, added by the lead after U1: the new test locks on its first commit, and only probing the code shows
+  which of the three a probe can close, so it pins each at 99 or at its named limit after probing):
+  - tests: `tests/test-config-trusted-d6-0-6-2.sh` (new), both mocks.
+  - code: `lib/adapter.sh` (`KA_CHILD_PRE` and `KA_CALL_BODY` only); ADAPTER.md (the load-check limits paragraph and
+    the "pending decision D-6" line only); `docs/specs/core-0-6-2/release-notes.md` (D2, D4 and D5's line only).
+- locked tests to run before committing: every `tests/test-config-trusted*.sh` (U1 patched s2d and s2d-r1 to accept
+  today's answer or 99)
+- deps: T12, T26 (release notes). It also waits on U1 (on the ship branch since 7e0e59d).
+- risk: high. Config trust on the guard path, with +1 review.
+
 ### U1 (yours, not in the index)
 At the check-in before the night that runs T18, apply T17's patches to the locked files on main
 (`tests/test-slots.sh`, `tests/test-slots-kit-info.sh`, and under D-3 A `tests/test-install-hooks.sh`). The lead then
@@ -491,6 +508,7 @@ merges main into `ship/core-0-6-2` and unblocks T18 and T8.
 | T26 | M | T4,T10,T14,T17,T19,T25 | M2 | Release notes, ADAPTER.md's cap paragraph and Known gaps |
 | T18 | M | T17,T26 | M2 | The four slot keys become adapter-only (needs U1) |
 | T8 | M | T17,T18 | M2 | Guards' onFailure block in registry, installer, health, docs (tests T7 + code; D-3 A, needs U1) |
+| T27 | M | T12,T26 | M2 | Config-trust D2, D4 and D5 (D-6 A's follow-up after U1) |
 
 ## DAG
 
