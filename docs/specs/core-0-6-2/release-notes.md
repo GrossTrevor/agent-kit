@@ -25,7 +25,9 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   chain such as `cd sub && git commit` is now refused when any named directory (`cd`, `pushd`, `-C`, `--git-dir`,
   `--work-tree`) is one of the run's repos on its base. **A safe `cd sub && git commit` chain is also refused** when the
   parent checkout is on the base and the line isn't shape S (for example a second command in the chain): the scan fails
-  closed rather than guess which directory the commit lands in. Past 32 such directories it refuses.
+  closed rather than guess which directory the commit lands in. Past 32 such directories it refuses. Chained `-C`
+  values compose as git composes them (`git -C <parent> -C b` is checked as `<parent>/b`), and a relative `--git-dir`
+  or `--work-tree` after a `-C` resolves from it.
 - **R5, R6: the run guard's command position and git word are wider, so more lines are refused.** `HW_C` accepts the
   shell guard's wrappers (`nice`, `ionice`, `setsid`, `stdbuf`, `chrt`, `taskset`, `flock`, `timeout` and `env` with
   options, `!`, and the keywords `if`, `then`, `elif`, `else`, `do`, `while`, `until`), also before a push. `HW_GIT`
@@ -33,11 +35,22 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   `--work-tree` or `--namespace`, and a quoted `-C "a b"`. A command ends at `<` and `>` too. An inline
   `git -c alias.x=...rebase...` and a user alias whose expansion holds `rebase`, `push`, `pull` or `commit` with a
   hook-skip option are refused (aliases are read from git's config once per call that has `git` in command position).
+  **An alias is resolved only on a plain line** (`git`, then only `-p`, `-P`, `--paginate`, `--no-pager` or `-c
+  <word>`, then an unquoted word, and nothing else), where git reads the config the guard reads. On any other line with
+  git in command position, a subcommand that isn't one of git's built-in commands (`git --list-cmds=builtins`) is
+  refused: an alias from another repo's config (`-C`, `--git-dir`, `cd`, `GIT_DIR`, `HOME`), **and also `git lfs`,
+  `git submodule` or the user's own harmless alias after a `cd` or a `-C`**; run those as a plain line. A quoted,
+  escaped or expanded subcommand (`git 'push'`, `git pu\sh`, `git $x`), git behind `xargs` with no subcommand, a line
+  that sets git config through the environment (`GIT_CONFIG_COUNT`, `_KEY_<n>`, `_PARAMETERS`, `_GLOBAL`, `_SYSTEM`)
+  or `--config-env`, and `-c include...` are refused, and `core.hooksPath` is read in any case and with its quote
+  marks taken out (`-c CORE.HOOKSPATH=...`).
   A line that makes the run guard's cost grow is refused past the hook's deadline, not allowed; a 200 000-character
   line gets an answer in 10 s (R10).
 - **R7, R8: the run's forbidden list grows.** The user's own Hawthorne and Moab commands are refused behind
   `systemd-run`, `at`, `batch` and `crontab`, in either order. Each kit verify mode marked `user` gets a core entry
-  refusing `agent-verify <mode>` and the mode's script path.
+  refusing `agent-verify <mode>` and the mode's script, by its path and by its base name after any path or none
+  (`<kit>/./mode-x.sh`, `cd <kit> && bash ./mode-x.sh`), also read with quote marks taken out. A plain kit mode
+  whose script shares that base name is refused too.
 - **R11: the shell guard's record-hook rule refuses the shapes 0.4.1 listed as gaps.** The 16 wrapper spellings
   (wrapper options that take an argument, wrappers by path, `builtin`, `coproc`, `unshare`, redirections before the
   command, `env -u X`), a `$(` or `case` arm split over lines, and an empty expansion before the hook (`${x-} <hook>`,
@@ -124,7 +137,8 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run (R33): `test-ha
 `test-install-onfailure.sh`, `test-verify-guard-keys-0-6-2.sh`, `test-config-trusted-review-0-6-2.sh`,
 `test-slots-adapter-only-0-6-2.sh`, `test-slots-followups.sh`, `test-verify-e2e-script-0-6-2.sh`,
 `test-status-decide-floor-0-6-2.sh`, `test-kit-info-specs-ignored-0-6-2.sh`, `test-enable-personal-shared-hook.sh`,
-`test-hawthorne-heartbeat-contract.sh` and `test-hawthorne-heartbeat-notes.sh`.
+`test-hawthorne-heartbeat-contract.sh`, `test-hawthorne-heartbeat-notes.sh` and
+`test-hawthorne-guard-review-0-6-2.sh`.
 
 ## The user's locked edits
 
@@ -159,5 +173,9 @@ file passes unchanged.
   answer from a kit that both replaces `trap` with a function that sets nothing and disables `command`. D5 (the same
   helper exiting 0) still answers 0: the locked S3 rows pin its twin at 0, and `docs/proposals/T27.md` asks for that
   edit. ADAPTER.md's load-check limits name what stays open.
+- The run guard reads git's aliases with its own process's directory and environment. A plain `git <alias>` is read
+  against that config, so a hook started in another directory than the command's cwd reads another repo's aliases. A
+  config file the agent writes with the file tools (a repo's `.git/config`, a `HOME` it then names) can still set
+  `core.hooksPath` for a built-in such as `commit`; only the line's own spellings are refused.
 - An older Claude Code ignores `onFailure`, so a guard timeout there lets the call through, as in 0.6.1.
 - None of the guards is a boundary: the sandbox is.

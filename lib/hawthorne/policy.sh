@@ -122,7 +122,11 @@ HW_FORBIDDEN+=("the user's own Hawthorne or Moab commands, behind a scheduler|${
 unset hw_sv hw_ss
 # R8 (G-5): each kit verify mode marked user is the user's: agent-verify <mode> (agent-verify by any path) and the
 # mode's script, run by path, in command position. A pattern that doesn't compile refuses everything, as a kit's does.
-HW_UMODE_BAD=()
+# The script is matched by its path as configured and by its base name after any path or none (review round, finding
+# 6): `<kit>/./mode-x.sh`, `<kit>//mode-x.sh`, `cd <kit> && bash ./mode-x.sh` and `"$K"/mode-x.sh` are the same file.
+# hw__forbidden also reads these entries on each line with its quote marks and backslashes taken out (HW_UM_ENTRIES),
+# so `bash ./mode-x".sh"` is too. Both reads only add refusals.
+HW_UMODE_BAD=() HW_UM_ENTRIES=() HW_UM_KEYS=()
 ka_val HW_UMODES VERIFY_KIT_MODES
 while IFS= read -r hw_it; do
   [[ "$hw_it" == *'|'*'|'* ]] || continue
@@ -134,14 +138,26 @@ while IFS= read -r hw_it; do
     case "$hw_ch" in .|^|\$|+|\{|\}|\(|\)|\||\[|\]|\\|\*|\?) hw_ne+="\\$hw_ch" ;; *) hw_ne+=$hw_ch ;; esac
   done
   hw_re="${HW_C}([^[:space:];&|\"'()]*/)?agent-verify${HW_Q}[[:space:]]+${HW_Q}${hw_ne}${HW_E}"
+  # hw_key: text every match of the script part holds, so the second read can skip a line without it ("" when the
+  # base name holds a glob: always read; "-" when the mode has no script: only agent-verify).
+  hw_key=-
   if [[ -n "$hw_p" ]]; then
+    hw_key=${hw_p##*/}; [[ "$hw_key" != *[*?[]* ]] || hw_key=""
     hw_glob_ere "$hw_p" hw_pe
     hw_re+="|${HW_C}(((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?${HW_Q}${hw_pe}${HW_E}"
+    # The base name, after any path (quotes in it too) or none. A base name that is only a glob would match every
+    # command, so it adds nothing: the full path above still refuses.
+    hw_be=""
+    hw_glob_ere "${hw_p##*/}" hw_be
+    if [[ -n "${hw_p##*/}" && "${hw_p##*/}" == *[!*?]* ]]; then
+      hw_re+="|${HW_C}(((ba|z|da|k)?sh|source|\\.)([[:space:]]+-[^[:space:]]*)*[[:space:]]+)?${HW_Q}([^[:space:];&|()]*/)?${hw_be}${HW_E}"
+    fi
   fi
   [[ "" =~ $hw_re ]]; (( $? == 2 )) && { HW_UMODE_BAD+=("VERIFY_KIT_MODES mode $hw_n"); continue; }
+  HW_UM_ENTRIES+=("${#HW_FORBIDDEN[@]}") HW_UM_KEYS+=("$hw_key")
   HW_FORBIDDEN+=("the user's own verify mode $hw_n (give the user the command)|$hw_re")
 done <<<"$HW_UMODES"
-unset HW_UMODES hw_it hw_n hw_r hw_p hw_f hw_ne hw_pe hw_i hw_ch hw_re
+unset HW_UMODES hw_it hw_n hw_r hw_p hw_f hw_ne hw_pe hw_be hw_i hw_ch hw_re hw_key
 # Running one of the user's action scripts (ACTIONS_DIR): bash/sh/source/. on it, or its bare path. Reading one is fine.
 ka_val HW_ACTIONS_DIR ACTIONS_DIR
 if [[ -n "$HW_ACTIONS_DIR" ]]; then
@@ -253,6 +269,11 @@ HW_R4_GIT="(^|[^A-Za-z0-9_.-])git[\"']?([[:space:]]+(-[cC][[:space:]]+${hw_dw}|-
 HW_R4_DIRS="(^|[^A-Za-z0-9_.-])((cd|pushd)([[:space:]]+-[A-Za-z-]*)*[[:space:]]+|-C[[:space:]]+|--(git-dir|work-tree)(=|[[:space:]]+))${hw_dw}"
 HW_R4_ONE="^[^A-Za-z0-9_.-]?((cd|pushd)([[:space:]]+-[A-Za-z-]*)*[[:space:]]+|-C[[:space:]]+|--(git-dir|work-tree)(=|[[:space:]]+))${hw_dw}\$"
 HW_R4_MAX=32
+# hw__git_runs' patterns (the review round's finding 3): a git and its run of options, and one option of that run.
+HW_R4_RUN="(^|[^A-Za-z0-9_.-])git[\"']?([[:space:]]+(-[cC][[:space:]]+${hw_dw}|--(git-dir|work-tree|namespace|exec-path)(=|[[:space:]]+)${hw_dw}|--?[A-Za-z][A-Za-z-]*(=[^[:space:]]*)?))+"
+HW_R4_OC="^[[:space:]]+-C[[:space:]]+(${hw_dw})"
+HW_R4_OD="^[[:space:]]+--(git-dir|work-tree)(=|[[:space:]]+)(${hw_dw})"
+HW_R4_OX="^[[:space:]]+(-c[[:space:]]+${hw_dw}|--(namespace|exec-path)(=|[[:space:]]+)${hw_dw}|--?[A-Za-z][A-Za-z-]*(=[^[:space:]]*)?)"
 # The time bound (R10). Some entries take time that grows with the square of a line's length, so a big command (past
 # HW_BIG characters or HW_BIG_LINES lines) is read in a child bash under `timeout`, in the time the hook has left
 # (HW_DEADLINE, epoch seconds, set by each hook; else 8 s). One that can't be read in that time is refused, never
@@ -305,7 +326,7 @@ hw_forbidden() {  # hw_forbidden <command>: prints why and returns 0 when a run 
   hw__forbidden "$1"
 }
 hw__forbidden() {
-  local r ere line i s=0 first=1 cost=0 n=0 g=0
+  local r ere line i s=0 first=1 cost=0 n=0 g=0 st
   local -a lines=()
   local -A seen=()
   if (( ${#HW_FORBIDDEN_BAD[@]} )); then printf "the kit's forbidden list has an entry that isn't a valid pattern (%s), so nothing is allowed until the adapter is fixed\n" "${HW_FORBIDDEN_BAD[*]}"; return 0; fi
@@ -340,8 +361,22 @@ hw__forbidden() {
       if [[ "$line" =~ $ere ]]; then printf '%s\n' "${r%%|*}"; return 0; fi
     done
     first=0
+    # R8's entries again with quote marks and backslashes taken out, which only adds refusals (bash ./mode-x".sh").
+    if [[ "$line" == *[\'\"\\]* ]] && (( ${#HW_UM_ENTRIES[@]} )); then
+      st=${line//[\'\"\\]/}
+      for i in "${!HW_UM_ENTRIES[@]}"; do
+        r=${HW_UM_KEYS[i]}
+        [[ "$st" == *agent-verify* || -z "$r" || ( "$r" != - && "$st" == *"$r"* ) ]] || continue
+        r=${HW_FORBIDDEN[HW_UM_ENTRIES[i]]}; ere=${r#*|}
+        if [[ "$st" =~ $ere ]]; then printf '%s\n' "${r%%|*}"; return 0; fi
+      done
+    fi
     # git in command position: hw__aliases reads git's aliases below. A shape-S line runs commit, which no alias hides.
-    if (( ! s && ! g )) && [[ "$line" == *g* && "$line" =~ $HW_GITPOS ]]; then g=1; fi
+    # Also with quote marks and backslashes taken out, where quoting hides the command position (env "X"_Y=1 git p).
+    if (( ! s && ! g )) && [[ "$line" == *g* ]]; then
+      if [[ "$line" =~ $HW_GITANY ]]; then g=1
+      elif [[ "$line" == *[\'\"\\]* ]]; then st=${line//[\'\"\\]/}; [[ "$st" != *git* || ! "$st" =~ $HW_GITANY ]] || g=1; fi
+    fi
   done
   # Only the action-script and scheduler entries also read the whole command: `cd <dir>` on one line and the script on
   # a later one; `at now <<EOF` on one line and the user's command in the heredoc.
@@ -352,7 +387,14 @@ hw__forbidden() {
       if [[ "$line" =~ $ere ]]; then printf '%s\n' "${r%%|*}"; return 0; fi
     done
   fi
-  if (( g )); then hw__aliases "$1"; return; fi
+  # git's config keys ignore case and the shell drops quote marks, so core.hooksPath is read once more that way too:
+  # `-c CORE.HOOKSPATH=...` or `-c core.hooks""Path=...` (review round). Only adds refusals.
+  st=${1//[\'\"\\]/}; st=${st,,}
+  if [[ "$st" == *core.hookspath* && HW_SKIP_I -ge 0 ]]; then printf '%s\n' "${HW_FORBIDDEN[HW_SKIP_I]%%|*}"; return 0; fi
+  if (( g )); then
+    hw__gitwords "$1" && return 0
+    hw__aliases "$1"; return
+  fi
   return 1
 }
 
@@ -365,6 +407,108 @@ HW_GITPOS="${HW_C}${HW_GIT}"
 HW_IA_RE="-c[[:space:]]*([\"']?)[aA][lL][iI][aA][sS]\\.([^=[:space:]\"';&|]+)="
 HW_IA_VAL="^(\"[^\"]*\"|'[^']*'|[^[:space:];&|\"'])*"
 HW_ALIAS_DEPTH=4 HW_ALIAS_MAX=64
+
+# ---- git words the guard can't resolve (R6, G-1: the review round's finding 2) ---------------------------------------
+# An alias can come from anywhere git reads config: the line's -c, git's environment (GIT_CONFIG_COUNT, _KEY_<n>,
+# _VALUE_<n>, GIT_CONFIG_PARAMETERS, GIT_CONFIG_GLOBAL, _SYSTEM), --config-env, a -c include.path, and the config of
+# whatever repo -C, --git-dir, a cd, GIT_DIR or HOME points git at. hw__aliases reads only the guard's own config and
+# the line's -c. So, on a line with git in command position that isn't shape S:
+# - setting git config through the environment or --config-env, or including a file with -c include..., is refused;
+# - a subcommand is resolved against the aliases only on a plain line: the whole command is `git`, then only -p, -P,
+#   --paginate, --no-pager or -c <word>, then an unquoted word. git reads there the config the guard reads, plus the
+#   line's -c, which hw__plain reads word by word (`-c 'alias.p'=push` too);
+# - on every other line, each word after git in command position must be one of git's built-in commands, which no
+#   alias can hide (git --list-cmds=builtins). Anything else is refused: an alias, an external command (git lfs, git
+#   submodule), a quoted, escaped or expanded word (git 'push', git pu\sh, git $x), and git behind xargs or parallel,
+#   which supply the subcommand. Trailing quote marks are dropped first: in `bash -c 'git status'` the ' closes the -c.
+HW_GITSUB="${HW_C}${HW_GW}([[:space:]]+${HW_GOPT})*([[:space:]]+([^[:space:];&|<>()\`]*))?"
+HW_GITANY="${HW_C}${HW_GW}${HW_E}"  # git in command position, with or without a word after it (xargs git)
+HW_GITSUB_MAX=64
+HW_INC_RE="(^|[[:space:]])-c[[:space:]]*include"
+HW_PLAIN_GIT=$'^[ \t]*git[ \t]'
+HW_PLAIN_OPT=$'^([ \t]+(-p|-P|--paginate|--no-pager))([ \t]|$)'
+HW_PLAIN_C=$'^[ \t]+-c[ \t]+'"(${HW_WORD})"
+HW_PLAIN_W=$'^[ \t]+[A-Za-z0-9][A-Za-z0-9_.-]*([ \t]|$)'
+HW_PA_N=() HW_PA_V=()  # the plain line's -c aliases, read exactly, for hw__aliases
+HW_BUILTIN_READ=0
+declare -gA HW_BUILTIN=()
+hw__builtins() {  # git's built-in commands into HW_BUILTIN, once; 1 when git can't list them
+  local out w
+  (( HW_BUILTIN_READ )) && return 0
+  out=$(git --list-cmds=builtins 2>/dev/null) && [[ -n "$out" ]] || return 1
+  while IFS= read -r w; do [[ -z "$w" ]] || HW_BUILTIN["x$w"]=1; done <<<"$out"
+  HW_BUILTIN_READ=1
+}
+hw__unq() {  # hw__unq <word of a line hw_simple_command accepts> <var>: its text as the shell passes it; 1 past 64 parts
+  local w=$1 o="" n=0
+  while [[ -n "$w" ]]; do
+    (( ++n <= 64 )) || return 1
+    if [[ "$w" =~ ^\'([^\']*)\' || "$w" =~ ^\"([^\"]*)\" || "$w" =~ ^([^\'\"]+) ]]; then
+      o+=${BASH_REMATCH[1]}; w=${w:${#BASH_REMATCH[0]}}
+    else return 1; fi
+  done
+  printf -v "$2" '%s' "$o"
+}
+hw__plain() {  # hw__plain <command>: is it a plain git line? Sets HW_PA_N and HW_PA_V from its -c alias.<x>=<v> words
+  local LC_ALL=C s=$1 w v k
+  HW_PA_N=() HW_PA_V=()
+  hw_simple_command "$s" && [[ "$s" =~ $HW_PLAIN_GIT ]] || return 1
+  s=${s:${#BASH_REMATCH[0]}-1}
+  while :; do
+    if [[ "$s" =~ $HW_PLAIN_OPT ]]; then s=${s:${#BASH_REMATCH[1]}}
+    elif [[ "$s" =~ $HW_PLAIN_C ]]; then
+      w=${BASH_REMATCH[1]}; s=${s:${#BASH_REMATCH[0]}}
+      (( ${#HW_PA_N[@]} < HW_ALIAS_MAX )) && hw__unq "$w" v || return 1
+      k=${v%%=*}; k=${k,,}
+      [[ "$k" != include* ]] || return 1
+      if [[ "$k" == alias.* && "$v" == *=* ]]; then HW_PA_N+=("${k#alias.}"); HW_PA_V+=("${v#*=}"); fi
+    elif [[ "$s" =~ $HW_PLAIN_W ]]; then return 0
+    else return 1; fi
+  done
+}
+hw__gitwords() {  # hw__gitwords <command>: prints why and returns 0 when git may read config or a subcommand unseen
+  local c=$1 st line s m tok n=0
+  local -a lines=()
+  HW_PA_N=() HW_PA_V=()
+  st=${c//[\'\"\\]/}
+  if [[ "$st" == *GIT_CONFIG_* || "$st" == *--config-env* ]]; then
+    printf "setting git config for one command (GIT_CONFIG_*, --config-env): it can define an alias or a hook path the guard can't read\n"; return 0
+  fi
+  st=${st,,}
+  if [[ "$st" == *include* && "$st" =~ $HW_INC_RE ]]; then
+    printf "including a config file into git with -c include...: it can define an alias or a hook path the guard can't read\n"; return 0
+  fi
+  hw__plain "$c" && return 1
+  mapfile -t lines <<<"$c"
+  for line in "${lines[@]}"; do
+    s=$line
+    # A line where only its copy without quote marks puts git in command position is read that way (env "X"_Y=1 git p).
+    if [[ "$s" == *[\'\"\\]* && ! "$s" =~ $HW_GITANY ]]; then
+      st=${s//[\'\"\\]/}
+      [[ ! "$st" =~ $HW_GITANY ]] || s=$st
+    fi
+    while [[ "$s" == *[gG]* && "$s" =~ $HW_GITSUB ]]; do
+      if (( ++n > HW_GITSUB_MAX )); then printf 'more than %s git commands in one command: run each step on its own\n' "$HW_GITSUB_MAX"; return 0; fi
+      m=${BASH_REMATCH[0]} tok=${BASH_REMATCH[-1]}
+      s=${s#*"$m"}
+      while [[ "$tok" == *[\'\"] ]]; do tok=${tok%[\'\"]}; done
+      if [[ -z "$tok" ]]; then
+        case "$c" in
+          *xargs*|*parallel*) printf "git behind xargs or parallel, which supply its subcommand: the guard can't read it\n"; return 0 ;;
+        esac
+        continue
+      fi
+      if [[ "$tok" == *[!A-Za-z0-9_.-]* ]]; then
+        printf "a git subcommand the guard can't read (%s): write it as a plain word\n" "$tok"; return 0
+      fi
+      hw__builtins || { printf "the guard couldn't list git's built-in commands, so only a plain git command is allowed\n"; return 0; }
+      [[ -z "${HW_BUILTIN["x$tok"]+x}" ]] || continue
+      printf "git %s isn't one of git's built-in commands, and on any line but a plain git %s ... it may be an alias defined where the guard can't see it: run it as a plain git command on its own\n" "$tok" "$tok"
+      return 0
+    done
+  done
+  return 1
+}
 hw__ci() {  # hw__ci <name> <var>: the name as a literal in an ERE, its letters in either case (git's keys ignore case)
   local s=$1 o="" i c
   for (( i = 0; i < ${#s}; i++ )); do
@@ -406,6 +550,8 @@ hw__aliases() {  # hw__aliases <command>: prints why and returns 0 when an alias
     esac
     names+=("$k"); vals+=("$v")
   done
+  # A plain line's -c aliases, read word by word by hw__plain: -c 'alias.p'=push and -c al""ias.p=push too.
+  for k in "${!HW_PA_N[@]}"; do names+=("${HW_PA_N[k]}"); vals+=("${HW_PA_V[k]}"); done
   (( ${#names[@]} )) || return 1
   mapfile -t work <<<"$1"
   n=${#work[@]}
@@ -588,6 +734,61 @@ hw__literal_dirs() {  # hw__literal_dirs <command> <cwd> <base> <main checkout>:
       if tc=$(hw__common "$t") && hw__is_run "$tc" && hw__on_base "$t" "$base" "$main"; then return 0; fi
     done
     [[ -n "$k" ]] && cur=${cands[${#cands[@]}-1]}  # a cd or pushd: later relative paths may start there
+  done
+  hw__git_runs "$cmd" "$cwd" "$base" "$main"
+}
+# The review round's finding 3: git applies each -C relative to the one before (`git -C <p> -C b` runs in <p>/b), and
+# a relative --git-dir or --work-tree relative to them. The loop above resolves each value on its own; this reads each
+# git and its run of options (HW_R4_RUN) and composes them as git does, from the cwd and from the cd or pushd
+# directory before it, then checks the composed directories too. It only adds directories to check.
+hw__r4_val() {  # hw__r4_val <word> <var>: the word with one pair of quotes taken off; 1 when it can't be resolved
+  local hw_rv=$1
+  if [[ "$hw_rv" == \'*\' || "$hw_rv" == \"*\" ]] && (( ${#hw_rv} >= 2 )); then hw_rv=${hw_rv:1:${#hw_rv}-2}; fi
+  [[ -n "$hw_rv" && "$hw_rv" != -* ]] || return 1
+  case "$hw_rv" in *[\$\`*?[]*) return 1 ;; esac
+  [[ "$hw_rv" == \~ || "$hw_rv" == \~/* ]] && hw_rv="$HOME${hw_rv#\~}"
+  printf -v "$2" '%s' "$hw_rv"
+}
+hw__git_runs() {  # hw__git_runs <command> <cwd> <base> <main checkout>: prints why when a composed directory is on its base
+  local cmd=$1 cwd=$2 base=$3 main=$4 out rc m v k cur=$2 root d rest t tc
+  local -a found=() cands=() roots=()
+  local -A tried=()
+  out=$(LC_ALL=C grep -aoE -- "$HW_R4_RUN|$HW_R4_DIRS" <<<"$cmd"); rc=$?
+  (( rc == 0 )) || { (( rc == 1 )) && return 1; printf "the guard couldn't read the command's directories\n"; return 0; }
+  mapfile -t found <<<"$out"
+  # hw__literal_dirs counted the directories (at most HW_R4_MAX), so the runs that hold one are as few.
+  for m in "${found[@]}"; do
+    if [[ "$m" =~ $HW_R4_ONE ]]; then  # a lone directory: only a cd or pushd matters here, as the start of what follows
+      k=${BASH_REMATCH[2]}
+      if [[ -z "$k" ]] || ! hw__r4_val "${BASH_REMATCH[6]}" v; then continue; fi
+      if [[ "$v" == /* ]]; then cur=$v; else cur="$cur/$v"; fi
+      continue
+    fi
+    [[ "$m" == *-C* || "$m" == *--git-dir* || "$m" == *--work-tree* ]] || continue
+    roots=("$cwd")
+    [[ "$cur" == "$cwd" ]] || roots+=("$cur")
+    for root in "${roots[@]}"; do
+      d=$root cands=()
+      rest=${m#*git}; rest=${rest#[\"\']}
+      while [[ -n "$rest" ]]; do
+        if [[ "$rest" =~ $HW_R4_OC ]]; then
+          rest=${rest:${#BASH_REMATCH[0]}}
+          hw__r4_val "${BASH_REMATCH[1]}" v || break  # not resolved: what follows can't be placed; 0.6.1's check covers the cwd
+          if [[ "$v" == /* ]]; then d=$v; else d="$d/$v"; fi
+          cands+=("$d")
+        elif [[ "$rest" =~ $HW_R4_OD ]]; then
+          rest=${rest:${#BASH_REMATCH[0]}}
+          hw__r4_val "${BASH_REMATCH[3]}" v || continue
+          if [[ "$v" == /* ]]; then cands+=("$v"); else cands+=("$d/$v"); fi
+        elif [[ "$rest" =~ $HW_R4_OX ]]; then rest=${rest:${#BASH_REMATCH[0]}}
+        else break; fi
+      done
+      for t in "${cands[@]+"${cands[@]}"}"; do
+        [[ -z "${tried["x$t"]+x}" ]] || continue
+        tried["x$t"]=1
+        if tc=$(hw__common "$t") && hw__is_run "$tc" && hw__on_base "$t" "$base" "$main"; then return 0; fi
+      done
+    done
   done
   return 1
 }
