@@ -1,0 +1,138 @@
+# core-0-6-2: release notes
+
+The CHANGELOG lines for release-0-6-2 (which owns CHANGELOG.md, VERSION, README.md and MIGRATION.md), the new test
+files, the user's locked edits, the user's steps and the known limits. Built from the requirements (R1 to R36), the
+decisions D-1 to D-10 (`kit-status decision list core-0-6-2`) and the merged `feat(Tn)` commits of this spec.
+
+## CHANGELOG lines
+
+A patch release: it only fixes or tightens. It adds no adapter key, adapter function, command or verb (R32). Most of
+it hardens guards that every kit shares, so most behaviour changes below are new refusals.
+
+**Behaviour changes**
+- **K-3: the run guard's two narrowings, redone** (D-2 A, D-5 A). Only a plain `git [-C <path>] commit ...`, optionally
+  after one plain `cd <path> &&`, is read word by word (shape S). For that shape alone:
+  - **R1:** a quoted `-n` that is only part of a longer word (`-m 'turn on -n mode'`) no longer reads as skipping hooks.
+    A short-option bundle holding `n` (`-n`, `-qn`, `-nm`), a prefix of `--no-verify` of `--no-v` or longer, and a
+    prefix of `--amend` of `--a` or longer are refused, as before.
+  - **R2:** the base check refuses only when the repo the commit lands in is one of the run's repos and is on its base.
+    A scratch repo on a branch named like the base is no longer refused, except the repo of the hook's own cwd, which
+    always counts as one of the run's repos, in a workspace too (D-5 A: as 0.6.0). When any of the run's repos' git
+    common dirs can't be read, the check refuses.
+  Every other line keeps 0.6.0's raw-line reading plus the tightening below, and neither hook ever allows a line
+  because a rewritten copy reads clean (R3).
+- **R4: a line that isn't shape S and holds a branch-changing git command also checks every directory it names.** A
+  chain such as `cd sub && git commit` is now refused when any named directory (`cd`, `pushd`, `-C`, `--git-dir`,
+  `--work-tree`) is one of the run's repos on its base. **A safe `cd sub && git commit` chain is also refused** when the
+  parent checkout is on the base and the line isn't shape S (for example a second command in the chain): the scan fails
+  closed rather than guess which directory the commit lands in. Past 32 such directories it refuses.
+- **R5, R6: the run guard's command position and git word are wider, so more lines are refused.** `HW_C` accepts the
+  shell guard's wrappers (`nice`, `ionice`, `setsid`, `stdbuf`, `chrt`, `taskset`, `flock`, `timeout` and `env` with
+  options, `!`, and the keywords `if`, `then`, `elif`, `else`, `do`, `while`, `until`), also before a push. `HW_GIT`
+  accepts a quoted or glued `git`, a path ending in `/git`, `-p`, `-P`, `--no-pager`, a space-separated `--git-dir`,
+  `--work-tree` or `--namespace`, and a quoted `-C "a b"`. A command ends at `<` and `>` too. An inline
+  `git -c alias.x=...rebase...` and a user alias whose expansion holds `rebase`, `push`, `pull` or `commit` with a
+  hook-skip option are refused (aliases are read from git's config once per call that has `git` in command position).
+  A line that makes the run guard's cost grow is refused past the hook's deadline, not allowed; a 200 000-character
+  line gets an answer in 10 s (R10).
+- **R7, R8: the run's forbidden list grows.** The user's own Hawthorne and Moab commands are refused behind
+  `systemd-run`, `at`, `batch` and `crontab`, in either order. Each kit verify mode marked `user` gets a core entry
+  refusing `agent-verify <mode>` and the mode's script path.
+- **R11: the shell guard's record-hook rule refuses the shapes 0.4.1 listed as gaps.** The 16 wrapper spellings
+  (wrapper options that take an argument, wrappers by path, `builtin`, `coproc`, `unshare`, redirections before the
+  command, `env -u X`), a `$(` or `case` arm split over lines, and an empty expansion before the hook (`${x-} <hook>`,
+  `$x <hook>`). The ancestor rule now covers `mv`, `rmdir`, `find ... -delete` and `rsync --delete`, as it covers `rm`.
+- **R13, R14: more refusals in every session.** The shell guard refuses `agent-verify <mode>` and the script path of a
+  verify mode marked `user`, and the user's Hawthorne and Moab commands on a line that also puts `systemd-run`, `at`,
+  `batch` or `crontab` in command position or clears or sets `CLAUDECODE` (`env -u CLAUDECODE`, `env -i`,
+  `CLAUDECODE=`, `unset CLAUDECODE`).
+- **R12, G-3: the length cap counts bytes** (while `VERIFY_STAMP_TRUSTED` is set). The limits stay 131072 and 16384 and
+  the messages say bytes. A command of multibyte text that fit under the old character count and is over the byte
+  count is now refused, as it can approach the hook's timeout.
+- **G-9: the env-file rule skips a heredoc's body in one case** (R15, D-1 A). The body of a heredoc whose delimiter is
+  quoted and whose start line is only `cat` or `tee` writing one file that isn't an env file (`cat > f <<'X'`,
+  `cat <<'X' > f`, `tee f <<'X' >/dev/null`) is not read. Every other line reads as in 0.6.1, the heredoc's start line
+  included, and a commit message or `echo` that names an env file is still refused. A line that could move the next
+  line out of command position stops any further skipping.
+- **G-4: the guards' settings entries carry `"onFailure": "block"`** (R16, D-3 A). `hooks/kit-hooks.json` and the
+  installer give `shell-guard` and `test-guard` the field, so a guard that can't start, crashes or times out blocks the
+  call instead of letting it through. **An existing install needs a reinstall to get it**, and `kit-info health` WARNs
+  on an installed guard entry without it, with a numbered reinstall step. It needs Claude Code v2.1.295 or later; an
+  older version's behaviour for the unknown field is undocumented. Stop and PostToolUse entries don't get it.
+- **G-6: guard keys no longer reach a verify step** (R17, D-4 A, D-8 A). A step's environment holds no repo-config
+  `VENDORED_PATHS` or `IDENTIFIER_PATTERNS`, so a step's hooks answer as a direct run does; an `EXTRA_FAST_CMD` that
+  assigns a guard key exits 2 naming it; a kit mode's script gets no guard key. A kit that read these from a step
+  now gets them unset.
+- **G-12: `VERIFY_GRAPHS`, `FORMATTERS`, `SCAN_RULE_PACKS` and `CLIENT_EXPOSED_PREFIXES` now read the adapter only**
+  (R19, capability-slots D-6 A). **A kit that set one of them in repo config, local config or the environment loses
+  it**: verify already ignored those layers, and now `kit-info slots` and `diff` stop showing a value verify ignores.
+  Move the value into the kit's adapter.
+- **G-7: the config-trust probe refuses more** (R18, D-6 A). It answers 99 for an exported `KA__OK`, a kit-set `KA__OK`
+  and the reserved-name shapes L1 to L4; ADAPTER.md names what a probe in the kit's shell can't close.
+- **Heartbeat notes** (R24 to R31, repo D-5 A, D-7 A, D-8 A). The heartbeat is one compact JSON line,
+  `{"message":"hawthorne: <d>/<t> tasks done, <p> parked, <state>","cwd":"/hawthorne"}`, with `<state>` `running` or
+  `stopped: <reason>` and 12 stop reasons. A `stop` file holding anything else reads as `other`, with a note and
+  without its text. Each due heartbeat adds one run note: sent, or not sent and why (no notifier set, not found,
+  not executable, exited `<n>`, timed out after 20 s), never holding the notifier's output. The morning report counts
+  the unsent ones with their reasons, `kit-info health` prints one notifier line and sends nothing, and `hawthorne
+  init` and `start` warn when the heartbeat is on and no notifier resolves. ADAPTER.md requires a notifier to exit
+  non-zero when nothing was delivered: **a notifier that exits 0 on failure now shows up as sent, so fix it.** About
+  four notes a night at the 2 h default.
+
+**Other fixes**
+- **Decisions** (G-10, R21; the user's U1 edit covers the skill text): the decide floor reads a deferral in inline code
+  or quotes and `[Confidence: medium]` as medium, and refuses an `[ask:]` tag with a non-ASCII letter. `kit-status
+  --line` and `/decide` route an `[ask: <who>]` entry to the person it names. `USER_LABEL`'s digit check is ASCII in
+  any locale. A Recommendation line over 8 KB is refused as too long before any pattern runs.
+- **Spec places** (G-11, R22; D-9 A): `kit-info specs-ignored` and its step escape `[`, `\`, `*` and `?` in
+  `SPECS_DIR`'s exclude line, give every link of a chain its own line, and exit 1 for a name holding a newline and for
+  a `SPECS_DIR` that is a regular file.
+- **Enable and health** (K-4.1, R23): a hook that is a symlink into the global or system hooks directory, or a repo
+  whose `core.hooksPath` names it (compared after `realpath`), gets the guarded line, not the plain one.
+- **Capability-slots follow-ups** (G-13, R20; `docs/proposals/capability-slots-followups.md`). Item 2: `ksf_fw_match`
+  splits a framework's FILES globs without expanding them against the cwd. Item 3: a positive bracket class in
+  `ksf_glob_match` no longer matches `/`. Item 5: native mobile is detected for an AndroidManifest at depth 5 plus an
+  `ios/*.xcodeproj` directory, by a root check; the walk's depth is unchanged. Item 4 (D-7 A): `agent-verify e2e`
+  runs a script-only e2e framework's SCRIPT through the js module, so only in a kit whose `VERIFY_STACKS` includes
+  `js`, and only after both `test:e2e` paths (root, then affected packages) find nothing. No new adapter key or
+  command: the verifier hands the SCRIPT to the module privately.
+- AGENTS.md's "A hook that times out lets the call through" now says the guards block (R35), and ADAPTER.md's
+  length-cap paragraph counts bytes.
+
+## Test files
+
+New, all mode 100755, shellcheck clean, with no twelve-digit run (R33): `test-hawthorne-guard-k3-r1.sh` to `-r4.sh`,
+`test-hawthorne-guard-k3-misreads.sh`, `test-hawthorne-guard-k3-property.sh` (with `tests/fixtures/policy-0.6.1.sh`),
+`test-hawthorne-guard-tighten.sh`, `test-kit-guard-bash-0-6-2.sh`, `test-kit-guard-env-heredoc.sh`,
+`test-install-onfailure.sh`, `test-verify-guard-keys-0-6-2.sh`, `test-config-trusted-review-0-6-2.sh`,
+`test-slots-adapter-only-0-6-2.sh`, `test-slots-followups.sh`, `test-verify-e2e-script-0-6-2.sh`,
+`test-status-decide-floor-0-6-2.sh`, `test-kit-info-specs-ignored-0-6-2.sh`, `test-enable-personal-shared-hook.sh`,
+`test-hawthorne-heartbeat-contract.sh` and `test-hawthorne-heartbeat-notes.sh`.
+
+## The user's locked edits
+
+The user's U1 check-in edited these locked files (D-3, D-4, D-6, D-8, D-9, D-10 A, capability-slots D-6 A and R21's
+skill text): `tests/test-slots.sh`, `test-slots-kit-info.sh`, `test-slots-empty-additive.sh`,
+`test-install-hooks.sh`, `test-verify-config-guard-keys.sh`, `test-verify-core.sh`,
+`test-config-trusted-review-s2d.sh`, `test-config-trusted-review-s2d-r1.sh`, `test-pipeline-places-review-s4-r2.sh`,
+`test-kit-health-precommit.sh`, `tests/fixtures/render-0.4.0.sha256` and `skills/decide/SKILL.md`. Every other 0.6.1 test
+file passes unchanged.
+
+## The user's steps
+
+1. **CLAUDE.local.md** (R35; the file isn't tracked): remove the "run guard misreads" lesson from the core-0-4-0
+   campaign section. K-3 landed, so a commit on a branch named like the base in a scratch repo, and a message holding a
+   word then `-n`, are no longer misread.
+2. **Each kit reinstalls after the release** so its guard entries get `onFailure`; `kit-info health` WARNs until it
+   does and prints the step. MIGRATION.md's 0.6.1 to 0.6.2 section (release-0-6-2's) carries it.
+
+## Known limits
+
+- The shell guard is still a pattern on one command line, not a parser. A wrapper outside its list isn't seen, and its
+  cost still grows with a long line; the cap bounds length (bytes), not the number of lines, `cd` commands or a kit's
+  deny lines. ADAPTER.md's "Known gaps" holds what is left.
+- Config trust: D2, D4 and D5 (a helper that fails only in the call, and one that writes `KA__OK` then exits) still
+  answer as 0.3.2 does; D-6 A's follow-up after the user's edit closes them, and one that needs a parser stays named in
+  ADAPTER.md.
+- An older Claude Code ignores `onFailure`, so a guard timeout there lets the call through, as in 0.6.1.
+- None of the guards is a boundary: the sandbox is.
