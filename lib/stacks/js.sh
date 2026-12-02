@@ -160,15 +160,19 @@ js_plan() {  # js_plan fast|full
 }
 
 js_e2e_plan() {
-  local d why
+  local d why n=0
   printf 'need\t%s\n' "$PM"
   js_install
   if pkg_has . test:e2e; then pstep e2e "e2e (root)" . "$PM run test:e2e"; return 0; fi
   if [[ -n "${AV_TARGETS:-}" && -f "$AV_TARGETS" ]]; then
     while IFS=$'\t' read -r d why; do
       [[ -z "$d" ]] && continue
-      if pkg_has "$d" test:e2e; then pstep e2e "e2e ($d)" "$d" "$PM run test:e2e"; fi
+      if pkg_has "$d" test:e2e; then pstep e2e "e2e ($d)" "$d" "$PM run test:e2e"; n=$((n + 1)); fi
     done < "$AV_TARGETS"
+  fi
+  # Last: the chosen e2e framework's package script (agent-verify's private AV_E2E_SCRIPT), when test:e2e found nothing.
+  if (( n == 0 )) && [[ -n "${AV_E2E_SCRIPT:-}" ]] && pkg_has . "$AV_E2E_SCRIPT"; then
+    pstep e2e "e2e (root): $AV_E2E_SCRIPT" . "$PM run $AV_E2E_SCRIPT"
   fi
   return 0
 }

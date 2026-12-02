@@ -16,7 +16,9 @@ decision brief in `docs/specs/capability-slots/decisions.md` and a task with its
    can match `/`, which a shell glob never does (the S3c fixer's note). Reproduced and fixed in core-0-6-2 T19: a positive class drops `/` from its body (`tests/test-slots-followups.sh`,
    "item 3 repro" cases).
 4. **Script-only frameworks.** Codex P2 in the S3c re-review: `lib/verify/e2e.sh:87-90` (from T4) doesn't run a
-   framework that is only a package script. Dropped there as out of scope. No repro yet.
+   framework that is only a package script. Reproduced in core-0-6-2 T19 and fixed per D-7: `agent-verify e2e` hands the
+   chosen framework's SCRIPT to the js module (private `AV_E2E_SCRIPT`), and `js_e2e_plan` plans `<pm> run <SCRIPT>` after
+   both `test:e2e` paths find nothing. It needs `js` in the kit's VERIFY_STACKS (`tests/test-verify-e2e-script-0-6-2.sh`).
 5. **Native-mobile detection depth.** Codex in the S3c re-review: an AndroidManifest at depth 5 plus an
    `ios/*.xcodeproj` directory isn't detected, because the mobile signals use `-maxdepth 4` (design §6.1's bound).
    Reproduced and fixed in core-0-6-2 T19: `ksf__scan` checks the root for `android/app/src/main/AndroidManifest.xml`

@@ -77,7 +77,9 @@ mode_e2e() {
     step e2e "e2e: $E2E_CMD" run_in "$ROOT" "$E2E_CMD ${E2E_FILTER:-}"
     TEST_LOGS+=("$LAST_LOG"); tests_check; return 0
   fi
-  e2e_run_modules
+  # A script-only framework (SCRIPT, no CMD) is handed to the modules as a private input; the js module runs it
+  # after its own test:e2e paths find nothing.
+  AV_E2E_SCRIPT=${KS_FW_SCRIPT[$fw]:-} e2e_run_modules
   if [[ "$KS_STATE" == unfilled ]]; then
     if (( E2E_PLANNED == 0 )); then note "no stack module plans e2e (and E2E_CMD is empty)"; return 0; fi
     (( ${#TEST_LOGS[@]} > before )) || warn "no e2e tests ran (no applied module planned an e2e step)"
