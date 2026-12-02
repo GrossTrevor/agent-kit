@@ -172,6 +172,8 @@ js_e2e_plan() {
   fi
   # Last: the chosen e2e framework's package script (agent-verify's private AV_E2E_SCRIPT), when test:e2e found nothing.
   if (( n == 0 )) && [[ -n "${AV_E2E_SCRIPT:-}" ]] && pkg_has . "$AV_E2E_SCRIPT"; then
+    # the note tells agent-verify this step is the framework's script, so the framework's EVIDENCE applies to it only
+    printf 'note\te2e framework script: %s\n' "$AV_E2E_SCRIPT"
     pstep e2e "e2e (root): $AV_E2E_SCRIPT" . "$PM run $AV_E2E_SCRIPT"
   fi
   return 0
