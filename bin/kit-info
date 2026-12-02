@@ -198,6 +198,26 @@ health_hooks() {
   grep -qxE '\.agent/allow-test-edits(\|.*)?' <<<"$v" || hline WARN hooks "WEAKENED_FILES doesn't list .agent/allow-test-edits: a run could start with existing tests unlocked"
 }
 
+# health_onfailure: a WARN for each guard hook in ~/.claude/settings.json without "onFailure": "block" (R16, G-4). A
+# guard that can't start or times out only blocks the call with it, so a 0.6.1 registration is weaker until the kit is
+# installed again. Quiet when settings.json is missing, unreadable, or holds no guard of ours. Sets KI_OF_WARN for the step.
+KI_OF_WARN=0
+health_onfailure() {
+  local f="${HOME:-}/.claude/settings.json" g
+  command -v jq >/dev/null 2>&1 || return 0
+  [[ -n "${HOME:-}" && -f "$f" && -r "$f" ]] || return 0
+  while IFS= read -r g; do
+    [[ -n "$g" ]] || continue
+    KI_OF_WARN=1
+    hline WARN hooks "$g is registered in $f without \"onFailure\": \"block\": if it can't start or times out, the call goes through. Install the kit again (Claude Code v2.1.295 or later)"
+  done < <(jq -r '
+    [.hooks[]?[]?.hooks[]? | select(type == "object" and (.command | type) == "string")] as $h
+    | ({"kit-guard-bash.sh": "the shell guard (kit-guard-bash.sh)", "kit-guard-tests.sh": "the test guard (kit-guard-tests.sh)"}) as $n
+    | $n | to_entries[] | .key as $k | .value as $label
+    | select(any($h[]; ((.command | sub("^[^/]+"; "") | sub("[^a-z]+$"; "")) | endswith("/hooks/" + $k)) and (.onFailure != "block")))
+    | $label' "$f" 2>/dev/null)
+}
+
 # The verify keys (R19, R20): modules must resolve to executables, rule packs must exist, prefixes must be words.
 health_verify_keys() {
   local key e p list
@@ -468,7 +488,7 @@ health_pc_e() {
 }
 health_precommit_steps() {
   local i e
-  [[ -n ${KI_PC_E[*]+x} || -n ${KI_PC_X[*]+x} ]] || return 0
+  [[ -n ${KI_PC_E[*]+x} || -n ${KI_PC_X[*]+x} || $KI_OF_WARN == 1 ]] || return 0
   # shellcheck source=../lib/steps.sh
   . "$CORE_HOME/lib/steps.sh"
   steps_reset
@@ -487,6 +507,11 @@ health_precommit_steps() {
     fi
     if (( KI_PC_G[i] )); then steps_body text <<<"$KI_PC_GLINE"; else steps_body text <<<"$KI_PC_LINE"; fi
   done
+  if [[ $KI_OF_WARN == 1 ]]; then
+    steps_step "Install the kit again, to add onFailure to its guards" \
+      "Run the installer from the kit checkout you installed from, the directory holding core/ and kit/. Write its path where <kit checkout> is:"
+    steps_body bash <<<'<kit checkout>/core/tools/kit-install.sh'
+  fi
   steps_end
 }
 cmd_health() {
@@ -544,7 +569,7 @@ cmd_health() {
   # The guards and hooks.
   health_guards
   health_slots
-  if command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then health_hooks
+  if command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then health_hooks; health_onfailure
   else hline WARN hooks "not probed: jq and git are both needed"
     [[ -z "$(ka_get VERIFY_STAMP_TRUSTED)" ]] || hline FAIL hooks "hooks/kit-record-verify.sh: needs jq and git, so it can't record a verify pass"; fi
   # Tools.

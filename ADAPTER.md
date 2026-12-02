@@ -381,8 +381,9 @@ lowercase hex characters. Anything else counts as no stamp.
   of the stamp file). One window stays open: a swap before verify's fingerprint is taken is recorded as that run's pass.
   Output with the key unset is unchanged.
   With the key set, the bash guard also refuses a command over 131072 characters, or with any line over 16384, before
-  any pattern runs, and says it is too long. The cap is there because a PreToolUse hook that times out lets the call
-  through (Claude Code's default is 600 s, per its hooks docs). It counts characters in the hook's locale, not bytes,
+  any pattern runs, and says it is too long. The cap keeps the guard well inside Claude Code's 600 s default timeout
+  (per its hooks docs). Since 0.6.2 a guard that times out blocks the call, because the installer registers both guards
+  with `onFailure: "block"` (Claude Code v2.1.295 or later; reinstall the kit to get it). It counts characters in the hook's locale, not bytes,
   and it bounds ASCII input: it is not a guarantee against the timeout (see "Known gaps (0.4.1)"). It doesn't make the
   patterns a parser. With the key empty the cap does not apply.
 - Known gaps (0.4.1). The guard's rule against running the record hook by hand is a pattern on one command line, not a
@@ -400,8 +401,9 @@ lowercase hex characters. Anything else counts as no stamp.
   directory) covers only `rm`, not `mv` or the like. The length cap counts characters, so multibyte text under it can
   still approach the 600 s timeout (a measured case took 506 s, the same as on main, which has no cap); the proposed
   fix, counting bytes, is in `docs/proposals/core-stamp-trust-review-s2d-r2.md`. The cap bounds length, not the number
-  of lines or `cd` commands, and the number of a kit's deny lines is not bounded. Also for 0.4.1: an
-  `onFailure: "block"` field in the installer's hook entries. None of this is a boundary: the sandbox is.
+  of lines or `cd` commands, and the number of a kit's deny lines is not bounded. The `onFailure: "block"` field
+  this list once named as missing is in the registry and the installer's output (0.6.2), for the two guards only.
+  None of this is a boundary: the sandbox is.
 
 **`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
 the kit hooks here, which the core ships.

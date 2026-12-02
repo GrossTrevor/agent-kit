@@ -45,10 +45,11 @@ built-in rule lists and the matching.
 - **Fail-closed.** A broken rule or policy line, or a hook that can't run, refuses; it never allows.
 - **Kits only add.** The built-in lists always apply; adapter keys and policy files append to them and nothing
   removes, narrows or switches one off.
-- **A hook that times out lets the call through.** The registry sets no timeout for the guards, so Claude Code's default
-  (600 s) applies, and a guard whose cost grows with its input fails open on a big enough one. Keep a guard's cost
-  bounded, or refuse oversized input before any pattern runs, as `kit-guard-bash.sh` does (today only while
-  `VERIFY_STAMP_TRUSTED` is set).
+- **The guards block on failure.** The registry gives `shell-guard` and `test-guard` `"onFailure": "block"`, and the
+  installer writes it into each guard's hook object, so a guard that can't start, crashes or times out blocks the call
+  (Claude Code v2.1.295 or later; an older one ignores the field). No other hook has it. A bad value refuses the whole
+  install, and `kit-info health` WARNs on an installed guard without it. Keep a guard's cost bounded anyway, or refuse
+  oversized input before any pattern runs, as `kit-guard-bash.sh` does (today only while `VERIFY_STAMP_TRUSTED` is set).
 - **Tests (D-1, R45).** Existing test-suite files are locked: new cases go in new test files. Mocks take
   additions only. The lock covers every test file on the branch's HEAD, not only main's, so a fix to a test written
   earlier the same night goes in another new file, never a `git reset` to edit the committed one (a branch that did
