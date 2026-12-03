@@ -146,7 +146,9 @@ kr_compile() {
 # kit directory holding a space is matched in every quoting ("<dir>/x.sh", "<dir>"/x.sh, '<dir>'/'x.sh', <d>\ <ir>/x.sh,
 # $'<dir>/x.sh'). Every match holds agent-verify or the file name exactly as configured (kr__esc keeps both literal), so
 # the guard tests an entry only on a line holding one of them (KR_UMODE_KEY): the pattern costs more than linear in a
-# line's length, and that check keeps ordinary long lines away from it. It applies in every session, and an
+# line's length, and that check keeps ordinary long lines away from it. The guard also tries each line with its quotes
+# and backslashes taken out (x''.sh, x\.sh, agent-verify 'mode'), and caps what reaches the pattern for the whole
+# command (hooks/kit-guard-bash.sh, kg_umode). It applies in every session, and an
 # allow-commands line doesn't exempt it. The core's modes, a kit mode not marked user and a malformed item add nothing (a
 # path ending in / names no file, so only agent-verify <mode> is matched for it).
 KR_UMODE=(); KR_UMODE_KEY=()

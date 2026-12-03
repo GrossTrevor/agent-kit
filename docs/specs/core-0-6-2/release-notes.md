@@ -66,9 +66,14 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   verify mode marked `user`, run by its path as configured or by its file name after any path (`<kit>/./x.sh`,
   `<kit>//x.sh`, `./x.sh` after a `cd`, and a kit directory holding a space, quoted or escaped: `"<dir>/x.sh"`,
   `'<dir>'/'x.sh'`, `<d>\ <ir>/x.sh`), so **a script elsewhere with the same file name is refused too: give a user
-  mode's script a distinctive name**. With a user mode set, **a line that names `agent-verify` or a user mode's script
-  file name and is over 16384 bytes is refused** before the pattern runs (its cost grows faster than the line's
-  length); a line naming neither never reaches it, at any length. It refuses the user's Hawthorne and Moab commands on
+  mode's script a distinctive name**. Each line is also read with its quotes and backslashes taken out, as the run
+  guard reads it, so a name split by them (`x''.sh`, `x\.sh`, `a"-"b.sh`, `agent-verify 'mode'`, `ag'e'nt-verify`) is
+  refused too, and so is quoted text that reads as one without its quotes (`echo 'a;' x.sh`). With a user mode set,
+  **a line that names `agent-verify` or a user mode's script file name (as written or without its quotes) and is over
+  16384 bytes is refused, and so is a command whose such lines come to over 32768 bytes in all** (each distinct line
+  counted once, and its unquoted copy once more when it differs; a repeated line counts once), before the pattern runs:
+  its cost grows about as the square of a line's length. A line naming neither never reaches it, at any length. It
+  refuses the user's Hawthorne and Moab commands on
   a line that also puts `systemd-run`, `at`, `batch` or `crontab` in command position (or a command word holding an
   expansion, a glob or a comma, which may be one: `b=batch; $b`, `$(echo at)`, `$e -i` with `e=env`; also on a line
   holding `<<` before a later line naming one) or clears or sets `CLAUDECODE` (`env -u CLAUDECODE` in any spelling,
@@ -77,11 +82,20 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   `eval '...'`, and with the name quoted or not written out), and a user command run anywhere in a command that names
   `CLAUDECODE` or clears a name on another line (a newline is a `;`), behind a wrapper (`sudo`, `script`, `watch`,
   `find -exec`, `xargs` and the like) or with the command or verb not written out (`$M start`, a function's `"$@"`,
-  `$(...)`, a backtick, `mo''ab`, `moab${IFS}start`, a glob, `{moab,start}`, `alias`, `hash -p`). A user command run
+  `$(...)`, a backtick, `mo''ab`, `moab${IFS}start`, a glob, `{moab,start}`, `alias`, `hash -p`). A command word that is
+  or begins with a backtick substitution (`` `echo env` -i ``, `` `echo at` now ``, `` e`echo nv` -i ``) holds an
+  expansion, as `$(...)` does, inside double quotes too. A `(` or `{` after a word other than `if`, `then`, `elif`,
+  `else`, `do`, `while`, `until`, `time` or `coproc` starts no command (bash reads it as a syntax error, a function
+  definition, a case pattern or a brace word), so the quoted text after it in a message isn't read as one:
+  `'docs (v1,v2): ...'`, `"(main, ship)"`, `"(\$n times)"` and `{a,b}` beside a user verb pass, as they did before
+  round 2. A user command run
   behind `sudo`, `su`, `runuser`, `doas`, `setpriv` or `exec -c` (which reset the environment) is refused on its own,
   and so is a name built at run time (`local $n`, `export "$n"=`, `read "$n"`, `printf -v "$n"`) beside one. The check
   reads the command with its quotes taken out, so a quoted `;` or newline counts: a commit message holding
-  `; moab start`, or a line starting `moab start`, that also names `CLAUDECODE` is refused. Nothing is refused by it
+  `; moab start`, or a line starting `moab start`, that also names `CLAUDECODE` is refused. So do a quoted `$(`, a
+  quoted backtick, a `)` (a case arm) and a keyword before `(`: a message line naming a user verb is refused when it
+  starts with `` `...` `` or `` - `...` `` (as a heredoc body fed to a shell would run it), or holds `(a) $x`,
+  `then (a,b)` or `if (a,b)`. Nothing is refused by it
   unless the command, quotes and backslashes taken out, names `hawthorne`, `moab` or `CLAUDECODE`. It needs `awk`: a
   command with a quote or backslash, or naming one of those, is refused while `awk` fails.
 - **R12, G-3: the length cap counts bytes** (while `VERIFY_STAMP_TRUSTED` is set). The limits stay 131072 and 16384 and
@@ -178,11 +192,18 @@ file passes unchanged.
   the command, with no length cap (one `awk` pass, then word splitting; under 10 s for each 1 MB command tried, under
   gawk and mawk). A wrapper outside its list, a command whose names are all built at run time (neither `hawthorne`,
   `moab` nor `CLAUDECODE` written, even split by quotes), a script file or a copy of `moab` or `hawthorne` under
-  another name run with `CLAUDECODE` cleared, and a copy of a user mode's script under another name aren't seen. The
+  another name run with `CLAUDECODE` cleared, and a copy of a user mode's script under another name aren't seen. R14
+  reads each line on its own, so a `$(...)` or backtick substitution split over lines (`` `echo e\ `` then
+  `` nv` -i <verb> ``) isn't read as the command word it makes. The
   shell guard's other rules still cost more than linear on some long commands (100 KB of `(` takes over 40 s, with or
   without a user mode, as on main; 100 KB of `{` takes under 1 s); only `onFailure: block` (G-4) stops one that times
-  out from passing. A user mode's rule (R13) reads only a line naming `agent-verify` or the mode's script, and refuses
-  one over 16384 bytes: under that cap, its slowest line tried (16000 `{` then `agent-verify`) takes about 3 s.
+  out from passing. A user mode's rule (R13) reads only a line naming `agent-verify` or the mode's script (as written
+  or without its quotes), and refuses one over 16384 bytes and a command whose such lines come to over 32768 bytes:
+  under those caps, the slowest command tried (two distinct lines of 15000 `{` then `agent-verify`) takes about 6 s
+  for each mode marked user, at any number of lines (48 copies of a 16000-`{` line: 4 s; 200 copies: 7 s). Many
+  lines cost the shell guard's other rules about 0.5 ms each, with or without a user mode, as before (10 000 lines:
+  about 5 s), and 50 000 backticks on one line take about 12 s (100 000: about 49 s) in a rule outside R13 and R14,
+  as before this release.
 - Config trust (D-6 A, T27): **a kit whose helper writes `KA__OK` and then exits non-zero or trips `set -u` while
   adapter.sh sources in the call now gets 99** (D2, D4), where its exit code came through before; so does a non-zero
   answer from a kit that both replaces `trap` with a function that sets nothing and disables `command`. D5 (the same

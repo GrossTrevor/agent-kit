@@ -77,20 +77,62 @@ if (( ${#KR_TRUST_ML[@]} > 0 && ${#KG_LINES[@]} > 1 )) && [[ "$cmd" == *\$\(* ||
 fi
 # G-5: a kit verify mode marked user is the user's, in every session (the entries are built in lib/kit-rules.sh). Every
 # match of an entry holds agent-verify or its KR_UMODE_KEY as written, so a line holding neither (a plain substring test,
-# linear) never reaches the pattern, whose cost grows faster than a line's length. A line holding one and over 16384
-# bytes is refused before the pattern runs, so the cost stays bounded: a hook that times out lets the call through. An
-# entry with no key (KR_UMODE_KEY out of step) is tried on every line.
+# linear) never reaches the pattern, whose cost grows faster than a line's length (about the square). Each line is also
+# read with its quotes and backslashes taken out (one tr -d for the whole command), as the run guard does, so a name
+# split by them (x''.sh, x\.sh, a"-"b.sh, agent-verify 'mode') is matched; that copy reaches the pattern when it differs
+# from the line and holds a key. What reaches the pattern is capped, before any pattern runs, so the cost stays bounded
+# however many lines there are (a hook that times out lets the call through): each string at 16384 bytes, and all of
+# them, each distinct string counted once (a line repeated is tried once), at 32768 bytes in all. An entry with no key
+# (KR_UMODE_KEY out of step) is tried on every line, inside the same cap. Fails closed: tr failing refuses.
 kg_bytes() { local LC_ALL=C; printf -v "$2" '%s' "${#1}"; }  # kg_bytes <string> <var>: its length in bytes
 kg_umode() {
-  local i r k l n why
+  local i r k l n s why all=0 tot=0
+  local -a keys=() cand=() sl=()
+  local -A seen=()
+  for i in "${!KR_UMODE[@]}"; do
+    k=${KR_UMODE_KEY[i]-}
+    if [[ -z "$k" ]]; then all=1; elif [[ "$k" != - ]]; then keys+=("$k"); fi
+  done
+  # kg_uhas <string>: it holds agent-verify or a key (always, with an entry that has none)
+  kg_uhas() {
+    local x
+    (( all )) && return 0
+    [[ "$1" == *agent-verify* ]] && return 0
+    for x in "${keys[@]}"; do [[ "$1" == *"$x"* ]] && return 0; done
+    return 1
+  }
+  # kg_uadd <string>: one more string for the pattern, inside the caps; a string already added is skipped (it is
+  # skipped only when the stored copy is that very string, so a key bash mishandled can only make it tried twice)
+  kg_uadd() {
+    [[ -n "$1" ]] || return 0
+    kg_bytes "$1" n
+    [[ "$n" =~ ^[0-9]+$ ]] || n=-1
+    (( n >= 0 && n <= 16384 )) || block "this command has a line of $n bytes that names agent-verify or the script of a user's own verify mode (quotes and backslashes taken out, too); the limit for such a line is 16384 bytes. Split it, or write it to a file with the file tools."
+    [[ "${seen["$1"]-}" == "$1" ]] && return 0
+    seen["$1"]=$1
+    tot=$(( tot + n ))
+    (( tot <= 32768 )) || block "this command's lines that name agent-verify or the script of a user's own verify mode (each counted once, and again with quotes and backslashes taken out) come to over 32768 bytes; the limit for them is 32768 bytes in all. Split the command, or write it to a file with the file tools."
+    cand+=("$1")
+  }
+  if kg_uhas "$cmd"; then
+    for l in "${KG_LINES[@]}"; do kg_uhas "$l" && kg_uadd "$l"; done
+  fi
+  if [[ "$cmd" == *[\'\"\\]* ]]; then
+    s=$(LC_ALL=C tr -d "'\"\\\\" <<<"$cmd") || block "the guard can't read this command for the user's own verify modes (tr failed). Nothing with a quote or backslash passes while a mode is marked user until it can: kit-info health"
+    if kg_uhas "$s"; then
+      mapfile -t sl <<<"$s"
+      for i in "${!sl[@]}"; do
+        l=${sl[i]}
+        [[ "$l" == "${KG_LINES[i]-}" ]] && continue
+        kg_uhas "$l" && kg_uadd "$l"
+      done
+    fi
+  fi
   for i in "${!KR_UMODE[@]}"; do
     r=${KR_UMODE[i]}; k=${KR_UMODE_KEY[i]-}
     why="this is the user's own verify mode ${r%%|*} (VERIFY_KIT_MODES marks it user); give the user the command: agent-verify ${r%%|*}"
-    for l in "${KG_LINES[@]}"; do
+    for l in "${cand[@]}"; do
       [[ -z "$k" || "$l" == *agent-verify* || ( "$k" != - && "$l" == *"$k"* ) ]] || continue
-      kg_bytes "$l" n
-      [[ "$n" =~ ^[0-9]+$ ]] || n=-1
-      (( n >= 0 && n <= 16384 )) || block "this command has a line of $n bytes that names agent-verify or the script of the user's own verify mode ${r%%|*}; the limit for such a line is 16384 bytes. Split it, or write it to a file with the file tools."
       [[ "$l" =~ ${r#*|} ]] && block "$why"
     done
   done
@@ -102,7 +144,12 @@ kg_umode() {
 # own Hawthorne commands" and "the user's own Moab commands"); hooks don't source each other's libraries, so they are
 # copied. kg_g8 reads the command with its quotes and backslashes taken out (unset "CLAUDECODE", CLAUDE''CODE and mo''ab
 # read as the names; bash -c '...' and eval '...' read as the commands they run), cut into simple commands at
-# ; & | ( ) { } ` and newlines. In each, the command word is found behind keywords, assignments, redirections, numbers,
+# ; & | ( ) { } ` and newlines. A ( or { after a word (blanks between or not) cuts nothing, unless the word is if, then,
+# elif, else, do, while, until, time or coproc: there it starts no command (bash reads it as a syntax error, a function
+# definition, a case pattern or a brace word), and it is the ( of quoted text ('docs (v1,v2): ...', "(\$n times)").
+# $( <( >( ${ and the ( or { after an operator, a keyword or a line start still cut. A line holding a backtick is read
+# a second time with each `...` pair as a $, so a command word that is or begins with one (`echo env` -i, e`echo nv`)
+# holds an expansion, as $(...) does; inside double quotes too. In each, the command word is found behind keywords, assignments, redirections, numbers,
 # options (and a word after one) and wrappers (env, sudo, nohup, exec, command, time, timeout, nice, setsid, eval,
 # builtin, xargs, stdbuf, ionice, chrt, taskset, flock, unshare, coproc, a shell, script, su, runuser, doas, watch, tmux,
 # screen, parallel, find, setpriv, chroot, nsenter, sg), by path too. A user verb counts as run when the command word is
@@ -119,7 +166,9 @@ kg_umode() {
 #   - a user verb run (or named on a line piped into a shell, source, eval or xargs) anywhere in the command, with
 #     CLAUDECODE named anywhere in it or a line clearing a name as above: a newline is a ; to the shell.
 # Nothing is refused unless the command, with quotes and backslashes taken out, names hawthorne, moab or CLAUDECODE.
-# A quoted ; counts as a separator: a commit message that holds "; moab start" and names CLAUDECODE is refused.
+# A quoted ; counts as a separator: a commit message that holds "; moab start" and names CLAUDECODE is refused. So does a
+# quoted $( or backtick (as in a heredoc body fed to a shell): a message line starting with `...` or - `...` and naming
+# a user verb is refused, as one holding $(...) was.
 # Cost (AGENTS.md: keep a guard's cost bounded): linear in the command's length, with no length limit. One awk pass does
 # the pattern work (bash's ${x//[...]/}, ${x#...}, ${x%%...} and a [[ =~ ]] per line cost more than linear on a long
 # string); bash then reads only the lines and simple commands awk prints, with word splitting, case globs (word,
@@ -140,11 +189,15 @@ kg_g8() {
   local cc='[^A-Za-z0-9_]CLAUDECODE[^A-Za-z0-9_]' sp='[][$`{*?]'
   local pq='[|][[:space:]]*((sudo|env|exec|command|nohup)[[:space:]]+)*([^[:space:];&|]*/)?(bash|sh|dash|ksh|zsh|source|[.]|eval|xargs)[[:space:];&|)<>]'
   local kw='env|unset|export|declare|typeset|local|printf|read|mapfile|readarray|alias|hash|systemd-run|crontab|at|batch|hawthorne|moab|CLAUDECODE|sudo|su|runuser|doas|setpriv|exec|[$*?[,]'
-  local aw=$'BEGIN { g = 0 }\n{ r = $0; d = r; gsub(/\001/, " ", d); gsub(/[\'"\\\\]/, "", d)\n'
+  local aw=$'BEGIN { g = 0 }\n{ r = $0; d = r; gsub(/[\001\003\004]/, " ", d); gsub(/[\'"\\\\]/, "", d)\n'
   aw+=$'  if (index(d, "hawthorne") || index(d, "moab") || index(d, "CLAUDECODE")) g = 1\n'
   aw+=$'  v = ((" " r " ") ~ ENVIRON["KG8_VM"] || (" " d " ") ~ ENVIRON["KG8_VM"]) ? 1 : 0; c = ((" " d " ") ~ ENVIRON["KG8_CC"]) ? 1 : 0\n'
   aw+=$'  f = v "" c "" ((index(d, "CLAUDECODE") || r ~ ENVIRON["KG8_SP"]) ? 1 : 0) "" (index(r, "<<") ? 1 : 0) "" (((d " ") ~ ENVIRON["KG8_PQ"]) ? 1 : 0) "" (index(d, "`") ? 1 : 0)\n'
   aw+=$'  if (f != "000000") print "F " (NR - 1) " " f\n'
+  aw+=$'  d = " " d; gsub(/[A-Za-z0-9_.:\/-][ \t]*[({]/, "&\003", d)\n'
+  aw+=$'  gsub(/[^A-Za-z0-9_.:\/-](if|then|elif|else|do|while|until|time|coproc)[ \t]*[({]\003/, "&\004", d)\n'
+  aw+=$'  gsub(/\003\004/, "", d); gsub(/[({]\003/, " ", d)\n'
+  aw+=$'  if (index(d, "`")) { o = d; gsub(/`[^`]*`/, "$", o); d = d "\001" o }\n'
   aw+=$'  gsub(/[;&|(){}`]/, "\001", d); n = split(d, P, "\001")\n'
   aw+=$'  split("", U); for (k = 1; k <= n; k++) if (!(P[k] in U) && P[k] ~ ENVIRON["KG8_KW"]) { U[P[k]] = 1; print "S " (NR - 1) " " P[k] } }\n'
   aw+=$'END { print "N " NR " " g }'
