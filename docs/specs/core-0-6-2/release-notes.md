@@ -28,9 +28,18 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   closed rather than guess which directory the commit lands in. Past 32 such directories it refuses. Chained `-C`
   values compose as git composes them (`git -C <parent> -C b` is checked as `<parent>/b`), also past another global
   option's value (`git -C <parent> --attr-source merge -C b`), and a relative `--git-dir` or `--work-tree` after a
-  `-C` resolves from it. A value or path is read as the shell joins its pieces (`-C "$p"/b`, `--attr-source x"y"`).
-  On such a line, a global option the guard doesn't know before a later `-C` is refused, since its value could hide
-  that `-C`, and so is an option word with quote marks or a backslash (`"--no-pager"`), which the shell drops.
+  `-C` resolves from it. A value or path written as quoted and unquoted pieces with no expansion is read as one word
+  with its quote marks taken out (`-C "<wt>"/b`, `--attr-source x"y"`, `--attr-source='x y'`). Every git word on a line
+  that may change a branch (read with its newlines folded, so behind `find -execdir` too) must also read plainly, or the
+  line is refused, as blunt rules that fail closed: git spelled with quote marks or a backslash (`g\it`; `"git"` is
+  fine); a global option's value holding `$`, a backtick or a backslash (`-C "$(echo b)"`, `-C b$x`, `-c x=$v`),
+  which the guard can't resolve and the shell may split into more words, **so `git -C "$dir" commit` is refused**:
+  write the path; options followed, where the subcommand goes, by text the shell may turn into more words (an
+  expansion, a backslash, a quote not followed by a letter, a redirection, a glob or a brace: `--attr-source $(echo
+  merge) -C b merge`, `git -C <p> >log -C b merge`, `git -C <p> {-C,b} merge`), **which also refuses a commit message
+  that isn't shape S and names git before such text (`-m "use git $(date)"`)**; a global option the guard doesn't
+  know; and an option word with quote marks or a backslash (`"--no-pager"`), which the shell drops. A `cd` or `pushd` path with an expansion is still not resolved:
+  only 0.6.1's check of the cwd covers it.
 - **R5, R6: the run guard's command position and git word are wider, so more lines are refused.** `HW_C` accepts the
   shell guard's wrappers (`nice`, `ionice`, `setsid`, `stdbuf`, `chrt`, `taskset`, `flock`, `timeout` and `env` with
   options, `!`, and the keywords `if`, `then`, `elif`, `else`, `do`, `while`, `until`), also before a push. `HW_GIT`
@@ -42,9 +51,16 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   **An alias is resolved only on a plain line** (`git`, then only `-p`, `-P`, `--paginate`, `--no-pager` or `-c
   <word>`, then an unquoted word, and nothing else), where git reads the config the guard reads. On any other line with
   git in command position, a subcommand that isn't one of git's built-in commands (`git --list-cmds=builtins`) is
-  refused. The subcommand is the word after git's global options as git 2.53 reads them, each with its value
-  (`--attr-source <tree-ish>` and `--shallow-file <file>` too, so `git --attr-source status p` reads `p`), and a global
-  option the guard doesn't know is refused there, since it may take the next word as its value. Refused: an alias
+  refused. The subcommand is the word after git's global options as git 2.53 names them, each value read as one run
+  of plain characters and quoted strings (`--attr-source <tree-ish>` and `--shallow-file <file>` take one too, so `git
+  --attr-source status p` reads `p`), and a global option the guard doesn't know is refused there, since it may take
+  the next word as its value. Where the shell may read those words differently, the line is refused rather than
+  parsed: a global option's value holding `$`, a backtick or a backslash, even quoted (`git --attr-source $(echo
+  status) p`, `-C \<newline><dir> p`, **and also `git -C "$dir" status`**), a quote that runs past the value onto the
+  next line, an unquoted glob or brace, a redirection or substitution where the subcommand goes (`git >/dev/null p`,
+  ``git `echo p` ``), and a line where only the copy without quote marks puts git in command position when it holds a
+  backslash or a quoted space. Every forbidden entry also reads the command with its backslash-newlines joined
+  (`gi\<newline>t pu\<newline>sh`). Refused: an alias
   from another repo's config (`-C`, `--git-dir`, `cd`, `GIT_DIR`, `HOME`), **and also `git lfs`, `git submodule` or
   the user's own harmless alias after a `cd` or a `-C`**; run those as a plain line. A quoted,
   escaped or expanded subcommand (`git 'push'`, `git pu\sh`, `git $x`), git behind `xargs` with no subcommand, a line
