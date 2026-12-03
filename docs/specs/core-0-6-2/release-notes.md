@@ -192,7 +192,9 @@ file passes unchanged.
   the command, with no length cap (one `awk` pass, then word splitting; under 10 s for each 1 MB command tried, under
   gawk and mawk). A wrapper outside its list, a command whose names are all built at run time (neither `hawthorne`,
   `moab` nor `CLAUDECODE` written, even split by quotes), a script file or a copy of `moab` or `hawthorne` under
-  another name run with `CLAUDECODE` cleared, and a copy of a user mode's script under another name aren't seen. The
+  another name run with `CLAUDECODE` cleared, and a copy of a user mode's script under another name aren't seen. R14
+  reads each line on its own, so a `$(...)` or backtick substitution split over lines (`` `echo e\ `` then
+  `` nv` -i <verb> ``) isn't read as the command word it makes. The
   shell guard's other rules still cost more than linear on some long commands (100 KB of `(` takes over 40 s, with or
   without a user mode, as on main; 100 KB of `{` takes under 1 s); only `onFailure: block` (G-4) stops one that times
   out from passing. A user mode's rule (R13) reads only a line naming `agent-verify` or the mode's script (as written
