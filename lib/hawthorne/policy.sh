@@ -302,9 +302,12 @@ HW_R4_OU="^[[:space:]]+(${hw_oq}-[^[:space:]]*)"
 HW_R4_LOOSE="(^|[^A-Za-z0-9_.-])${hw_oq}g${hw_oq}i${hw_oq}t${hw_oq}([[:space:]]|[[:space:]].*[^A-Za-z0-9_.-])(merge|rebase|commit|cherry-pick|revert|am|reset)([^A-Za-z0-9_.-]|\$)"
 HW_R4_GWORD="(^|[^A-Za-z0-9_.-])(${hw_oq}g${hw_oq}i${hw_oq}t${hw_oq})([[:space:]].*|\$)"  # a git word, then the rest
 HW_GITQ="g${hw_oq}i${hw_oq}t"
-# Where an option scan may stop: a plain (or quoted) subcommand word, or the command's end (& but not &>).
-HW_R4_SUBW="^[[:space:]]+[\"']?[A-Za-z][A-Za-z0-9_.-]*[\"']?([[:space:];&|)<>]|\$)"
+# Where an option scan may stop: a word starting with a letter (quoted too), the subcommand, after which every word is
+# its own; the command's end (& but not &>); or anything else the shell can't turn into an option (git (R6), git 2.53).
+# HW_R4_RISKY is what it can: an expansion, a backslash, a quote not followed by a letter, a redirection, a glob, a brace.
+HW_R4_SUBW="^[[:space:]]+[\"']?[A-Za-z]"
 HW_R4_END="^[[:space:]]*(;|\\||\\)|&([^>]|\$)|\$)"
+HW_R4_RISKY="^[[:space:]]+([0-9]*[<>]|&>|[\$\`\\\\{*?[]|[\"'][^A-Za-z])"
 # The time bound (R10). Some entries take time that grows with the square of a line's length, so a big command (past
 # HW_BIG characters or HW_BIG_LINES lines) is read in a child bash under `timeout`, in the time the hook has left
 # (HW_DEADLINE, epoch seconds, set by each hook; else 8 s). One that can't be read in that time is refused, never
@@ -560,7 +563,7 @@ hw__gitwords() {  # hw__gitwords <command>: prints why and returns 0 when git ma
         case "$c" in
           *xargs*|*parallel*) printf "git behind xargs or parallel, which supply its subcommand: the guard can't read it\n"; return 0 ;;
         esac
-        if [[ "$s" == [\<\>\(\`]* ]]; then
+        if [[ "$s" == [\<\>\`]* ]]; then  # a ( there is a syntax error, so nothing runs
           printf "between git and its subcommand, a redirection or substitution (%s): the guard can't read which word git runs; put redirections at the end\n" "${s:0:20}"; return 0
         fi
         continue
@@ -830,6 +833,8 @@ hw__r4_stops() {  # hw__r4_stops <command, newlines folded>: prints why when a g
     if (( ++n > HW_GITSUB_MAX )); then printf 'more than %s git words on a line that changes a branch: run each step on its own\n' "$HW_GITSUB_MAX"; return 0; fi
     w=${BASH_REMATCH[2]} rest=${BASH_REMATCH[3]}
     s=$rest
+    # A backslash before a quote mark (\"git\" in a message) leaves a quote mark or a backslash in the name: not git.
+    [[ "$w" != *\\[\"\']* ]] || continue
     v=${w#[\"\']}; v=${v%[\"\']}
     # `"git"`, `'git` (bash -c 'git ...') and /usr/bin/git are plain; g\it, g''it and "g"it are not.
     if [[ "$v" != git ]]; then
@@ -851,8 +856,8 @@ hw__r4_stops() {  # hw__r4_stops <command, newlines folded>: prints why when a g
         printf "with an expansion on a line that changes a branch, a git option value the guard can't resolve (%s): write it as a plain path or word\n" "${v:0:80}"; return 0
       fi
     done
-    [[ "$rest" =~ $HW_R4_SUBW || "$rest" =~ $HW_R4_END ]] && continue
-    # The scan stopped before the subcommand: whatever follows may hold, or expand to, a -C.
+    [[ "$rest" =~ $HW_R4_SUBW || "$rest" =~ $HW_R4_END || ! "$rest" =~ $HW_R4_RISKY ]] && continue
+    # The scan stopped before the subcommand, at text the shell may turn into more words: it may hold or make a -C.
     st=${rest//[\'\"\\]/}
     st=${st#"${st%%[![:space:]]*}"}
     if [[ "$st" == *-C* || "$st" == *--git-dir* || "$st" == *--work-tree* ]]; then
