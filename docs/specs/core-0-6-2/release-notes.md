@@ -31,15 +31,28 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   `-C` resolves from it. A value or path written as quoted and unquoted pieces with no expansion is read as one word
   with its quote marks taken out (`-C "<wt>"/b`, `--attr-source x"y"`, `--attr-source='x y'`). Every git word on a line
   that may change a branch (read with its newlines folded, so behind `find -execdir` too) must also read plainly, or the
-  line is refused, as blunt rules that fail closed: git spelled with quote marks or a backslash (`g\it`, `g''it -C <wt>/b`; `"git"`
-  is fine, and so is `g''it` followed straight by its subcommand, which has no option to hide a `-C`); a global option's value holding `$`, a backtick or a backslash (`-C "$(echo b)"`, `-C b$x`, `-c x=$v`),
+  line is refused, as blunt rules that fail closed: git spelled with quote marks, a backslash or `$'...'` and `$"..."`
+  pieces (`g\it`, `g''it -C <wt>/b`, `g$'i't -C <wt>/b`; `"git"` is fine, and so is `g''it` followed straight by its
+  subcommand, which has no option to hide a `-C`); a subcommand spelled with quote marks, a backslash or `$'...'`
+  inside it (`find -execdir git -C <wt>/b me''rge`; a pair of quotes only around it, `'merge'`, is read as the word);
+  a global option's value holding `$`, a backtick or a backslash (`-C "$(echo b)"`, `-C b$x`, `-c x=$v`),
   which the guard can't resolve and the shell may split into more words, **so `git -C "$dir" commit` is refused**:
-  write the path; options followed, where the subcommand goes, by text the shell may turn into more words (an
+  write the path; a value the scan reads holding an unquoted glob or brace (`find -execdir git --attr-source {HEAD,-C}
+  <wt>/b merge`, which the shell reads as `HEAD -C`; quoted, `-c 'x.y={a,b}'`, it is fine);
+  options followed, where the subcommand goes, by text the shell may turn into more words (an
   expansion, a backslash, a quote not followed by a letter, a redirection, a glob or a brace: `--attr-source $(echo
   merge) -C b merge`, `git -C <p> >log -C b merge`, `git -C <p> {-C,b} merge`), **which also refuses a commit message
   that isn't shape S and names git before such text (`-m "use git $(date)"`)**; a global option the guard doesn't
-  know; and an option word with quote marks or a backslash (`"--no-pager"`), which the shell drops. A `cd` or `pushd` path with an expansion is still not resolved:
-  only 0.6.1's check of the cwd covers it.
+  know; and an option word with quote marks or a backslash (`"--no-pager"`), which the shell drops. A message that
+  ends with a git option glued to its closing quote (`git add -A && git commit -m 'explain git --attr-source'`, `-m
+  "R4 refuses git -C"`) passes: a known option followed by a quote mark that doesn't pair within the word ends that git's
+  text (were the quote to open one instead, the shell would glue what follows into the word, and git refuses it as an
+  unknown option). An unknown option, or one glued to a pair of quotes (`--attr-source'' HEAD -C b`), is still refused.
+  Every check also reads the line with its backslash-newlines joined (`g\<newline>it -C <wt>/b merge`, and
+  `g\<newline>it merge` run in a worktree on the base). **On any line, `$'...'` quoting with an escape that can spell a
+  letter (`\x..`, `\u..`, `\U..`, an octal `\1..` to `\7..`) is refused**, since the guard can't read the word it spells
+  (`g$'\x69't merge`); `$'\n'`, `$'\t'` and `$'\0'` are fine. A `cd` or `pushd` path with an expansion is still not
+  resolved: only 0.6.1's check of the cwd covers it.
 - **R5, R6: the run guard's command position and git word are wider, so more lines are refused.** `HW_C` accepts the
   shell guard's wrappers (`nice`, `ionice`, `setsid`, `stdbuf`, `chrt`, `taskset`, `flock`, `timeout` and `env` with
   options, `!`, and the keywords `if`, `then`, `elif`, `else`, `do`, `while`, `until`), also before a push. `HW_GIT`
@@ -49,7 +62,9 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   or `commit` with a hook-skip option are refused (aliases are read from git's config once per call that has `git` in
   command position).
   **An alias is resolved only on a plain line** (`git`, then only `-p`, `-P`, `--paginate`, `--no-pager` or `-c
-  <word>`, then an unquoted word, and nothing else), where git reads the config the guard reads. On any other line with
+  <word>`, then an unquoted word, and nothing else), where git reads the config the guard reads. A `-c` value holding a
+  newline isn't plain (`git -c 'x.y=a<newline>b' p`, or `push`): the entries read a line at a time and would see
+  neither the alias nor the push, so the quote that runs past the line is refused as below. On any other line with
   git in command position, a subcommand that isn't one of git's built-in commands (`git --list-cmds=builtins`) is
   refused. The subcommand is the word after git's global options as git 2.53 names them, each value read as one run
   of plain characters and quoted strings (`--attr-source <tree-ish>` and `--shallow-file <file>` take one too, so `git

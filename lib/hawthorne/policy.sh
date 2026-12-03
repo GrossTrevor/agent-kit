@@ -299,9 +299,21 @@ HW_R4_ON="^[[:space:]]+(-[pPvh]|--(${HW_GO_NONE}))([[:space:]]|\$)"
 HW_R4_OU="^[[:space:]]+(${hw_oq}-[^[:space:]]*)"
 # Review round 3 (hw__r4_stops): a line that may change a branch, read with its newlines folded: a git word, spelled
 # with quote marks or backslashes too, and a branch-changing word anywhere after it. A superset of HW_R4_GIT.
-HW_R4_LOOSE="(^|[^A-Za-z0-9_.-])${hw_oq}g${hw_oq}i${hw_oq}t${hw_oq}([[:space:]]|[[:space:]].*[^A-Za-z0-9_.-])(merge|rebase|commit|cherry-pick|revert|am|reset)([^A-Za-z0-9_.-]|\$)"
-HW_R4_GWORD="(^|[^A-Za-z0-9_.-])(${hw_oq}g${hw_oq}i${hw_oq}t${hw_oq})([[:space:]].*|\$)"  # a git word, then the rest
-HW_GITQ="g${hw_oq}i${hw_oq}t"
+# Review round 4: the git word's quote marks may open ANSI-C or locale quoting too (g$'i't, g$"i"t), which the shell
+# also reads as git (hw_oqs). hw__literal_dirs also reads the line with its quoting taken out (me''rge).
+hw_oqs="(\\\$?[\"'\\\\])*"
+HW_R4_LOOSE="(^|[^A-Za-z0-9_.-])${hw_oqs}g${hw_oqs}i${hw_oqs}t${hw_oqs}([[:space:]]|[[:space:]].*[^A-Za-z0-9_.-])(merge|rebase|commit|cherry-pick|revert|am|reset)([^A-Za-z0-9_.-]|\$)"
+HW_R4_GWORD="(^|[^A-Za-z0-9_.-])(${hw_oqs}g${hw_oqs}i${hw_oqs}t${hw_oqs})([[:space:]].*|\$)"  # a git word, then the rest
+HW_GITQ="g${hw_oqs}i${hw_oqs}t"
+# Review round 4: the word after git's options (its subcommand), as the shell reads it, and the branch-changing ones.
+HW_R4_SW="^[[:space:]]+(${hw_dw})"
+HW_R4_BR="^(merge|rebase|commit|cherry-pick|revert|am|reset)\$"
+# Review round 4 (finding 6): the options git knows, as one exact word. An unknown-option word that is one of these
+# followed by a quote mark that closes an earlier quote ends the git's text (git --version' in a message).
+HW_R4_KNOWN="^(-[cCpPvh]|--(${HW_GO_NONE}|${HW_GO_VAL}|exec-path))\$"
+# Review round 4 (finding 1): ANSI-C quoting with an escape that can spell a letter ($'\x69', $'\151', $'\u0069'): the
+# guard can't read the word it spells, so a line holding one is refused. $'\n', $'\t' and $'\0' spell no letter.
+HW_ANSI_ESC="\\\$'([^'\\\\]|\\\\.)*\\\\[1-7xuU]"
 # Where an option scan may stop: a word starting with a letter (quoted too), the subcommand, after which every word is
 # its own; the command's end (& but not &>); or anything else the shell can't turn into an option (git (R6), git 2.53).
 # HW_R4_RISKY is what it can: an expansion, a backslash, a quote not followed by a letter, a redirection, a glob, a brace.
@@ -322,7 +334,7 @@ hw_src=${BASH_SOURCE[0]}
 [[ "$hw_src" == /* ]] || hw_src="$PWD/$hw_src"
 HW_POLICY_FILE=$hw_src HW_LIB=${hw_src%/*}/..
 HW_DEADLINE="" HW_BOUNDED=""  # never from the environment: a hook sets the first, the bounded child the second
-unset hw_t hw_pre hw_end hw_l hw_q hw_to hw_dw hw_oq hw_go hw_goq hw_src
+unset hw_t hw_pre hw_end hw_l hw_q hw_to hw_dw hw_oq hw_oqs hw_go hw_goq hw_src
 
 hw__big() {  # hw__big <command>: is it read under the time bound?
   local nl st
@@ -511,6 +523,9 @@ hw__plain() {  # hw__plain <command>: is it a plain git line? Sets HW_PA_N and H
     if [[ "$s" =~ $HW_PLAIN_OPT ]]; then s=${s:${#BASH_REMATCH[1]}}
     elif [[ "$s" =~ $HW_PLAIN_C ]]; then
       w=${BASH_REMATCH[1]}; s=${s:${#BASH_REMATCH[0]}}
+      # Review round 4 (finding 2): a value holding a newline isn't plain. The entries read a line at a time, so they
+      # would see `git -c 'x.y=a` and then `b' push`; hw__gitwords refuses the quote that runs past the line.
+      [[ "$w" != *$'\n'* ]] || return 1
       (( ${#HW_PA_N[@]} < HW_ALIAS_MAX )) && hw__unq "$w" v || return 1
       k=${v%%=*}; k=${k,,}
       [[ "$k" != include* ]] || return 1
@@ -779,12 +794,15 @@ hw__shape_base() {  # hw__shape_base <cwd> <base> <main checkout>: R2, for the s
   hw__on_base "$t" "$base" "$main"
 }
 hw__literal_dirs() {  # hw__literal_dirs <command> <cwd> <base> <main checkout>: R4, for a line that isn't shape S
-  local cmd=${1//$'\\\n'/} rc fc
+  local cmd=${1//$'\\\n'/} rc fc dq
   # Review round 3: on a line that may change a branch (newlines folded), the directories it names are checked first,
   # so a directory on the base is named as such; then every git word on it must have options the guard can read
   # through to its subcommand (hw__r4_stops).
   fc=${cmd//$'\n'/ }
-  LC_ALL=C grep -Eq -- "$HW_R4_LOOSE" <<<"$fc"; rc=$?
+  # Review round 4: also with its quoting taken out ($' and $" opening quotes, quote marks, backslashes), where a quote
+  # splits the subcommand (git -C <b> me''rge behind find -execdir). Only adds lines that hw__r4_stops reads.
+  dq=${fc//\$\'/\'}; dq=${dq//\$\"/\"}; dq=${dq//[\'\"\\]/}
+  LC_ALL=C grep -Eq -- "$HW_R4_LOOSE" <<<"$fc"$'\n'"$dq"; rc=$?
   (( rc == 0 )) || { (( rc == 1 )) && return 1; printf "the guard couldn't read the command's directories\n"; return 0; }
   hw__r4_named "$cmd" "$2" "$3" "$4"; rc=$?
   (( rc == 1 )) || return 0
@@ -833,11 +851,20 @@ hw__r4_val() {  # hw__r4_val <word> <var>: the word as the shell passes it, its 
 }
 # Review round 3 (finding 2), a blunt rule that fails closed: a git option's value the shell reads as more or other
 # words than the scan does (an expansion, a backslash, a glob) can stop the scan before a later -C, or expand to one.
+hw__r4_closes() {  # hw__r4_closes <option word>: does it end the git's text, a known option and then a quote mark that
+  # closes an earlier quote (`-m 'explain git --attr-source'`: review round 4, finding 6)? Its quote marks don't pair up
+  # within the word, so if one opens a quote instead, the shell glues the text after it, whitespace too, into the word,
+  # and git refuses it as an unknown option (`--attr-source HEAD`, git 2.53).
+  local o=$1
+  [[ "$o" == *[\'\"] && ! "$o" =~ $HW_GV_BAL ]] || return 1
+  while [[ "$o" == *[\'\"] ]]; do o=${o%[\'\"]}; done
+  [[ "$o" =~ $HW_R4_KNOWN ]]
+}
 hw__r4_stops() {  # hw__r4_stops <command, newlines folded>: prints why when a git's options can't be read through
-  local s=$1 w rest v n=0 st
+  local s=$1 w rest v n=0 st cl
   while [[ "$s" == *g* && "$s" =~ $HW_R4_GWORD ]]; do
     if (( ++n > HW_GITSUB_MAX )); then printf 'more than %s git words on a line that changes a branch: run each step on its own\n' "$HW_GITSUB_MAX"; return 0; fi
-    w=${BASH_REMATCH[2]} rest=${BASH_REMATCH[3]}
+    w=${BASH_REMATCH[2]} rest=${BASH_REMATCH[-1]}  # hw_oqs' groups sit between them
     s=$rest
     # A backslash before a quote mark (\"git\" in a message) leaves a quote mark or a backslash in the name: not git.
     [[ "$w" != *\\[\"\']* ]] || continue
@@ -849,13 +876,16 @@ hw__r4_stops() {  # hw__r4_stops <command, newlines folded>: prints why when a g
       if hw__unq "$w" v && [[ "$v" == git && "$rest" =~ $HW_R4_SUBW ]]; then continue; fi
       printf 'a git spelled with quote marks or backslashes on a line that changes a branch (%s): write it as git\n' "$w"; return 0
     fi
+    cl=0
     while :; do
       if [[ "$rest" =~ $HW_R4_OC ]]; then v=${BASH_REMATCH[1]}
       elif [[ "$rest" =~ $HW_R4_OD ]]; then v=${BASH_REMATCH[3]}
       elif [[ "$rest" =~ $HW_R4_OX ]]; then v=${BASH_REMATCH[0]}
       elif [[ "$rest" =~ $HW_R4_ON ]]; then rest=${rest:${#BASH_REMATCH[0]}-${#BASH_REMATCH[-1]}}; continue
       elif [[ "$rest" =~ $HW_R4_OU ]]; then
-        printf "a git option the guard doesn't know (%s) on a line that changes a branch: it may take the next word as its value and hide a later -C\n" "${BASH_REMATCH[1]}"; return 0
+        v=${BASH_REMATCH[1]}
+        if hw__r4_closes "$v"; then cl=1; break; fi
+        printf "a git option the guard doesn't know (%s) on a line that changes a branch: it may take the next word as its value and hide a later -C\n" "$v"; return 0
       else break; fi
       rest=${rest:${#BASH_REMATCH[0]}}
       # The value, and any piece glued to it that the scan doesn't read ($(, a backtick): the shell expands it, and an
@@ -864,7 +894,28 @@ hw__r4_stops() {  # hw__r4_stops <command, newlines folded>: prints why when a g
         v=${v#"${v%%[![:space:]]*}"}
         printf "with an expansion on a line that changes a branch, a git option value the guard can't resolve (%s): write it as a plain path or word\n" "${v:0:80}"; return 0
       fi
+      # Review round 4 (finding 4): an unquoted glob or brace in the value, which the shell may turn into more words
+      # than the scan reads (--attr-source {HEAD,-C} is HEAD, then -C).
+      if [[ "$v" =~ $HW_GV_GLOB ]]; then
+        v=${v#"${v%%[![:space:]]*}"}
+        printf "with a glob or a brace on a line that changes a branch, a git option value the shell may read as more words (%s): write it as a plain or quoted word\n" "${v:0:80}"; return 0
+      fi
     done
+    (( ! cl )) || continue
+    # Review round 4: a subcommand spelled with quote marks, backslashes or $'...' inside it (me''rge, m$'e'rge), which
+    # git reads as the subcommand it spells, is refused: the directory checks read it only as a plain word, or as one
+    # in a pair of quotes ('merge'). A quote mark only around it is that pair, or a message's (-m "use git 'merge'").
+    if [[ "$rest" =~ $HW_R4_SW ]]; then
+      v=${BASH_REMATCH[1]}
+      st=${v#[\'\"]}
+      while [[ "$st" == *[\'\"] ]]; do st=${st%[\'\"]}; done
+      if [[ "$st" == *[\'\"\\\$]* ]]; then
+        v=${v//\$\'/\'}; v=${v//\$\"/\"}; v=${v//[\'\"\\]/}
+        if [[ "$v" =~ $HW_R4_BR ]]; then
+          printf "a git subcommand spelled with quote marks or backslashes on a line that changes a branch (%s): write it as %s\n" "${BASH_REMATCH[0]}" "${BASH_REMATCH[0]}"; return 0
+        fi
+      fi
+    fi
     [[ "$rest" =~ $HW_R4_SUBW || "$rest" =~ $HW_R4_END || ! "$rest" =~ $HW_R4_RISKY ]] && continue
     # The scan stopped before the subcommand, at text the shell may turn into more words: it may hold or make a -C.
     st=${rest//[\'\"\\]/}
@@ -913,7 +964,9 @@ hw__git_runs() {  # hw__git_runs <command> <cwd> <base> <main checkout>: prints 
         elif [[ "$rest" =~ $HW_R4_OX ]]; then rest=${rest:${#BASH_REMATCH[0]}}
         elif [[ "$rest" =~ $HW_R4_ON ]]; then rest=${rest:${#BASH_REMATCH[0]}-${#BASH_REMATCH[-1]}}
         elif [[ "$rest" =~ $HW_R4_OU ]]; then
-          printf "a git option the guard doesn't know (%s) on a line that changes a branch: it may take the next word as its value and hide a later -C\n" "${BASH_REMATCH[1]}"; return 0
+          v=${BASH_REMATCH[1]}
+          hw__r4_closes "$v" && break  # the git's text ends there (review round 4)
+          printf "a git option the guard doesn't know (%s) on a line that changes a branch: it may take the next word as its value and hide a later -C\n" "$v"; return 0
         else break; fi
       done
       for t in "${cands[@]+"${cands[@]}"}"; do
@@ -931,9 +984,23 @@ hw_touches_base() {  # hw_touches_base <command> <cwd> <base branch> <main check
   hw__touches_base "$@"
 }
 hw__touches_base() {
+  local j
+  # Review round 4 (finding 1), blunt rules that fail closed. A $'...' escape that can spell a letter (g$'\x69't) hides
+  # the word from every check: refused. The shell joins a backslash-newline (g\<newline>it), so every check reads the
+  # line as written and, when it holds one, once more with them joined. That only adds readings.
+  if [[ "$1" == *\$\'* && "$1" =~ $HW_ANSI_ESC ]]; then
+    printf "ANSI-C quoting with an escape that can spell a letter (\$'\\\\x..', \$'\\\\1..', \$'\\\\u..'): the guard can't read the word it spells, so write the text plainly\n"; return 0
+  fi
+  hw__touches_base1 "$@" && return 0
+  [[ "$1" == *$'\\\n'* ]] || return 1
+  j=${1//$'\\\n'/}
+  hw__touches_base1 "$j" "${@:2}"
+}
+hw__touches_base1() {
   local cmd=$1 cwd=$2 base=$3 main=${4:-} at="" rest="" b
   local -a bases=()
-  # Every check below needs the word git, spelled with quote marks or backslashes too (g\it: review round 3).
+  # Every check below needs the word git, spelled with quote marks, backslashes or $'...' pieces too (g\it: review
+  # round 3; g$'i't: round 4).
   [[ "$cmd" == *git* || "$cmd" =~ $HW_GITQ ]] || return 1
   # The cd form, as 0.6.1's guard split it (here also when the rest isn't one plain command): the rest runs in <dir>.
   if [[ "$cmd" =~ $HW_CD_RE ]]; then
