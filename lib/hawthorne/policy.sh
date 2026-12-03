@@ -779,15 +779,21 @@ hw__shape_base() {  # hw__shape_base <cwd> <base> <main checkout>: R2, for the s
   hw__on_base "$t" "$base" "$main"
 }
 hw__literal_dirs() {  # hw__literal_dirs <command> <cwd> <base> <main checkout>: R4, for a line that isn't shape S
-  local cmd=${1//$'\\\n'/} cwd=$2 base=$3 main=$4 out rc m v t cur=$2 k tc fc
-  local -a found=() cands=()
-  local -A tried=()
-  # Review round 3: first, with newlines folded, every git word on a line that may change a branch must have options
-  # the guard can read through to its subcommand (hw__r4_stops).
+  local cmd=${1//$'\\\n'/} rc fc
+  # Review round 3: on a line that may change a branch (newlines folded), the directories it names are checked first,
+  # so a directory on the base is named as such; then every git word on it must have options the guard can read
+  # through to its subcommand (hw__r4_stops).
   fc=${cmd//$'\n'/ }
   LC_ALL=C grep -Eq -- "$HW_R4_LOOSE" <<<"$fc"; rc=$?
   (( rc == 0 )) || { (( rc == 1 )) && return 1; printf "the guard couldn't read the command's directories\n"; return 0; }
-  LC_ALL=C hw__r4_stops "$fc" && return 0
+  hw__r4_named "$cmd" "$2" "$3" "$4"; rc=$?
+  (( rc == 1 )) || return 0
+  LC_ALL=C hw__r4_stops "$fc"
+}
+hw__r4_named() {  # hw__r4_named <command, backslash-newlines joined> <cwd> <base> <main checkout>: 0 (printing why) to refuse
+  local cmd=$1 cwd=$2 base=$3 main=$4 out rc m v t cur=$2 k tc
+  local -a found=() cands=()
+  local -A tried=()
   LC_ALL=C grep -Eq -- "$HW_R4_GIT" <<<"$cmd"; rc=$?
   (( rc == 0 )) || { (( rc == 1 )) && return 1; printf "the guard couldn't read the command's directories\n"; return 0; }
   out=$(LC_ALL=C grep -aoE -- "$HW_R4_DIRS" <<<"$cmd"); rc=$?
@@ -838,6 +844,9 @@ hw__r4_stops() {  # hw__r4_stops <command, newlines folded>: prints why when a g
     v=${w#[\"\']}; v=${v%[\"\']}
     # `"git"`, `'git` (bash -c 'git ...') and /usr/bin/git are plain; g\it, g''it and "g"it are not.
     if [[ "$v" != git ]]; then
+      # One whose quote marks the shell removes to git, followed straight by a plain subcommand, has no options that
+      # could hide a -C (g''it commit, 0.6.1's tighten twin): R6 reads its subcommand, and the cwd checks cover it.
+      if hw__unq "$w" v && [[ "$v" == git && "$rest" =~ $HW_R4_SUBW ]]; then continue; fi
       printf 'a git spelled with quote marks or backslashes on a line that changes a branch (%s): write it as git\n' "$w"; return 0
     fi
     while :; do

@@ -31,8 +31,8 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   `-C` resolves from it. A value or path written as quoted and unquoted pieces with no expansion is read as one word
   with its quote marks taken out (`-C "<wt>"/b`, `--attr-source x"y"`, `--attr-source='x y'`). Every git word on a line
   that may change a branch (read with its newlines folded, so behind `find -execdir` too) must also read plainly, or the
-  line is refused, as blunt rules that fail closed: git spelled with quote marks or a backslash (`g\it`; `"git"` is
-  fine); a global option's value holding `$`, a backtick or a backslash (`-C "$(echo b)"`, `-C b$x`, `-c x=$v`),
+  line is refused, as blunt rules that fail closed: git spelled with quote marks or a backslash (`g\it`, `g''it -C <wt>/b`; `"git"`
+  is fine, and so is `g''it` followed straight by its subcommand, which has no option to hide a `-C`); a global option's value holding `$`, a backtick or a backslash (`-C "$(echo b)"`, `-C b$x`, `-c x=$v`),
   which the guard can't resolve and the shell may split into more words, **so `git -C "$dir" commit` is refused**:
   write the path; options followed, where the subcommand goes, by text the shell may turn into more words (an
   expansion, a backslash, a quote not followed by a letter, a redirection, a glob or a brace: `--attr-source $(echo
