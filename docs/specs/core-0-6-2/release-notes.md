@@ -105,7 +105,12 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   `'<dir>'/'x.sh'`, `<d>\ <ir>/x.sh`), so **a script elsewhere with the same file name is refused too: give a user
   mode's script a distinctive name**. Each line is also read with its quotes and backslashes taken out, as the run
   guard reads it, so a name split by them (`x''.sh`, `x\.sh`, `a"-"b.sh`, `agent-verify 'mode'`, `ag'e'nt-verify`) is
-  refused too, and so is quoted text that reads as one without its quotes (`echo 'a;' x.sh`). With a user mode set,
+  refused too, and so is quoted text that reads as one without its quotes (`echo 'a;' x.sh`). A command holding a
+  backslash-newline is also read with those joined, as the shell joins them, so a name split over lines
+  (`x\<newline>.sh`, `agent-veri\<newline>fy <mode>`) is refused too; a line ending in an escaped backslash (`\\`) is
+  joined as well, which only adds a line to try, and a joined line naming `agent-verify` or the script counts toward
+  the caps below like any other (1000 continued lines of 1 KB joined into `agent-verify fast` are refused for its
+  length). With a user mode set,
   **a line that names `agent-verify` or a user mode's script file name (as written or without its quotes) and is over
   16384 bytes is refused, and so is a command whose such lines come to over 32768 bytes in all** (each distinct line
   counted once, and its unquoted copy once more when it differs; a repeated line counts once), before the pattern runs:
@@ -122,10 +127,13 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   `$(...)`, a backtick, `mo''ab`, `moab${IFS}start`, a glob, `{moab,start}`, `alias`, `hash -p`). A command word that is
   or begins with a backtick substitution (`` `echo env` -i ``, `` `echo at` now ``, `` e`echo nv` -i ``) holds an
   expansion, as `$(...)` does, inside double quotes too. A `(` or `{` after a word other than `if`, `then`, `elif`,
-  `else`, `do`, `while`, `until`, `time` or `coproc` starts no command (bash reads it as a syntax error, a function
-  definition, a case pattern or a brace word), so the quoted text after it in a message isn't read as one:
+  `else`, `do`, `while`, `until`, `time` or `coproc` starts no command (bash reads it as a syntax error, the `(` of a
+  `NAME()` definition, a case pattern or a brace word), so the quoted text after it in a message isn't read as one:
   `'docs (v1,v2): ...'`, `"(main, ship)"`, `"(\$n times)"` and `{a,b}` beside a user verb pass, as they did before
-  round 2. A user command run
+  round 2. After `function NAME` a `(` or `{` opens the function's body and starts a command
+  (`function worker { env -i <verb>; }` is refused, as are `NAME () {`, `NAME() (` and a `{` starting the next line),
+  wherever the word `function` stands, so a message naming `function NAME (a,b)` beside a user verb is refused. A user
+  command run
   behind `sudo`, `su`, `runuser`, `doas`, `setpriv` or `exec -c` (which reset the environment) is refused on its own,
   and so is a name built at run time (`local $n`, `export "$n"=`, `read "$n"`, `printf -v "$n"`) beside one. The check
   reads the command with its quotes taken out, so a quoted `;` or newline counts: a commit message holding

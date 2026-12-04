@@ -80,7 +80,7 @@ fi
 # linear) never reaches the pattern, whose cost grows faster than a line's length (about the square). Each line is also
 # read with its quotes and backslashes taken out (one tr -d for the whole command), as the run guard does, so a name
 # split by them (x''.sh, x\.sh, a"-"b.sh, agent-verify 'mode') is matched; that copy reaches the pattern when it differs
-# from the line and holds a key. What reaches the pattern is capped, before any pattern runs, so the cost stays bounded
+# from the line and holds a key. A command holding a backslash-newline is read once more with those joined (x\<newline>.sh). What reaches the pattern is capped, before any pattern runs, so the cost stays bounded
 # however many lines there are (a hook that times out lets the call through): each string at 16384 bytes, and all of
 # them, each distinct string counted once (a line repeated is tried once), at 32768 bytes in all. An entry with no key
 # (KR_UMODE_KEY out of step) is tried on every line, inside the same cap. Fails closed: tr failing refuses.
@@ -127,6 +127,19 @@ kg_umode() {
         kg_uhas "$l" && kg_uadd "$l"
       done
     fi
+    # A backslash-newline is dropped by the shell, joining the lines (mode-approve-con\<newline>fig.sh): the lines are
+    # read once more joined, with quotes and backslashes taken out, as more candidates inside the same caps (a joined
+    # line that is also a line above is tried once). awk joins by printing a line ending in a backslash without it and
+    # without its newline, so the cost stays linear (bash's ${cmd//...} is quadratic in the matches); a line ending in
+    # an escaped backslash (\\) is joined too, which only adds a candidate. Fails closed: awk or tr failing refuses.
+    if [[ "$cmd" == *$'\\\n'* ]]; then
+      s=$(LC_ALL=C awk '/\\$/ { printf "%s", substr($0, 1, length($0) - 1); next } { print }' <<<"$cmd" | LC_ALL=C tr -d "'\"\\\\") \
+        || block "the guard can't read this command for the user's own verify modes (awk or tr failed joining its backslash-newlines). Nothing with a backslash-newline passes while a mode is marked user until it can: kit-info health"
+      if kg_uhas "$s"; then
+        mapfile -t sl <<<"$s"
+        for l in "${sl[@]}"; do kg_uhas "$l" && kg_uadd "$l"; done
+      fi
+    fi
   fi
   for i in "${!KR_UMODE[@]}"; do
     r=${KR_UMODE[i]}; k=${KR_UMODE_KEY[i]-}
@@ -145,9 +158,12 @@ kg_umode() {
 # copied. kg_g8 reads the command with its quotes and backslashes taken out (unset "CLAUDECODE", CLAUDE''CODE and mo''ab
 # read as the names; bash -c '...' and eval '...' read as the commands they run), cut into simple commands at
 # ; & | ( ) { } ` and newlines. A ( or { after a word (blanks between or not) cuts nothing, unless the word is if, then,
-# elif, else, do, while, until, time or coproc: there it starts no command (bash reads it as a syntax error, a function
-# definition, a case pattern or a brace word), and it is the ( of quoted text ('docs (v1,v2): ...', "(\$n times)").
-# $( <( >( ${ and the ( or { after an operator, a keyword or a line start still cut. A line holding a backtick is read
+# elif, else, do, while, until, time or coproc, or the name after function: there it starts no command (bash reads it as
+# a syntax error, a name() definition's ( , a case pattern or a brace word), and it is the ( of quoted text ('docs
+# (v1,v2): ...', "(\$n times)"). After function NAME (function worker { ...; }, function worker(...)) the ( or { opens
+# the body, so it cuts, wherever the word function stands on the line (a message naming function NAME (...) is cut there
+# too). $( <( >( ${ and the ( or { after an operator, a keyword or a line start still cut; so does the { or ( after the
+# ) of NAME() or NAME (), and one starting a line. A line holding a backtick is read
 # a second time with each `...` pair as a $, so a command word that is or begins with one (`echo env` -i, e`echo nv`)
 # holds an expansion, as $(...) does; inside double quotes too. In each, the command word is found behind keywords, assignments, redirections, numbers,
 # options (and a word after one) and wrappers (env, sudo, nohup, exec, command, time, timeout, nice, setsid, eval,
@@ -196,6 +212,7 @@ kg_g8() {
   aw+=$'  if (f != "000000") print "F " (NR - 1) " " f\n'
   aw+=$'  d = " " d; gsub(/[A-Za-z0-9_.:\/-][ \t]*[({]/, "&\003", d)\n'
   aw+=$'  gsub(/[^A-Za-z0-9_.:\/-](if|then|elif|else|do|while|until|time|coproc)[ \t]*[({]\003/, "&\004", d)\n'
+  aw+=$'  if (index(d, "function")) gsub(/[^A-Za-z0-9_.:\/-]function[ \t]+[^ \t;&|(){}]+[ \t]*[({]\003/, "&\004", d)\n'
   aw+=$'  gsub(/\003\004/, "", d); gsub(/[({]\003/, " ", d)\n'
   aw+=$'  if (index(d, "`")) { o = d; gsub(/`[^`]*`/, "$", o); d = d "\001" o }\n'
   aw+=$'  gsub(/[;&|(){}`]/, "\001", d); n = split(d, P, "\001")\n'
