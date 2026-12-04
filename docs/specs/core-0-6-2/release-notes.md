@@ -92,8 +92,11 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   deleting or committing on the base branch read a command after `find -execdir`, `-ok` and `-okdir` as they already
   did after `-exec`, also with the predicate quoted (`"-execdir"`) or followed by one of the wrappers above (`-exec
   nice git push`, `-execdir stdbuf -o0 git push`). So a push behind them is refused, and so is a commit message that
-  names one before `git push` (as one naming `-exec git push` already was). R6's git-word rules still don't read
-  behind find: a repo alias that pushes (`find -execdir git p`) isn't seen there.
+  names one before `git push` or a base move (`-m 'find -execdir git branch -D main is refused'`), as one naming
+  `-exec git push` already was. Each find predicate counts toward the line's density, so a long line of them is read
+  under the deadline. R6's git-word rules still don't read behind find: a repo alias that pushes (`find -execdir git
+  p`) isn't seen there, and 0.6.1's check of a commit or merge on the base reads the hook's cwd, not the directory
+  `-execdir` runs in (see Known limits).
 - **R7, R8: the run's forbidden list grows.** The user's own Hawthorne and Moab commands are refused behind
   `systemd-run`, `at`, `batch` and `crontab`, in either order. Each kit verify mode marked `user` gets a core entry
   refusing `agent-verify <mode>` and the mode's script, by its path and by its base name after any path or none
@@ -216,7 +219,7 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run (R33): `test-ha
 `test-hawthorne-heartbeat-contract.sh`, `test-hawthorne-heartbeat-notes.sh` and
 `test-hawthorne-guard-review-0-6-2.sh`. From the review rounds: `test-kit-guard-review-0-6-2.sh`,
 `test-kit-guard-r2-0-6-2.sh` to `-r4-`, `test-hawthorne-guard-r2-0-6-2.sh`, `-r2b-`, `-r3-`, `-r3b-`, `-r3c-`, `-r4-` and
-`-r4b-` and `-r5-`, `test-hawthorne-notifier-hang-0-6-2.sh`, `test-slots-review-0-6-2.sh`, `test-specs-walk-dotdot-0-6-2.sh`,
+`-r4b-`, `-r5-` and `-r6-`, `test-hawthorne-notifier-hang-0-6-2.sh`, `test-slots-review-0-6-2.sh`, `test-specs-walk-dotdot-0-6-2.sh`,
 `test-verify-e2e-evidence-r2-0-6-2.sh` and `test-config-trusted-d6-0-6-2.sh`.
 
 ## The user's locked edits
@@ -268,10 +271,11 @@ file passes unchanged.
 - An older Claude Code ignores `onFailure`, so a guard timeout there lets the call through, as in 0.6.1. A run's own
   overlay doesn't set `onFailure` on `hawthorne-guard.sh` either, so the hook itself crashing or timing out (as
   opposed to a check inside it, which is refused) lets the call through; the run's sandbox stays the boundary.
-- Five review rounds of the guards each found shell spellings a text guard misses. Following D-14, what main shares
+- Six review rounds of the guards each found shell spellings a text guard misses. Following D-14, what main shares
   is named here for 0.6.3 rather than chased further: `git bisect run git push`, `fd -x git push`, a repo alias that
   pushes behind find (`find -execdir git p`), a command word built by an expansion (`g${x}t -C <b> merge`, `$(echo git)
-  push`), R4 not resolving a `cd` or `pushd` path with an expansion, the shell guard reading R14 one line at a time (an
+  push`), R4 not resolving a `cd` or `pushd` path with an expansion, a merge or commit behind `find <dir> -execdir`,
+  which runs in each matched entry's directory where 0.6.1's check reads the cwd, the shell guard reading R14 one line at a time (an
   alias or function defined on an earlier line), and a user mode's script name with a `$'...'` piece
   (`mode-approve-con$'f'ig.sh`).
 - None of the guards is a boundary: the sandbox is.

@@ -342,14 +342,16 @@ HW_DEADLINE="" HW_BOUNDED=""  # never from the environment: a hook sets the firs
 unset hw_t hw_pre hw_end hw_l hw_q hw_to hw_dw hw_oq hw_oqs hw_go hw_goq hw_src
 
 hw__big() {  # hw__big <command>: is it read under the time bound?
-  local nl st
+  local nl st x y
   [[ -z "$HW_BOUNDED" ]] || return 1
   (( ${#1} <= HW_BIG )) || return 0
   nl=${1//[!$'\n']/}
   (( ${#nl} < HW_BIG_LINES )) || return 0
   # shellcheck disable=SC2295  # unquoted on purpose: HW_STARTS is a bracket pattern
   st=${1//$HW_STARTS/}
-  (( ${#st} * ${#1} > HW_DENSE ))
+  # Review round 6: a find predicate (-ok, -okdir, -exec, -execdir) starts a command for HW_CF too, so each counts.
+  x=${1//-ok/} y=${1//-exec/}
+  (( (${#st} + (${#1} - ${#x}) / 3 + (${#1} - ${#y}) / 5) * ${#1} > HW_DENSE ))
 }
 hw__bounded() {  # hw__bounded <function> <command> [<args>...]: runs it in a child bash in the time left; refuses past it
   local fn=$1 cmd=$2 left out rc
