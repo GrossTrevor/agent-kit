@@ -51,7 +51,9 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   Every check also reads the line with its backslash-newlines joined (`g\<newline>it -C <wt>/b merge`, and
   `g\<newline>it merge` run in a worktree on the base). **On any line, `$'...'` quoting with an escape that can spell a
   letter (`\x..`, `\u..`, `\U..`, an octal `\1..` to `\7..`) is refused**, since the guard can't read the word it spells
-  (`g$'\x69't merge`); `$'\n'`, `$'\t'` and `$'\0'` are fine. A `cd` or `pushd` path with an expansion is still not
+  (`g$'\x69't merge`), also when a backslash-newline splits it (`g$\<newline>'\x69't`), and **so is the same text
+  where the shell wouldn't expand it**, in a message or a quoted string (`-m "docs: the guard refuses g$'\x69't"`,
+  `printf '%s' "$'\x41'"`), as a message naming git before `$(` is; `$'\n'`, `$'\t'` and `$'\0'` are fine. A `cd` or `pushd` path with an expansion is still not
   resolved: only 0.6.1's check of the cwd covers it.
 - **R5, R6: the run guard's command position and git word are wider, so more lines are refused.** `HW_C` accepts the
   shell guard's wrappers (`nice`, `ionice`, `setsid`, `stdbuf`, `chrt`, `taskset`, `flock`, `timeout` and `env` with
@@ -86,10 +88,12 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   line gets an answer in 10 s (R10).
   **The run guard and the gate refuse a line when their own check crashes** (a `set -u` error, or any answer but
   allow or refuse), for a small command and in the bounded child alike; 0.6.1 read a crash as allowed. The
-  forbidden list's own entries (push, pull, config, deploy, publish and the rest) read a command after `find
-  -execdir`, `-ok` and `-okdir` as they already did after `-exec`, so a push behind them is refused, and so is a
-  commit message that names one before `git push` (as one naming `-exec git push` already was); R6's git-word rules
-  still don't read behind them, where R4 reads branch changes.
+  forbidden list's own entries (push, pull, config, deploy, publish and the rest) and 0.6.1's checks for moving,
+  deleting or committing on the base branch read a command after `find -execdir`, `-ok` and `-okdir` as they already
+  did after `-exec`, also with the predicate quoted (`"-execdir"`) or followed by one of the wrappers above (`-exec
+  nice git push`, `-execdir stdbuf -o0 git push`). So a push behind them is refused, and so is a commit message that
+  names one before `git push` (as one naming `-exec git push` already was). R6's git-word rules still don't read
+  behind find: a repo alias that pushes (`find -execdir git p`) isn't seen there.
 - **R7, R8: the run's forbidden list grows.** The user's own Hawthorne and Moab commands are refused behind
   `systemd-run`, `at`, `batch` and `crontab`, in either order. Each kit verify mode marked `user` gets a core entry
   refusing `agent-verify <mode>` and the mode's script, by its path and by its base name after any path or none
@@ -212,7 +216,7 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run (R33): `test-ha
 `test-hawthorne-heartbeat-contract.sh`, `test-hawthorne-heartbeat-notes.sh` and
 `test-hawthorne-guard-review-0-6-2.sh`. From the review rounds: `test-kit-guard-review-0-6-2.sh`,
 `test-kit-guard-r2-0-6-2.sh` to `-r4-`, `test-hawthorne-guard-r2-0-6-2.sh`, `-r2b-`, `-r3-`, `-r3b-`, `-r3c-`, `-r4-` and
-`-r4b-`, `test-hawthorne-notifier-hang-0-6-2.sh`, `test-slots-review-0-6-2.sh`, `test-specs-walk-dotdot-0-6-2.sh`,
+`-r4b-` and `-r5-`, `test-hawthorne-notifier-hang-0-6-2.sh`, `test-slots-review-0-6-2.sh`, `test-specs-walk-dotdot-0-6-2.sh`,
 `test-verify-e2e-evidence-r2-0-6-2.sh` and `test-config-trusted-d6-0-6-2.sh`.
 
 ## The user's locked edits
@@ -264,4 +268,10 @@ file passes unchanged.
 - An older Claude Code ignores `onFailure`, so a guard timeout there lets the call through, as in 0.6.1. A run's own
   overlay doesn't set `onFailure` on `hawthorne-guard.sh` either, so the hook itself crashing or timing out (as
   opposed to a check inside it, which is refused) lets the call through; the run's sandbox stays the boundary.
+- Five review rounds of the guards each found shell spellings a text guard misses. Following D-14, what main shares
+  is named here for 0.6.3 rather than chased further: `git bisect run git push`, `fd -x git push`, a repo alias that
+  pushes behind find (`find -execdir git p`), a command word built by an expansion (`g${x}t -C <b> merge`, `$(echo git)
+  push`), R4 not resolving a `cd` or `pushd` path with an expansion, the shell guard reading R14 one line at a time (an
+  alias or function defined on an earlier line), and a user mode's script name with a `$'...'` piece
+  (`mode-approve-con$'f'ig.sh`).
 - None of the guards is a boundary: the sandbox is.

@@ -102,8 +102,10 @@ ka_val HW_PREFIX BRANCH_PREFIX
 # The hook-skip entry's raw-line alternatives, which also read a shape-S line (see hw_shape_commit).
 HW_SKIP_RAW="(^|[[:space:]])--no-verify${HW_E}|core\\.hooksPath"
 # Review round 4: find's -execdir, -ok and -okdir run a command as -exec does (whose -[a-z]*c matches HW_C), so the
-# entries below also read one after them. Only these entries: R4 reads branch changes behind them, not R6's git word.
-HW_CF="(${HW_C}|(^|[[:space:]])-(execdir|okdir|ok)[[:space:]]+${HW_Q})"
+# entries below also read one after them, and so do 0.6.1's branch checks (hw__moving, hw__changing). Review round 5:
+# the predicate may be quoted ("-execdir") and followed by the shell guard's wrappers (nice, stdbuf -o0, flock <f>).
+# Only these: R6's git-word rules still don't read behind find, where R4 reads branch changes.
+HW_CF="(${HW_C}|(^|[[:space:]])[\"']?-(exec|execdir|okdir|ok)[\"']?[[:space:]]+${HW_KG}${HW_Q})"
 HW_FORBIDDEN=(
   "pushing|${HW_CF}${HW_GIT}push${HW_E}"
   "pulling (it changes the branch from a remote)|${HW_CF}${HW_GIT}pull${HW_E}"
@@ -773,7 +775,7 @@ hw__on_base() {  # hw__on_base <dir> <base> <main checkout>: prints why when <di
 }
 hw__moving() {  # hw__moving <command> <base>: 0.6.1's check for a command that moves or deletes the base branch
   [[ -n "$2" ]] || return 1
-  if grep -Eq -- "${HW_C}${HW_GIT}branch[[:space:]]+[^;&|]*-[a-zA-Z]*[fdDmM][a-zA-Z]*[[:space:]]+([^;&|]*[[:space:]])?${2}${HW_E}|${HW_C}${HW_GIT}(switch|checkout)[[:space:]]+-[CB][[:space:]]+${2}${HW_E}" <<<"$1"; then
+  if grep -Eq -- "${HW_CF}${HW_GIT}branch[[:space:]]+[^;&|]*-[a-zA-Z]*[fdDmM][a-zA-Z]*[[:space:]]+([^;&|]*[[:space:]])?${2}${HW_E}|${HW_CF}${HW_GIT}(switch|checkout)[[:space:]]+-[CB][[:space:]]+${2}${HW_E}" <<<"$1"; then
     printf 'moving or deleting the base branch (%s)\n' "$2"; return 0
   fi
   return 1
@@ -781,7 +783,7 @@ hw__moving() {  # hw__moving <command> <base>: 0.6.1's check for a command that 
 hw__changing() {  # hw__changing <command> <dir it runs in> <base>: 0.6.1's check, unchanged
   local cmd=$1 cwd=$2 base=$3 dir b
   [[ -n "$base" ]] || return 1
-  grep -Eq -- "${HW_C}${HW_GIT}(merge|rebase|commit|cherry-pick|revert|am|reset)${HW_E}" <<<"$cmd" || return 1
+  grep -Eq -- "${HW_CF}${HW_GIT}(merge|rebase|commit|cherry-pick|revert|am|reset)${HW_E}" <<<"$cmd" || return 1
   dir=$(sed -nE 's/.*(^|[[:space:]])git[[:space:]]+-C[[:space:]]+([^[:space:]]+).*/\2/p' <<<"$cmd" | head -n1)
   dir=${dir%\"}; dir=${dir#\"}; dir=${dir%\'}; dir=${dir#\'}
   [[ -n "$dir" && "$dir" != /* ]] && dir="$cwd/$dir"
@@ -1001,16 +1003,21 @@ hw_touches_base() {  # hw_touches_base <command> <cwd> <base branch> <main check
   hw__decide hw__touches_base "$@"
 }
 hw__touches_base() {
-  local j
+  local j=$1 c rc
   # Review round 4 (finding 1), blunt rules that fail closed. A $'...' escape that can spell a letter (g$'\x69't) hides
   # the word from every check: refused. The shell joins a backslash-newline (g\<newline>it), so every check reads the
-  # line as written and, when it holds one, once more with them joined. That only adds readings.
-  if [[ "$1" == *\$\'* && "$1" =~ $HW_ANSI_ESC ]]; then
-    printf "ANSI-C quoting with an escape that can spell a letter (\$'\\\\x..', \$'\\\\1..', \$'\\\\u..'): the guard can't read the word it spells, so write the text plainly\n"; return 0
-  fi
-  hw__touches_base1 "$@" && return 0
-  [[ "$1" == *$'\\\n'* ]] || return 1
-  j=${1//$'\\\n'/}
+  # line as written and, when it holds one, once more with them joined. That only adds readings. Review round 5: the
+  # escape rule reads the joined line too (g$\<newline>'\x69't), and an answer that is neither 0 nor 1 is passed on
+  # for hw__decide to refuse, not read as allowed.
+  [[ "$1" != *$'\\\n'* ]] || j=${1//$'\\\n'/}
+  for c in "$1" "$j"; do
+    if [[ "$c" == *\$\'* && "$c" =~ $HW_ANSI_ESC ]]; then
+      printf "ANSI-C quoting with an escape that can spell a letter (\$'\\\\x..', \$'\\\\1..', \$'\\\\u..'): the guard can't read the word it spells, so write the text plainly\n"; return 0
+    fi
+  done
+  hw__touches_base1 "$@"; rc=$?
+  (( rc == 1 )) || return "$rc"
+  [[ "$j" != "$1" ]] || return 1
   hw__touches_base1 "$j" "${@:2}"
 }
 hw__touches_base1() {
