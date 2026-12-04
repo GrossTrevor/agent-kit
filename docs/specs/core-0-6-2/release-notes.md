@@ -84,6 +84,12 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   marks taken out (`-c CORE.HOOKSPATH=...`).
   A line that makes the run guard's cost grow is refused past the hook's deadline, not allowed; a 200 000-character
   line gets an answer in 10 s (R10).
+  **The run guard and the gate refuse a line when their own check crashes** (a `set -u` error, or any answer but
+  allow or refuse), for a small command and in the bounded child alike; 0.6.1 read a crash as allowed. The
+  forbidden list's own entries (push, pull, config, deploy, publish and the rest) read a command after `find
+  -execdir`, `-ok` and `-okdir` as they already did after `-exec`, so a push behind them is refused, and so is a
+  commit message that names one before `git push` (as one naming `-exec git push` already was); R6's git-word rules
+  still don't read behind them, where R4 reads branch changes.
 - **R7, R8: the run's forbidden list grows.** The user's own Hawthorne and Moab commands are refused behind
   `systemd-run`, `at`, `batch` and `crontab`, in either order. Each kit verify mode marked `user` gets a core entry
   refusing `agent-verify <mode>` and the mode's script, by its path and by its base name after any path or none
@@ -196,7 +202,10 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run (R33): `test-ha
 `test-slots-adapter-only-0-6-2.sh`, `test-slots-followups.sh`, `test-verify-e2e-script-0-6-2.sh`,
 `test-status-decide-floor-0-6-2.sh`, `test-kit-info-specs-ignored-0-6-2.sh`, `test-enable-personal-shared-hook.sh`,
 `test-hawthorne-heartbeat-contract.sh`, `test-hawthorne-heartbeat-notes.sh` and
-`test-hawthorne-guard-review-0-6-2.sh`.
+`test-hawthorne-guard-review-0-6-2.sh`. From the review rounds: `test-kit-guard-review-0-6-2.sh`,
+`test-kit-guard-r2-0-6-2.sh` to `-r4-`, `test-hawthorne-guard-r2-0-6-2.sh`, `-r2b-`, `-r3-`, `-r3b-`, `-r3c-`, `-r4-` and
+`-r4b-`, `test-hawthorne-notifier-hang-0-6-2.sh`, `test-slots-review-0-6-2.sh`, `test-specs-walk-dotdot-0-6-2.sh`,
+`test-verify-e2e-evidence-r2-0-6-2.sh` and `test-config-trusted-d6-0-6-2.sh`.
 
 ## The user's locked edits
 
@@ -244,5 +253,7 @@ file passes unchanged.
   against that config, so a hook started in another directory than the command's cwd reads another repo's aliases. A
   config file the agent writes with the file tools (a repo's `.git/config`, a `HOME` it then names) can still set
   `core.hooksPath` for a built-in such as `commit`; only the line's own spellings are refused.
-- An older Claude Code ignores `onFailure`, so a guard timeout there lets the call through, as in 0.6.1.
+- An older Claude Code ignores `onFailure`, so a guard timeout there lets the call through, as in 0.6.1. A run's own
+  overlay doesn't set `onFailure` on `hawthorne-guard.sh` either, so the hook itself crashing or timing out (as
+  opposed to a check inside it, which is refused) lets the call through; the run's sandbox stays the boundary.
 - None of the guards is a boundary: the sandbox is.

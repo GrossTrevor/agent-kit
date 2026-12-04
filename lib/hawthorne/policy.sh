@@ -101,23 +101,26 @@ ka_val HW_PREFIX BRANCH_PREFIX
 # The kit's OVERLAY_FORBIDDEN entries are added after these; nothing a kit sets removes one.
 # The hook-skip entry's raw-line alternatives, which also read a shape-S line (see hw_shape_commit).
 HW_SKIP_RAW="(^|[[:space:]])--no-verify${HW_E}|core\\.hooksPath"
+# Review round 4: find's -execdir, -ok and -okdir run a command as -exec does (whose -[a-z]*c matches HW_C), so the
+# entries below also read one after them. Only these entries: R4 reads branch changes behind them, not R6's git word.
+HW_CF="(${HW_C}|(^|[[:space:]])-(execdir|okdir|ok)[[:space:]]+${HW_Q})"
 HW_FORBIDDEN=(
-  "pushing|${HW_C}${HW_GIT}push${HW_E}"
-  "pulling (it changes the branch from a remote)|${HW_C}${HW_GIT}pull${HW_E}"
-  "changing git config, remotes or raw refs|${HW_C}${HW_GIT}(config|remote|update-ref|filter-branch|replace)${HW_E}"
-  "skipping git hooks|${HW_SKIP_RAW}|${HW_C}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]-[a-zA-Z]*n[a-zA-Z]*${HW_E}"
-  "amending a commit|${HW_C}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]--amend${HW_E}"
-  "rewriting history (use hawthorne fold)|${HW_C}${HW_GIT}rebase${HW_E}"
-  "opening or changing a PR or CR|${HW_C}(gh|glab|hub)${HW_E}"
-  "deploying|${HW_C}(vercel|netlify|railway|firebase|fly|flyctl|wrangler|heroku|supabase|serverless|sls|cdk|sam|pulumi|terraform|kubectl|helm|ansible-playbook)${HW_E}"
-  "publishing|${HW_C}(npm|pnpm|yarn|bun)[[:space:]]+(npm[[:space:]]+)?publish${HW_E}|${HW_C}(twine|gem[[:space:]]+push|cargo[[:space:]]+publish|docker[[:space:]]+push)${HW_E}"
-  "a package script that deploys or publishes|${HW_C}(npm|pnpm|yarn|bun)([[:space:]]+run)?[[:space:]]+[^[:space:]]*(deploy|publish|release|promote)[^[:space:]]*${HW_E}"
-  "starting another Claude session|${HW_C}claude${HW_E}"
+  "pushing|${HW_CF}${HW_GIT}push${HW_E}"
+  "pulling (it changes the branch from a remote)|${HW_CF}${HW_GIT}pull${HW_E}"
+  "changing git config, remotes or raw refs|${HW_CF}${HW_GIT}(config|remote|update-ref|filter-branch|replace)${HW_E}"
+  "skipping git hooks|${HW_SKIP_RAW}|${HW_CF}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]-[a-zA-Z]*n[a-zA-Z]*${HW_E}"
+  "amending a commit|${HW_CF}${HW_GIT}commit([[:space:]]+[^;&|]*)?[[:space:]]--amend${HW_E}"
+  "rewriting history (use hawthorne fold)|${HW_CF}${HW_GIT}rebase${HW_E}"
+  "opening or changing a PR or CR|${HW_CF}(gh|glab|hub)${HW_E}"
+  "deploying|${HW_CF}(vercel|netlify|railway|firebase|fly|flyctl|wrangler|heroku|supabase|serverless|sls|cdk|sam|pulumi|terraform|kubectl|helm|ansible-playbook)${HW_E}"
+  "publishing|${HW_CF}(npm|pnpm|yarn|bun)[[:space:]]+(npm[[:space:]]+)?publish${HW_E}|${HW_CF}(twine|gem[[:space:]]+push|cargo[[:space:]]+publish|docker[[:space:]]+push)${HW_E}"
+  "a package script that deploys or publishes|${HW_CF}(npm|pnpm|yarn|bun)([[:space:]]+run)?[[:space:]]+[^[:space:]]*(deploy|publish|release|promote)[^[:space:]]*${HW_E}"
+  "starting another Claude session|${HW_CF}claude${HW_E}"
   "turning off permissions or the sandbox|--dangerously-skip-permissions|--allow-dangerously-skip-permissions|dangerouslyDisableSandbox"
-  "the user's own Hawthorne commands|${HW_C}hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init)${HW_E}"
-  "the user's own Moab commands|${HW_C}moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin)${HW_E}"
-  "the user's own status marks|${HW_C}kit-status[[:space:]]+mark${HW_E}"
-  "answering a decision as the user (use hawthorne decide)|${HW_C}kit-status[[:space:]]+decision[[:space:]]+answer${HW_E}"
+  "the user's own Hawthorne commands|${HW_CF}hawthorne[[:space:]]+(approve|start|resume|stop|overlay|init)${HW_E}"
+  "the user's own Moab commands|${HW_CF}moab[[:space:]]+(plan|init|lint|approve|prep|preflight|start|stop|resume|close|checkin)${HW_E}"
+  "the user's own status marks|${HW_CF}kit-status[[:space:]]+mark${HW_E}"
+  "answering a decision as the user (use hawthorne decide)|${HW_CF}kit-status[[:space:]]+decision[[:space:]]+answer${HW_E}"
   "changing the run's controls or the kit's protected files|(>|tee[[:space:]]|rm[[:space:]]|mv[[:space:]]|cp[[:space:]]|touch[[:space:]]|ln[[:space:]]|chmod[[:space:]]|truncate[[:space:]]|sed[[:space:]]+-i)[^;&|]*(${HW_PROTECTED_ERE})"
 )
 # R6 (G-1): an inline alias that rebases (git -c alias.<x>='rebase -i' <x>). The user's own aliases, and inline ones
@@ -358,7 +361,8 @@ hw__bounded() {  # hw__bounded <function> <command> [<args>...]: runs it in a ch
     HW_BOUNDED=1
     c=$(cat; printf x) || exit 3
     f=$3; shift 3
-    "$f" "${c%x}" "$@"' _ "$HW_LIB" "$HW_POLICY_FILE" "$fn" "$@" 2>/dev/null); rc=$?
+    set -u
+    hw__decide "$f" "${c%x}" "$@"' _ "$HW_LIB" "$HW_POLICY_FILE" "$fn" "$@" 2>/dev/null); rc=$?
   case "$rc" in
     0) printf '%s\n' "$out"; return 0 ;;
     1) return 1 ;;
@@ -367,9 +371,22 @@ hw__bounded() {  # hw__bounded <function> <command> [<args>...]: runs it in a ch
   esac
 }
 
+hw__decide() {  # hw__decide <function> <args>...: the function's answer, 0 (printing why) to refuse or 1 to allow
+  # Review round 4: a check that crashes (a set -u error ends its shell) or answers anything else used to read as 1,
+  # allowed. It runs in a subshell that prints its exit code last: a missing code is a crash, and both are refused.
+  local out rc
+  out=$("$@"; printf '\037%s' "$?")
+  if [[ "$out" != *$'\037'* ]]; then printf "the guard failed while reading this command, so it is refused\n"; return 0; fi
+  rc=${out##*$'\037'} out=${out%$'\037'*}
+  case "$rc" in
+    0) printf '%s\n' "${out%$'\n'}"; return 0 ;;
+    1) return 1 ;;
+    *) printf "the guard couldn't read this command (exit %s), so it is refused\n" "$rc"; return 0 ;;
+  esac
+}
 hw_forbidden() {  # hw_forbidden <command>: prints why and returns 0 when a run must never do it
   if hw__big "$1"; then hw__bounded hw__forbidden "$1"; return; fi
-  hw__forbidden "$1"
+  hw__decide hw__forbidden "$1"
 }
 hw__forbidden() {
   local r ere line i s=0 first=1 cost=0 n=0 g=0 st
@@ -981,7 +998,7 @@ hw__git_runs() {  # hw__git_runs <command> <cwd> <base> <main checkout>: prints 
 
 hw_touches_base() {  # hw_touches_base <command> <cwd> <base branch> <main checkout>: prints why when it would change the base branch
   if hw__big "$1"; then hw__bounded hw__touches_base "$@"; return; fi
-  hw__touches_base "$@"
+  hw__decide hw__touches_base "$@"
 }
 hw__touches_base() {
   local j
