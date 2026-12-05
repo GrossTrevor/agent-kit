@@ -7,8 +7,8 @@
 #     module's plan step, a workspace plan-root step, E2E_CMD), while an allowed key (GK_SENTINEL) still reaches it;
 #     the module's plan verb (driver side) still sees them, and a value agent-verify's own environment held still
 #     reaches the step, as for the four guard keys;
-#   - an EXTRA_FAST_CMD whose leading assignments set a guard key exits 2 naming the key; an ordinary one still runs
-#     (a non-guard assignment, or a guard key's name as a plain argument after the command);
+#   - an EXTRA_FAST_CMD whose leading assignments set a guard key exits 2 naming the key, and so does one with the key's
+#     NAME= anywhere (D-13 A, the user's edit); an ordinary one still runs (a non-guard assignment);
 #   - a kit mode's script sees no guard key (the four, VENDORED_PATHS, IDENTIFIER_PATTERNS), and still gets the rest of
 #     the repo config;
 #   - for each change, the step's test guard used to answer "ask" (VENDORED_PATHS leaked: the edit is vendored) where a
@@ -228,8 +228,9 @@ run_mock() {
   cfg "$STEP $O/extra.txt $P PROTECTED_TESTS=x"
   clean_out
   at "$OUTER" "$AV" fast --all
-  code "$m R17: a guard key's name as an argument after the command assigns nothing, and exits 0" 0
-  envfile "$m R17: that step runs, and its hook refuses" "$O/extra.txt" PROTECTED_TESTS='<unset>' guard=2
+  code "$m R17 (D-13 A): a guard key's NAME= as an argument after the command exits 2" 2
+  has "$m R17 (D-13 A): and names the key" 'PROTECTED_TESTS'
+  absent "$m R17 (D-13 A): and its step never runs" "$O/extra.txt"
 
   # ---- R17: a kit mode's script sees no guard key, and still gets the rest of the config ----
   cfg

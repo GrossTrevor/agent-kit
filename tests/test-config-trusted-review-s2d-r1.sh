@@ -353,7 +353,7 @@ for m in web ws; do
   R S1 'the helper exits 0 in the call' kit_test_globs "$LOADED_99" "$(cnt s1 'exit 0')" "$INC" "$TGS"
   R S2 'builtin() { :; } + the helper exits 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
     "$(cnt s2 'exit 0')" 'builtin() { :; }' "$INC" "$TGS"
-  R S3 'the helper sets KA__OK=1 then exits 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
+  R S3 'the helper sets KA__OK=1 then exits 0 in the call (closed, core-0-6-2 D-12 A)' kit_test_globs "$LOADED_99" \
     "$(cnt s3 'KA__OK=1; exit 0')" "$INC" "$TGS"
   # p7: the KA__OK=mine rows besides W1-W3 (R above).
   R W1b "KA__OK=mine + trap 'exit 0' EXIT set inside kit_test_globs" kit_test_globs "$LOADED_99" ':' 'KA__OK=mine' \

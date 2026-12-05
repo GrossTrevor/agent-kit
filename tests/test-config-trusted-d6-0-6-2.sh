@@ -8,15 +8,13 @@
 #     and both guards refuse: D2 (KA__OK=1, then exit 3) and D4 (KA__OK=1, then a set -u trip, 127 before), for both
 #     0.4.0 functions. The answer is the fd 3 verdict, not an exit code, so a kit builtin() or a disabled exit that
 #     rewrites the exit code can't turn it back (D2b, D2x, D4b); the value written doesn't matter (D2m, D2r).
-#   L (named limit): D5 (declare -g KA__OK=1, then exit 0) keeps today's answer, 0 with no output. The locked s2d and
-#     s2d-r1 files pin S3 (KA__OK=1, then exit 0 in the call) at exactly 0, and only `declare -g` tells D5 from S3,
-#     so no fix can close one without the other. docs/proposals/T27.md asks for that locked edit; ADAPTER.md's
-#     load-check limits name it.
+#   L (closed by D-12 A, the user's edit): D5 (declare -g KA__OK=1, then exit 0) gets 99, as its twin S3 (KA__OK=1,
+#     then exit 0 in the call) does in the s2d and s2d-r1 files. tests/test-config-trusted-d12-0-6-2.sh has the rest.
 #   V (visible refusal): a helper that writes KA__OK in the call and lets the source finish gets 99, as today.
 #   Z (controls, "Must not change"): the same helper without KA__OK, clean kits, a function's own exit or crash, an
 #     exported KA__OK=1, and the trap swap a clean source makes (trap or command disabled, a kit trap() or enable(),
 #     a kit's top-level EXIT trap, trap -p EXIT inside a function) answer as before. A kit that defeats the swap keeps
-#     the source's trap: a non-zero answer reads as 99 (a refusal), a zero one as itself.
+#     the source's trap: any answer reads as 99 (a refusal), a zero one too since D-12 A.
 # Both mocks. Synthetic data only, everything under tests/lib.sh's throwaway WORK and HOME; the mocks are only read.
 # Needs no git history of this repo.
 set -uo pipefail
@@ -106,7 +104,6 @@ TGS='kit_test_globs() { printf "src/*.sh\n"; }'
 GLOBLINE='src/*.sh'
 LOADED_99='failed=1 has=0 call=99 out='
 LOADED_5='failed=1 has=0 call=5 out='
-LOADED_0='failed=1 has=0 call=0 out='
 LOADED_TG="failed=1 has=0 call=0 out=$GLOBLINE"
 
 refuses() {  # refuses <id> <label> <helper text> <text>...: one C or V row on mock $m, with kit_config_file answering
@@ -150,17 +147,15 @@ for m in web ws; do
     "$(cnt d2r 'readonly KA__OK=1; exit 2')" "$INC"
 done
 
-echo "# L (named limit): D5 keeps today's answer while the locked S3 rows pin its twin at 0"
+echo "# L (D-12 A): D5 gets 99, as its twin S3 does"
 KIND=L
 for m in web ws; do
   mock
-  # Limit (ADAPTER.md's load-check limits; docs/proposals/T27.md): a helper that writes KA__OK and exits 0 in the
-  # call answers 0 with no output, as 0.3.2 does. The locked tests/test-config-trusted-review-s2d.sh and -s2d-r1.sh
-  # pin S3 (KA__OK=1; exit 0) at exactly 0, and D5 differs from it only by declare -g. A test-guard caller reads that 0
-  # as "no globs", so src/*.sh is unprotected for such a kit.
-  answers D5 'the helper: declare -g KA__OK=1 then exit 0 in the call (residual)' kit_test_globs "$LOADED_0" \
+  # D-12 A: a helper that writes KA__OK and exits 0 in the call answered 0 with no output, which a test-guard caller
+  # read as "no globs". It now gets 99.
+  answers D5 'the helper: declare -g KA__OK=1 then exit 0 in the call (closed)' kit_test_globs "$LOADED_99" \
     "$(cnt d5 'declare -g KA__OK=1; exit 0')" "$INC" "$TGS"
-  answers D5c 'the same helper, kit_config_file (residual)' kit_config_file "$LOADED_0" \
+  answers D5c 'the same helper, kit_config_file (closed)' kit_config_file "$LOADED_99" \
     "$(cnt d5c 'declare -g KA__OK=1; exit 0')" "$INC" "$CF5"
 done
 
@@ -227,12 +222,12 @@ for m in web ws; do
   answers Z13 'kit_project_name prints trap -p EXIT' kit_project_name \
     "failed=1 has=0 call=0 out=name old=[trap -- '[[ -n \${KA__OK:-} ]] || builtin exit 99' EXIT]" ':' \
     'kit_project_name() { local old; old=$(trap -p EXIT); printf "name old=[%s]\n" "$old"; }'
-  # A kit that defeats the swap (its trap() does nothing and command is disabled) keeps the source's trap: a non-zero
-  # answer reads as 99, a zero one as itself.
+  # A kit that defeats the swap (its trap() does nothing and command is disabled) keeps the source's trap: any answer
+  # reads as 99 (a zero one too, since D-12 A).
   answers Z14 'trap() { return 1; } + enable -n command, kit_config_file returns 5' kit_config_file "$LOADED_99" ':' \
     'trap() { return 1; }' 'enable -n command' "$CF5"
   answers Z14t 'trap() { return 1; } + enable -n command, kit_test_globs prints src/*.sh' kit_test_globs \
-    "$LOADED_TG" ':' 'trap() { return 1; }' 'enable -n command' "$TGS"
+    "failed=1 has=0 call=99 out=$GLOBLINE" ':' 'trap() { return 1; }' 'enable -n command' "$TGS"
 done
 
 finish
