@@ -219,11 +219,11 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 # the shell there with a non-zero status (an exit, a set -u trip: core-config-trust's D2 and D4) gets the fd 3 verdict
 # below: bash puts fd 3 back from its saved copy when the shell leaves the source that way, before the trap runs. When
 # fd 3 can't be written (the kit closed that copy) it is 99 by exit code. A fatal error in an EXIT trap ends the trap,
-# so nothing after the verdict runs. One that ends it with status 0 keeps 0.3.2's answer (D5, which the locked S3 rows
-# hold open; ADAPTER.md's load-check limits). After a clean source KA_CALL_BODY puts back the trap a kit function
-# sees, the one 0.4.0 had, while the source's trap is still in place.
+# so nothing after the verdict runs. One that ends it with status 0 gets the verdict too (D5 and S3, core-0-6-2
+# D-12 A). After a clean source KA_CALL_BODY puts back the trap a kit function sees, the one 0.4.0 had, while the
+# source's trap is still in place: it finds that trap by its text, so the two copies of it change together.
 # shellcheck disable=SC2016  # the child bash expands these, not this shell
-KA_CHILD_PRE='unset KA__OK; set -uo pipefail; trap "[[ \$? == 0 || -z \${KA__OK:-} ]] || { { [[ \$((1/0)) ]]; } 2>&3; builtin exit 99 3>&-; }; [[ -n \${KA__OK:-} ]] || builtin exit 99 3>&-" EXIT; '
+KA_CHILD_PRE='unset KA__OK; set -uo pipefail; trap "[[ -z \${KA__OK:-} ]] || { { [[ \$((1/0)) ]]; } 2>&3; builtin exit 99 3>&-; }; [[ -n \${KA__OK:-} ]] || builtin exit 99 3>&-" EXIT; '
 KA_PROBE_PRE='unset KA__OK; set -uo pipefail; trap "unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99" EXIT; '
 KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99; }; unset -f builtin; builtin enable echo declare trap exit 2>/dev/null; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99' EXIT\" ]] || builtin trap - EXIT; builtin declare -F && builtin echo \"KA__LOADED\${KA__OK+ reserved}\""
 # The call's verdict on a reserved KA__OK (set by the kit, or one `KA__OK=1` can't write: a readonly one) doesn't rest
@@ -234,12 +234,12 @@ KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { unset -f builtin; builtin dec
 # The trap swap after a clean source runs with fd 3 closed too, since `enable`, `command` and `trap` may be the kit's
 # functions. It reads the trap in a subshell (trap re-enabled there only), and sets the function's trap with `command
 # trap`, a plain `trap` (when `command` is disabled), or `trap` re-enabled for the swap and disabled again. When all
-# fail (a kit that replaces trap and disables command), the source's trap stays: a non-zero answer reads as 99.
+# fail (a kit that replaces trap and disables command), the source's trap stays: any answer reads as 99 (D-12 A).
 # shellcheck disable=SC2016  # the child bash expands these, not this shell
 KA_CALL_BODY='source "$1" 3>&- || { unset -f builtin; builtin exit 99; }; '\
 'if [[ -z ${KA__OK+x}${KA__OK[*]+x} ]] && ( KA__OK=1 ) 2>/dev/null && KA__OK=1 && [[ ${KA__OK-} == 1 ]] && '\
 '{ [[ $(enable trap 2>/dev/null; command trap -p EXIT 2>/dev/null || trap -p EXIT 2>/dev/null) != '\
-'"trap -- '\''[[ \$? == 0 || -z \${KA__OK:-} ]] || { { [[ \$((1/0)) ]]; } 2>&3; builtin exit 99 3>&-; }; '\
+'"trap -- '\''[[ -z \${KA__OK:-} ]] || { { [[ \$((1/0)) ]]; } 2>&3; builtin exit 99 3>&-; }; '\
 '[[ -n \${KA__OK:-} ]] || builtin exit 99 3>&-'\'' EXIT" ]] '\
 '|| command trap -- '\''[[ -n ${KA__OK:-} ]] || builtin exit 99'\'' EXIT 2>/dev/null '\
 '|| trap -- '\''[[ -n ${KA__OK:-} ]] || builtin exit 99'\'' EXIT 2>/dev/null '\

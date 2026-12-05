@@ -167,10 +167,11 @@ it hardens guards that every kit shares, so most behaviour changes below are new
   older version's behaviour for the unknown field is undocumented. Stop and PostToolUse entries don't get it.
 - **G-6: guard keys no longer reach a verify step** (R17, D-4 A, D-8 A). A step's environment holds no repo-config
   `VENDORED_PATHS` or `IDENTIFIER_PATTERNS`, so a step's hooks answer as a direct run does; an `EXTRA_FAST_CMD` that
-  begins with a guard key assignment (`PROTECTED_TESTS=x <step>`) exits 2 naming it, while later spellings
-  (`env KEY=x <step>`, `export KEY=…; <step>`, `true && KEY=x <step>`) are still not read (ADAPTER.md, D-13); a kit
-  mode's script gets no guard key. A kit that read these from a step
-  now gets them unset.
+  holds a guard key's `NAME=` anywhere exits 2 naming it (D-13 A): before the command, after `env` or a wrapper, after
+  `&&` or `;`, with `export`, or as an argument after the command, also with quote marks or a backslash in the name;
+  a kit mode's script gets no guard key. A kit that read these from a step now gets them unset, and **a repo whose
+  `EXTRA_FAST_CMD` passes a guard key's `NAME=value` as a plain argument (`make test BASE_BRANCH=x`) now exits 2**:
+  write it another way. A name built by an expansion, or set without `=`, isn't read (ADAPTER.md).
 - **G-12: `VERIFY_GRAPHS`, `FORMATTERS`, `SCAN_RULE_PACKS` and `CLIENT_EXPOSED_PREFIXES` now read the adapter only**
   (R19, capability-slots D-6 A). **A kit that set one of them in repo config, local config or the environment loses
   it**: verify already ignored those layers, and now `kit-info slots` and `diff` stop showing a value verify ignores.
@@ -220,7 +221,8 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run (R33): `test-ha
 `test-hawthorne-guard-review-0-6-2.sh`. From the review rounds: `test-kit-guard-review-0-6-2.sh`,
 `test-kit-guard-r2-0-6-2.sh` to `-r4-`, `test-hawthorne-guard-r2-0-6-2.sh`, `-r2b-`, `-r3-`, `-r3b-`, `-r3c-`, `-r4-` and
 `-r4b-`, `-r5-` and `-r6-`, `test-hawthorne-notifier-hang-0-6-2.sh`, `test-slots-review-0-6-2.sh`, `test-specs-walk-dotdot-0-6-2.sh`,
-`test-verify-e2e-evidence-r2-0-6-2.sh` and `test-config-trusted-d6-0-6-2.sh`.
+`test-verify-e2e-evidence-r2-0-6-2.sh` and `test-config-trusted-d6-0-6-2.sh`. From D-12 A and D-13 A:
+`test-config-trusted-d12-0-6-2.sh` and `test-verify-guard-keys-d13-0-6-2.sh`.
 
 ## The user's locked edits
 
@@ -228,8 +230,11 @@ The user's U1 check-in edited these locked files (D-3, D-4, D-6, D-8, D-9, D-10 
 skill text): `tests/test-slots.sh`, `test-slots-kit-info.sh`, `test-slots-empty-additive.sh`,
 `test-install-hooks.sh`, `test-verify-config-guard-keys.sh`, `test-verify-core.sh`,
 `test-config-trusted-review-s2d.sh`, `test-config-trusted-review-s2d-r1.sh`, `test-pipeline-places-review-s4-r2.sh`,
-`test-kit-health-precommit.sh`, `tests/fixtures/render-0.4.0.sha256` and `skills/decide/SKILL.md`. Every other 0.6.1 test
-file passes unchanged.
+`test-kit-health-precommit.sh`, `tests/fixtures/render-0.4.0.sha256` and `skills/decide/SKILL.md`. Later edits, each
+the user's: U2 (D-11 A) gave item 4's kit in `tests/test-slots-followups.sh` the js stack module; U3 (D-12 A, D-13 A,
+`docs/proposals/core-0-6-2-D-12-D-13-locked-edit.patch`) moved S3 in `test-config-trusted-review-s2d.sh` and
+`-s2d-r1.sh`, and D5, D5c and Z14t in `test-config-trusted-d6-0-6-2.sh`, to 99, and the argument row in
+`test-verify-guard-keys-0-6-2.sh` to exit 2. Every other 0.6.1 test file passes unchanged.
 
 ## The user's steps
 
@@ -261,9 +266,10 @@ file passes unchanged.
   as before this release.
 - Config trust (D-6 A, T27): **a kit whose helper writes `KA__OK` and then exits non-zero or trips `set -u` while
   adapter.sh sources in the call now gets 99** (D2, D4), where its exit code came through before; so does a non-zero
-  answer from a kit that both replaces `trap` with a function that sets nothing and disables `command`. D5 (the same
-  helper exiting 0) still answers 0: the locked S3 rows pin its twin at 0, and `docs/proposals/T27.md` asks for that
-  edit. ADAPTER.md's load-check limits name what stays open.
+  answer from a kit that both replaces `trap` with a function that sets nothing and disables `command`. **So does the
+  same helper exiting 0** (D5 and its twin S3, D-12 A, after the user's edit of the locked rows), which answered 0
+  with no output before, so a test-guard caller read "no globs"; and so does a zero answer from that trap-defeating
+  kit. ADAPTER.md's load-check limits name what stays open.
 - The run guard reads git's aliases with its own process's directory and environment. A plain `git <alias>` is read
   against that config, so a hook started in another directory than the command's cwd reads another repo's aliases. A
   config file the agent writes with the file tools (a repo's `.git/config`, a `HOME` it then names) can still set

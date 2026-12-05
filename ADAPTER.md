@@ -206,9 +206,11 @@ agent-verify's own environment held them with a non-empty value (this is on by d
 repo a step works in. This isn't a boundary:
 - `VENDORED_PATHS` and `IDENTIFIER_PATTERNS` no longer reach a step either: a step's environment holds neither unless
   agent-verify's own environment did.
-- A repo's own `EXTRA_FAST_CMD` that begins with a guard key assignment (`PROTECTED_TESTS=x <step>`) exits 2 naming the
-  key. Later spellings are not read and still set a key for the step (`env PROTECTED_TESTS=x <step>`,
-  `export X=...; <step>`, `true && X=... <step>`).
+- A repo's own `EXTRA_FAST_CMD` that holds a guard key's `NAME=` anywhere exits 2 naming the key (core-0-6-2 D-13):
+  before the command, after `env` or a wrapper, after `&&` or `;`, with `export`, or as an argument after the command
+  (`make test PROTECTED_TESTS=x`), also with the name split by quote marks or a backslash. A step that takes such a
+  word as a plain argument has to be written another way. Not read: a name built by an expansion, or a key set
+  without `=` (`read`, `printf -v`).
 - A kit mode's script gets no guard key.
 
 ### Reviews
@@ -537,13 +539,12 @@ airtight.
   0.3.2: a helper that fails only in the call returns that exit code. A helper that writes `KA__OK` and then ends the
   call's shell with a non-zero status while adapter.sh sources (an exit or a `set -u` trip: core-config-trust's D2 and
   D4) gets 99 (decision D-6 of core-0-6-2): the call child's EXIT trap writes the fd 3 line then, so a `builtin()` or a
-  disabled `exit` can't turn it back. Still open: one that exits 0 there (D5) answers 0 with no output, as 0.3.2 does,
-  because the locked tests pin the same shape written without `declare -g` (their S3) at exactly 0, and no fix can
-  close one without the other (`docs/proposals/T27.md`); one that replaces the EXIT trap first decides its exit; and
+  disabled `exit` can't turn it back. So does one that exits 0 there (D5 and S3, decision D-12 of core-0-6-2), which
+  answered 0 with no output before. Still open: one that replaces the EXIT trap first decides its exit; and
   one that also closes the copy of fd 3 bash keeps while adapter.sh sources, and keeps a `builtin()` alive, gets its
   exit code back. After a clean source the core puts back the EXIT trap a function sees with `command trap` or
-  `trap`; a kit that defeats both (a `trap()` that sets nothing, and a disabled `command`) gets 99 for a non-zero
-  answer.
+  `trap`; a kit that defeats both (a `trap()` that sets nothing, and a disabled `command`) gets 99 for any answer,
+  a zero one too.
 - Not closable by a probe that runs in the kit's shell: a kit's DEBUG trap (with `extdebug`) runs before every command
   the core runs after the source, the fd 3 line included, so it can exit 0 before the function runs and answer 0 with
   no output. 0.3.2 is open the same way.

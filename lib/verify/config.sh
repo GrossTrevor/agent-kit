@@ -59,28 +59,18 @@ av_guard_env_init() {  # once a run, before the first av_load_config: which guar
   for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do [[ -z "${!k:-}" ]] || AV_GUARD_INHERITED+="$k "; done
 }
 
-av_extra_fast_guard() {  # R17: an EXTRA_FAST_CMD whose leading NAME= assignments set a guard key exits 2 naming it
-  local s=${EXTRA_FAST_CMD:-} name k c q
-  while [[ "$s" =~ ^[[:space:]]*([A-Za-z_][A-Za-z0-9_]*)\+?= ]]; do
-    name=${BASH_REMATCH[1]}
-    for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do
-      if [[ "$name" == "$k" ]]; then
-        echo "agent-verify: EXTRA_FAST_CMD sets $k before its command: a guard key is the repo's own config, not a step's to set"
-        exit 2
-      fi
-    done
-    s=${s#"${BASH_REMATCH[0]}"}   # past NAME=, then over the value: quotes and backslashes keep its spaces
-    q=""
-    while [[ -n "$s" ]]; do
-      c=${s:0:1}; s=${s:1}
-      if [[ -n "$q" ]]; then
-        [[ "$c" == "$q" ]] && q=""
-        [[ "$q" == '"' && "$c" == $'\\' ]] && s=${s:1}
-      elif [[ "$c" == "'" || "$c" == '"' ]]; then q=$c
-      elif [[ "$c" == $'\\' ]]; then s=${s:1}
-      elif [[ "$c" == [[:space:]] ]]; then break
-      fi
-    done
+av_extra_fast_guard() {  # R17, D-13 A: an EXTRA_FAST_CMD that holds NAME= for a guard key anywhere exits 2 naming it
+  # Anywhere, not only before the command: env, make, export, a second command after && and a wrapper all set a
+  # variable for the step, and telling an argument from an assignment needs knowing the command (D-13). The line is
+  # also read with its quote marks and backslashes taken out (`env PROTECTED_'TESTS'=x`, `PROTECTED_TEST\S=x`). A name
+  # built by an expansion, or set without `=` (read, printf -v), isn't seen: ADAPTER.md names it.
+  local s=${EXTRA_FAST_CMD:-} t k
+  t=${s//[\'\"\\]/}
+  for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do
+    if [[ "$s" =~ (^|[^A-Za-z0-9_])$k\+?= || "$t" =~ (^|[^A-Za-z0-9_])$k\+?= ]]; then
+      echo "agent-verify: EXTRA_FAST_CMD sets $k: a guard key is the repo's own config, not a step's to set"
+      exit 2
+    fi
   done
   return 0
 }
