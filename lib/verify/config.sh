@@ -62,12 +62,15 @@ av_guard_env_init() {  # once a run, before the first av_load_config: which guar
 av_extra_fast_guard() {  # R17, D-13 A: an EXTRA_FAST_CMD that holds NAME= for a guard key anywhere exits 2 naming it
   # Anywhere, not only before the command: env, make, export, a second command after && and a wrapper all set a
   # variable for the step, and telling an argument from an assignment needs knowing the command (D-13). The line is
-  # also read with its quote marks and backslashes taken out (`env PROTECTED_'TESTS'=x`, `PROTECTED_TEST\S=x`). A name
-  # built by an expansion, or set without `=` (read, printf -v), isn't seen: ADAPTER.md names it.
+  # also read with its quote marks and backslashes taken out (`env PROTECTED_'TESTS'=x`, `PROTECTED_TEST\S=x`), with
+  # make's other assignments (`:=`, `::=`, `?=`, `!=`), and the name followed by a `$` or a backslash is refused too
+  # (`PROTECTED_TESTS$''=x`, `$'PROTECTED_TESTS\075x'`). A name built by an expansion or an ANSI-C escape, one set
+  # without `=` (read, printf -v, a nameref), and make's spaced `NAME = x` aren't seen: ADAPTER.md names them.
   local s=${EXTRA_FAST_CMD:-} t k
   t=${s//[\'\"\\]/}
   for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do
-    if [[ "$s" =~ (^|[^A-Za-z0-9_])$k\+?= || "$t" =~ (^|[^A-Za-z0-9_])$k\+?= ]]; then
+    if [[ "$s" =~ (^|[^A-Za-z0-9_])$k(\+|\?|!|::?)?= || "$t" =~ (^|[^A-Za-z0-9_])$k(\+|\?|!|::?)?= ||
+          "$s" =~ (^|[^A-Za-z0-9_])$k(\$|\\) ]]; then
       echo "agent-verify: EXTRA_FAST_CMD sets $k: a guard key is the repo's own config, not a step's to set"
       exit 2
     fi

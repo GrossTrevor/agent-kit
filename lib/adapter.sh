@@ -223,7 +223,7 @@ ka_source() { if [[ -n "${KA_FROM[$1]:-}" ]]; then echo adapter; else echo defau
 # D-12 A). After a clean source KA_CALL_BODY puts back the trap a kit function sees, the one 0.4.0 had, while the
 # source's trap is still in place: it finds that trap by its text, so the two copies of it change together.
 # shellcheck disable=SC2016  # the child bash expands these, not this shell
-KA_CHILD_PRE='unset KA__OK; set -uo pipefail; trap "[[ -z \${KA__OK:-} ]] || { { [[ \$((1/0)) ]]; } 2>&3; builtin exit 99 3>&-; }; [[ -n \${KA__OK:-} ]] || builtin exit 99 3>&-" EXIT; '
+KA_CHILD_PRE='unset KA__OK; set -uo pipefail; trap "[[ -z \${KA__OK+x}\${KA__OK[*]+x} ]] || { { [[ \$((1/0)) ]]; } 2>&3; builtin exit 99 3>&-; }; [[ -n \${KA__OK:-} ]] || builtin exit 99 3>&-" EXIT; '
 KA_PROBE_PRE='unset KA__OK; set -uo pipefail; trap "unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99" EXIT; '
 KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99; }; unset -f builtin; builtin enable echo declare trap exit 2>/dev/null; [[ \"\$(builtin trap -p EXIT)\" != \"trap -- 'unset -f builtin; builtin declare -F && builtin echo KA__LISTED; builtin exit 99' EXIT\" ]] || builtin trap - EXIT; builtin declare -F && builtin echo \"KA__LOADED\${KA__OK+ reserved}\""
 # The call's verdict on a reserved KA__OK (set by the kit, or one `KA__OK=1` can't write: a readonly one) doesn't rest
@@ -239,7 +239,7 @@ KA_PROBE_BODY="source \"\$1\" >/dev/null 2>&1 || { unset -f builtin; builtin dec
 KA_CALL_BODY='source "$1" 3>&- || { unset -f builtin; builtin exit 99; }; '\
 'if [[ -z ${KA__OK+x}${KA__OK[*]+x} ]] && ( KA__OK=1 ) 2>/dev/null && KA__OK=1 && [[ ${KA__OK-} == 1 ]] && '\
 '{ [[ $(enable trap 2>/dev/null; command trap -p EXIT 2>/dev/null || trap -p EXIT 2>/dev/null) != '\
-'"trap -- '\''[[ -z \${KA__OK:-} ]] || { { [[ \$((1/0)) ]]; } 2>&3; builtin exit 99 3>&-; }; '\
+'"trap -- '\''[[ -z \${KA__OK+x}\${KA__OK[*]+x} ]] || { { [[ \$((1/0)) ]]; } 2>&3; builtin exit 99 3>&-; }; '\
 '[[ -n \${KA__OK:-} ]] || builtin exit 99 3>&-'\'' EXIT" ]] '\
 '|| command trap -- '\''[[ -n ${KA__OK:-} ]] || builtin exit 99'\'' EXIT 2>/dev/null '\
 '|| trap -- '\''[[ -n ${KA__OK:-} ]] || builtin exit 99'\'' EXIT 2>/dev/null '\
