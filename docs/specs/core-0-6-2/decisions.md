@@ -197,3 +197,71 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   If it turns out wrong: reverting the two-line patch undoes it.
 
 **Timeline impact:** A: T25 joins the U1 batch, which M2 already waits on. B and C: none.
+
+### D-11: T19's item 4 repro builds a kit with no stack module, so D-7's fix (the js module runs SCRIPT) can't pass it. How should that land?            [blocks: T19's verify, the review phase]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-05 by implementer · **Decided:** 2026-12-05
+**Answer (user):** A: apply docs/proposals/core-0-6-2-D-11-slots-followups-locked-edit.patch on ship/core-0-6-2 as the user's locked edit (adds VERIFY_STACKS=js to item 4's kit). No code change; D-7 stands.
+**Unblocked:** the review phase
+**Why it matters now:** 4 of the 27 cases in `tests/test-slots-followups.sh` fail on `ship/core-0-6-2` after the D-7 fix, so `agent-verify fast` there stays red and the review can't start. The file is committed, so it's locked.
+**Context:**
+- `tests/test-slots-followups.sh:39` (`mkkit`) strips `VERIFY_STACKS` from every kit, and `:151` gives item 4's kit only `E2E_FRAMEWORK=smoke`. `lib/verify/e2e.sh` runs only the modules in `VERIFY_STACKS`, so the js module never sees the script.
+- D-7 A (answered) puts the run in `js_e2e_plan`, `lib/stacks/js.sh`. The locked `tests/test-verify-js.sh:175` refuses `package.json` in `lib/verify/*.sh`. T19's new `tests/test-verify-e2e-script-0-6-2.sh` (kit with `VERIFY_STACKS=js`) passes 7/7.
+- Checked: `docs/proposals/core-0-6-2-D-11-slots-followups-locked-edit.patch` (one line, adds `VERIFY_STACKS=js` to item 4's kit) makes the file pass 27/27 with no code change (lead, on a scratch copy of T19's tree).
+**Options:**
+  A. Apply the patch on `ship/core-0-6-2` as the user's locked edit. No code change, and D-7 stands as answered.
+  B. `e2e.sh` runs the js module for a script-only framework even when `VERIFY_STACKS` lacks it. The repro passes as is, but it breaks "kits only opt in to modules" and puts a new rule in the verifier.
+  (C. defer: revert item 4's code and leave item 4 "not fixed". That still needs a locked edit to drop item 4's cases, so it is A's cost with less fixed.)
+**Recommendation:** A because a real JS repo's kit has `js` in `VERIFY_STACKS`; the repro's kit simply lacks it. Confidence: high.
+  What would change it: wanting e2e package scripts to run in kits that enable no stack module. Then B.
+  If it turns out wrong: a kit with no stack module and a script-only framework still warns "no e2e tests here"; we'd notice in its e2e output, and B is a small change later.
+**Timeline impact:** A: one locked edit now, then review starts; M2 (2026-12-05) holds. B: about half a day for an implementer and its review.
+
+### D-12: R18 wants 99 for config-trust D5, but locked rows pin its twin S3 at 0. Close D5 and S3 together, or ship them as a named limit?            [blocks: a T27 follow-up]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-05 by implementer · **Decided:** 2026-12-05
+**Answer (user):** A: close D5 and S3 together. The lead writes a checked patch for the three locked files (S3 and D5 rows accept 99), the user applies it at the same check-in as D-13's locked edit, then a follow-up drops the zero-exit pass in KA_CHILD_PRE, with one config-trust review round.
+**Unblocked:** a T27 follow-up
+**Why it matters now:** T27 closed D2 and D4 (99). D5 can't close alone: any fix that refuses it also refuses S3, which locked rows pin at exactly 0.
+**Context:**
+- D5 is `declare -g KA__OK=1; exit 0` in a call-only helper; S3 is the same without `declare -g` (`tests/test-config-trusted-review-s2d.sh:268-271`, `:304`; `-s2d-r1.sh:301`, `:356`). U1 patched D5's rows, not S3's (D-6 A).
+- The fix drops one condition, the zero-exit pass in `lib/adapter.sh`'s `KA_CHILD_PRE`. T27 probed it: every config-trust file still passes except S3 (both files) and T27's own D5, D5c and Z14t rows (`tests/test-config-trusted-d6-0-6-2.sh:161-164`, `:234`), now locked too.
+- Today a kit whose `kit_test_globs` helper does this answers 0 with no output, so `src/*.sh` goes unprotected. ADAPTER.md names it as a limit.
+**Options:**
+  A. Close them: the lead writes a checked patch for the three locked files (S3 and D5 rows accept 99), you apply it, and a follow-up drops the pass. About 10 lines of code, with one more config-trust review round.
+  B. Ship 0.6.2 with D5 and S3 as the named limit ADAPTER.md already states, and add a roadmap row to close them in 0.6.3.
+  (C. defer: same as B.)
+**Recommendation:** A because R18 names D5 and the probe shows nothing else moves. Confidence: medium.
+  What would change it: wanting 0.6.2 out by M2 (2026-12-05) with no second check-in. Then B.
+  If it turns out wrong: the follow-up's rows fail on its branch; putting the condition back restores today's answers.
+**Timeline impact:** A: about half a day and a second check-in, so M2 is at risk. B and C: none.
+
+### D-13: May EXTRA_FAST_CMD refuse a guard key written as KEY=value anywhere, which a locked test says must pass as an argument?  [blocks: T10 review finding 7, core-0-6-2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-05 by implementer · **Decided:** 2026-12-05
+**Answer (user):** A: refuse KEY= anywhere in EXTRA_FAST_CMD, with the user's edit to the locked row at tests/test-verify-guard-keys-0-6-2.sh:228-232 (expect exit 2), then a small fix round.
+**Unblocked:** core-0-6-2
+**Why it matters now:** Finding 7 wants fail-closed refusal of `KEY=` anywhere in EXTRA_FAST_CMD, closing `/usr/bin/env BASE_BRANCH=x npm test` and `make test BASE_BRANCH=x`. A locked test pins the opposite for one form, so the fix can't land without a locked-test edit.
+**Context:** `tests/test-verify-guard-keys-0-6-2.sh:228-232` runs `EXTRA_FAST_CMD="<step> <out> <payload> PROTECTED_TESTS=x"` and requires exit 0 ("a guard key's name as an argument after the command assigns nothing"). Only the user edits a locked test (AGENTS.md, Tests rule). The review finding is in `.agent/review/ship/core-0-6-2.md` (finding 7), repro `r-extra-fast-guard.sh`. `env`, `make`, `export`, `&&` chains and wrappers all set a variable for the step; telling an argument from an assignment needs knowing the command, which no list can.
+**Options:**
+  A. Refuse any `KEY=` anywhere, and edit locked test line 228 to expect exit 2 — closes every spelling; costs one user-approved locked-test edit before the fix lands; breaks a repo that passes `KEY=value` as a plain argument.
+  B. Keep the draft (a word is let through after a "plain" command; wrapper names listed) — no locked edit; stays open to a wrapper outside the list, a path to env and `make` variables.
+  C. defer — ship 0.6.2 with the leading-assignment check only; ADAPTER.md names the open spellings (done in this round's finding 14 commit). Default.
+**Recommendation:** A because a guard that depends on a wrapper list fails open on the next wrapper. Confidence: medium.
+  What would change it: a real repo whose step takes `PROTECTED_TESTS=x` as an argument. If it turns out wrong: that repo's verify exits 2 naming the key; reverting is one line.
+**Timeline impact:** A: one check-in for the locked edit, then a small fix round. B: none, hole stays. C: none.
+
+### D-14: Guard review rounds keep finding spellings main already allows. Stop after round 5 and name the rest, or keep going?            [blocks: verify, hand-off]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-05 by lead · **Decided:** 2026-12-05
+**Answer (user):** A: stop the run-guard review rounds and name the rest. Rounds 5 and 6 already ran under this default (fixes 737003d and 1f9a41b); the gaps main shares are named in release-notes Known limits for 0.6.3. D-12's and D-13's fix rounds still get their own reviews.
+**Unblocked:** verify, hand-off
+**Why it matters now:** each guard fix round needs its own review (AGENTS.md), and rounds 2–4 each found new spellings, mostly ones main allows too. With no stopping rule, verify never comes.
+**Context:**
+- Round 4 (`.agent/review/ship/core-0-6-2-r4.md`) found 6: 2 regressions from round 3 and 4 that main answers the same. All 6 are being fixed now.
+- Known pre-existing gaps: `git bisect run git push`, G-8's per-line reading, R4's `cd "$x"`.
+- No text guard reads every shell spelling; the run's sandbox still applies behind it.
+**Options:**
+  A. Run round 5. Fix only regressions it finds, and anything it shows a run can push or move main with that is cheap to refuse. Name the rest in release-notes Known limits and a 0.6.3 roadmap row.
+  B. Keep running rounds until one finds nothing. That's unbounded: four rounds so far.
+  (C. defer: A is what the lead does.)
+**Recommendation:** A because 0.6.2 already closes more than main, and the leftovers are spellings main shares. Confidence: medium.
+  What would change it: round 5 finding a regression in a fix that can't be refused cheaply. Then that one gets a sixth round.
+  If it turns out wrong: a later review finds a run pushing through a named limit. 0.6.3 closes it, at the cost of one patch release.
+**Timeline impact:** A: about a day for round 5 and its fixes. B: open-ended.
