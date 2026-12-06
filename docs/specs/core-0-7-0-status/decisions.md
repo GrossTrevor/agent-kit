@@ -3,7 +3,9 @@
 Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide core-0-7-0-status`.
 
 ### D-1: Should `kit-info bug-report --cmd` run the failing command, or only read output the user pipes or names?   [blocks: T19, T20]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-06 by claude
+**Status:** decided · **Raised:** 2026-12-06 by claude · **Decided:** 2026-12-06
+**Answer (user):** A, by the user, 2026-12-06: bug-report never runs the failing command. --cmd is its text only, and the output comes from --output-file or stdin. Checked during /decide: the shell guard's production rule lets a quoted --cmd argument through but refuses the piped form.
+**Unblocked:** T19, T20
 **Why it matters now:** repo D-6 A asks for "the failing command's output" without saying how. Running it would let kit-info run a command the guards never see in command position; T19 and T20 differ by option.
 **Context:**
 - The guards judge a command by its position on the line (AGENTS.md, `HW_C`); inside a quoted argument it isn't there. Guess, not tested: `kit-info bug-report --cmd '<x>'` hides `<x>` from both guards.
@@ -18,7 +20,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: none. B: about one more task and a review round. C: none.
 
 ### D-2: What target date should core-0-7-0-status's one milestone (merged to main) have?   [blocks: spec]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-06 by claude
+**Status:** decided · **Raised:** 2026-12-06 by claude · **Decided:** 2026-12-06
+**Answer (user):** A, by the user, 2026-12-06: M1 (the status rows and the kit-info additions merged to main) targets 2026-12-09, the roadmap's v0.7.0 date, as requirements.md's table already has it.
+**Unblocked:** spec
 **Why it matters now:** the target decides whether kit-status calls this spec on track or at risk, and I can't invent a date you didn't give.
 **Context:**
 - The roadmap targets 2026-12-09 for all of v0.7.0, as an estimate (`docs/specs/roadmap-1-0/requirements.md`, Milestones).
