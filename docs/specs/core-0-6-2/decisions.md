@@ -265,3 +265,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: round 5 finding a regression in a fix that can't be refused cheaply. Then that one gets a sixth round.
   If it turns out wrong: a later review finds a run pushing through a named limit. 0.6.3 closes it, at the cost of one patch release.
 **Timeline impact:** A: about a day for round 5 and its fixes. B: open-ended.
+
+### D-15: Ship 0.6.2 with round 7's two stale test comments as they are, or correct them first?            [blocks: verify, hand-off]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-06 by verifier · **Decided:** 2026-12-06
+**Answer (user):** A: accept both stale comments as they are; an agent adds one release-notes line naming both. No locked edit.
+**Unblocked:** verify, hand-off
+**Why it matters now:** the verify gate needs no open confirmed review findings, and these two are the only ones left; both are comments, not behaviour.
+**Context:**
+- Round 7 finding 5 (`.agent/review/ship/core-0-6-2-r7.md:48`): `tests/test-verify-guard-keys-d13-0-6-2.sh:4-7` says each row "ran the step with the key set" before the fix; its plain-argument row never set the key. The file is locked (e2a95e1). The reviewer's fix: say so in a new file's header or the release notes.
+- Round 7 finding 6 (`core-0-6-2-r7.md:55`): locked `tests/test-config-trusted-review-s2d.sh:15` still lists S3 as residual, while line 304 says closed by D-12 A. Only the user edits it.
+- Full verify passed at abef7af: 265 test files, 0 failures.
+**Options:**
+  A. Accept both as they are; an agent adds one release-notes line naming both stale comments. No locked edit; ships today.
+  B. Release-notes line for finding 5, plus a user locked edit (U4) dropping S3 from line 15. Exact text, one more commit and a verify run.
+  (C. defer: the branch stays NOT READY; the lead would take A.)
+**Recommendation:** A because both are comment-only and every assertion is right. Confidence: high.
+  What would change it: a later round needing to trust those headers.
+  If it turns out wrong: a reader of the header is misled; 0.6.3 corrects it in a new file at no cost.
+**Timeline impact:** A: minutes. B: one check-in edit and a verify run (about 15 minutes).
