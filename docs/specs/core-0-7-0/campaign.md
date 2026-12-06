@@ -35,8 +35,10 @@ the earliest, a day after the roadmap's 2026-12-09 estimate. core-0-7-0-status' 
 - Out of scope unless a check-in re-plans it: FB-6 and IA-3 (by hand), every v0.8.0 and later roadmap row, and every IB-12 follow-up the backlog turns up.
 
 ## Budget
+<!-- D-3 A: 7 days and no dollar caps. Re-planned 2026-12-06 at S1's prep to D-5 B, by the user: 10 hours a night
+     (was 8), so S1 runs whole; the planner estimated it at 9 to 10 h. -->
 - Days: 7
-- Hours a night: 8
+- Hours a night: 10
 
 ## Options
 - UNATTENDED_NIGHTS: 1
@@ -117,7 +119,9 @@ No data to restore.
 ## Decisions up front
 - Campaign D-1 (decided, A): four stages, S1 core-0-7-0-status, S2 IB-7 and IB-5, S3 IB-12 and IB-12.1, S4 the release; FB-6 and IA-3 by hand.
 - Campaign D-2 (decided, A): nights only, one stage a night from Sunday 2026-12-06.
-- Campaign D-3 (decided, A): 7 days and 8 h a night, with no dollar caps.
+- Campaign D-3 (decided, A): 7 days and 8 h a night, with no dollar caps. Hours raised by D-5.
+- Campaign D-5 (decided, B): S1 runs whole on 10 h a night rather than splitting into S1 and S1b; if it ends on its budget, the check-in moves T18-T24 to an S1b.
 - Campaign D-4 (decided, A): a check-in every morning (`UNATTENDED_NIGHTS: 1`).
 - core-0-7-0-status D-1 (decided, A) and D-2 (decided, A): `bug-report` never runs the command; M1 by 2026-12-09.
+- core-0-7-0-status D-3 (decided, A): R9, R10, R11, R17, R23 and R26 change outputs by design; R33 excepts them.
 - Repo D-9 (decided, A) set S1's scope; repo D-8 (decided, A) put RD-4, RD-6 and RD-7.2 in 0.7.0.

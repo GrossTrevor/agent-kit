@@ -205,8 +205,9 @@ and nothing else is in flight (repo D-9).
 - R32. [PROPERTY] For every hand-blocked task whose reason names any decision id other than the answered one (alone or
   with it), or none, an answer SHALL leave the task blocked with its reason unchanged.
 - R33. With none of the new inputs present (no `tasks.md` or `done when` column, the three keys unset, no repo log,
-  no `READY —` qualifier, no `--all`), every kit-status, Hawthorne and kit-info output SHALL be 0.6.2's. Every locked
-  test SHALL pass unchanged (AGENTS.md, D-1 and R45); new cases go in new test files, on both mocks.
+  no `READY —` qualifier, no `--all`), every kit-status, Hawthorne and kit-info output SHALL be 0.6.2's, except the
+  six behaviour changes R9, R10, R11, R17, R23 and R26 make by design (D-3 A), which the release notes name. Every
+  locked test SHALL pass unchanged (AGENTS.md, D-1 and R45); new cases go in new test files, on both mocks.
 - R34. `bin/kit-status` and `bin/kit-info` SHALL list the new flag and subcommands in their header comments, and
   AGENTS.md's `--help` line ranges SHALL match the new headers.
 

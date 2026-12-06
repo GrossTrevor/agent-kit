@@ -32,7 +32,7 @@
 - [ ] T2: The keys, their validation and health checks, and ADAPTER.md's rows (design §1). Files: `lib/adapter.sh`,
   `lib/common.sh` (`kc_config_edit`, `kc_config_edit_ok`, `kc_relpath_ok`, `kc_workdays`), `bin/kit-info` (the health
   checks), `ADAPTER.md`, `MIGRATION.md` (one "New adapter keys" row per key; the locked `tests/test-migration.sh`
-  fails without them), `tests/mocks/web/kit/adapter.conf` (two added lines). Verify: `bash
+  fails without them), `tests/mocks/web/kit/adapter.conf` (three added lines, design §1). Verify: `bash
   tests/test-kit-info-0-7-0-keys.sh && bash tests/test-migration.sh && agent-verify fast`.
 - [ ] T3: Tests for the edit hint (R3): with `REPO_CONFIG_EDIT` set, a slot fix, the /onboard e2e brief, a base-branch
   error and a report warning all name it; unset, each names the first `REPO_CONFIG` entry, as in 0.6.2; set to a file
@@ -124,5 +124,9 @@
   unblock a task). Files: `skills/status/SKILL.md`, `skills/hawthorne/SKILL.md`, `skills/decide/SKILL.md`. Verify:
   `agent-verify fast`.
 
-The review and `agent-verify full` are the stage's, after T23. REL-0.7.0 (VERSION, CHANGELOG, MIGRATION, release-check,
+- [ ] T24: Release notes for REL-0.7.0: `docs/specs/core-0-7-0-status/release-notes.md` names every behaviour change
+  (the six of D-3 A among them) and each new key with its default (added at planning; campaign.md, Scope limits).
+  Files: `docs/specs/core-0-7-0-status/release-notes.md` (new). Verify: `bash tests/test-clean.sh`.
+
+The review and `agent-verify full` are the stage's, after T24. REL-0.7.0 (VERSION, CHANGELOG, MIGRATION, release-check,
 tarball) is its own spec.
