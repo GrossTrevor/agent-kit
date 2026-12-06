@@ -485,15 +485,16 @@ What a kit does after syncing:
 ```bash
 bash <the kit's checkout>/core/tools/kit-install.sh
 ```
-- Re-run `kit-info health` in each enabled repo; the WARN about a guard's `onFailure` goes away once it is reinstalled
-  under Claude Code v2.1.295 or later.
+- Re-run `kit-info health` in each enabled repo. It checks the settings file, not the Claude Code version: a reinstall
+  clears the WARN about a guard's `onFailure` even under an older Claude Code, which ignores the field (see 0.6.2's
+  Known limits).
 - Move any `VERIFY_GRAPHS`, `FORMATTERS`, `SCAN_RULE_PACKS` or `CLIENT_EXPOSED_PREFIXES` set in repo config, local
   config or the environment into the kit's adapter. They read the adapter only now, as verify already did; a value
   set anywhere else is lost, and `kit-info slots` and `diff` stop showing it.
 - Rewrite an `EXTRA_FAST_CMD` that names a guard key's `NAME=` (`PROTECTED_TESTS`, `BASE_BRANCH`, `SPECS_DIR`,
   `LOCAL_DB_HOSTS`, `VENDORED_PATHS` or `IDENTIFIER_PATTERNS`), anywhere in it: it exits 2 now, naming the key.
-  `make test BASE_BRANCH=x` is one, and so is a `grep 'BASE_BRANCH\s'`. A step's environment holds no repo-config guard key either, so a step that read one gets it
-  unset.
+  `make test BASE_BRANCH=x` is one, and so is a `grep 'BASE_BRANCH\s'`. A step's environment holds no repo-config
+  guard key either, so a step that read one gets it unset.
 - Make the heartbeat notifier (`HAWTHORNE_NOTIFY` or `NOTIFY_CMD`) exit non-zero when nothing was delivered. One that
   exits 0 on failure now shows as sent. `kit-info health` prints one notifier line and sends nothing, and `hawthorne
   init` and `start` warn when the heartbeat is on and no notifier resolves.
@@ -503,11 +504,13 @@ bash <the kit's checkout>/core/tools/kit-install.sh
 - A Hawthorne run prepared and approved under 0.6.1 stays approved after syncing, in the checks made for this release:
   `hawthorne lint-overlay` passed a 0.6.1 overlay under 0.6.2, its approval hash was unchanged, and `hawthorne start`
   went ahead. The overlay writer and its templates are 0.6.1's. If `hawthorne start` or `resume` refuses an overlay
-  anyway (an allow rule 0.6.2 now forbids, for one), write it again with `hawthorne overlay`, then approve it again.
+  anyway (an allow rule 0.6.2 now forbids, for one), run `hawthorne dry-run` again, then `hawthorne overlay`, then
+  approve it again: the overlay is rebuilt from the dry run's file, which 0.6.1 wrote.
 
 What behaves differently, in brief (CHANGELOG.md has each in full):
 - The run guard reads a plain `git [-C <path>] commit ...` word by word: a quoted `-n` inside a longer word, or a
-  scratch repo on a branch named like the base, is no longer refused. Every other line is refused more: the chain `cd
+  scratch repo on a branch named like the base (except the repo of the hook's own cwd, which always counts as one of
+  the run's repos), is no longer refused. Every other line is refused more: the chain `cd
   sub && git commit` when a named directory is one of the run's repos on its base, git or a subcommand spelled with
   quotes, a backslash or `$'...'`, a global option's value holding an expansion (`git -C "$dir" commit`, `git -C
   "$dir" status`), an unknown global option, a subcommand that isn't a built-in, `$'...'` with an escape that can
@@ -517,8 +520,8 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
   `agent-verify <mode>` and the script of each verify mode marked `user`; the shell guard refuses those in every
   session, also with a split or quoted name, and clearing or setting `CLAUDECODE` beside a user command.
 - The shell guard's length cap counts bytes, and its record-hook rule covers the shapes 0.4.1 listed as gaps. The
-  env-file rule skips the body of a quoted-delimiter `cat` or `tee` heredoc that writes one file that isn't an env
-  file.
+  env-file rule skips the body of a heredoc whose delimiter is quoted and whose start line is only `cat` or `tee`
+  writing one file that isn't an env file; every other line reads as in 0.6.1.
 - `kit-info health` WARNs on a guard entry without `onFailure`. A hook that is a symlink into the global or system
   hooks directory gets the guarded companion line from `enable` and `health`.
 - The config-trust probe answers 99 for more shapes, including a helper that writes `KA__OK` and then exits.
