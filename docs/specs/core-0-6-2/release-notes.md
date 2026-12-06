@@ -216,7 +216,6 @@ it hardens guards that every kit shares, so most behaviour changes below are new
 New, all mode 100755, shellcheck clean, with no twelve-digit run (R33): `test-hawthorne-guard-k3-r1.sh` to `-r4.sh`,
 `test-hawthorne-guard-k3-misreads.sh`, `test-hawthorne-guard-k3-property.sh` (with `tests/fixtures/policy-0.6.1.sh`),
 `test-hawthorne-guard-tighten.sh`, `test-kit-guard-bash-0-6-2.sh`, `test-kit-guard-env-heredoc.sh`,
-`test-kit-guard-review-0-6-2.sh`,
 `test-install-onfailure.sh`, `test-verify-guard-keys-0-6-2.sh`, `test-config-trusted-review-0-6-2.sh`,
 `test-slots-adapter-only-0-6-2.sh`, `test-slots-followups.sh`, `test-verify-e2e-script-0-6-2.sh`,
 `test-status-decide-floor-0-6-2.sh`, `test-kit-info-specs-ignored-0-6-2.sh`, `test-enable-personal-shared-hook.sh`,
@@ -251,6 +250,10 @@ the user's: U2 (D-11 A) gave item 4's kit in `tests/test-slots-followups.sh` the
 
 ## Known limits
 
+- Two test comments are stale (D-15 A; review round 7, findings 5 and 6), and every assertion in both files is right:
+  the header of `tests/test-verify-guard-keys-d13-0-6-2.sh` says each row ran its step with the key set before the
+  fix, but the plain-argument row never set it; and line 15 of `tests/test-config-trusted-review-s2d.sh` still lists
+  S3 as residual, while its row is closed by D-12 A. Both files are locked; 0.6.3 corrects them in new files.
 - The shell guard is still a pattern on one command line, not a parser. A wrapper outside its list isn't seen, and its
   cost still grows with a long line; the cap bounds length (bytes), not the number of lines, `cd` commands or a kit's
   deny lines. ADAPTER.md's "Known gaps" holds what is left. The Hawthorne and Moab check (R14) costs time linear in
