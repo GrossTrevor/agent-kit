@@ -23,11 +23,15 @@ Validation lives in one small function per key, so `kit-info health` and the rea
 - `kc_workdays` (`lib/common.sh`): parses the value into a JSON array of seven booleans (index 0 = Sunday, as jq's
   `gmtime` numbers them), or fails. Empty is all seven true.
 
-`kit-info health` gets one `adapter` check per key that FAILs on an invalid value, with the key and the reason. A FAIL
+`kit-info health` gets one `adapter` check per key that FAILs on an invalid value, with the key and the reason, and
+prints nothing for a valid or unset one (the locked `tests/test-kit-health-precommit.sh` compares health's whole
+output with a pinned copy). A FAIL
 there doesn't stop the readers: each falls back to the default (R2). ADAPTER.md gets a row per key: `REPO_CONFIG_EDIT`
 under "Layout and names" next to `REPO_CONFIG`, `REPO_DECISIONS_FILE` there too, `FORECAST_WORKDAYS` in a new
 two-row "Status" table with `METRICS_FILE` left where it is. The keys' test is `tests/test-kit-info-0-7-0-keys.sh`;
-the web mock gets `REPO_CONFIG_EDIT=.agent/kit.local.env` and `FORECAST_WORKDAYS=mon-fri`, and a scratch copy in the
+the web mock gets `REPO_CONFIG_EDIT=.kit/mock.conf` (its first `REPO_CONFIG` entry, so every hint locked tests pin
+stays), `REPO_DECISIONS_FILE=docs/specs/decisions.md` (the default path, spelled out) and `FORECAST_WORKDAYS=mon-fri`
+(corrected at planning, plan.md Needs attention 4), and a scratch copy in the
 test sets the bad values (mocks take additions only, so the invalid cases never live in a mock).
 
 ## 2. Config edit hints (R3, R4)
