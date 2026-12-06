@@ -510,12 +510,13 @@ bash <the kit's checkout>/core/tools/kit-install.sh
 What behaves differently, in brief (CHANGELOG.md has each in full):
 - The run guard reads a plain `git [-C <path>] commit ...` word by word: a quoted `-n` inside a longer word, or a
   scratch repo on a branch named like the base (except the repo of the hook's own cwd, which always counts as one of
-  the run's repos), is no longer refused. Every other line is refused more: the chain `cd
-  sub && git commit` when a named directory is one of the run's repos on its base, git spelled with quote marks (`g''it
-  -C <wt>/b`, not plain `"git"`), a backslash or `$'...'` pieces, a subcommand spelled with them inside it (`me''rge`;
-  a pair of quotes only around it, `'merge'`, is read as the word), a global option's value holding an
-  expansion (`git -C "$dir" commit`, `git -C "$dir" status`), an unknown global option, a subcommand that isn't a built-in, `$'...'` with an escape that can
-  spell a letter, aliases from another repo's config, and more command positions and git spellings.
+  the run's repos), is no longer refused. Every other line is refused more: the chain `cd sub && git commit` when a
+  named directory is one of the run's repos on its base, git spelled with quote marks (`g''it -C <wt>/b`, not plain
+  `"git"`), a backslash or `$'...'` pieces, a subcommand spelled with them inside it (`me''rge`; a pair of quotes
+  only around it, `'merge'`, is read as the word), a global option's value holding an expansion
+  (`git -C "$dir" commit`, `git -C "$dir" status`), an unknown global option, a subcommand that isn't a built-in,
+  `$'...'` with an escape that can spell a letter, aliases from another repo's config, and more command positions and
+  git spellings.
 - The run guard and the gate refuse a line when their own check crashes, where 0.6.1 read a crash as allowed.
 - A run refuses the user's Hawthorne and Moab commands behind `systemd-run`, `at`, `batch` and `crontab`, and
   `agent-verify <mode>` and the script of each verify mode marked `user`; the shell guard refuses those in every
