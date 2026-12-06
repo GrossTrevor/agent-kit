@@ -158,9 +158,9 @@ A capability slot is a named place a repo needs filled: its e2e framework, its s
 slot is `filled`, `declined` (e2e only: the repo chose `none`, with a reason), `unfilled` or `invalid`. Layers, highest
 first: the environment, the repo's config files (the last `REPO_CONFIG` entry first), the kit's `adapter.conf`, then
 the core's default. That holds for the repo keys and
-`E2E_FRAMEWORK`. `VERIFY_STACKS`, the `GUARD_*` keys and `PROTECTED_TEST_GLOBS` are adapter-only: the kit, then the
-core's default, and a repo file or the environment never sets them. The other list keys (`VERIFY_GRAPHS`, `FORMATTERS`,
-`SCAN_RULE_PACKS`, `CLIENT_EXPOSED_PREFIXES`) still read every layer; a follow-up makes them adapter-only. An empty
+`E2E_FRAMEWORK`. `VERIFY_STACKS`, the `GUARD_*` keys, `PROTECTED_TEST_GLOBS`, `VERIFY_GRAPHS`, `FORMATTERS`,
+`SCAN_RULE_PACKS` and `CLIENT_EXPOSED_PREFIXES` are adapter-only: the kit, then the core's default, and a repo file
+or the environment never sets them. An empty
 `KEY=` line in the highest file that has the key wins, so `E2E_FRAMEWORK=` leaves the slot unfilled even when the kit
 sets one, except an additive key (`SCAN_RULE_PACKS`, `CLIENT_EXPOSED_PREFIXES`), where an empty line adds nothing. A list slot marked additive (scanner rules, the guards, client prefixes) shows the merged list, the
 lower layer first; a higher layer adds and never removes.
@@ -204,11 +204,17 @@ its modules like any other key, but they never reach a step command (`EXTRA_FAST
 agent-verify's own environment held them with a non-empty value (this is on by default). A kit hook reads them through
 `cfg_get`, where an environment value wins, so an outer repo's config no longer changes what a hook decides on another
 repo a step works in. This isn't a boundary:
-- Other repo-config keys still reach steps and can change what a hook answers: `VENDORED_PATHS` and
-  `IDENTIFIER_PATTERNS` (known limits for 0.4.1).
-- A repo's own `EXTRA_FAST_CMD` can set a key for its step (`PROTECTED_TESTS=x <step>`).
-- A kit mode's script gets the guard keys (the driver exports the whole config to it), so anything it starts, including
-  a nested `agent-verify`, passes them on to its steps.
+- `VENDORED_PATHS` and `IDENTIFIER_PATTERNS` no longer reach a step either: a step's environment holds neither unless
+  agent-verify's own environment did.
+- A repo's own `EXTRA_FAST_CMD` that holds a guard key's `NAME=` anywhere exits 2 naming the key (core-0-6-2 D-13):
+  before the command, after `env` or a wrapper, after `&&` or `;`, with `export`, or as an argument after the command
+  (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}` default or a
+  compound assignment (`((PROTECTED_TESTS|=1))`), also with the name split by quote marks, `$'...'`, `$"..."` or a
+  backslash, or followed by a backslash (`$'PROTECTED_TESTS\075x'`). So is a line that names a key just before a
+  backslash, even only to read it (`grep 'PROTECTED_TESTS\s'`). A step that takes such a word as a plain argument has to be written another way. Not
+  read: a name built by an expansion or spelled with an ANSI-C escape inside it, a key set without `=` (`read`,
+  `printf -v`, a nameref: `declare -n r=PROTECTED_TESTS; export r=x`), and make's spaced form (`'PROTECTED_TESTS = x'`).
+- A kit mode's script gets no guard key.
 
 ### Reviews
 
@@ -380,28 +386,21 @@ lowercase hex characters. Anything else counts as no stamp.
   tree swapped after verify's fingerprint is not recorded (the printed value is the one verify computed, not a re-read
   of the stamp file). One window stays open: a swap before verify's fingerprint is taken is recorded as that run's pass.
   Output with the key unset is unchanged.
-  With the key set, the bash guard also refuses a command over 131072 characters, or with any line over 16384, before
-  any pattern runs, and says it is too long. The cap is there because a PreToolUse hook that times out lets the call
-  through (Claude Code's default is 600 s, per its hooks docs). It counts characters in the hook's locale, not bytes,
-  and it bounds ASCII input: it is not a guarantee against the timeout (see "Known gaps (0.4.1)"). It doesn't make the
-  patterns a parser. With the key empty the cap does not apply.
-- Known gaps (0.4.1). The guard's rule against running the record hook by hand is a pattern on one command line, not a
-  parser. It does not see: wrapper options that take an argument; wrappers given by path; `builtin` or `coproc`;
-  wrappers it doesn't list, such as `unshare`; redirections before the command; `env -u X`. (These are the 16 wrapper
-  spellings the S2c re-review found.) A `)` starts a command only after `case ... in` on the same line or after
-  `;;`, `;&` or `;;&`, so a multi-line `case` whose arm is on its own line is not seen as a case arm: the guard
-  matches line by line. The same holds for prose: a line with `case ... in` before a `)`, or `case` inside a word such
-  as `showcase`, is refused only when the hook path follows the `)`, as on main. Any `$(` followed later on the line by
-  a `)` starts a command, but a `$(` whose `)` is on a later line is not seen, for the same line-by-line reason. An
-  empty expansion before the hook, such as `${x-} <hook>` or `$x <hook>`, is not seen, as on main. The pattern's `.*`
-  makes a long line cost more, which is why the length cap above exists. The run guard's `HW_C`
-  (`lib/hawthorne/policy.sh`) also lacks wrappers before a push; its fix needs an edit to the locked
-  `tests/test-contract.sh`, so it is a later task. The ancestor rule (a `rm` of a directory above the trusted
-  directory) covers only `rm`, not `mv` or the like. The length cap counts characters, so multibyte text under it can
-  still approach the 600 s timeout (a measured case took 506 s, the same as on main, which has no cap); the proposed
-  fix, counting bytes, is in `docs/proposals/core-stamp-trust-review-s2d-r2.md`. The cap bounds length, not the number
-  of lines or `cd` commands, and the number of a kit's deny lines is not bounded. Also for 0.4.1: an
-  `onFailure: "block"` field in the installer's hook entries. None of this is a boundary: the sandbox is.
+  With the key set, the bash guard also refuses a command over 131072 bytes, or with any line over 16384, before
+  any pattern runs, and says it is too long. The cap keeps the guard well inside Claude Code's 600 s default timeout
+  (per its hooks docs). Since 0.6.2 a guard that times out blocks the call, because the installer registers both guards
+  with `onFailure: "block"` (Claude Code v2.1.295 or later; reinstall the kit to get it). It counts bytes (`LC_ALL=C`,
+  since 0.6.2), so multibyte text can't hide under the limit, and its messages say bytes. It bounds the length of what
+  the patterns read, not the number of lines or `cd` commands (see "Known gaps"). It doesn't make the patterns a
+  parser. With the key empty the cap does not apply.
+- Known gaps (0.4.1, trimmed in 0.6.2). The guard's rule against running the record hook by hand is a pattern on one
+  command line, not a parser. 0.6.2 closed the 16 wrapper spellings, a `$(` or `case` arm split over lines, an empty
+  expansion before the hook, the run guard's `HW_C` wrappers before a push, `mv`, `rmdir`, `find -delete` and `rsync
+  --delete` under the ancestor rule, and the character count of the length cap. What is still open: a wrapper outside
+  the list the pattern knows is not seen, and prose is read as the pattern reads it (a line with `case ... in` before a
+  `)`, or `case` inside a word such as `showcase`, is refused only when the hook path follows the `)`). The pattern's
+  `.*` makes a long line cost more, and the cap counts bytes of length, not the number of lines or `cd` commands; the
+  number of a kit's deny lines is not bounded either. None of this is a boundary: the sandbox is.
 
 **`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
 the kit hooks here, which the core ships.
@@ -411,6 +410,21 @@ the kit hooks here, which the core ships.
 | key | default | |
 |---|---|---|
 | `NOTIFY_CMD` | none | reads one JSON line, `{"message": …}`, on stdin. The core sends counts and a state, never a repo name or task text. `$HAWTHORNE_NOTIFY` overrides it |
+
+The notifier reads one compact JSON line on stdin, always this shape:
+
+```
+{"message":"hawthorne: <d>/<t> tasks done, <p> parked, <state>","cwd":"/hawthorne"}
+```
+
+`<d>`, `<t>` and `<p>` are counts. `<state>` is `running`, or `stopped: <reason>` with one of the 12 stop reasons:
+`stopped`, `budget`, `all-done`, `all-parked`, `same-failure`, `lead-stalled`, `spend-cap`, `usage-limit`,
+`verify-broken`, `context`, `usage` and `other`. Anything else in a stop file reads as `other`.
+
+A notifier exits 0 only when it delivered the message, and non-zero when nothing was delivered. The core never reads
+the notifier's output (stdout and stderr go to `/dev/null`), so the exit code is all it learns. It waits 20 s, then
+gives up. Each heartbeat leaves one run note saying it was sent or why it wasn't, the morning report counts the ones
+that weren't, and `kit-info health` prints one `notifier` line without sending anything.
 
 ### Health
 
@@ -507,31 +521,38 @@ replace a core function or change the core's state. A function the file doesn't 
 the core never guesses its answer.
 
 Known limits of the load check. The checks are tighter than 0.3.2 in the cases the tests cover (a failed load that
-0.3.2 let through now refuses), and not tighter everywhere: some paths below give 0.3.2's answer, and the ones marked
-"Looser than 0.3.2" give a looser one. They are not airtight.
+0.3.2 let through now refuses), and not tighter everywhere: some paths below give 0.3.2's answer. They are not
+airtight.
 - The `KA__*` names (`KA__LISTED`, `KA__LOADED`, `KA__OK`) belong to the core; a kit must not use them. The probe and
-  the call child clear a `KA__OK` they inherited, and a kit that writes `KA__OK` at load time (plainly, readonly or with
-  `declare -g`) gets 99 instead of its function's answer. The probe notices it and the parent shell returns the 99.
-- Looser than 0.3.2: a kit that declares `KA__OK` readonly with no value (`declare -r KA__OK`) and exits 0 from its
-  own EXIT trap answers 0 with no output, where 0.3.2 runs the function.
-- Looser than 0.3.2: a kit that writes `KA__OK` at load time and also keeps a pass-through `builtin()` or `unset()`
-  alive past the source (by `readonly -f`, its own `unset()`, or a disabled `unset`) controls what the probe prints.
-  It can answer 0 with no output where 0.3.2 runs the function, so the test-file guard passes an edit that 0.3.2
-  refused. No probe-side fix is designed.
+  the call child clear a `KA__OK` they inherited, and a kit that writes `KA__OK` (at load time, plainly, readonly or
+  with `declare -g`, or only in the call) or declares it readonly with no value gets 99 instead of its function's
+  answer. That holds when the kit also keeps a pass-through `builtin()` alive past the source (`readonly -f`, its own
+  `unset()`, a disabled `unset`) or exits 0 from its own EXIT trap: the call child reports the reserved name on fd 3
+  with a fatal expansion error, which no function or EXIT trap can rewrite, and the parent shell returns the 99.
 - The probe's `KA__LISTED` and `KA__LOADED` marker lines can be forged by a kit's own EXIT trap, or by a pass-through
   `builtin` kept alive with `readonly -f`, an alias or an `unset()` function. Without `KA__OK` written at load time, a
   forged line gives 0.3.2's answer (a helper-defined function can read as undefined).
 - A clean kit whose own EXIT trap prints the line `KA__LOADED reserved` gets 99 (a refusal, not a looser answer).
-- A kit that disables `builtin`, `unset`, `enable` or `declare` gets 99 for a function the failed load defines. A kit
-  that defines a `builtin()` that drops `declare` and also disables `unset` gets 127 (not 99); this is not prevented.
+- Not closable by a probe that runs in the kit's shell: the probe reaches the real builtins only through `builtin`,
+  `unset`, `enable` and `declare`, so a kit that disables or replaces them decides what the probe lists. A kit that
+  disables one of them gets 99 for a function the failed load defines. A kit that defines a `builtin()` that drops
+  `declare` and also disables `unset` gets 127 (not 99), and its functions read as undefined.
 - A failed load that also disables `echo` refuses (99), even for a kit that defines no 0.4.0 function.
 - A divergence between the probe and the call that a kit's trap or a disabled `exit` swallows gives the same answer as
-  0.3.2. That covers a helper that fails only in the call, and a helper that writes `KA__OK` and then exits or fails
-  only in the call: the call returns that exit code, as 0.3.2 does.
-- Looser than 0.3.2: a kit that writes `KA__OK` only in the call (it tells the call from the probe) and exits 0 from
-  its own EXIT trap answers 0 with no output, where 0.3.2 runs the function, so the test-file guard passes where 0.3.2
-  refused. No call-side fix is designed.
-- A kit's DEBUG trap can do the same as above; 0.3.2 is open the same way.
+  0.3.2: a helper that fails only in the call returns that exit code. A helper that writes `KA__OK` and then ends the
+  call's shell with a non-zero status while adapter.sh sources (an exit or a `set -u` trip: core-config-trust's D2 and
+  D4) gets 99 (decision D-6 of core-0-6-2): the call child's EXIT trap writes the fd 3 line then, so a `builtin()` or a
+  disabled `exit` can't turn it back. So does one that exits 0 there (D5 and S3, decision D-12 of core-0-6-2), which
+  answered 0 with no output before, whatever value it wrote (an empty one, or an array with an element). An empty
+  array, or a nameref to an unset name, counts as nothing written: behind a kit's `builtin()` it answers 0, as a
+  helper that writes nothing does. Still open: one that replaces the EXIT trap first decides its exit; and
+  one that also closes the copy of fd 3 bash keeps while adapter.sh sources, and keeps a `builtin()` alive, gets its
+  exit code back. After a clean source the core puts back the EXIT trap a function sees with `command trap` or
+  `trap`; a kit that defeats both (a `trap()` that sets nothing, and a disabled `command`) gets 99 for any answer,
+  a zero one too.
+- Not closable by a probe that runs in the kit's shell: a kit's DEBUG trap (with `extdebug`) runs before every command
+  the core runs after the source, the fd 3 line included, so it can exit 0 before the function runs and answer 0 with
+  no output. 0.3.2 is open the same way.
 - A kit that sets shell state the core doesn't reset can still change what the call runs.
 - A kit function that reads `trap -p EXIT` sees the core's EXIT trap, so a kit can read it, and a kit function runs in a
   shell whose builtins the kit may have changed (the core re-enables only the probe's).

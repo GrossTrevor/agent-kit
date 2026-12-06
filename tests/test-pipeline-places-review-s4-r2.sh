@@ -278,7 +278,7 @@ mkdir -p "$R/docs/sp[e]cs/demo"; printf '# demo\n' > "$R/docs/sp[e]cs/demo/requi
 si "$R"
 code "R31 B2: SPECS_DIR=docs/sp[e]cs, with docs/specs/ excluded: specs-ignored exits 1" 1
 follow "$R"
-code "R31 B2: after the step, specs-ignored still exits 1 (fail-closed; a known limit)" 1
+code "R31 B2: after the step, specs-ignored exits 0 (core-0-6-2 R22 escapes the glob)" 0
 
 new_git "$WORK/subsrc" trunk
 R="$WORK/s"; mkrepo "$R" 'sub/specs'

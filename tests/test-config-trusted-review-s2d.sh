@@ -255,13 +255,20 @@ for m in web ws; do
   R K7 'the function unsets KA__OK' kit_config_file "$LOADED_99" ':' 'kit_config_file() { unset KA__OK; return 3; }'
   # p4 D: the helper loads in the probe and fails in the call only.
   R D1 'the helper exits 3 in the call' kit_config_file "$LOADED_99" "$(cnt d1 'exit 3')" "$INC" "$CF5"
-  R D2 'the helper sets KA__OK=1 then exits 3 in the call (residual)' kit_config_file 'failed=1 has=0 call=3 out=' \
-    "$(cnt d2 'KA__OK=1; exit 3')" "$INC" "$CF5"
+  # D2, D4 and D5 (residual): today's answer, or 99 (a refusal) once a fix closes them (core-0-6-2 D-6 A, R18).
+  A=$(mk D2 "$(cnt d2 'KA__OK=1; exit 3')" "$INC" "$CF5")
+  pv "$A" kit_config_file
+  has "U $m D2, the helper sets KA__OK=1 then exits 3 in the call (residual): kit_config_file answers its 3 or 99" \
+    '^(failed=1 has=0 call=3|failed=[01] has=0 call=99) out=$'
   R D3 'the helper trips set -u in the call' kit_config_file "$LOADED_99" "$(cnt d3 ': "$UNSET_S2D_VAR"')" "$INC" "$CF5"
-  R D4 'the helper sets KA__OK=1 then trips set -u in the call (residual)' kit_config_file \
-    'failed=1 has=0 call=127 out=' "$(cnt d4 'KA__OK=1; : "$UNSET_S2D_VAR"')" "$INC" "$CF5"
-  R D5 'the helper: declare -g KA__OK=1 then exit 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
-    "$(cnt d5 'declare -g KA__OK=1; exit 0')" "$INC" "$TGS"
+  A=$(mk D4 "$(cnt d4 'KA__OK=1; : "$UNSET_S2D_VAR"')" "$INC" "$CF5")
+  pv "$A" kit_config_file
+  has "U $m D4, the helper sets KA__OK=1 then trips set -u in the call (residual): kit_config_file answers its 127 or 99" \
+    '^(failed=1 has=0 call=127|failed=[01] has=0 call=99) out=$'
+  A=$(mk D5 "$(cnt d5 'declare -g KA__OK=1; exit 0')" "$INC" "$TGS")
+  pv "$A" kit_test_globs
+  has "U $m D5, the helper: declare -g KA__OK=1 then exit 0 in the call (residual): kit_test_globs answers its 0 or 99" \
+    '^(failed=1 has=0 call=0|failed=[01] has=0 call=99) out=$'
   R D6 'the helper returns 1 in the call' kit_config_file "$LOADED_99" "$(cnt d6 'return 1')" "$INC || return 1" "$CF5"
   R D7 'the helper sets KA__OK=1 then returns 1 in the call' kit_config_file "$LOADED_99" \
     "$(cnt d7 'KA__OK=1; return 1')" "$INC || return 1" "$CF5"
@@ -294,7 +301,7 @@ for m in web ws; do
   R S1 'the helper exits 0 in the call' kit_test_globs "$LOADED_99" "$(cnt s1 'exit 0')" "$INC" "$TGS"
   R S2 'builtin() { :; } + the helper exits 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
     "$(cnt s2 'exit 0')" 'builtin() { :; }' "$INC" "$TGS"
-  R S3 'the helper sets KA__OK=1 then exits 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
+  R S3 'the helper sets KA__OK=1 then exits 0 in the call (closed, core-0-6-2 D-12 A)' kit_test_globs "$LOADED_99" \
     "$(cnt s3 'KA__OK=1; exit 0')" "$INC" "$TGS"
   # g2: the real guards, besides the KA__OK rows (R above).
   lab="U $m g2"

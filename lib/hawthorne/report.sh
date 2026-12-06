@@ -329,6 +329,12 @@ hw_write_report() {
     say "# Hawthorne report $RUN"; say ""
     st -r --arg state "$state" '"**\([.tasks[] | select(.status == "done")] | length)/\(.tasks | length) tasks, \([.tasks[] | select(.status == "parked")] | length) parked, stopped: \($state)**\(if .stop_detail then " (\(.stop_detail))" else "" end)"' | hw_clean
     say ""
+    # R27: heartbeats that weren't sent, with why (the run's notes; never the notifier's output)
+    st -r '[.log[].text | select(startswith("heartbeat sent") or startswith("heartbeat not sent"))] as $h
+      | [$h[] | select(startswith("heartbeat not sent"))] as $n
+      | if ($n | length) == 0 then empty
+        else "Heartbeats: \($n | length) of \($h | length) not sent (\([$n[] | ltrimstr("heartbeat not sent: ")] | unique_by(.) | join("; ")))" end' | hw_clean
+    [[ -z "$(st -r '[.log[].text | select(startswith("heartbeat not sent"))] | first // empty')" ]] || say ""
     for slug in $(st -r '.specs[].slug'); do hw_kit "$slug" --line 2>/dev/null | hw_clean; done
     say ""
     hw_section_needs

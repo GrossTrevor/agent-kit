@@ -1,0 +1,115 @@
+--- a/tests/test-config-trusted-review-s2d.sh
++++ b/tests/test-config-trusted-review-s2d.sh
+@@ -301,7 +301,7 @@
+   R S1 'the helper exits 0 in the call' kit_test_globs "$LOADED_99" "$(cnt s1 'exit 0')" "$INC" "$TGS"
+   R S2 'builtin() { :; } + the helper exits 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
+     "$(cnt s2 'exit 0')" 'builtin() { :; }' "$INC" "$TGS"
+-  R S3 'the helper sets KA__OK=1 then exits 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
++  R S3 'the helper sets KA__OK=1 then exits 0 in the call (closed, core-0-6-2 D-12 A)' kit_test_globs "$LOADED_99" \
+     "$(cnt s3 'KA__OK=1; exit 0')" "$INC" "$TGS"
+   # g2: the real guards, besides the KA__OK rows (R above).
+   lab="U $m g2"
+--- a/tests/test-config-trusted-review-s2d-r1.sh
++++ b/tests/test-config-trusted-review-s2d-r1.sh
+@@ -353,7 +353,7 @@
+   R S1 'the helper exits 0 in the call' kit_test_globs "$LOADED_99" "$(cnt s1 'exit 0')" "$INC" "$TGS"
+   R S2 'builtin() { :; } + the helper exits 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
+     "$(cnt s2 'exit 0')" 'builtin() { :; }' "$INC" "$TGS"
+-  R S3 'the helper sets KA__OK=1 then exits 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
++  R S3 'the helper sets KA__OK=1 then exits 0 in the call (closed, core-0-6-2 D-12 A)' kit_test_globs "$LOADED_99" \
+     "$(cnt s3 'KA__OK=1; exit 0')" "$INC" "$TGS"
+   # p7: the KA__OK=mine rows besides W1-W3 (R above).
+   R W1b "KA__OK=mine + trap 'exit 0' EXIT set inside kit_test_globs" kit_test_globs "$LOADED_99" ':' 'KA__OK=mine' \
+--- a/tests/test-config-trusted-d6-0-6-2.sh
++++ b/tests/test-config-trusted-d6-0-6-2.sh
+@@ -8,15 +8,13 @@
+ #     and both guards refuse: D2 (KA__OK=1, then exit 3) and D4 (KA__OK=1, then a set -u trip, 127 before), for both
+ #     0.4.0 functions. The answer is the fd 3 verdict, not an exit code, so a kit builtin() or a disabled exit that
+ #     rewrites the exit code can't turn it back (D2b, D2x, D4b); the value written doesn't matter (D2m, D2r).
+-#   L (named limit): D5 (declare -g KA__OK=1, then exit 0) keeps today's answer, 0 with no output. The locked s2d and
+-#     s2d-r1 files pin S3 (KA__OK=1, then exit 0 in the call) at exactly 0, and only `declare -g` tells D5 from S3,
+-#     so no fix can close one without the other. docs/proposals/T27.md asks for that locked edit; ADAPTER.md's
+-#     load-check limits name it.
++#   L (closed by D-12 A, the user's edit): D5 (declare -g KA__OK=1, then exit 0) gets 99, as its twin S3 (KA__OK=1,
++#     then exit 0 in the call) does in the s2d and s2d-r1 files. tests/test-config-trusted-d12-0-6-2.sh has the rest.
+ #   V (visible refusal): a helper that writes KA__OK in the call and lets the source finish gets 99, as today.
+ #   Z (controls, "Must not change"): the same helper without KA__OK, clean kits, a function's own exit or crash, an
+ #     exported KA__OK=1, and the trap swap a clean source makes (trap or command disabled, a kit trap() or enable(),
+ #     a kit's top-level EXIT trap, trap -p EXIT inside a function) answer as before. A kit that defeats the swap keeps
+-#     the source's trap: a non-zero answer reads as 99 (a refusal), a zero one as itself.
++#     the source's trap: any answer reads as 99 (a refusal), a zero one too since D-12 A.
+ # Both mocks. Synthetic data only, everything under tests/lib.sh's throwaway WORK and HOME; the mocks are only read.
+ # Needs no git history of this repo.
+ set -uo pipefail
+@@ -106,7 +104,6 @@
+ GLOBLINE='src/*.sh'
+ LOADED_99='failed=1 has=0 call=99 out='
+ LOADED_5='failed=1 has=0 call=5 out='
+-LOADED_0='failed=1 has=0 call=0 out='
+ LOADED_TG="failed=1 has=0 call=0 out=$GLOBLINE"
+ 
+ refuses() {  # refuses <id> <label> <helper text> <text>...: one C or V row on mock $m, with kit_config_file answering
+@@ -150,17 +147,15 @@
+     "$(cnt d2r 'readonly KA__OK=1; exit 2')" "$INC"
+ done
+ 
+-echo "# L (named limit): D5 keeps today's answer while the locked S3 rows pin its twin at 0"
++echo "# L (D-12 A): D5 gets 99, as its twin S3 does"
+ KIND=L
+ for m in web ws; do
+   mock
+-  # Limit (ADAPTER.md's load-check limits; docs/proposals/T27.md): a helper that writes KA__OK and exits 0 in the
+-  # call answers 0 with no output, as 0.3.2 does. The locked tests/test-config-trusted-review-s2d.sh and -s2d-r1.sh
+-  # pin S3 (KA__OK=1; exit 0) at exactly 0, and D5 differs from it only by declare -g. A test-guard caller reads that 0
+-  # as "no globs", so src/*.sh is unprotected for such a kit.
+-  answers D5 'the helper: declare -g KA__OK=1 then exit 0 in the call (residual)' kit_test_globs "$LOADED_0" \
++  # D-12 A: a helper that writes KA__OK and exits 0 in the call answered 0 with no output, which a test-guard caller
++  # read as "no globs". It now gets 99.
++  answers D5 'the helper: declare -g KA__OK=1 then exit 0 in the call (closed)' kit_test_globs "$LOADED_99" \
+     "$(cnt d5 'declare -g KA__OK=1; exit 0')" "$INC" "$TGS"
+-  answers D5c 'the same helper, kit_config_file (residual)' kit_config_file "$LOADED_0" \
++  answers D5c 'the same helper, kit_config_file (closed)' kit_config_file "$LOADED_99" \
+     "$(cnt d5c 'declare -g KA__OK=1; exit 0')" "$INC" "$CF5"
+ done
+ 
+@@ -227,12 +222,12 @@
+   answers Z13 'kit_project_name prints trap -p EXIT' kit_project_name \
+     "failed=1 has=0 call=0 out=name old=[trap -- '[[ -n \${KA__OK:-} ]] || builtin exit 99' EXIT]" ':' \
+     'kit_project_name() { local old; old=$(trap -p EXIT); printf "name old=[%s]\n" "$old"; }'
+-  # A kit that defeats the swap (its trap() does nothing and command is disabled) keeps the source's trap: a non-zero
+-  # answer reads as 99, a zero one as itself.
++  # A kit that defeats the swap (its trap() does nothing and command is disabled) keeps the source's trap: any answer
++  # reads as 99 (a zero one too, since D-12 A).
+   answers Z14 'trap() { return 1; } + enable -n command, kit_config_file returns 5' kit_config_file "$LOADED_99" ':' \
+     'trap() { return 1; }' 'enable -n command' "$CF5"
+   answers Z14t 'trap() { return 1; } + enable -n command, kit_test_globs prints src/*.sh' kit_test_globs \
+-    "$LOADED_TG" ':' 'trap() { return 1; }' 'enable -n command' "$TGS"
++    "failed=1 has=0 call=99 out=$GLOBLINE" ':' 'trap() { return 1; }' 'enable -n command' "$TGS"
+ done
+ 
+ finish
+--- a/tests/test-verify-guard-keys-0-6-2.sh
++++ b/tests/test-verify-guard-keys-0-6-2.sh
+@@ -7,8 +7,8 @@
+ #     module's plan step, a workspace plan-root step, E2E_CMD), while an allowed key (GK_SENTINEL) still reaches it;
+ #     the module's plan verb (driver side) still sees them, and a value agent-verify's own environment held still
+ #     reaches the step, as for the four guard keys;
+-#   - an EXTRA_FAST_CMD whose leading assignments set a guard key exits 2 naming the key; an ordinary one still runs
+-#     (a non-guard assignment, or a guard key's name as a plain argument after the command);
++#   - an EXTRA_FAST_CMD whose leading assignments set a guard key exits 2 naming the key, and so does one with the key's
++#     NAME= anywhere (D-13 A, the user's edit); an ordinary one still runs (a non-guard assignment);
+ #   - a kit mode's script sees no guard key (the four, VENDORED_PATHS, IDENTIFIER_PATTERNS), and still gets the rest of
+ #     the repo config;
+ #   - for each change, the step's test guard used to answer "ask" (VENDORED_PATHS leaked: the edit is vendored) where a
+@@ -228,8 +228,9 @@
+   cfg "$STEP $O/extra.txt $P PROTECTED_TESTS=x"
+   clean_out
+   at "$OUTER" "$AV" fast --all
+-  code "$m R17: a guard key's name as an argument after the command assigns nothing, and exits 0" 0
+-  envfile "$m R17: that step runs, and its hook refuses" "$O/extra.txt" PROTECTED_TESTS='<unset>' guard=2
++  code "$m R17 (D-13 A): a guard key's NAME= as an argument after the command exits 2" 2
++  has "$m R17 (D-13 A): and names the key" 'PROTECTED_TESTS'
++  absent "$m R17 (D-13 A): and its step never runs" "$O/extra.txt"
+ 
+   # ---- R17: a kit mode's script sees no guard key, and still gets the rest of the config ----
+   cfg

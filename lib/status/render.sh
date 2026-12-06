@@ -60,5 +60,6 @@ cmd_repo_line() {  # the session-start line
   jq -rs -L "$SLIB" 'include "view"; include "render";
     map(select(.active)) as $a
     | "kit-status: \(plural($a | length; "active spec")) · \(plural($a | map(.open_decisions | map(select(.ask == null)) | length) | add; "decision")) waiting on you · "
+      + ($a | map(.open_decisions | map(select(.ask != null) | .ask | clean)) | add // [] | group_by(.) | map("\(length) waiting on \(.[0])") | if length > 0 then join(", ") + " · " else "" end)
       + (($a | map(select(.next.owner == "you"))[0] // $a[0]) | "\(.slug) next: \(.next.owner) — \(.next.action | clean)")' <<<"$views"
 }

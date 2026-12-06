@@ -3,15 +3,17 @@
 # shellcheck disable=SC2016  # single quotes hold the scratch scripts' literal text: nothing in them may expand here
 # release-0-4-0 T1/T2 (R3-R7; D-1 A, campaign D-7 C): the four guard keys a kit hook reads through cfg_get
 # (PROTECTED_TESTS, BASE_BRANCH, SPECS_DIR, LOCAL_DB_HOSTS) stop reaching the commands agent-verify starts through
-# run_in, unless agent-verify's own environment held them when it started. The driver, module verbs (av_call) and a kit
-# mode's script keep every key. On scratch copies of both mocks (tests/mocks/web, tests/mocks/workspace) under $WORK,
-# their VERIFY_STACKS, VERIFY_GRAPHS, FORMATTERS and VERIFY_KIT_MODES lines dropped and replaced by a scratch stack
-# module (stack-gk.sh) and a scratch kit mode (gkmode). Every key is set in a repo config file (or the environment,
-# where a case says so); the test never relies on tests/lib.sh unsetting PROTECTED_TESTS. The driver runs by path.
+# run_in, unless agent-verify's own environment held them when it started. The driver and module verbs (av_call) keep
+# every key; a kit mode's script gets none of the four from repo config (G-6, R17, core-0-6-2 D-4 A). On scratch
+# copies of both mocks (tests/mocks/web, tests/mocks/workspace) under $WORK, their VERIFY_STACKS, VERIFY_GRAPHS,
+# FORMATTERS and VERIFY_KIT_MODES lines dropped and replaced by a scratch stack module (stack-gk.sh) and a scratch
+# kit mode (gkmode). Every key is set in a repo config file (or the environment, where a case says so); the test
+# never relies on tests/lib.sh unsetting PROTECTED_TESTS. The driver runs by path.
 # A step (gk-step.sh) writes each key it was asked about as KEY=value, or KEY=<unset>, to a file, then, given a payload,
 # runs hooks/kit-guard-tests.sh on a scratch repo of its own and writes guard=<exit>.
 #   - the four don't reach EXTRA_FAST_CMD, a module's plan step, a workspace plan-root step or E2E_CMD (R4);
-#   - a sentinel key (GK_SENTINEL) still does, and the module's plan verb and a kit mode's script see all five (R5);
+#   - a sentinel key (GK_SENTINEL) still does, and the module's plan verb sees all five (R5); a kit mode's script sees
+#     the sentinel and none of the four (G-6, R17);
 #   - a guard key set in agent-verify's environment reaches the step, and the hook decides as 0.3.2 did (R5, R6);
 #   - D-7's repro: the step's guard check still refuses the scratch repo's built-in protected test (a.test.js) while
 #     the outer config sets PROTECTED_TESTS=checks/*; run directly with that key exported, the hook allows it (R6);
@@ -227,11 +229,13 @@ run_mock() {
   envfile "$m R4: an inherited AV_GUARD_INHERITED lets no guard key reach the step" "$O/extra.txt" "${UNSET[@]}" guard=2
   envfile "$m R4: nor the plan step" "$O/plan-step.txt" "${UNSET[@]}"
 
-  # ---- R5: a kit mode's script keeps the exported config ----
+  # ---- R5, narrowed by G-6 (R17, core-0-6-2 D-4 A): a kit mode's script keeps the exported config, but no guard key
+  # from repo config ----
   clean_out
   at "$OUTER" env CLAUDECODE=1 "$AV" gkmode
   code "$m R5: the kit mode exits 0" 0
-  envfile "$m R5: a kit mode's script gets every key" "$O/mode.txt" "${LOADED[@]}" GK_SENTINEL=kept
+  envfile "$m R17: a kit mode's script gets no guard key from repo config, and still the sentinel" "$O/mode.txt" \
+    "${UNSET[@]}" GK_SENTINEL=kept
 
   # ---- R4: the e2e command ----
   clean_out

@@ -1,0 +1,10 @@
+### D-1: May EXTRA_FAST_CMD refuse a guard key written as KEY=value anywhere, which a locked test says must pass as an argument?  [blocks: T10 review finding 7, core-0-6-2]  [reversible: yes]
+**Why it matters now:** Finding 7 wants fail-closed refusal of `KEY=` anywhere in EXTRA_FAST_CMD, closing `/usr/bin/env BASE_BRANCH=x npm test` and `make test BASE_BRANCH=x`. A locked test pins the opposite for one form, so the fix can't land without a locked-test edit.
+**Context:** `tests/test-verify-guard-keys-0-6-2.sh:228-232` runs `EXTRA_FAST_CMD="<step> <out> <payload> PROTECTED_TESTS=x"` and requires exit 0 ("a guard key's name as an argument after the command assigns nothing"). Only the user edits a locked test (AGENTS.md, Tests rule). The review finding is in `.agent/review/ship/core-0-6-2.md` (finding 7), repro `r-extra-fast-guard.sh`. `env`, `make`, `export`, `&&` chains and wrappers all set a variable for the step; telling an argument from an assignment needs knowing the command, which no list can.
+**Options:**
+  A. Refuse any `KEY=` anywhere, and edit locked test line 228 to expect exit 2 — closes every spelling; costs one user-approved locked-test edit before the fix lands; breaks a repo that passes `KEY=value` as a plain argument.
+  B. Keep the draft (a word is let through after a "plain" command; wrapper names listed) — no locked edit; stays open to a wrapper outside the list, a path to env and `make` variables.
+  C. defer — ship 0.6.2 with the leading-assignment check only; ADAPTER.md names the open spellings (done in this round's finding 14 commit). Default.
+**Recommendation:** A because a guard that depends on a wrapper list fails open on the next wrapper. Confidence: medium.
+  What would change it: a real repo whose step takes `PROTECTED_TESTS=x` as an argument. If it turns out wrong: that repo's verify exits 2 naming the key; reverting is one line.
+**Timeline impact:** A: one check-in for the locked edit, then a small fix round. B: none, hole stays. C: none.

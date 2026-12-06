@@ -970,11 +970,12 @@ pinkit() {  # pinkit <name> <web|workspace> [<line>...]: a kit whose bin/kit-inf
   cp -- "$WORK/kit-info-t6-start" "$d/core/bin/kit-info" && chmod 755 "$d/core/bin/kit-info" || exit 2
   printf '%s\n' "$d"
 }
-norm() {  # norm <text> <kit>...: each kit's directory and $WORK replaced, the machine's lines (tools, disk) dropped
+norm() {  # norm <text> <kit>...: each kit's directory and $WORK replaced, the machine's lines (tools, disk) dropped,
+  # and core-0-6-2 R29's notifier line, which health prints since 0.6.2 and the pinned copy predates
   local s=$1 k; shift
   for k in "$@"; do s=${s//"$k"/<kit>}; done
   s=${s//"$WORK"/<work>}
-  grep -vE '^(PASS|WARN|FAIL) (tool|disk)( |$)' <<<"$s"
+  grep -vE '^(PASS|WARN|FAIL) (tool|disk|notifier)( |$)' <<<"$s"
 }
 def_case() {  # def_case <what> <current kit> <pinned kit> <dir>
   local what=$1 kc=$2 kp=$3 d=$4 oc rcc op
