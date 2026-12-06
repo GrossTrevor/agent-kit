@@ -1,0 +1,34 @@
+# Decisions — core-0-7-0-status
+
+Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide core-0-7-0-status`.
+
+### D-1: Should `kit-info bug-report --cmd` run the failing command, or only read output the user pipes or names?   [blocks: T19, T20]  [reversible: yes]
+**Status:** open · **Raised:** 2026-12-06 by claude
+**Why it matters now:** repo D-6 A asks for "the failing command's output" without saying how. Running it would let kit-info run a command the guards never see in command position; T19 and T20 differ by option.
+**Context:**
+- The guards judge a command by its position on the line (AGENTS.md, `HW_C`); inside a quoted argument it isn't there. Guess, not tested: `kit-info bug-report --cmd '<x>'` hides `<x>` from both guards.
+- Reports come after a failure the user already saw (repo D-6), so the output exists.
+**Options:**
+  A. Never run it: `--cmd` is text; output comes from `--output-file` or stdin (`<cmd> 2>&1 | kit-info bug-report --cmd '<cmd>'`). A little more typing.
+  B. Run it with `bash -c`. One step, but RD-6 becomes a guard row (+1 review, new guard cases).
+  C. Defer: ship without `--cmd`; the default is A.
+**Recommendation:** A because the guards keep seeing the command where they look. Confidence: high.
+  What would change it: a guard that already refuses commands passed as arguments.
+  If it turns out wrong: piping feels awkward; a run mode later is one flag and a guard review.
+**Timeline impact:** A: none. B: about one more task and a review round. C: none.
+
+### D-2: What target date should core-0-7-0-status's one milestone (merged to main) have?   [blocks: spec]  [reversible: yes]
+**Status:** open · **Raised:** 2026-12-06 by claude
+**Why it matters now:** the target decides whether kit-status calls this spec on track or at risk, and I can't invent a date you didn't give.
+**Context:**
+- The roadmap targets 2026-12-09 for all of v0.7.0, as an estimate (`docs/specs/roadmap-1-0/requirements.md`, Milestones).
+- This spec is about 13 points; repo D-9 put v0.7.0 at about 25, with IB-7, IB-5, IB-12 and REL-0.7.0 still to spec.
+- Today is 2026-12-06; recent stages took a night plus a fix round each.
+**Options:**
+  A. 2026-12-09, the roadmap's date. The rest of v0.7.0 likely slips, and kit-status shows it.
+  B. `none`: no at-risk warnings for this spec.
+  C. Defer: the spec keeps A's table until you edit it and run `kit-status sync`.
+**Recommendation:** A because it reuses a date you set, and kit-status flags at once if it can't hold. Confidence: medium.
+  What would change it: wanting 12-09 kept for the whole release, so this spec needs an earlier date only you can pick.
+  If it turns out wrong: an at-risk line; moving it is one table edit and a sync.
+**Timeline impact:** none for any option; the date only changes what kit-status reports.
