@@ -57,6 +57,8 @@ and RD-7.1 (repo D-5 A, D-7 A, D-8 A). Spec: `docs/specs/core-0-6-2/`.
 - The kit-status rows of the 0.4.0 plan's tiers 2 and 3 (C-26, C-35 to C-38, C-45 to C-47) sit in the same files as
   the backlog.
 
+Spec for the kit-status rows and RD-4, RD-6 and RD-7.2 (repo D-9 A): `docs/specs/core-0-7-0-status/`.
+
 ### 0.8.0: verify and review: any reviewer, structured output (minor)
 
 The agent-verify and reviewer rows of tier 2 (C-21, C-23, C-24, C-27, C-40), what the work kit still carries copies of.
