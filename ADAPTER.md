@@ -208,9 +208,10 @@ repo a step works in. This isn't a boundary:
   agent-verify's own environment did.
 - A repo's own `EXTRA_FAST_CMD` that holds a guard key's `NAME=` anywhere exits 2 naming the key (core-0-6-2 D-13):
   before the command, after `env` or a wrapper, after `&&` or `;`, with `export`, or as an argument after the command
-  (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `?=` and `!=`), in a `${NAME:=x}` default, also with the
-  name split by quote marks or a backslash, or followed by a `$` or a backslash (`PROTECTED_TESTS$''=x`,
-  `$'PROTECTED_TESTS\075x'`). A step that takes such a word as a plain argument has to be written another way. Not
+  (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}` default or a
+  compound assignment (`((PROTECTED_TESTS|=1))`), also with the name split by quote marks, `$'...'`, `$"..."` or a
+  backslash, or followed by a backslash (`$'PROTECTED_TESTS\075x'`). So is a line that names a key just before a
+  backslash, even only to read it (`grep 'PROTECTED_TESTS\s'`). A step that takes such a word as a plain argument has to be written another way. Not
   read: a name built by an expansion or spelled with an ANSI-C escape inside it, a key set without `=` (`read`,
   `printf -v`, a nameref: `declare -n r=PROTECTED_TESTS; export r=x`), and make's spaced form (`'PROTECTED_TESTS = x'`).
 - A kit mode's script gets no guard key.
@@ -542,7 +543,9 @@ airtight.
   call's shell with a non-zero status while adapter.sh sources (an exit or a `set -u` trip: core-config-trust's D2 and
   D4) gets 99 (decision D-6 of core-0-6-2): the call child's EXIT trap writes the fd 3 line then, so a `builtin()` or a
   disabled `exit` can't turn it back. So does one that exits 0 there (D5 and S3, decision D-12 of core-0-6-2), which
-  answered 0 with no output before, whatever it wrote (an empty value or an array too). Still open: one that replaces the EXIT trap first decides its exit; and
+  answered 0 with no output before, whatever value it wrote (an empty one, or an array with an element). An empty
+  array, or a nameref to an unset name, counts as nothing written: behind a kit's `builtin()` it answers 0, as a
+  helper that writes nothing does. Still open: one that replaces the EXIT trap first decides its exit; and
   one that also closes the copy of fd 3 bash keeps while adapter.sh sources, and keeps a `builtin()` alive, gets its
   exit code back. After a clean source the core puts back the EXIT trap a function sees with `command trap` or
   `trap`; a kit that defeats both (a `trap()` that sets nothing, and a disabled `command`) gets 99 for any answer,

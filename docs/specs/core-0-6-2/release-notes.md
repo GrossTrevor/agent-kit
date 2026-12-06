@@ -168,11 +168,12 @@ it hardens guards that every kit shares, so most behaviour changes below are new
 - **G-6: guard keys no longer reach a verify step** (R17, D-4 A, D-8 A). A step's environment holds no repo-config
   `VENDORED_PATHS` or `IDENTIFIER_PATTERNS`, so a step's hooks answer as a direct run does; an `EXTRA_FAST_CMD` that
   holds a guard key's `NAME=` anywhere exits 2 naming it (D-13 A): before the command, after `env` or a wrapper, after
-  `&&` or `;`, with `export`, in a `${KEY:=x}` default, or as an argument after the command (make's `:=`, `::=`, `?=`
-  and `!=` too), also with quote marks or a backslash in the name, or a `$` or a backslash after it;
+  `&&` or `;`, with `export`, in a `${KEY:=x}` default or a compound assignment, or as an argument after the command
+  (make's `:=`, `::=`, `:::=`, `?=` and `!=` too), also with quote marks, `$'...'` or a backslash in the name, or a
+  backslash after it;
   a kit mode's script gets no guard key. A kit that read these from a step now gets them unset, and **a repo whose
   `EXTRA_FAST_CMD` passes a guard key's `NAME=value` as a plain argument (`make test BASE_BRANCH=x`) now exits 2**:
-  write it another way. Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, one set
+  write it another way, and so does one that names a key just before a backslash (`grep 'BASE_BRANCH\s'`). Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, one set
   without `=` (`read`, `printf -v`, a nameref) and make's spaced `'KEY = x'` (ADAPTER.md).
 - **G-12: `VERIFY_GRAPHS`, `FORMATTERS`, `SCAN_RULE_PACKS` and `CLIENT_EXPOSED_PREFIXES` now read the adapter only**
   (R19, capability-slots D-6 A). **A kit that set one of them in repo config, local config or the environment loses
@@ -225,7 +226,8 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run (R33): `test-ha
 `-r4b-`, `-r5-` and `-r6-`, `test-hawthorne-notifier-hang-0-6-2.sh`, `test-slots-review-0-6-2.sh`, `test-specs-walk-dotdot-0-6-2.sh`,
 `test-verify-e2e-evidence-r2-0-6-2.sh` and `test-config-trusted-d6-0-6-2.sh`. From D-12 A and D-13 A:
 `test-config-trusted-d12-0-6-2.sh` and `test-verify-guard-keys-d13-0-6-2.sh`, and from their review (round 7)
-`test-config-trusted-d12-r7-0-6-2.sh` and `test-verify-guard-keys-d13-r7-0-6-2.sh`.
+`test-config-trusted-d12-r7-0-6-2.sh` and `test-verify-guard-keys-d13-r7-0-6-2.sh`, and from round 8
+`test-verify-guard-keys-d13-r8-0-6-2.sh`.
 
 ## The user's locked edits
 
@@ -271,7 +273,7 @@ the user's: U2 (D-11 A) gave item 4's kit in `tests/test-slots-followups.sh` the
   adapter.sh sources in the call now gets 99** (D2, D4), where its exit code came through before; so does a non-zero
   answer from a kit that both replaces `trap` with a function that sets nothing and disables `command`. **So does the
   same helper exiting 0** (D5 and its twin S3, D-12 A, after the user's edit of the locked rows; also with `KA__OK`
-  written empty or as an array, behind a kit's `builtin()`), which answered 0 with no output before, so a test-guard caller read "no globs"; and so does a zero answer from that trap-defeating
+  written empty or as an array with an element, behind a kit's `builtin()`), which answered 0 with no output before, so a test-guard caller read "no globs"; and so does a zero answer from that trap-defeating
   kit. ADAPTER.md's load-check limits name what stays open.
 - The run guard reads git's aliases with its own process's directory and environment. A plain `git <alias>` is read
   against that config, so a hook started in another directory than the command's cwd reads another repo's aliases. A
