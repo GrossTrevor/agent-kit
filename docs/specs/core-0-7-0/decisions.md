@@ -1,0 +1,72 @@
+# Decisions — core-0-7-0
+
+Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide core-0-7-0`.
+
+### D-1: Which stages should campaign core-0-7-0 run for v0.7.0?   [blocks: campaign]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-06 by claude · **Decided:** 2026-12-06
+**Answer (user):** A, by the user, 2026-12-06, in /moab plan.
+**Unblocked:** nothing else
+**Why it matters now:** campaign.md's Stages section can't be written until the split is chosen, and two v0.7.0 rows can't run overnight here.
+**Context:**
+- v0.7.0's other rows: IB-7 M, IB-5 M, IB-12 L, IB-12.1 S, FB-6 S, IA-3 S, REL-0.7.0 S (`docs/specs/roadmap-1-0/plan.md`).
+- IB-12 sits in the same kit-status files as core-0-7-0-status (roadmap plan.md, 0.7.0).
+- FB-6 reads two project repos' `.agent/`; IA-3 is setup on the user's machine (roadmap rows).
+**Options:**
+  A. Four stages: S1 core-0-7-0-status, S2 IB-7 and IB-5, S3 IB-12 and IB-12.1, S4 the release; FB-6 and IA-3 by hand.
+  B. Three stages, the release folded into S3: one run fewer, a much fuller S3.
+  C. Defer: the default is A.
+**Recommendation:** A because IB-12 is an L, and a release on top of it would likely spill. Confidence: medium.
+  What would change it: a hard date that needs one run fewer.
+  If it turns out wrong: a check-in merges S4 into S3, or splits S3.
+**Timeline impact:** A: four nights. B: three, if S3 doesn't spill.
+
+### D-2: Should campaign core-0-7-0 run its stages by night only, or by day and night?   [blocks: campaign]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-06 by claude · **Decided:** 2026-12-06
+**Answer (user):** A, by the user, 2026-12-06, in /moab plan.
+**Unblocked:** nothing else
+**Why it matters now:** the cadence sets the dates in campaign.md and when S2's and S3's specs must be approved.
+**Context:**
+- Today is Sunday 2026-12-06; core-0-7-0-status' M1 targets 2026-12-09, and so does the roadmap's v0.7.0 (`docs/specs/roadmap-1-0/requirements.md`).
+- core-0-4-0 ran by day and night (its D-4 A) and spilled into extra runs four times (`docs/specs/core-0-4-0/campaign.md`).
+**Options:**
+  A. Nights only: 0.7.0 around Thursday 2026-12-10 at the earliest; specs get written while runs build.
+  B. Day and night: done around 2026-12-08 if nothing spills; S2's and S3's specs approved Monday morning, with no slack.
+  C. Defer: the default is A.
+**Recommendation:** A because spills have been the norm, and B leaves no time to write specs. Confidence: medium.
+  What would change it: the 2026-12-09 date mattering more than a calm pace.
+  If it turns out wrong: a check-in adds a day run.
+**Timeline impact:** A: release about a day after 2026-12-09. B: on the date, if nothing spills.
+
+### D-3: What budget should campaign core-0-7-0 have: days, hours a night, and dollar caps?   [blocks: campaign]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-06 by claude · **Decided:** 2026-12-06
+**Answer (user):** A, by the user, 2026-12-06, in /moab plan.
+**Unblocked:** nothing else
+**Why it matters now:** preflight checks days and money left before every stage, so campaign.md's Budget must be set before S1.
+**Context:**
+- core-0-4-0 used 16 days and 8 h a night (later 10), with no dollar caps (its D-3 C).
+- Four one-night stages from 2026-12-06 (campaign D-1 A, D-2 A), with spills likely (core-0-4-0's Risks).
+**Options:**
+  A. 7 days, 8 h a night, no dollar caps.
+  B. 7 days, 8 h a night, with dollar caps the user names.
+  C. Defer: the default is A.
+**Recommendation:** A because it matches the user's last choice and leaves two spare nights. Confidence: high.
+  What would change it: a spend limit for this month.
+  If it turns out wrong: a check-in edits Budget and the user re-approves.
+**Timeline impact:** none.
+
+### D-4: Should campaign core-0-7-0 check in every morning, or allow one unattended night after a clean one?   [blocks: campaign]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-06 by claude · **Decided:** 2026-12-06
+**Answer (user):** A, by the user, 2026-12-06, in /moab plan.
+**Unblocked:** campaign
+**Why it matters now:** `UNATTENDED_NIGHTS` goes in campaign.md's Options, which the user approves before S1.
+**Context:**
+- Moab is experimental; `UNATTENDED_NIGHTS: 2` skips at most one check-in, and only after a clean night (`skills/moab/SKILL.md`).
+- Every stage here starts from main after the user merges the stage before (campaign D-2 A).
+**Options:**
+  A. A check-in every morning (`UNATTENDED_NIGHTS: 1`).
+  B. `UNATTENDED_NIGHTS: 2`.
+  C. Defer: the default is A.
+**Recommendation:** A because each stage waits on a merge anyway. Confidence: high.
+  What would change it: stacking stages on unmerged branches.
+  If it turns out wrong: a check-in changes the option and the user re-approves.
+**Timeline impact:** none.
