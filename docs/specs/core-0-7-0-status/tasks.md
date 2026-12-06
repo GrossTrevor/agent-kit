@@ -31,8 +31,9 @@
   Files: `tests/test-kit-info-0-7-0-keys.sh` (new). Verify: it fails until T2.
 - [ ] T2: The keys, their validation and health checks, and ADAPTER.md's rows (design §1). Files: `lib/adapter.sh`,
   `lib/common.sh` (`kc_config_edit`, `kc_config_edit_ok`, `kc_relpath_ok`, `kc_workdays`), `bin/kit-info` (the health
-  checks), `ADAPTER.md`, `tests/mocks/web/kit/adapter.conf` (two added lines). Verify: `bash
-  tests/test-kit-info-0-7-0-keys.sh && agent-verify fast`.
+  checks), `ADAPTER.md`, `MIGRATION.md` (one "New adapter keys" row per key; the locked `tests/test-migration.sh`
+  fails without them), `tests/mocks/web/kit/adapter.conf` (two added lines). Verify: `bash
+  tests/test-kit-info-0-7-0-keys.sh && bash tests/test-migration.sh && agent-verify fast`.
 - [ ] T3: Tests for the edit hint (R3): with `REPO_CONFIG_EDIT` set, a slot fix, the /onboard e2e brief, a base-branch
   error and a report warning all name it; unset, each names the first `REPO_CONFIG` entry, as in 0.6.2; set to a file
   not in `REPO_CONFIG`, each names the first entry; ADAPTER.md's "Approved config" holds R4's two sentences. Files:

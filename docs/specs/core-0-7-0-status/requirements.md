@@ -64,8 +64,10 @@ and nothing else is in flight (repo D-9).
 - R1. THE core SHALL add three adapter keys, each defaulting to 0.6.2's behaviour (roadmap R2): `REPO_CONFIG_EDIT`
   (empty: the first `REPO_CONFIG` entry), `REPO_DECISIONS_FILE` (empty: `<specs dir>/decisions.md`, the specs dir as
   `kc_specs_dir` reads it) and `FORECAST_WORKDAYS` (empty: calendar days). Each SHALL have an ADAPTER.md row, a case in
-  a new test file, and a value in `tests/mocks/web/kit/adapter.conf` (an addition). None is an `AGENT_*` or `SKILL_*`
-  key, so MIGRATION.md gets no row.
+  a new test file, a value in `tests/mocks/web/kit/adapter.conf` (an addition), and exactly one row in MIGRATION.md's
+  "New adapter keys" table, with its default as `(none; <note>)`, a layer and what a kit does (the locked
+  `tests/test-migration.sh`, R52, fails `tests/run.sh` without it). None is an `AGENT_*` or `SKILL_*` key, so
+  "Renamed commands" gets no row.
 - R2. IF `REPO_CONFIG_EDIT` is set and isn't one of the `REPO_CONFIG` entries, or `FORECAST_WORKDAYS` doesn't parse
   (R19), or `REPO_DECISIONS_FILE` is absolute or holds `..` THEN `kit-info health` SHALL FAIL `adapter` naming the key,
   and every command that reads it SHALL use the key's default instead.
