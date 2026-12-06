@@ -3,7 +3,9 @@
 Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide release-0-6-2`.
 
 ### D-1: Which branch does the 0.6.2 release commit land on, and when can it start?   [blocks: release-0-6-2 T1, T2, T3]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-06 by spec
+**Status:** decided · **Raised:** 2026-12-06 by spec · **Decided:** 2026-12-06
+**Answer (user):** A, by the user, 2026-12-06: after the user merges core-0-6-2's PR, the release lands on its own `ship/release-0-6-2` cut from `origin/main`, as its own small PR (0.6.1's shape).
+**Unblocked:** T2, T3
 **Why it matters now:** release-check builds from the committed head, and the tarball is built once (R11). A release
 cut from a branch that changes afterwards leaves a stale tarball.
 **Context:**
@@ -23,7 +25,9 @@ cut from a branch that changes afterwards leaves a stale tarball.
 **Timeline impact:** A: starts after your merge. B and C: today.
 
 ### D-2: Target dates for release-0-6-2's two milestones, or none?   [blocks: release-0-6-2 Milestones table]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-06 by spec
+**Status:** decided · **Raised:** 2026-12-06 by spec · **Decided:** 2026-12-06
+**Answer (user):** A, by the user, 2026-12-06: no dates; both milestone targets stay `none`.
+**Unblocked:** release-0-6-2 Milestones table
 **Why it matters now:** the Milestones table needs a target or `none` for each row, and kit-status forecasts against
 it. No date has been given for this release.
 **Context:**
