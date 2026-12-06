@@ -9,6 +9,29 @@ KSF_API_DEPS=(express fastify koa hono @nestjs/core)
 
 # ksf_glob_match <relative path> <glob>: one framework FILES glob against one path, with globstar's meaning: `*` and `?`
 # stay inside a path segment, `**/` is any number of directories (none included), `**` is anything. Regexes are cached.
+# ksf__class_nosl <class body>: the body without `/`. A range from `/` starts at `0` ([/-9] is [0-9]), one to `/` ends at
+# `.`; a range of only `/` and a bare `/` are dropped. [:name:] classes and doubled backslashes pass through.
+ksf__class_nosl() {
+  local b=$1 out="" i=0 c n d t
+  while ((i < ${#b})); do
+    c=${b:i:1}; n=${b:i+1:1}
+    if [[ "${b:i:2}" == '[:' && "${b:i+2}" == *':]'* ]]; then
+      t=${b:i+2}; t="[:${t%%:]*}:]"; out+=$t; i=$((i + ${#t})); continue
+    fi
+    if [[ "$c" == $'\\' ]]; then out+="${b:i:2}"; i=$((i + 2)); continue; fi
+    if [[ "$n" == '-' ]] && ((i + 2 < ${#b})); then
+      d=${b:i+2:1}
+      if [[ "$c" == / && "$d" == / ]]; then :
+      elif [[ "$c" == / ]]; then out+="0-$d"
+      elif [[ "$d" == / ]]; then out+="$c-."
+      else out+="$c-$d"; fi
+      i=$((i + 3)); continue
+    fi
+    [[ "$c" == / ]] || out+=$c
+    i=$((i + 1))
+  done
+  printf '%s' "$out"
+}
 declare -gA KSF_REC=()
 ksf_glob_match() {
   local g=$2 re="" c i j neg body rest pre cc
@@ -39,8 +62,13 @@ ksf_glob_match() {
           else
             if [[ -n "$neg" ]]; then
               if [[ "$body" == *- && "$body" != - ]]; then body="${body%-}/-"; elif [[ "$body" == - ]]; then body='/-'; else body+='/'; fi
+              re+="[${neg}${body}]"
+            else
+              body=$(ksf__class_nosl "$body")  # a positive class never matches `/` either: take it out, keeping ranges
+              # (an empty class matches nothing)
+              if [[ -z "$body" ]]; then re+='x^'; else re+="[${body}]"; fi
             fi
-            re+="[${neg}${body}]"; i=$j
+            i=$j
           fi ;;
         [a-zA-Z0-9_/-]) re+=$c ;;
         *) re+="\\$c" ;;
@@ -54,7 +82,9 @@ ksf_glob_match() {
 # ksf_fw_match <framework> <relative path>: the path matches one of the framework's FILES globs.
 ksf_fw_match() {
   local g
-  for g in ${KS_FW_FILES[$1]:-}; do ksf_glob_match "$2" "$g" && return 0; done
+  local -a globs
+  read -ra globs <<<"${KS_FW_FILES[$1]:-}"  # split without pathname expansion: the globs are patterns, not cwd files
+  for g in "${globs[@]}"; do ksf_glob_match "$2" "$g" && return 0; done
   return 1
 }
 
@@ -94,6 +124,11 @@ ksf__scan() {
     if [[ "$r" =~ (^|/)bin/[^/]+$ && -x "$f" ]] && [[ "$(head -c2 "$f" 2>/dev/null)" == '#!' ]]; then KSF_HAS[cli]=1; fi
   done < <(find "$dir" -mindepth 1 -maxdepth 4 \( -type d \( "${prune[@]}" \) -prune \) -o \
              \( -type f ! -name '.env*' -print0 \))
+  # native mobile (design §6.1): a targeted root check, as the walk stops at depth 4 and the manifest is at depth 5
+  if [[ -f "$dir/android/app/src/main/AndroidManifest.xml" && -d "$dir/ios" ]] &&
+    [[ -n "$(find "$dir/ios" -mindepth 1 -maxdepth 1 -type d -name '*.xcodeproj' -print -quit 2>/dev/null)" ]]; then
+    KSF_HAS[mobile]=1
+  fi
   if [[ -n "${KSF_PWDEP:-}" && -z "${KSF_COUNT[playwright]:-}" ]]; then KSF_COUNT[playwright]=1; fi
   return 0
 }

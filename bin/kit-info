@@ -198,6 +198,26 @@ health_hooks() {
   grep -qxE '\.agent/allow-test-edits(\|.*)?' <<<"$v" || hline WARN hooks "WEAKENED_FILES doesn't list .agent/allow-test-edits: a run could start with existing tests unlocked"
 }
 
+# health_onfailure: a WARN for each guard hook in ~/.claude/settings.json without "onFailure": "block" (R16, G-4). A
+# guard that can't start or times out only blocks the call with it, so a 0.6.1 registration is weaker until the kit is
+# installed again. Quiet when settings.json is missing, unreadable, or holds no guard of ours. Sets KI_OF_WARN for the step.
+KI_OF_WARN=0
+health_onfailure() {
+  local f="${HOME:-}/.claude/settings.json" g
+  command -v jq >/dev/null 2>&1 || return 0
+  [[ -n "${HOME:-}" && -f "$f" && -r "$f" ]] || return 0
+  while IFS= read -r g; do
+    [[ -n "$g" ]] || continue
+    KI_OF_WARN=1
+    hline WARN hooks "$g is registered in $f without \"onFailure\": \"block\": if it can't start or times out, the call goes through. Install the kit again (Claude Code v2.1.295 or later)"
+  done < <(jq -r '
+    [.hooks[]?[]?.hooks[]? | select(type == "object" and (.command | type) == "string")] as $h
+    | ({"kit-guard-bash.sh": "the shell guard (kit-guard-bash.sh)", "kit-guard-tests.sh": "the test guard (kit-guard-tests.sh)"}) as $n
+    | $n | to_entries[] | .key as $k | .value as $label
+    | select(any($h[]; ((.command | sub("^[^/]+"; "") | sub("[^a-z]+$"; "")) | endswith("/hooks/" + $k)) and (.onFailure != "block")))
+    | $label' "$f" 2>/dev/null)
+}
+
 # The verify keys (R19, R20): modules must resolve to executables, rule packs must exist, prefixes must be words.
 health_verify_keys() {
   local key e p list
@@ -352,7 +372,7 @@ KI_PC_QL=() KI_PC_QE=() KI_PC_QK=()   # deferred checks: label, hook, companion
 KI_PC_LINE="" KI_PC_GLINE=""
 # health_precommit <root>: <root> is the kit root cmd_health resolved (a linked worktree outside a workspace included).
 health_precommit() {
-  local root=$1 mode kit main r c g h e kf tmp cfgenv hook name repos hp hpl hsc s wk wl_end w oh rc rg rk
+  local root=$1 mode kit main r c g h e kf tmp cfgenv hook name repos hp hpl hsc hst s wk wl_end wsc wst ohs w oh rc rg rk
   ka_val mode ENABLE_PRECOMMIT
   [[ "$mode" == gitdir ]] || return 0
   main=$(kc_main "$root") && [[ -n "$main" ]] || { hline FAIL pre-commit "can't find the main checkout of $root"; return 0; }
@@ -396,9 +416,12 @@ health_precommit() {
     hpl=$(git -C "$r" config --show-scope --get core.hooksPath 2>/dev/null; printf 'S%d' $?); s=${hpl##*S}; hpl=${hpl%S*}
     if (( s > 1 )); then hline FAIL pre-commit "$name: can't read its git config (git exited $s)"; continue; fi
     hpl=${hpl%$'\n'}
-    hp=${hpl#*$'\t'}; hsc=${hpl%%$'\t'*}
+    hp=${hpl#*$'\t'}
     if [[ "$hp" == *$'\n'* ]]; then hline FAIL pre-commit "$name: its hooks path holds a newline: fix it in the git config"; continue; fi
-    [[ $hsc == global || $hsc == system ]] || hsc=""
+    # Shared (K-4.1, R23): the hooks path from global or system scope, a hook linked into that hooks directory, or a
+    # local hooks path naming it (same value, through a link, or by realpath).
+    hsc=$(kc_hooks_scope "$r"); hst=$?
+    (( hst == 0 )) || { hline FAIL pre-commit "$name: can't read its git config"; continue; }
     [[ -z $hsc ]] || KI_PC_GP[$e]=1
     KI_PC_QL+=("$name"); KI_PC_QE+=("$e"); KI_PC_QK+=("$kf")
     # E can differ per worktree (a relative hooks path, a per-worktree config, an includeIf): check every one whose
@@ -451,7 +474,13 @@ health_pc_e() {
     return 0
   fi
   hline FAIL pre-commit "$label: $e neither is the core's hook nor runs it"
-  local q; for q in "${KI_PC_E[@]+"${KI_PC_E[@]}"}"; do [[ $q != "$e" ]] || return 0; done   # one step per hook file
+  # One step per hook file; a shared one is the same file by realpath, however many names reach it (K-4.1, R23).
+  local q re=$e rq
+  if [[ -n $scope ]]; then re=$(realpath -m -- "$e" 2>/dev/null) || re=$e; fi
+  for q in "${KI_PC_E[@]+"${KI_PC_E[@]}"}"; do
+    rq=$q; [[ -z ${KI_PC_GP[$q]:-} ]] || rq=$(realpath -m -- "$q" 2>/dev/null) || rq=$q
+    [[ $rq != "$re" && $q != "$e" ]] || return 0
+  done
   KI_PC_E+=("$e")
   if [[ -n $scope ]]; then KI_PC_G+=(1); else KI_PC_G+=(0); fi   # D-4 A: the step prints the guarded line for that scope
   if [[ -e "$e" || -L "$e" ]]; then KI_PC_MISSING+=(0); else KI_PC_MISSING+=(1); fi
@@ -459,7 +488,7 @@ health_pc_e() {
 }
 health_precommit_steps() {
   local i e
-  [[ -n ${KI_PC_E[*]+x} || -n ${KI_PC_X[*]+x} ]] || return 0
+  [[ -n ${KI_PC_E[*]+x} || -n ${KI_PC_X[*]+x} || $KI_OF_WARN == 1 ]] || return 0
   # shellcheck source=../lib/steps.sh
   . "$CORE_HOME/lib/steps.sh"
   steps_reset
@@ -478,7 +507,25 @@ health_precommit_steps() {
     fi
     if (( KI_PC_G[i] )); then steps_body text <<<"$KI_PC_GLINE"; else steps_body text <<<"$KI_PC_LINE"; fi
   done
+  if [[ $KI_OF_WARN == 1 ]]; then
+    steps_step "Install the kit again, to add onFailure to its guards" \
+      "Run the installer from the kit checkout you installed from, the directory holding core/ and kit/. Write its path where <kit checkout> is:"
+    steps_body bash <<<'<kit checkout>/core/tools/kit-install.sh'
+  fi
   steps_end
+}
+# health_notifier (R29): one notifier line. It looks the notifier up and never runs it.
+health_notifier() {
+  local n=${HAWTHORNE_NOTIFY:-} k src
+  k=$(ka_get NOTIFY_CMD)
+  if [[ -n "$n" ]]; then src="HAWTHORNE_NOTIFY"
+    [[ -e "$n" ]] || { hline WARN notifier "$src $n isn't found: heartbeats won't be sent"; return 0; }
+  elif [[ -n "$k" ]]; then src="NOTIFY_CMD $k"
+    n=$(command -v "$k" 2>/dev/null) || n=""
+    [[ -n "$n" ]] || { hline WARN notifier "$src isn't found on PATH: heartbeats won't be sent"; return 0; }
+  else hline PASS notifier "none set (no heartbeats are sent; set HAWTHORNE_NOTIFY or the kit's NOTIFY_CMD)"; return 0; fi
+  [[ -x "$n" ]] || { hline WARN notifier "$src: $n isn't executable: heartbeats won't be sent"; return 0; }
+  hline PASS notifier "$src: $n"
 }
 cmd_health() {
   local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min
@@ -508,7 +555,7 @@ cmd_health() {
   health_stamp_trusted
   health_isolation
   case "$(ka_get SPECS_TRACKED)" in yes|no) ;; *) hline FAIL adapter "SPECS_TRACKED must be yes or no, not '$(ka_get SPECS_TRACKED)'" ;; esac
-  [[ "$(ka_get USER_LABEL)" =~ ^[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0-9._-]{0,31}$ ]] || hline FAIL adapter "USER_LABEL must start with a letter and hold only letters, digits, . _ and -, at most 32 characters, not '$(ka_get USER_LABEL)'"
+  (LC_ALL=C; [[ "$(ka_get USER_LABEL)" =~ ^[ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz][ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789._-]{0,31}$ ]]) || hline FAIL adapter "USER_LABEL must start with a letter and hold only letters, digits, . _ and -, at most 32 characters, not '$(ka_get USER_LABEL)'"
   case "$(ka_get CHECK_WORKSPACE_REPOS)" in off|on) ;; *) hline FAIL adapter "CHECK_WORKSPACE_REPOS must be off or on, not '$(ka_get CHECK_WORKSPACE_REPOS)'" ;; esac
   case "$(ka_get RUN_FOLD_FIXUPS)" in off|on) ;; *) hline FAIL adapter "RUN_FOLD_FIXUPS must be off or on, not '$(ka_get RUN_FOLD_FIXUPS)'" ;; esac
   case "$(ka_get ENABLE_CORE_FILES)" in on|off) ;; *) hline FAIL adapter "ENABLE_CORE_FILES must be on or off, not '$(ka_get ENABLE_CORE_FILES)'" ;; esac
@@ -535,13 +582,14 @@ cmd_health() {
   # The guards and hooks.
   health_guards
   health_slots
-  if command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then health_hooks
+  if command -v jq >/dev/null 2>&1 && command -v git >/dev/null 2>&1; then health_hooks; health_onfailure
   else hline WARN hooks "not probed: jq and git are both needed"
     [[ -z "$(ka_get VERIFY_STAMP_TRUSTED)" ]] || hline FAIL hooks "hooks/kit-record-verify.sh: needs jq and git, so it can't record a verify pass"; fi
   # Tools.
   for tool in $(ka_get REQUIRED_TOOLS); do
     if command -v "$tool" >/dev/null 2>&1; then hline PASS tool "$tool"; else hline FAIL tool "$tool isn't on PATH"; fi
   done
+  health_notifier
   # The repo or workspace here.
   # A workspace repo's linked worktree can sit outside the workspace dir: find the root through its main checkout, as the guard does.
   # In a workspace the bash guard takes the root from kit_scope, so health does too, wherever the worktree sits.

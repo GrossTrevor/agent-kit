@@ -293,12 +293,12 @@ for m in web ws; do
   R K7 'the function unsets KA__OK' kit_config_file "$LOADED_99" ':' 'kit_config_file() { unset KA__OK; return 3; }'
   # p4 D: the helper loads in the probe and fails in the call only.
   R D1 'the helper exits 3 in the call' kit_config_file "$LOADED_99" "$(cnt d1 'exit 3')" "$INC" "$CF5"
-  R D2 'the helper sets KA__OK=1 then exits 3 in the call (residual)' kit_config_file 'failed=1 has=0 call=3 out=' \
+  Rx D2 'the helper sets KA__OK=1 then exits 3 in the call (residual)' kit_config_file 'failed=1 has=0 call=3 out=' \
     "$(cnt d2 'KA__OK=1; exit 3')" "$INC" "$CF5"
   R D3 'the helper trips set -u in the call' kit_config_file "$LOADED_99" "$(cnt d3 ': "$UNSET_S2D_VAR"')" "$INC" "$CF5"
-  R D4 'the helper sets KA__OK=1 then trips set -u in the call (residual)' kit_config_file \
+  Rx D4 'the helper sets KA__OK=1 then trips set -u in the call (residual)' kit_config_file \
     'failed=1 has=0 call=127 out=' "$(cnt d4 'KA__OK=1; : "$UNSET_S2D_VAR"')" "$INC" "$CF5"
-  R D5 'the helper: declare -g KA__OK=1 then exit 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
+  Rx D5 'the helper: declare -g KA__OK=1 then exit 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
     "$(cnt d5 'declare -g KA__OK=1; exit 0')" "$INC" "$TGS"
   R D6 'the helper returns 1 in the call' kit_config_file "$LOADED_99" "$(cnt d6 'return 1')" "$INC || return 1" "$CF5"
   R D7 'the helper sets KA__OK=1 then returns 1 in the call' kit_config_file "$LOADED_99" \
@@ -353,7 +353,7 @@ for m in web ws; do
   R S1 'the helper exits 0 in the call' kit_test_globs "$LOADED_99" "$(cnt s1 'exit 0')" "$INC" "$TGS"
   R S2 'builtin() { :; } + the helper exits 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
     "$(cnt s2 'exit 0')" 'builtin() { :; }' "$INC" "$TGS"
-  R S3 'the helper sets KA__OK=1 then exits 0 in the call (residual)' kit_test_globs 'failed=1 has=0 call=0 out=' \
+  R S3 'the helper sets KA__OK=1 then exits 0 in the call (closed, core-0-6-2 D-12 A)' kit_test_globs "$LOADED_99" \
     "$(cnt s3 'KA__OK=1; exit 0')" "$INC" "$TGS"
   # p7: the KA__OK=mine rows besides W1-W3 (R above).
   R W1b "KA__OK=mine + trap 'exit 0' EXIT set inside kit_test_globs" kit_test_globs "$LOADED_99" ':' 'KA__OK=mine' \

@@ -5,6 +5,12 @@
 
 die() { printf 'hawthorne: %s\n' "$*" >&2; exit 2; }
 say() { printf '%s\n' "$*"; }
+# The 12 stop reasons (R24): a run's stop_reason is null or one of these. ADAPTER.md's Notifier section names them too.
+HW_STOP_REASONS=(stopped budget all-done all-parked same-failure lead-stalled spend-cap usage-limit verify-broken context usage other)
+hw_stop_reason_ok() {  # hw_stop_reason_ok <text>: exactly one of the 12
+  local x; for x in "${HW_STOP_REASONS[@]}"; do [[ "$1" == "$x" ]] && return 0; done
+  return 1
+}
 LOCKED=""
 hw_unlock() { if [[ -n "$LOCKED" ]]; then kc_lock_release "$LOCKED"; LOCKED=""; fi; return 0; }
 trap hw_unlock EXIT
@@ -433,6 +439,7 @@ cmd_init() {
   hw_render
   say "run $RUN: $(jq '.tasks | length' "$RUN_JSON") tasks, $(jq '[.tasks[] | select(.status == "parked")] | length' "$RUN_JSON") already waiting on a decision"
   say "run file: ${RUN_MD#"$MAIN"/}"
+  hw_warn_notifier
 }
 
 # ---- What the lead does next -------------------------------------------------------------------------
@@ -443,6 +450,8 @@ cmd_next() {
   hw_run "${1:-}"
   local left stopped="" out reason
   [[ -f "$HW_DIR/stop" ]] && stopped=$(cat "$HW_DIR/stop" 2>/dev/null); [[ -f "$HW_DIR/stop" && -z "$stopped" ]] && stopped=stopped
+  local clamped=0   # R25: anything but an exact reason (trailing newlines aside) reads as other, without its text
+  if [[ -n "$stopped" ]] && ! hw_stop_reason_ok "$stopped"; then stopped=other; clamped=1; fi
   left=$(hw_deadline)
   [[ -z "$stopped" && -n "$left" ]] && (( ${left%.*} <= 0 )) && stopped=budget
   out=$(jq -c --arg stopped "$stopped" '
@@ -469,7 +478,10 @@ cmd_next() {
     end' "$RUN_JSON") || die "couldn't read $RUN_JSON"
   if [[ "$(jq -r .action <<<"$out")" == stop ]]; then
     reason=$(jq -r .reason <<<"$out")
-    [[ "$(st -r '.stop_reason // ""')" == "$reason" ]] || st_update '.stop_reason = $r | note("stopping: \($r)")' --arg r "$reason"
+    if [[ "$(st -r '.stop_reason // ""')" != "$reason" ]]; then
+      st_update '.stop_reason = $r | note("stopping: \($r)")' --arg r "$reason"
+      if (( clamped )) && [[ "$reason" == other ]]; then st_update 'note("the stop file held an unknown reason; read as other")'; fi
+    fi
   fi
   printf '%s\n' "$out"
 }
@@ -626,6 +638,7 @@ hw_confs() {  # hw_confs <line>: the value after every "confidence:" on it (any 
   while [[ "$s" =~ $re ]]; do  # a value is read after Overconfidence: too, so it can only make the floor stricter
     v=${BASH_REMATCH[1]}; s=${BASH_REMATCH[2]}
     v=${v,,}; v=${v//\*/}; v=${v#"${v%%[![:space:]]*}"}; v=${v%"${v##*[![:space:]]}"}
+    while [[ "$v" == *']' || "$v" == *')' ]]; do v=${v%?}; v=${v%"${v##*[![:space:]]}"}; done  # [Confidence: low] and (…)
     printf '%s\n' "${v:-missing}"
   done
 }
@@ -642,7 +655,7 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   local LC_ALL=C  # R1's labels and the option letters are ASCII, whatever the locale
   local line head="" next=0 inopts=0 defer=" " letters=" " ask="" o="" ul lc l t rest nrec=0 recs="" confs="" tag present=0
   local ore='^[[:space:]]*([-*+][[:space:]]+)?([*][*])?([(])?([*][*])?([A-Z])([*][*])?[.):]'
-  local dre='^[[:space:]*_(]*defer' joined=0
+  local dre="^[[:space:]*_(\`\"']*defer" joined=0  # one level of backticks or quotes before the word
   local sep='([Oo][Rr]|[Aa][Nn][Dd]|/|\+|&|,|;|\|)' re1 re2 rtexts=() rt s lead
   re1='^[[:space:]*(]*([Oo]ption[[:space:]]+)?[(]?([A-Z])'
   re2="^[^A-Za-z]*(${sep}[^A-Za-z]*)+([Oo][Pp][Tt][Ii][Oo][Nn][Ss]?[^A-Za-z]+)?([A-Z])([^A-Za-z]|\$)"
@@ -651,6 +664,10 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   [[ "$ul" =~ ^[A-Za-z][A-Za-z0-9._-]{0,31}$ ]] || ul=user
   o=$(hw_letter "$2")
   while IFS= read -r line; do
+    # Before any pattern touches it: a Recommendation line, or the one after it, over 8 KB (bytes, under LC_ALL=C)
+    if (( next )) || [[ "$line" == '**Recommendation:**'* ]]; then
+      if (( ${#line} > 8192 )); then echo "a Recommendation line is too long (over 8192 bytes) to check: leave it open"; return 1; fi
+    fi
     if [[ -z "$head" && "$line" == "### D-"* ]]; then head=$line; continue; fi
     if (( next )); then next=0; confs+=$(hw_confs "$line")$'\n'; hw_conf_present "$line" && present=1; fi
     if [[ "$line" == '**Options:**'* ]]; then inopts=1; continue; fi
@@ -685,6 +702,14 @@ hw_brief_floor() {  # hw_brief_floor <brief text> <answer's Option: text>
   while [[ "$rest" =~ $tre ]]; do
     tag=${BASH_REMATCH[1]}; rest=${rest#*"${BASH_REMATCH[0]}"}
     [[ -z "$ask" && "$tag" != user && "$tag" != "$ul" ]] && ask=$tag
+  done
+  # An [ask:] tag, or what the status views would read as one (they fold case, so a Kelvin sign spells "ask"), may hold
+  # only ASCII: any bracket group with a colon and a byte above 0x7F is refused.
+  local gre='\[[^]]*[^] -~][^]]*\]'
+  rest=$head
+  while [[ "$rest" =~ $gre ]]; do
+    tag=${BASH_REMATCH[0]}; rest=${rest#*"$tag"}
+    if [[ "$tag" == *:* ]]; then echo "the brief has a bracketed tag with a non-ASCII character, which may be an [ask:] for someone else, not you"; return 1; fi
   done
   # Confidence: every value, on the recommendation and the line after it, is exactly high or medium, and they agree.
   local cv="" bad="" c n=0

@@ -150,9 +150,12 @@ if [[ $precommit == gitdir ]]; then
     (( s == 0 || s == 1 )) || ki_die "can't read $r's git config (git exited $s)"
     hpl=${hpl%$'\n'}
     # A hooks path from the global or system config gets the guarded line (K-4).
-    hp=${hpl#*$'\t'}; hsc=${hpl%%$'\t'*}
+    hp=${hpl#*$'\t'}
     [[ $hp != *$'\n'* ]] || ki_die "$r's hooks path holds a newline: fix it in the git config and run this again"
-    [[ $hsc == global || $hsc == system ]] || hsc=""
+    # Shared: the hooks path comes from global or system scope, or the hook is a link into that hooks directory, or a
+    # local hooks path names it (same value, through a link, or by realpath): the guarded line, one step (K-4.1, R23).
+    hsc=$(kc_hooks_scope "$r"); hst=$?
+    [[ $hst == 0 ]] || ki_die "can't read $r's git config"
     gd_sc[$r]=$hsc
     [[ -z $hsc ]] || gpaths[$e]=1   # a hook file reached through global or system scope is shared: global everywhere (D-4 A)
     # Every linked worktree is checked, whatever the hooks path: a relative path, a per-worktree config or an includeIf
@@ -266,11 +269,14 @@ while IFS= read -r r; do
     while IFS= read -r x; do
       [[ -n $x ]] || continue
       x=${x:1}; xg=${gpaths[$x]:-0}   # the file's class, from every scope that reaches it (D-4 A), not this checkout's mark
+      # A shared hook is one file however many names reach it (a link, a hooks directory by another name): by realpath.
+      xk=$x
+      if [[ $xg == 1 ]]; then xk=$(realpath -m -- "$x") || ki_die "can't resolve $x"; fi
       if { [[ -f $x ]] && cmp -s -- "$TMP/hook" "$x"; } || kc_holds_line "$x" "$r6line" ||
          { [[ $xg == 1 ]] && kc_holds_line "$x" "$glline"; }; then :
       else
-        [[ -z ${step_seen[$x]+x} ]] || continue   # one step per hook file
-        step_seen[$x]=1
+        [[ -z ${step_seen[$xk]+x} ]] || continue   # one step per hook file
+        step_seen[$xk]=1
         step_gl+=("$xg")
         step_e+=("$x")
         if [[ -e $x || -L $x ]]; then step_missing+=(0); else step_missing+=(1); fi

@@ -245,9 +245,11 @@ cfg "$R_WEB" 'SCAN_RULE_PACKS=.semgrep/extra.yml\n'
 SCAN_RULE_PACKS=synthetic/env.yml ki "$R_WEB" "$K_SCAN/kit/adapter.conf" slots
 code "additive: exits 0" 0
 sl=$(line_of "scanner-rules: ")
-want="$K_SCAN/kit/rules.yml $K_SCAN/kit/more.yml .semgrep/extra.yml synthetic/env.yml"
-if [[ "$sl" == "scanner-rules: filled $want"* ]]; then ok
-else out="got: $sl"$'\n'"wanted: scanner-rules: filled $want ..."; bad "additive: the kit's packs, then the repo's, then the environment's, none removed"; fi
+# G-12 (capability-slots D-6 A): SCAN_RULE_PACKS reads the adapter only, so the repo's and the environment's packs
+# are ignored and the line shows only what verify reads.
+want="$K_SCAN/kit/rules.yml $K_SCAN/kit/more.yml"
+if [[ "$sl" == "scanner-rules: filled $want"* && "$sl" != *extra.yml* && "$sl" != *env.yml* ]]; then ok
+else out="got: $sl"$'\n'"wanted: scanner-rules: filled $want ..., with no extra.yml or env.yml"; bad "additive, G-12: the kit's packs, in order, and not the repo's or the environment's"; fi
 
 # ---- health: the slots lines (R20, D-1 A, R38) -------------------------------------------------------------------------
 ki "$WORK/scratch" "$A_MW" health --no-verify

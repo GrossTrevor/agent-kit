@@ -56,7 +56,28 @@ av_env_fallback() {  # av_env_fallback <root>: ENV_FALLBACK_FROM (R31), run once
 av_guard_env_init() {  # once a run, before the first av_load_config: which guard keys (run.sh) the environment held
   [[ -z "${AV_GUARD_INHERITED+x}" ]] || return 0
   AV_GUARD_INHERITED=" "; local k
-  for k in "${AV_GUARD_KEYS[@]}"; do [[ -z "${!k:-}" ]] || AV_GUARD_INHERITED+="$k "; done
+  for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do [[ -z "${!k:-}" ]] || AV_GUARD_INHERITED+="$k "; done
+}
+
+av_extra_fast_guard() {  # R17, D-13 A: an EXTRA_FAST_CMD that holds NAME= for a guard key anywhere exits 2 naming it
+  # Anywhere, not only before the command: env, make, export, a second command after && and a wrapper all set a
+  # variable for the step, and telling an argument from an assignment needs knowing the command (D-13). The line is
+  # also read with its quote marks, the `$` of `$'...'` and `$"..."`, and backslashes taken out
+  # (`env PROTECTED_'TESTS'=x`, `PROTECTED_TEST$'S'=x`, `PROTECTED_TEST\S=x`). Every operator that assigns counts:
+  # make's `:=`, `::=`, `:::=`, `?=` and `!=`, and bash's compound ones (`((PROTECTED_TESTS|=1))`). The name followed
+  # by a backslash on the raw line is refused too (`$'PROTECTED_TESTS\075x'`), so a line that reads a key in a
+  # backslash escape is (`grep 'KEY\s'`).
+  # A name built by an expansion or an ANSI-C escape inside it, one set without `=` (read, printf -v, a nameref), and
+  # make's spaced `NAME = x` aren't seen: ADAPTER.md names them.
+  local s=${EXTRA_FAST_CMD:-} t k op='([-+*/%&|^?!]|<<|>>|:{1,3})?='
+  t=${s//\$[\'\"]/}; t=${t//[\'\"\\]/}
+  for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do
+    if [[ "$s" =~ (^|[^A-Za-z0-9_])$k$op || "$t" =~ (^|[^A-Za-z0-9_])$k$op || "$s" =~ (^|[^A-Za-z0-9_])$k\\ ]]; then
+      echo "agent-verify: EXTRA_FAST_CMD sets $k: a guard key is the repo's own config, not a step's to set"
+      exit 2
+    fi
+  done
+  return 0
 }
 
 av_load_config() {  # av_load_config <root>
@@ -89,5 +110,6 @@ av_load_config() {  # av_load_config <root>
     export "${key?}"
   done
   av_env_fallback "$root"
+  case "${MODE:-}" in fast|full) av_extra_fast_guard ;; esac
   return 0
 }

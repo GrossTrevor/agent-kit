@@ -9,7 +9,8 @@
 . "$(dirname -- "${BASH_SOURCE[0]}")/common.sh"
 
 # _ki_hooks_entries <file> <side>: checks one schema-1 hooks file with jq and prints one line an entry: id, event,
-# matcher (JSON), script, timeout (JSON) and the needs (space-separated), tab-separated. Dies on anything else.
+# matcher (JSON), script, timeout (JSON), onFailure ("block", or "-" when absent or null) and the needs (space-separated),
+# tab-separated. onFailure is checked on every entry, whether its needs are set or not (R16, G-4). Dies on anything else.
 _ki_hooks_entries() {
   local file=$1 side=$2 res
   [[ -f $file && -r $file ]] || ki_die "$side hooks file $file is not a readable file"
@@ -41,7 +42,10 @@ _ki_hooks_entries() {
             then "E\t\($e.id): timeout \($e.timeout | tojson) is not a positive whole number"
           elif ($e.needs | type) != "array" or ($e.needs | any(type != "string" or test("^[A-Z][A-Z0-9_]*$") | not))
             then "E\t\($e.id): needs \($e.needs | tojson) is not a list of adapter keys"
-          else ["R", $e.id, $e.event, ($e.matcher | tojson), $e.script, ($e.timeout | tojson), ($e.needs | join(" "))] | join("\t")
+          elif $e.onFailure != null and $e.onFailure != "block"
+            then "E\t\($e.id): onFailure \($e.onFailure | tojson) is not \"block\" or null"
+          else ["R", $e.id, $e.event, ($e.matcher | tojson), $e.script, ($e.timeout | tojson), ($e.onFailure // "-"),
+                ($e.needs | join(" "))] | join("\t")
           end
       end' "$file" 2>/dev/null) || ki_die "$side hooks file $file is not valid JSON"
   printf '%s\n' "$res"
@@ -52,7 +56,7 @@ ki_hooks_json() {
   (( $# == 3 || $# == 4 )) || ki_die "ki_hooks_json: usage: <core_dir> <kit_dir> <install_home> [<kit_hooks_file>]"
   declare -F ka_val >/dev/null || ki_die "ki_hooks_json: the adapter isn't loaded (source lib/adapter.sh first)"
   local core=$1 kit=$2 ih kfile=${4:-} lines="" rows="" side base prefix l k v missing t
-  local id ev matcher script timeout needs real rcore rkit cmd
+  local id ev matcher script timeout onf needs real rcore rkit cmd
   ih=$(ki_expand "$3"); ih=${ih%/}
   [[ $ih == /?* && $ih != *[[:cntrl:]]* ]] || ki_die "install directory $3 is not an absolute or ~/ path"
   [[ $ih != *"'"* ]] || ki_die "install directory $3 holds a single quote, which a hook command can't carry"
@@ -68,7 +72,7 @@ ki_hooks_json() {
     l=${l#*$'\t'}
     [[ $l == E$'\t'* ]] && ki_die "${l#E$'\t'}"
   done <<<"$lines"
-  while IFS=$'\t' read -r side t id ev matcher script timeout needs; do
+  while IFS=$'\t' read -r side t id ev matcher script timeout onf needs; do
     [[ $t == R ]] || continue
     if [[ $side == core ]]; then base=$core; prefix=$ih/core; else base=$kit; prefix=$ih; fi
     [[ -f $base/$script && -x $base/$script ]] ||
@@ -92,7 +96,7 @@ ki_hooks_json() {
       [[ $cmd != *"'"* ]] || ki_die "$id: script path $cmd holds a single quote, which a hook command can't carry"
       # Bare unless a shell would split or expand it; then single-quoted (core-install D-7: A).
       [[ $cmd != *[!A-Za-z0-9._/+@-]* ]] || cmd="'$cmd'"
-      rows+="R"$'\t'"$ev"$'\t'"$matcher"$'\t'"$cmd"$'\t'"$timeout"$'\n'
+      rows+="R"$'\t'"$ev"$'\t'"$matcher"$'\t'"$cmd"$'\t'"$timeout"$'\t'"$onf"$'\n'
     fi
   done <<<"$lines"
   # shellcheck disable=SC2016  # $-names are jq's
@@ -100,7 +104,8 @@ ki_hooks_json() {
     | {hooks: (reduce ($r[] | select(.[0] == "R")) as $x ({};
                 .[$x[1]] += [(if $x[2] == "null" then {} else {matcher: ($x[2] | fromjson)} end)
                   + {hooks: [{type: "command", command: $x[3]}
-                             + (if $x[4] == "null" then {} else {timeout: ($x[4] | tonumber)} end)]}])),
+                             + (if $x[4] == "null" then {} else {timeout: ($x[4] | tonumber)} end)
+                             + (if $x[5] == "block" then {onFailure: "block"} else {} end)]}])),
        skipped: [$r[] | select(.[0] == "S") | {id: .[1], missing: (.[2] | split(" "))}]}' ||
     ki_die "ki_hooks_json: jq failed"
 }

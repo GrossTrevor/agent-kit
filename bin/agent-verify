@@ -73,6 +73,7 @@ if (( $# )) && [[ "$1" != -* && "$km_res" != *" $1 "* ]]; then
 fi
 av_km_exec() {
   export ROOT LOGDIR CORE_HOME KIT_DIR AV_MODE="$MODE" AV_KIT_MODE=1 MODE VERBOSE=0
+  ! declare -F av_guard_unexport >/dev/null || av_guard_unexport   # R17: no guard key the environment didn't bring
   exec "$AV_KM_PATH" "${AV_KM_ARGS[@]+"${AV_KM_ARGS[@]}"}"
 }
 
