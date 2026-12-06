@@ -145,3 +145,25 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: if the approval hint (D-4) hurts daily at work. The work kit's own fix covers that until 0.7.0.
   If it turns out wrong: moving a roadmap row between releases.
 **Timeline impact:** A: 0.6.2 grows by about 2.5 tasks; 0.7.0 by about 2. B: 0.6.2 by about 5, so 2026-12-05 likely slips. C: 0.7.0 by about 5.
+
+### D-9: Which spec comes after release-0-6-2: v0.7.0's status rows, IA-7, or both?   [blocks: v0.7.0 planning]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-06 by lead · **Decided:** 2026-12-06
+**Answer (user):** A, by the user, 2026-12-06: the next spec is `core-0-7-0-status`, holding v0.7.0's kit-status rows (C-26, C-35 to C-38, C-45 to C-47) and D-8 A's RD-4, RD-6 and RD-7.2. IB-7, IB-5 and IB-12 get their own specs later; IA-7 waits for its place in the roadmap.
+**Unblocked:** v0.7.0 planning
+**Why it matters now:** release-0-6-2 is merged and nothing else is in flight, so this choice sets what the next
+session works on.
+**Context:**
+- v0.7.0 has 17 roadmap rows, none waiting on another (`docs/specs/roadmap-1-0/plan.md`, REL-0.7.0's row): eight
+  small kit-status rows (C-26, C-35 to C-38, C-45 to C-47), D-8 A's three (RD-4, RD-6, RD-7.2), and the bigger IB-7,
+  IB-5 and IB-12.
+- About 25 points, roughly 1.3 days of task time at kit-status' 18.6 points a day (a guess; review not included).
+- The roadmap guesses REL-0.6.2 → IA-7 → IA-2 → … is the critical path, but files IA-7 under v0.9.0. It has no deps.
+**Options:**
+  A. `/spec core-0-7-0-status`: the kit-status rows plus RD-4, RD-6 and RD-7.2. Small, separate tasks that run well in
+     parallel; IB-7, IB-5 and IB-12 get their own specs later.
+  B. `/spec` IA-7 first: shortens the critical path, but out of the roadmap's release order.
+  C. Both side by side: double the review load.
+**Recommendation:** A because it keeps the release order with low-risk work. Confidence: medium.
+  What would change it: needing the metrics report soon, for example to measure the context diet.
+  If it turns out wrong: 0.9.0 work waits on IA-7 and we notice then; starting IA-7 later costs nothing extra.
+**Timeline impact:** A: v0.7.0 about 2 days nearer. B: v0.7.0 waits about a day. C: both move, with more review.
