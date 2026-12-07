@@ -14,6 +14,8 @@ machine.
 
 Nights only (D-2 A): S1 Sunday 2026-12-06, S2 Monday, S3 Tuesday, S4 Wednesday, so 0.7.0 lands Thursday 2026-12-10 at
 the earliest, a day after the roadmap's 2026-12-09 estimate. core-0-7-0-status' own milestone (M1, 2026-12-09) is S1.
+Re-planned 2026-12-07 (D-6 A): S1b on Monday, S2 to S4 Tuesday to Thursday, so 0.7.0 lands Friday 2026-12-11 at the
+earliest.
 
 ## Definition of done
 - `tests/run.sh` passes on main with every stage merged, and shellcheck ran (no "NOT RUN" line).
@@ -61,9 +63,24 @@ the earliest, a day after the roadmap's 2026-12-09 estimate. core-0-7-0-status' 
   - core-0-7-0-status has `release-notes.md` naming every behaviour change and each new key
   - core-0-7-0-status has a review with the Codex second opinion; every confirmed finding is fixed with a test, or filed as a brief
 
+### S1b: the rest of kit-status tier 2 and 3, and the kit-info additions
+<!-- Re-planned at the 2026-12-07 check-in (campaign D-6 A, by the user): S1 halted after T2 parked on a denied commit,
+     with T4-T24 unstarted. S1b stacks on S1's unmerged branch (moab prep --stack) after the user lands T2 there, and
+     takes over S1's exit criteria. -->
+- Covers: core-0-7-0-status
+- Depends on: S1
+- Exit criteria:
+  - every core-0-7-0-status task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - `REPO_CONFIG_EDIT`, `REPO_DECISIONS_FILE` and `FORECAST_WORKDAYS` each have a default, ADAPTER.md and MIGRATION.md rows, and a web-mock value, and `kit-info health` FAILs an invalid value
+  - the property tests R21, R31 and R32 pass with their stated case counts
+  - with the new keys unset and no new columns, every locked test passes unchanged (R33)
+  - `kit-info bug-report` never runs `--cmd`, and `kit-info notify-test` sends the pinned heartbeat line
+  - core-0-7-0-status has `release-notes.md` naming every behaviour change and each new key
+  - core-0-7-0-status has a review with the Codex second opinion; every confirmed finding is fixed with a test, or filed as a brief
+
 ### S2: /overstreet by default, and tidy (IB-7, IB-5)
 - Covers: core-0-7-0-overstreet; core-0-7-0-tidy
-- Depends on: S1
+- Depends on: S1, S1b
 - Exit criteria:
   - every core-0-7-0-overstreet and core-0-7-0-tidy task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - `SKILL_SHIP` defaults to `overstreet`, MIGRATION.md's "Renamed commands" row and "New adapter keys" row say so, and the `ship/` prefix and `--ship` still work
@@ -72,7 +89,7 @@ the earliest, a day after the roadmap's 2026-12-09 estimate. core-0-7-0-status' 
 
 ### S3: The backlog (IB-12, IB-12.1)
 - Covers: core-0-7-0-backlog
-- Depends on: S1, S2
+- Depends on: S1, S1b, S2
 - Exit criteria:
   - every core-0-7-0-backlog task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - the backlog holds the roadmap's open rows and the follow-ups files' open items (IB-12.1), and review follow-ups are filed as backlog entries rather than decision briefs
@@ -81,7 +98,7 @@ the earliest, a day after the roadmap's 2026-12-09 estimate. core-0-7-0-status' 
 
 ### S4: Release 0.7.0
 - Covers: release-0-7-0
-- Depends on: S1, S2, S3
+- Depends on: S1, S1b, S2, S3
 - Exit criteria:
   - every release-0-7-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - `VERSION` is 0.7.0, CHANGELOG.md's first heading is `## 0.7.0 (<date>)` with every spec's release notes, and MIGRATION.md's 0.6.2 to 0.7.0 section lists every new key with its default and the `SKILL_SHIP` rename
@@ -122,6 +139,7 @@ No data to restore.
 - Campaign D-3 (decided, A): 7 days and 8 h a night, with no dollar caps. Hours raised by D-5.
 - Campaign D-5 (decided, B): S1 runs whole on 10 h a night rather than splitting into S1 and S1b; if it ends on its budget, the check-in moves T18-T24 to an S1b.
 - Campaign D-4 (decided, A): a check-in every morning (`UNATTENDED_NIGHTS: 1`).
+- Campaign D-6 (decided, A): S1 halted after one task, so S1b runs the rest of core-0-7-0-status on Monday 2026-12-07, stacked on S1's branch, and S2 to S4 each move a night (0.7.0 on 2026-12-11 at the earliest).
 - core-0-7-0-status D-1 (decided, A) and D-2 (decided, A): `bug-report` never runs the command; M1 by 2026-12-09.
 - core-0-7-0-status D-3 (decided, A): R9, R10, R11, R17, R23 and R26 change outputs by design; R33 excepts them.
 - Repo D-9 (decided, A) set S1's scope; repo D-8 (decided, A) put RD-4, RD-6 and RD-7.2 in 0.7.0.
