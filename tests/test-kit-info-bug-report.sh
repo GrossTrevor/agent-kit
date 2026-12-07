@@ -270,7 +270,7 @@ REST='mail dev@example.invalid about apps/web/src/secret.ts on 10.1.2.3 and buil
   printf '%s\n' 'Task 3 of 5 done; 2 decisions open' '**Next**' '- Sp [id] end: Finish writing the spec.'
   printf '%s\n' 'see .agent/evidence/x.md and .kit/mock.conf (docs/specs/x/plan.md)' '"../up/path" and `code` and ``two``'
   printf '%s\n' 'ticket tkt-4821 and acct-123456 and acct-000000 open' 'café — naïve' $'a\ttab' $'crlf line\r' ''
-  printf '%s\n' 'v1.2.3.4.5 and 1.2.3.4 and 300.1.1.1x' 'ops@corp-synth.invalid wrote to a.b.co today' 'see db.internal:5432'
+  printf '%s\n' 'v1.2.3.4.5 and 1.2.3.4 and 300.1.1.1x' 'ops@example.invalid wrote to a.b.co today' 'see db.internal:5432'
 } > "$C/lines.txt"
 printf 'no final newline at %s' "$ID" > "$C/noeol.txt"
 : > "$C/empty.txt"
