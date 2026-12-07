@@ -89,3 +89,19 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because it is what the fixture's header prescribes and earlier specs did the same. Confidence: high.
   What would change it: planner.md changing again before release (recompute with SHOW_SUMS=1 then). If it turns out wrong: the five tests fail loudly on the next agent-verify fast; undoing it is a one-file revert.
 **Timeline impact:** A: T6 and the tasks behind it move to the next night. C: core-0-7-0-status stalls until decided.
+
+### D-6: Should an auto-done milestone's detail read `done <date> (phase merged)`, as the locked test pins, or `(by phase merged)`, as design §9 writes it?            [blocks: T14]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (Hawthorne, review in the morning):** Option A. the locked test pins `(phase merged)`, the meaning matches design §9, and message wording is inside the delegation rules.
+  To reverse: the user edits tests/test-status-milestones-auto.sh's is_done regex at a check-in to expect "(by <phase|stage> <p>)", then ms_status in lib/status/render.jq adds "by ". (cost: about ten minutes and one agent-verify fast run; no data or state changes.)
+**Unblocked:** T14
+**Why it matters now:** T14 is built and green with `(phase merged)` / `(stage prod)`. The two sources disagree, so one has to give; the test is locked tonight.
+**Context:** design.md:178 gives `done 2026-12-08 (by phase merged)`. The committed test `tests/test-status-milestones-auto.sh:85` (`is_done`) asserts ` · done <date> \(<phase|stage> <p>\)`, with no "by"; its own header comment (:12) says "by phase", so the omission looks accidental. Only the test checks this text; no other locked test, skill or doc reads it (grep of `by phase` across specs and `lib/status/`). The delegation rules put message wording in "May decide". Changing the test is the user's, at a check-in (AGENTS.md D-1, R45).
+**Options:**
+  A. Keep `(phase merged)` / `(stage prod)` as built — matches the locked test; design.md's example gets one word fixed later; no code change.
+  B. Switch to `(by phase merged)` — needs the user to edit the locked test at a check-in first, then a one-line change in `lib/status/render.jq`'s `ms_status`.
+  (C. defer — T14 parks and T16, T18, T20, T22 and T23, which depend on it, wait a night.)
+**Recommendation:** A because it ships tonight with a green, locked test and the meaning is the same; B stays a one-line change. Confidence: high.
+  What would change it: the user preferring the design's wording for the release notes or skills.
+  If it turns out wrong: the user sees it in the morning report; undoing is a locked-test edit at the check-in plus one line in render.jq, about ten minutes.
+**Timeline impact:** A: none. B: none tonight; one small task at a later check-in. C: the rest of S1c slips a night.
