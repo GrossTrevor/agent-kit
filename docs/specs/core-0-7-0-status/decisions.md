@@ -70,3 +70,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: a ruling that "existing fixtures" are untouchable even for additions the locked test asks for.
   If it turns out wrong: revert the six added lines in one commit; nothing else reads them.
 **Timeline impact:** A: none. B: most of S1 moves to the next night.
+
+### D-5: Update the two planner.md sums in tests/fixtures/render-0.4.0.sha256 for T6's planner paragraph?            [blocks: T6, and T8-T16 and T18 through view.jq/check.sh/write.sh/store.sh]  [reversible: yes]
+**Status:** open · **Raised:** 2026-12-07 by hawthorne
+**Why it matters now:** T6 must add the sixth-column paragraph and example to agents/planner.md (R8; the committed tests/test-status-tasksmd-column.sh requires it). Five locked tests render planner.md and compare it with two sums in the locked fixture, so each fails 2 cases until those sums change, and `agent-verify fast` is red. An unattended run can't edit a locked test or fixture (delegation "Must park").
+**Context:**
+- Failing, only on the planner sums: test-kit-info-render-stack, test-pipeline-isolation, test-pipeline-places-review-r1, test-pipeline-places-review-s4-r2, test-pipeline-specs-untracked (implementer's agent-verify fast: 268 files, 5 fail).
+- T6's own test passes 147/147, R31's 2000 generated tables included. The code is committed as c7981af on branch worktree-agent-a22c629f5354c378d, not merged into the ship branch.
+- The fixture's header (tests/fixtures/render-0.4.0.sha256:7) says "A later spec that changes a source ... updates this file in the same commit"; core-status-people T8 and core-0-6-1 T6 and T16 did. 0.6.2's locked edits were made by the user (7e0e59d).
+- Lines 13 and 27 hold the planner sums. New values, from the implementer's SHOW_SUMS=1 run (a guess until recomputed): web c287062f159aa39d9ba3d3a20c384b7e89aff40d1288dfe4895ffd735a34bbda, workspace 8922c35449bccb8d2df55b74e43e299e9b671c0935e57c5bd27310b662931536.
+- The lead's read-only grep while checking this was refused by the run guard (it named the kit's config directory); nothing was changed.
+**Options:**
+  A. The user replaces lines 13 and 27 with the new sums and adds the header line "core-0-7-0-status T6 added the tasks.md column paragraph to the planner agent, so those two sums are updated.", on the ship branch with T6's merge — the five tests pass; T6 lands at the check-in and the chain behind it runs next night.
+  B. Shorten the planner text so the sums don't move — not possible: the T6 test needs a new header, a six-cell example row and a tasks.md line.
+  (C. defer — T6 stays parked, and every task behind it on the shared files waits.)
+**Recommendation:** A because it is what the fixture's header prescribes and earlier specs did the same. Confidence: high.
+  What would change it: planner.md changing again before release (recompute with SHOW_SUMS=1 then). If it turns out wrong: the five tests fail loudly on the next agent-verify fast; undoing it is a one-file revert.
+**Timeline impact:** A: T6 and the tasks behind it move to the next night. C: core-0-7-0-status stalls until decided.
