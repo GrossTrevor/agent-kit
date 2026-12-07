@@ -57,7 +57,8 @@ sync_slug() {  # sync_slug <slug>; prints what changed. The caller holds the loc
   plan=$(spec_cat "$slug" plan.md 2>/dev/null || true)
   title=$(sed -n 's/^# *//p' <<<"$reqs" | head -n1 | tr -d '\r')
   if [[ -n "$reqs" ]] && has_section Milestones <<<"$reqs"; then
-    ms=$(md_table Milestones <<<"$reqs" | jq -c 'map({id: .[0], name: .[1], target: (.[2] // "" | if test("^(none|tbd|-*)$"; "i") then null else . end)})')
+    ms=$(md_table Milestones <<<"$reqs" | jq -c 'map({id: .[0], name: .[1], target: (.[2] // "" | if test("^(none|tbd|-*)$"; "i") then null else . end)}
+      + (.[3] // "" | if test("^-*$") then {} else {done_when: .} end))')
     bad=$(jq -r 'map(select(.id == "" or (.name // "") == "")) | length' <<<"$ms")
     (( bad == 0 )) || die "requirements.md ## Milestones: a row is missing its id or name (columns: id | milestone | target)"
     while IFS= read -r t; do
@@ -65,6 +66,8 @@ sync_slug() {  # sync_slug <slug>; prints what changed. The caller holds the loc
     done < <(jq -r '.[].target // empty' <<<"$ms")
     bad=$(jq -r 'group_by(.id) | map(select(length > 1) | .[0].id) | join(" ")' <<<"$ms")
     [[ -z "$bad" ]] || die "requirements.md ## Milestones: duplicate id: $bad"
+    bad=$(jq -r --arg ph " ${PHASES[*]} " 'map(select((.done_when // null) as $d | $d != null and ((($ph | split(" ") | index($d)) != null or ($d | test("^deployed:[A-Za-z0-9._-]+$"))) | not)) | "\(.id) (\(.done_when))") | join(", ")' <<<"$ms")
+    [[ -z "$bad" ]] || die "requirements.md ## Milestones: 'done when' isn't allowed for: $bad. Allowed: ${PHASES[*]}, or deployed:<stage> (stage: letters, digits, . _ -); or - for none"
   fi
   if [[ -n "$plan" ]] && has_section "Task index" <<<"$plan"; then
     local hdr; hdr=$(md_header "Task index" <<<"$plan") || die "couldn't read plan.md's ## Task index header"

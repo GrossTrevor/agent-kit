@@ -116,8 +116,8 @@ check_sources() {  # the committed tables vs. what was imported
   fi
   reqs=$(spec_reqs "$slug" 2>/dev/null || true)
   if [[ -n "$reqs" ]] && has_section Milestones <<<"$reqs"; then
-    a=$(md_table Milestones <<<"$reqs" | jq -c 'map([.[0], (.[2] // "" | if test("^(none|tbd|-*)$"; "i") then null else . end)]) | sort')
-    b=$(jq -c '.milestones | map([.id, .target]) | sort' "$v")
+    a=$(md_table Milestones <<<"$reqs" | jq -c 'map([.[0], (.[2] // "" | if test("^(none|tbd|-*)$"; "i") then null else . end), (.[3] // "" | if test("^-*$") then null else . end)]) | sort')
+    b=$(jq -c '.milestones | map([.id, .target, (.done_when // null)]) | sort' "$v")
     [[ "$a" == "$b" ]] || mismatch "requirements.md's ## Milestones differs from the status file (ids or dates). Run: kit-status sync $slug"
   fi
 }

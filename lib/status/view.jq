@@ -98,24 +98,46 @@ def throughput($hist; $now; $mask; $raw):
          note: "estimate from \($count) tasks finished over the last \($span | ceil) \($unit) in this repo, at \(($p / $span * 10 | round) / 10) points \($per) (S=1 M=2 L=4); tasks only, not review or deploy"}
     end;
 
-def milestone_view($tasks; $tp; $today; $mask):
+# R22: when a milestone's done-when is first reached, from the history; never stored, so a spec corrected back isn't done.
+def auto_done($s):
+  (.done_when // null) as $dw
+  | if $dw == null then null
+    elif ($dw | startswith("deployed:")) then ($s.deployed[$dw[9:]].at // null)
+    else
+      ($dw | phase_rank) as $rp
+      | ([($s.history // [])[] | . as $h | ($h.to // (if $h.what == "deployed" then "deployed" else null end)) as $to
+          | select($to != null and $to != "closed" and ($to | phase_rank) >= $rp) | $h.at] | first) as $at
+      | if $dw == "closed" then (if $s.phase == "closed" then ([($s.history // [])[] | select(.to == "closed") | .at] | first) else null end)
+        elif $at == null then null
+        elif $s.phase == "closed" or ($s.phase | phase_rank) >= $rp then $at
+        else null end
+    end;
+
+def milestone_view($tasks; $tp; $today; $mask; $s):
   . as $m
+  | auto_done($s) as $auto
+  | ($m.done_at // $auto) as $done_at
   | ([$tasks[] | select((.milestones // []) | index($m.id)) | .id]) as $marked
   | closure($tasks; $marked) as $req
   | ([$tasks[] | select(.id as $i | $req | index($i))]) as $all
   | ($all | map(select(.eff != "done"))) as $left
   | ($left | map(.size | pts) | add // 0) as $points
   | ($left | map(select(.eff == "blocked") | .id)) as $blockers
-  | (if $m.done_at or ($marked | length) == 0 or ($left | length) == 0 or ($tp.ok | not) then null
+  | ($left | map(select(.status == "blocked") | .id)) as $hb
+  | (if $done_at or ($marked | length) == 0 or ($left | length) == 0 or ($tp.ok | not) then null
      else (($points / $tp.per_day) | ceil) as $d
        | (($today + "T00:00:00Z" | fromdateiso8601) / 86400 | floor) as $e
        | {days: $d, date: ((if $mask then workdays_walk($mask; $e; $d) else $e + $d end) * 86400 | strftime("%Y-%m-%d"))} end) as $fc
-  | $m + {
+  | $m + {done_at: $done_at} + (if $m.done_at == null and $auto != null then {auto_done_at: $auto} else {} end)
+    + (if $done_at == null then {} else {done_by: (if $m.done_at then "mark" elif ($m.done_when | startswith("deployed:")) then "stage" else "phase" end)} end)
+    + (if ($hb | length) > 0 then {hand_blocked: $hb} else {} end)
+    + {
       tasks: ($all | map(.id)), left: ($left | map(.id)), points_left: $points, blockers: $blockers,
       critical: chain($left), forecast: $fc,
-      state: (if $m.done_at then "done"
+      state: (if $done_at then "done"
               elif $m.target and $m.target < $today then "missed"
               elif ($marked | length) > 0 and ($left | length) == 0 then "tasks-done"
+              elif $m.target and ($hb | length) > 0 then "at-risk"
               elif $fc != null and $m.target and $fc.date > $m.target then "at-risk"
               elif $fc != null and $m.target then "on-track"
               else "unknown" end)
@@ -195,7 +217,7 @@ def view:
   | ($tasks | map(select(.eff == "done") | .id)) as $doneids
   | ($tasks | map(select(.eff == "pending" and (((.deps // []) - $doneids) | length == 0)))) as $ready
   | throughput($i.history; $i.now; $i.workdays; $i.workdays_raw) as $tp
-  | ($s.milestones | map(milestone_view($tasks; $tp; $i.today; $i.workdays))) as $ms
+  | ($s.milestones | map(milestone_view($tasks; $tp; $i.today; $i.workdays; $s + {history: ($s.history // [])}))) as $ms
   | ($ms | map(select(.state != "done")) | sort_by(.target // "9999")) as $upcoming
   | ([($s.updated | fromdateiso8601), ($i.git.last_commit // 0)] | max | if . > $nowe then $nowe else . end) as $last
   | (($nowe / 86400 | floor) - ($last / 86400 | floor)) as $agod
