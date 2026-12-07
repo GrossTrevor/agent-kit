@@ -53,7 +53,7 @@ task_rows() {  # stdin: md_table rows; $1: md_header JSON → tasks. The tasks.m
 has_section() { grep -qiE "^## $1" ; }
 sync_slug() {  # sync_slug <slug>; prints what changed. The caller holds the lock.
   local slug=$1 reqs="" plan="" ms='null' ts='null' bad t title=""
-  reqs=$(spec_cat "$slug" requirements.md 2>/dev/null || true)
+  reqs=$(spec_reqs "$slug" 2>/dev/null || true)
   plan=$(spec_cat "$slug" plan.md 2>/dev/null || true)
   title=$(sed -n 's/^# *//p' <<<"$reqs" | head -n1 | tr -d '\r')
   if [[ -n "$reqs" ]] && has_section Milestones <<<"$reqs"; then
