@@ -4,7 +4,13 @@
 # Agents add entries here rather than writing the file: the planner, reviewer and verifier have Write but no
 # Edit, so a direct write could replace the whole log, and only this assigns ids safely.
 
-dec_rel() { if [[ "$1" == repo ]]; then echo "$SPECS_DIR/decisions.md"; else echo "$SPECS_DIR/$1/decisions.md"; fi; }
+# R12: one path for every reader and writer of the repo log: REPO_DECISIONS_FILE when it is relative with no .. component,
+# else <specs dir>/decisions.md (unset, empty and invalid values all fall back).
+dec_repo_rel() {
+  local v; ka_val v REPO_DECISIONS_FILE || v=""
+  if [[ -n "$v" ]] && kc_relpath_ok "$v"; then printf '%s\n' "$v"; else printf '%s\n' "$SPECS_DIR/decisions.md"; fi
+}
+dec_rel() { if [[ "$1" == repo ]]; then dec_repo_rel; else echo "$SPECS_DIR/$1/decisions.md"; fi; }
 dec_cat() {
   if [[ "$1" == repo ]]; then local f; f="$MAIN/$(dec_rel repo)"; [[ -f "$f" ]] && cat "$f"; return 0; fi
   spec_cat "$1" decisions.md 2>/dev/null || true
@@ -204,6 +210,22 @@ cmd_dec_answer() {
   if [[ "$status" != superseded ]]; then block+=$'\n'"**Unblocked:** ${unblocked:-nothing else}"; fi
   dec_set_status "$path" "$id" "$status" "$meta" "$block"
   refresh_decision_links "$log"
+  # A hand-blocked task whose reason names this decision, and no other, is released by its answer (R9). A reason with
+  # no D-id, or with two, stays blocked until the lead clears it.
+  local freed=""
+  if [[ "$log" != repo && "$status" != superseded ]] && store_exists "$log"; then
+    freed=$(store_load "$log" | jq -r --arg id "$id" '[.tasks[] | select(.status == "blocked"
+      and (([(.reason // "") | scan("(?<![A-Za-z0-9-])D-[0-9]+(?![A-Za-z0-9])")] | unique) == [$id])) | .id] | join(", ")') || die "can't read the blocked tasks of $log"
+    if [[ -n "$freed" ]]; then
+      store_update "$log" decision '
+        .tasks |= map(if .status == "blocked" and (([(.reason // "") | scan("(?<![A-Za-z0-9-])D-[0-9]+(?![A-Za-z0-9])")] | unique) == [$id])
+          then .status = (if .started then "in_progress" else "pending" end) | .reason = null else . end)
+        | reduce ($ids | split(", ")[]) as $t (.; hist({what: "task", id: $t, action: "unblock", decision: $id}))' \
+        --arg id "$id" --arg ids "$freed" || die "couldn't unblock the tasks $id answered in $log"
+      tasks=$(store_load "$log" | jq -c .tasks) || die "can't read the tasks of $log"
+      echo "Unblocked by the answer: $freed"
+    fi
+  fi
   echo "$id $status (recorded in $(dec_rel "$log"))"
   jq -r --argjson tasks "$tasks" '
     . as $r | $r.tokens as $free

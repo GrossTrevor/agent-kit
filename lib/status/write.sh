@@ -41,6 +41,10 @@ md_header() {  # stdin: markdown; $1: section → its header row, lowercased and
     on && /^[ \t]*\|/ { print; exit }' \
   | jq -Rn '[inputs | sub("^\\s*\\|"; "") | sub("\\|\\s*$"; "") | split("|") | map(gsub("^\\s+|\\s+$"; "") | gsub("[[:cntrl:]]"; " ") | ascii_downcase)] | .[0] // []'
 }
+milestone_rows() {  # stdin: md_table rows; $1: md_header JSON → milestones (id, name, target, and done_when when its column is there)
+  jq -c --argjson h "$1" '($h[3] // "") as $c | map({id: .[0], name: .[1], target: (.[2] // "" | if test("^(none|tbd|-*)$"; "i") then null else . end)}
+      + (if $c == "done when" then (.[3] // "" | if test("^-*$") then {} else {done_when: .} end) else {} end))'
+}
 task_rows() {  # stdin: md_table rows; $1: md_header JSON → tasks. The tasks.md column (last, after goal) gives tasks_md: [keys],
   # an item that isn't a box id's shape as "?<item>"; a row shorter than the header maps nothing; no column, no field.
   jq -c --argjson h "$1" "$BOXKEY_JQ"'def list: gsub(","; " ") | [splits("\\s+")] | map(select(. != "" and . != "-" and . != "none"));
@@ -53,11 +57,12 @@ task_rows() {  # stdin: md_table rows; $1: md_header JSON → tasks. The tasks.m
 has_section() { grep -qiE "^## $1" ; }
 sync_slug() {  # sync_slug <slug>; prints what changed. The caller holds the lock.
   local slug=$1 reqs="" plan="" ms='null' ts='null' bad t title=""
-  reqs=$(spec_cat "$slug" requirements.md 2>/dev/null || true)
+  reqs=$(spec_reqs "$slug" 2>/dev/null || true)
   plan=$(spec_cat "$slug" plan.md 2>/dev/null || true)
   title=$(sed -n 's/^# *//p' <<<"$reqs" | head -n1 | tr -d '\r')
   if [[ -n "$reqs" ]] && has_section Milestones <<<"$reqs"; then
-    ms=$(md_table Milestones <<<"$reqs" | jq -c 'map({id: .[0], name: .[1], target: (.[2] // "" | if test("^(none|tbd|-*)$"; "i") then null else . end)})')
+    # The fourth column is `done when` only when its header says so; any other fourth column is ignored, as in 0.6.2.
+    ms=$(md_table Milestones <<<"$reqs" | milestone_rows "$(md_header Milestones <<<"$reqs")")
     bad=$(jq -r 'map(select(.id == "" or (.name // "") == "")) | length' <<<"$ms")
     (( bad == 0 )) || die "requirements.md ## Milestones: a row is missing its id or name (columns: id | milestone | target)"
     while IFS= read -r t; do
@@ -65,6 +70,8 @@ sync_slug() {  # sync_slug <slug>; prints what changed. The caller holds the loc
     done < <(jq -r '.[].target // empty' <<<"$ms")
     bad=$(jq -r 'group_by(.id) | map(select(length > 1) | .[0].id) | join(" ")' <<<"$ms")
     [[ -z "$bad" ]] || die "requirements.md ## Milestones: duplicate id: $bad"
+    bad=$(jq -r --arg ph " ${PHASES[*]} " 'map(select((.done_when // null) as $d | $d != null and ((($ph | split(" ") | index($d)) != null or ($d | test("^deployed:[A-Za-z0-9._-]+$"))) | not)) | "\(.id) (\(.done_when))") | join(", ")' <<<"$ms")
+    [[ -z "$bad" ]] || die "requirements.md ## Milestones: 'done when' isn't allowed for: $bad. Allowed: ${PHASES[*]}, or deployed:<stage> (stage: letters, digits, . _ -); or - for none"
   fi
   if [[ -n "$plan" ]] && has_section "Task index" <<<"$plan"; then
     local hdr; hdr=$(md_header "Task index" <<<"$plan") || die "couldn't read plan.md's ## Task index header"
@@ -102,7 +109,7 @@ sync_slug() {  # sync_slug <slug>; prints what changed. The caller holds the loc
          .tasks as $old
          | ($ts | map(.id)) as $ids
          | .tasks = (($ts | map(. as $n | ($old | map(select(.id == $n.id))[0] // {status: "pending", reason: null, owner: null, branch: null, started: null, finished: null}) as $p
-                       | ($p | del(.removed_from_plan)) + $n))
+                       | ($p | del(.removed_from_plan, .tasks_md)) + $n))
                      + ($old | map(select((.id as $i | $ids | index($i)) == null and .status != "pending") | . + {removed_from_plan: true})))
        else . end)' \
     --arg title "$title" --argjson ms "$ms" --argjson ts "$ts"

@@ -89,3 +89,35 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because it is what the fixture's header prescribes and earlier specs did the same. Confidence: high.
   What would change it: planner.md changing again before release (recompute with SHOW_SUMS=1 then). If it turns out wrong: the five tests fail loudly on the next agent-verify fast; undoing it is a one-file revert.
 **Timeline impact:** A: T6 and the tasks behind it move to the next night. C: core-0-7-0-status stalls until decided.
+
+### D-6: Should an auto-done milestone's detail read `done <date> (phase merged)`, as the locked test pins, or `(by phase merged)`, as design §9 writes it?            [blocks: T14]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (user):** Confirmed option A, by the user at the 2026-12-07 check-in: keep `done <date> (phase merged)` / `(stage prod)` as the locked test pins; design.md's example loses its "by" later.
+**Unblocked:** T14
+**Answer (Hawthorne, review in the morning):** Option A. the locked test pins `(phase merged)`, the meaning matches design §9, and message wording is inside the delegation rules.
+  To reverse: the user edits tests/test-status-milestones-auto.sh's is_done regex at a check-in to expect "(by <phase|stage> <p>)", then ms_status in lib/status/render.jq adds "by ". (cost: about ten minutes and one agent-verify fast run; no data or state changes.)
+**Why it matters now:** T14 is built and green with `(phase merged)` / `(stage prod)`. The two sources disagree, so one has to give; the test is locked tonight.
+**Context:** design.md:178 gives `done 2026-12-08 (by phase merged)`. The committed test `tests/test-status-milestones-auto.sh:85` (`is_done`) asserts ` · done <date> \(<phase|stage> <p>\)`, with no "by"; its own header comment (:12) says "by phase", so the omission looks accidental. Only the test checks this text; no other locked test, skill or doc reads it (grep of `by phase` across specs and `lib/status/`). The delegation rules put message wording in "May decide". Changing the test is the user's, at a check-in (AGENTS.md D-1, R45).
+**Options:**
+  A. Keep `(phase merged)` / `(stage prod)` as built — matches the locked test; design.md's example gets one word fixed later; no code change.
+  B. Switch to `(by phase merged)` — needs the user to edit the locked test at a check-in first, then a one-line change in `lib/status/render.jq`'s `ms_status`.
+  (C. defer — T14 parks and T16, T18, T20, T22 and T23, which depend on it, wait a night.)
+**Recommendation:** A because it ships tonight with a green, locked test and the meaning is the same; B stays a one-line change. Confidence: high.
+  What would change it: the user preferring the design's wording for the release notes or skills.
+  If it turns out wrong: the user sees it in the morning report; undoing is a locked-test edit at the check-in plus one line in render.jq, about ten minutes.
+**Timeline impact:** A: none. B: none tonight; one small task at a later check-in. C: the rest of S1c slips a night.
+
+### D-7: May the user change one synthetic email in the locked tests/test-kit-info-bug-report.sh so tests/test-clean.sh passes?            [blocks: T20, T22, T24]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (user):** Option A, by the user at the 2026-12-07 check-in: change ops at corp-synth.invalid on line 273 of tests/test-kit-info-bug-report.sh to ops@example.invalid (a locked edit the user approves), then merge T20's code (abb91fc) and run its verify.
+**Unblocked:** T20, T22, T24
+**Why it matters now:** T20's code is done and its own test passes 188 of 188, but `agent-verify fast` fails on the ship branch: `tests/test-clean.sh` ("no real email addresses") flags `ops at corp-synth.invalid` in the committed T20 test. A committed test is locked, so the run can't fix it, and every later `agent-verify fast` on `ship/core-0-7-0-s1c-core-0-7-0-status` fails the same way until it changes.
+**Context:** `tests/test-kit-info-bug-report.sh:273` (commit 246165f, merged to the ship branch as 676e3fc) puts `ops at corp-synth.invalid` in the corpus that checks `report_scrub` is byte-identical to 0.6.2's. `tests/test-clean.sh:22` allows only `@example.(invalid|com|org)` and `@anthropic.com`. The address is synthetic (`.invalid` TLD), but the scanner is right not to know that. The line's purpose is only to have some email in the corpus. AGENTS.md (Tests, D-1, R45): edits to a locked test are the user's, at a check-in. The implementer's branch `worktree-agent-aaa07814e5f26e24d` (abb91fc) is ready to merge after the edit; its run: 274 of 277 pass, and all 3 failures come from this line.
+**Options:**
+  A. At the check-in, the user changes `ops at corp-synth.invalid` on line 273 to `ops@example.invalid`; the next stage merges abb91fc and runs T20's verify — one-word edit, test meaning unchanged.
+  B. The user removes line 273's email from the corpus — also clears it, but the byte-identical check loses its email case.
+  (C. defer — T20, T22 and T24 stay parked, and the ship branch's `agent-verify fast` keeps failing on test-clean.)
+**Recommendation:** A because it keeps the test's coverage and only swaps a domain for the one the scanner reserves for this purpose. Confidence: high.
+  What would change it: test-clean.sh being meant to allow every `.invalid` address (then the scanner, not the test, would change, which is a loosening and the user's call).
+  If it turns out wrong: the T20 test fails its byte-identical email case after the edit; undoing is reverting the one-word change.
+**Timeline impact:** A or B: T20 lands at the next stage, about 20 minutes plus verify; T22 and T24 follow it. C: they slip until it's answered.

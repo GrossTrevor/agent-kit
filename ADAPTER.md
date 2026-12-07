@@ -434,7 +434,7 @@ The notifier reads one compact JSON line on stdin, always this shape:
 A notifier exits 0 only when it delivered the message, and non-zero when nothing was delivered. The core never reads
 the notifier's output (stdout and stderr go to `/dev/null`), so the exit code is all it learns. It waits 20 s, then
 gives up. Each heartbeat leaves one run note saying it was sent or why it wasn't, the morning report counts the ones
-that weren't, and `kit-info health` prints one `notifier` line without sending anything.
+that weren't, and `kit-info health` prints one `notifier` line without sending anything. `kit-info notify-test` sends that line with zero counts, `hawthorne: 0/0 tasks done, 0 parked, running`, through the same lookup and timeout, and prints `sent (exit 0)` or `not sent: <why>` (exit 0 only when sent).
 
 ### Health
 

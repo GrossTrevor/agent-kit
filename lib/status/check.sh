@@ -98,6 +98,7 @@ check_tasks() {  # check_tasks <slug> <view file>
                     (((.deps // []) - $d) | if length > 0 then join(",") else "-" end)] | @tsv' "$v")
   [[ -n "$unticked" ]] && cnote "done but unticked in tasks.md:$unticked (normal for pipeline tasks: only Kiro ticks boxes)"
   while read -r why; do [[ -n "$why" ]] && cnote "$why no longer appears in plan.md's ## Task index, but has already started"; done < <(jq -r '.tasks[] | select(.removed_from_plan) | .id' "$v")
+  local n; n=$(jq -r .counts.unmatched_ticked "$v"); (( n > 0 )) && cnote "$n ticked box(es) in tasks.md match no plan task"
   return 0
 }
 check_sources() {  # the committed tables vs. what was imported
@@ -106,7 +107,11 @@ check_sources() {  # the committed tables vs. what was imported
   while IFS=$'\t' read -r id why; do
     [[ -n "$id" ]] && mismatch "$id maps to tasks.md item $why, which isn't a box in tasks.md"
   done <<<"$missing"
-  local n; n=$(jq -r .counts.unmatched_ticked "$v"); (( n > 0 )) && cnote "$n ticked box(es) in tasks.md match no plan task"
+  # check_tasks gives this note, last (0.6.2's place). Where it doesn't run (a workspace with CHECK_WORKSPACE_REPOS off)
+  # 0.6.2 gave none; the note is given here only for a plan that maps tasks to tasks.md items, which is new.
+  if kc_multi && ! cwr_on && jq -e '.tasks | any((.tasks_md | type) == "array")' "$v" >/dev/null; then
+    local n; n=$(jq -r .counts.unmatched_ticked "$v"); (( n > 0 )) && cnote "$n ticked box(es) in tasks.md match no plan task"
+  fi
   plan=$(spec_cat "$slug" plan.md 2>/dev/null || true)
   if [[ -n "$plan" ]] && has_section "Task index" <<<"$plan"; then
     local hdr; hdr=$(md_header "Task index" <<<"$plan") || hdr='[]'
@@ -114,10 +119,10 @@ check_sources() {  # the committed tables vs. what was imported
     b=$(jq -c '.tasks | map(select((.removed_from_plan | not) and .source == null) | [.id, .size, (.tasks_md // null)]) | sort' "$v")
     [[ "$a" == "$b" ]] || mismatch "plan.md's ## Task index differs from the status file (ids or sizes). Run: kit-status sync $slug"
   fi
-  reqs=$(spec_cat "$slug" requirements.md 2>/dev/null || true)
+  reqs=$(spec_reqs "$slug" 2>/dev/null || true)
   if [[ -n "$reqs" ]] && has_section Milestones <<<"$reqs"; then
-    a=$(md_table Milestones <<<"$reqs" | jq -c 'map([.[0], (.[2] // "" | if test("^(none|tbd|-*)$"; "i") then null else . end)]) | sort')
-    b=$(jq -c '.milestones | map([.id, .target]) | sort' "$v")
+    a=$(md_table Milestones <<<"$reqs" | milestone_rows "$(md_header Milestones <<<"$reqs")" | jq -c 'map([.id, .target, (.done_when // null)]) | sort')
+    b=$(jq -c '.milestones | map([.id, .target, (.done_when // null)]) | sort' "$v")
     [[ "$a" == "$b" ]] || mismatch "requirements.md's ## Milestones differs from the status file (ids or dates). Run: kit-status sync $slug"
   fi
 }
@@ -140,7 +145,7 @@ check_phase() {
     done <<<"$rs"
   fi
   all_ext=$(jq -r '(.tasks | length) > 0 and (.tasks | all(.eff != "done" or .external))' "$v")
-  (( rank >= 1 )) && ! spec_has "$slug" requirements.md && mismatch "phase is $phase, but requirements.md isn't in the checkout, on $PREFIX$slug or on the base branch"
+  (( rank >= 1 )) && ! spec_reqs "$slug" >/dev/null 2>&1 && mismatch "phase is $phase, but neither requirements.md nor bugfix.md is in the checkout, on $PREFIX$slug or on the base branch"
   (( rank >= 2 )) && ! spec_has "$slug" plan.md && [[ "$all_ext" != true ]] && mismatch "phase is $phase, but there's no plan.md"
   if (( rank >= 4 && rank <= 7 && ! ship )); then
     if [[ "$all_ext" == true ]]; then cnote "no $PREFIX$slug branch; the tasks were all done outside the pipeline"
@@ -195,6 +200,24 @@ check_decisions() {
   [[ "$snap" == "$live" ]] || mismatch "the status file lists open decisions $snap, but decisions.md has $live (hand-edited?). Run: kit-status sync $slug"
   return 0
 }
+check_repo_log() {  # R14: the repo decision log, under the slug "repo", worded as check_decisions
+  local f entries id st shown
+  f="$MAIN/$(dec_rel repo)"
+  [[ -f "$f" ]] || return 0
+  entries=$(dec_json repo) || { mismatch "can't read $(dec_rel repo)"; return 0; }
+  while IFS=$'\t' read -r id st; do
+    [[ -n "$id" ]] || continue
+    case "$st" in
+      open|superseded) ;;
+      decided) shown=$(cmd_dec_show repo "$id"); grep -Eq -e "$DEC_ANSWER_ERE" -e '^\*\*Status:\*\*[[:space:]]*decided[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+\([A-Z]\)' <<<"$shown" || mismatch "$id is decided, but has no recorded answer" ;;
+      deferred-with-default) shown=$(cmd_dec_show repo "$id"); grep -Eq '^\*\*Deferred \([A-Za-z]+\):\*\*' <<<"$shown" || mismatch "$id is deferred, but records no default" ;;
+      decided-by-hawthorne) shown=$(cmd_dec_show repo "$id"); grep -q '^\*\*Answer (Hawthorne' <<<"$shown" || mismatch "$id is decided by Hawthorne, but has no recorded answer" ;;
+      *) mismatch "$id has no valid status line ('$st') in $(dec_rel repo)" ;;
+    esac
+  done < <(jq -r '.[] | [.id, (if .status == "" then "-" else .status end)] | @tsv' <<<"$entries")
+  while read -r id; do [[ -n "$id" ]] && mismatch "two decisions share the id $id"; done < <(jq -r 'group_by(.id) | map(select(length > 1) | .[0].id) | .[]' <<<"$entries")
+  return 0
+}
 check_verify() {  # how stale is the last passing verify in this checkout? Only for a kit whose verify leaves a stamp.
   local slug=$1 v=$2 rank stamp age cur fp="" vc
   [[ -n "$(ka_get VERIFY_STAMP)" ]] || return 0
@@ -232,6 +255,7 @@ cmd_check() {
       check_one "$s"; count=$((count + 1))
     done
     CHECK_SLUG=repo
+    check_repo_log
     for s in $(untracked_specs); do
       if cwr_on && spec_has "$s" plan.md; then mismatch "$s has plan.md but no status file (kit-status init $s && kit-status sync $s)"
       else cnote "$s has a spec but no status file (kit-status init $s && kit-status sync $s)"; fi

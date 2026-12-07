@@ -278,7 +278,7 @@ cmd_preflight() {
 
 cmd_questions() {
   (( $# )) || die "usage: hawthorne questions <slug...>"
-  local slug s found=0 txt f
+  local slug s found=0 txt f j v
   section() { found=$((found + 1)); printf '\n### %s\n%s\n' "$1" "$2"; }
   txt=$(hw_kit decision list repo --open 2>/dev/null | grep -v '^no decisions' || true)
   [[ -z "$txt" ]] || section "Open decisions, repo log" "$txt"
@@ -292,6 +292,14 @@ cmd_questions() {
       txt=$(hw_spec_cat "$slug" "$s" 2>/dev/null | grep -nE '(^|[^A-Za-z])(TBD|TODO|FIXME|XXX)([^A-Za-z]|$)|\?\?\?|[Oo]pen question' || true)
       [[ -z "$txt" ]] || section "$slug: unclear items in $s" "$txt"
     done
+    if j=$(hw_kit "$slug" --json 2>/dev/null); then
+      v=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" | jq -Rn '[inputs | split("\t") | select(.[1] != null and .[1] != "") | .[0]]') || v='[]'
+      txt=$(jq -r --argjson v "$v" '[.tasks[] | select(.eff != "done" and (.id as $i | $v | index($i) | not)) | .id] | join(", ")' <<<"$j") || txt=""
+      [[ -z "$txt" ]] || section "$slug: tasks with no verify command in plan.md" "$txt"
+      txt=$(jq -r '.tasks[] | select(.eff == "blocked" or (.eff != "done" and ((.waiting // []) | length) > 0))
+        | "\(.id) — " + (if ((.waiting // []) | length) > 0 then "waiting on \(.waiting | join(", "))" else (.reason // "blocked") end)' <<<"$j") || txt=""
+      [[ -z "$txt" ]] || section "$slug: tasks already blocked" "$txt"
+    fi
     for f in "$MAIN/$SPECS/$slug"/questions-*.md; do
       [[ -f "$f" ]] && section "$slug: unfiled question from a test-writer: ${f#"$MAIN"/}" "$(cat "$f")"
     done
@@ -416,8 +424,10 @@ cmd_init() {
       [.tasks[] | select(.eff == "done") | .id] as $done
       | [.tasks[] | select(.eff != "done") | select($only == null or (.id as $i | $only | index($i)))
          | {slug: $slug, id, goal, size, deps: ((.deps // []) - $done), verify: ($v[.id] // null),
-            status: (if (.waiting // []) | length > 0 then "parked" else "pending" end), attempts: 0, failures: [],
-            parked: (if (.waiting // []) | length > 0 then {kind: "decision", d: .waiting[0], waiting: "You: /decide \($slug) \(.waiting | join(", "))", command: null, log: null} else null end),
+            status: (if ((.waiting // []) | length > 0) or .eff == "blocked" then "parked" else "pending" end), attempts: 0, failures: [],
+            parked: (if (.waiting // []) | length > 0 then {kind: "decision", d: .waiting[0], waiting: "You: /decide \($slug) \(.waiting | join(", "))", command: null, log: null}
+                     elif .eff == "blocked" then {kind: "hand", d: null, waiting: "You: \(.reason // "blocked by hand"); then kit-status set \($slug) task \(.id) unblock", command: null, log: null}
+                     else null end),
             branch: null, verify_line: null, started: null, finished: null}]' <<<"$j")
     tasks=$(jq -c --argjson add "$scoped" '. + $add' <<<"$tasks")
     specs=$(jq -c --arg slug "$slug" --arg t "$(jq -r .title <<<"$j")" --arg p "$PREFIX" --argjson ships "$ships" --argjson froms "$froms" --argjson o "$o" '

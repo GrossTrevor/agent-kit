@@ -8,25 +8,9 @@
 
 # Goals and reasons are free text, so anything path- or identifier-shaped comes out here. Uses the same
 # IDENTIFIER_PATTERNS as the kit's own risky-values scan, if it has one.
-report_scrub() {
-  local extra; extra=$(cfg_get "$MAIN" IDENTIFIER_PATTERNS)
-  sed -E \
-    -e 's#https?://[^ )|]+#[link]#g' \
-    -e "$REDACT_ARN_SED" \
-    -e "$REDACT_ID12_SED" \
-    -e 's#(^|[^0-9.])[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}([^0-9.]|$)#\1[ip]\2#g' \
-    -e 's#[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+#[id]#g' \
-    -e 's#(^|[ (`"'"'"'])(\.{0,2}/|~/)[A-Za-z0-9._/*-]+#\1[path]#g' \
-    -e 's#(^|[ (`"'"'"'])(apps|packages|src|lib|docs|scripts|tests?|e2e|formal|prisma|supabase|ship|\.agent|\.kit|\.claude)/[A-Za-z0-9._/*-]*#\1[path]#g' \
-    -e 's#[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._/*-]*#[path]#g' \
-    -e 's#([a-z0-9-]+\.)+(com|net|org|io|dev|app|internal|local|cloud|co)([^a-z0-9.-]|$)#[host]\3#g' \
-    -e 's#[A-Za-z0-9_.-]+\.(tsx?|jsx?|mjs|cjs|md|json|ya?ml|toml|sh|py|sql|css|html|lock|env)([^A-Za-z0-9]|$)#[file]\2#g' \
-    -e 's#`##g' \
-  | sed -E -e "$REDACT_ARN_SED" -e "$REDACT_ID12_SED" \
-  | if [[ -n "$extra" ]]; then PAT="$extra" awk '{ gsub(ENVIRON["PAT"], "[id]"); print }'; else cat; fi
-}
+report_scrub() { redact_scrub "$(cfg_get "$MAIN" IDENTIFIER_PATTERNS)"; }
 cmd_report() {
-  local since="" explicit=0 record=1 rec="$STATUS_DIR/.last-report.json" seen='{}' views="$CTX/views.json" out="$CTX/report.txt" n
+  local since="" explicit=0 record=1 rec="$STATUS_DIR/.last-report.json" seen='{}' views="$CTX/views.json" out="$CTX/report.txt" n repo
   while (( $# )); do
     case "$1" in
       --since) since=$(at_ts "${2:-}") || exit 2; [[ "${2:-}" == *T* ]] || since="${since:0:10}T00:00:00Z"; explicit=1; shift 2 ;;
@@ -39,8 +23,9 @@ cmd_report() {
   fi
   if is_linked_worktree "$ROOT" && (( record )); then say_err "agent worktree: the report isn't recorded"; record=0; fi
   all_views | jq -s . > "$views" || die "couldn't read the status files"
-  jq -r -L "$SLIB" --arg since "$since" --arg today "$(today)" --argjson seen "$seen" \
-    'include "report"; report($since; $today; $seen)' "$views" > "$out.raw" || die "couldn't build the report (kit bug)"
+  repo=$(if [[ -f "$MAIN/$(dec_rel repo)" ]]; then dec_json repo; else echo '[]'; fi) || die "couldn't read the repo decision log"
+  jq -r -L "$SLIB" --arg since "$since" --arg today "$(today)" --argjson seen "$seen" --argjson repo "$repo" \
+    'include "report"; report($since; $today; $seen; $repo)' "$views" > "$out.raw" || die "couldn't build the report (kit bug)"
   campaign_report >> "$out.raw" || die "couldn't add the campaigns to the report (kit bug)"
   report_scrub < "$out.raw" > "$out" || die "couldn't apply IDENTIFIER_PATTERNS, so no report was printed. Check that value in $(kc_config_name)."
   cat "$out"

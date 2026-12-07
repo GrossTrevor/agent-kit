@@ -121,6 +121,9 @@ spec_cat() {  # spec_cat <slug> <file>: the live copy of a spec file, wherever i
   return 1
 }
 spec_has() { spec_cat "$1" "$2" >/dev/null 2>&1; }
+spec_reqs() {  # spec_reqs <slug>: the requirements, or for a bugfix spec its bugfix.md
+  spec_cat "$1" requirements.md 2>/dev/null || spec_cat "$1" bugfix.md
+}
 
 # Where the reviewer and verifier write: REVIEW_PATHS and EVIDENCE_PATHS, {slug} and {branch} filled in. A kit whose
 # verifier may write somewhere its docs don't name lists both; the first that exists wins, and --check notes it.
@@ -170,11 +173,17 @@ view_json() {  # view_json <slug> → the computed view
   for f in requirements design tasks plan; do
     spec_has "$slug" "$f.md" && files=$(jq -c --arg f "$f" '.[$f] = true' <<<"$files")
   done
+  spec_reqs "$slug" >/dev/null 2>&1 && files=$(jq -c '.requirements = true' <<<"$files")
+  local wdraw wd=null
+  wdraw=$(ka_get FORECAST_WORKDAYS); wdraw=${wdraw//[[:space:]]/}
+  # Unset, empty or invalid: null, so the arithmetic is 0.6.2's calendar days.
+  [[ -z "$wdraw" ]] || wd=$(kc_workdays "$wdraw") || wd=null
   jq -n -L "$SLIB" --slurpfile s "$st" --slurpfile d "$CTX/dec-$slug.json" --slurpfile b "$CTX/box-$slug.json" \
     --slurpfile h "$(history_file)" --argjson files "$files" --arg now "$(now_ts)" --arg today "$(today)" \
     --arg rv "$rv" --arg rverdict "$rverdict" --argjson rconf "${rconf:-0}" --arg ev "$ev" --arg everdict "$everdict" \
     --argjson ship "$ship" --argjson last "${last:-0}" --argjson metrics "$(metrics_rows)" --argjson names "$(names_json)" \
-    'include "view"; {status: $s[0], decisions: $d[0], boxes: $b[0], history: $h[0], files: $files, now: $now, today: $today,
+    --argjson workdays "$wd" --arg wdraw "$wdraw" \
+    'include "view"; {workdays: $workdays, workdays_raw: $wdraw, status: $s[0], decisions: $d[0], boxes: $b[0], history: $h[0], files: $files, now: $now, today: $today,
       review: {path: $rv, first: $rverdict, confirmed: $rconf}, evidence: {path: $ev, first: $everdict},
       git: {ship: $ship, last_commit: $last}, metrics_rows: $metrics, names: $names} | view' \
     || die "couldn't compute the view for '$slug' (kit bug or a hand-edited status file)"

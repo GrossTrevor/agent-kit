@@ -25,6 +25,11 @@
 #   kit-info slots brief e2e         the onboarding decision brief for the e2e slot, for kit-status decision add
 #   kit-info tools [--install]       probe every CHECK_TOOLS tool by running it: a row each (ok, MISSING, BROKEN, or -
 #                                    for an optional one), then Needs attention (exit 1) or All required tools work
+#   kit-info bug-report [--cmd <text>] [--output-file <file>]
+#                                    write a scrubbed report (versions, health, slots, <text>, the output read from the file or
+#                                    stdin) to <repo>/.agent/bug-reports/<time>.md, mode 600. <text> is only written down, never
+#                                    run: pipe the failing command's output in. Read the file before you carry it elsewhere.
+#   kit-info notify-test             send the heartbeat's one line (zero counts) to the notifier: sent (exit 0), or not sent: why. Exit 0 only when sent
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -32,6 +37,8 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 . "$CORE_HOME/lib/adapter.sh"
 # shellcheck source=../lib/common.sh
 . "$CORE_HOME/lib/common.sh"
+# shellcheck source=../lib/notify.sh
+. "$CORE_HOME/lib/notify.sh"
 
 # The hook libraries load tolerantly: a missing one is a FAIL hooks line in health, not a crash.
 KI_LIBS=1
@@ -516,16 +523,33 @@ health_precommit_steps() {
 }
 # health_notifier (R29): one notifier line. It looks the notifier up and never runs it.
 health_notifier() {
-  local n=${HAWTHORNE_NOTIFY:-} k src
-  k=$(ka_get NOTIFY_CMD)
-  if [[ -n "$n" ]]; then src="HAWTHORNE_NOTIFY"
-    [[ -e "$n" ]] || { hline WARN notifier "$src $n isn't found: heartbeats won't be sent"; return 0; }
-  elif [[ -n "$k" ]]; then src="NOTIFY_CMD $k"
-    n=$(command -v "$k" 2>/dev/null) || n=""
-    [[ -n "$n" ]] || { hline WARN notifier "$src isn't found on PATH: heartbeats won't be sent"; return 0; }
-  else hline PASS notifier "none set (no heartbeats are sent; set HAWTHORNE_NOTIFY or the kit's NOTIFY_CMD)"; return 0; fi
-  [[ -x "$n" ]] || { hline WARN notifier "$src: $n isn't executable: heartbeats won't be sent"; return 0; }
-  hline PASS notifier "$src: $n"
+  local src
+  if kn_resolve; then
+    if [[ -n "${HAWTHORNE_NOTIFY:-}" ]]; then src="HAWTHORNE_NOTIFY"; else src="NOTIFY_CMD $KN_KEY"; fi
+    hline PASS notifier "$src: $KN_PATH"; return 0
+  fi
+  case $KN_WHY in
+    "no notifier set") hline PASS notifier "none set (no heartbeats are sent; set HAWTHORNE_NOTIFY or the kit's NOTIFY_CMD)" ;;
+    "HAWTHORNE_NOTIFY "*" not found") hline WARN notifier "HAWTHORNE_NOTIFY ${HAWTHORNE_NOTIFY:-} isn't found: heartbeats won't be sent" ;;
+    "NOTIFY_CMD "*" not found") hline WARN notifier "NOTIFY_CMD $KN_KEY isn't found on PATH: heartbeats won't be sent" ;;
+    *" not executable") if [[ -n "${HAWTHORNE_NOTIFY:-}" ]]; then src="HAWTHORNE_NOTIFY"; else src="NOTIFY_CMD $KN_KEY"; fi
+       hline WARN notifier "$src: ${KN_WHY% not executable} isn't executable: heartbeats won't be sent" ;;
+    *) if [[ -n "${HAWTHORNE_NOTIFY:-}" ]]; then src="HAWTHORNE_NOTIFY"; else src="NOTIFY_CMD $KN_KEY"; fi
+       hline WARN notifier "$src: $KN_WHY: heartbeats won't be sent" ;;
+  esac
+}
+# cmd_notify_test (R30): the heartbeat's line with zero counts, through the shared lookup. Exit 0 only when sent.
+cmd_notify_test() {
+  local secs rc=0
+  (( $# == 0 )) || die "usage: kit-info notify-test"
+  if ! kn_resolve; then printf 'not sent: %s\n' "$(printf '%s' "$KN_WHY" | tr -d '\000-\037\177')"; return 1; fi
+  secs=$(kn_secs)
+  kn_send "hawthorne: 0/0 tasks done, 0 parked, running" "$secs" || rc=$?
+  case $rc in
+    0) echo "sent (exit 0)" ;;
+    124|137) printf 'not sent: timed out after %s s\n' "$secs"; return 1 ;;
+    *) printf 'not sent: exited %s\n' "$rc"; return 1 ;;
+  esac
 }
 cmd_health() {
   local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min
@@ -849,9 +873,113 @@ cmd_render() {
   } > "${out:-/dev/stdout}"
 }
 
+# cmd_bug_report [--cmd <text>] [--output-file <file>]: a scrubbed report under <top>/.agent/bug-reports/ (design §11).
+# <text> is only written into the report; it is never run. Every step that fails exits 2 before anything is written.
+cmd_bug_report() {
+  local cmdtext="" ofile="" have_cmd=0 top root main pats tmp="" raw scrubbed pairs cnt out rc hrc cap=262144 total cut n0 n1 n ts dir path ex
+  while (( $# )); do
+    case "$1" in
+      --cmd) (( $# >= 2 )) || die "--cmd needs the command's text"; cmdtext=$2; have_cmd=1; shift 2 ;;
+      --output-file) (( $# >= 2 )) || die "--output-file needs a file"; ofile=$2; shift 2 ;;
+      *) die "unknown argument: $1 (kit-info bug-report [--cmd <text>] [--output-file <file>])" ;;
+    esac
+  done
+  [[ -z "$ofile" || -f "$ofile" ]] || die "no such file: $ofile"
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not inside a git repo: a bug report is written under <repo>/.agent/bug-reports/"
+  # shellcheck source=../lib/redact.sh
+  . "$CORE_HOME/lib/redact.sh" || die "lib/redact.sh didn't load"
+  umask 077
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/kit-bug-report.XXXXXX") || die "couldn't make a scratch directory"
+  # shellcheck disable=SC2064  # $tmp is fixed now, on purpose
+  trap "rm -rf '$tmp'" EXIT
+  raw="$tmp/raw"; scrubbed="$tmp/scrubbed"; pairs="$tmp/pairs"; cnt="$tmp/count"
+  root=$(kc_find_root "$PWD") || root=""
+  pats=""; main=""
+  if [[ -n "$root" ]]; then
+    main=$(kc_main "$root")
+    pats=$(cfg_get "$main" IDENTIFIER_PATTERNS) || pats=""
+  fi
+  # The output, capped at the last 256 KiB of the whole stream: stdin is read to its end, keeping only the tail
+  # (bounded memory) and counting the bytes.
+  if [[ -n "$ofile" ]]; then
+    cat -- "$ofile" > "$tmp/out.full" || die "couldn't read $ofile"
+    total=$(wc -c < "$tmp/out.full") || exit 2
+    tail -c "$cap" "$tmp/out.full" > "$tmp/out" || exit 2
+  elif [[ ! -t 0 ]]; then
+    local wcpid
+    exec 7> >(wc -c > "$tmp/count.n"); wcpid=$!
+    tee /dev/fd/7 | tail -c "$cap" > "$tmp/out"; rc=$(( PIPESTATUS[0] | PIPESTATUS[1] ))
+    exec 7>&-; wait "$wcpid" 2>/dev/null || true
+    (( rc == 0 )) || die "couldn't read the output from stdin"
+    total=$(cat "$tmp/count.n") || exit 2
+  else
+    : > "$tmp/out"; total=0
+  fi
+  total=${total//[[:space:]]/}
+  [[ "$total" =~ ^[0-9]+$ ]] || die "couldn't count the output's bytes, so nothing was written"
+  cut=$(( total > cap ? total - cap : 0 ))
+  # Gather. Fences are tildes, because the scrub deletes backticks.
+  {
+    printf '# Versions\n\n~~~~~\n'
+    "$CORE_HOME/bin/kit-info" --version 2>&1 || true
+    printf '~~~~~\n\n# Health\n\n~~~~~\n'
+    "$CORE_HOME/bin/kit-info" health --no-verify 2>&1 < /dev/null; hrc=$?
+    printf '~~~~~\n\nHealth exit code: %s\n\n# Slots\n\n~~~~~\n' "$hrc"
+    "$CORE_HOME/bin/kit-info" slots 2>&1 < /dev/null || true
+    printf '~~~~~\n\n# Command\n\n~~~~~\n'
+    if (( have_cmd )); then printf '%s\n' "$cmdtext"; else printf '(none given)\n'; fi
+    printf '~~~~~\n\n# Output\n\n'
+    if (( cut > 0 )); then printf 'Only the last %s of %s bytes are kept; the first %s bytes were cut.\n\n' "$cap" "$total" "$cut"; fi
+    printf '~~~~~\n'
+    cat "$tmp/out"
+    [[ ! -s "$tmp/out" || -z "$(tail -c 1 "$tmp/out")" ]] || printf '\n'
+    printf '~~~~~\n'
+  } > "$raw" || exit 2
+  # The literal names, longest first: this machine's, the user's, the home and core paths, and each repo's directory.
+  {
+    local h
+    for h in "$(hostname -f 2>/dev/null)" "$(hostname 2>/dev/null)" "$(hostname -s 2>/dev/null)" "${HOSTNAME:-}"; do
+      if [[ ${#h} -ge 3 && "$h" != localhost ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[host]'; fi
+    done
+    for h in "${USER:-$(id -un 2>/dev/null)}" "${LOGNAME:-}"; do
+      if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[user]'; fi
+    done
+    h=${HOME:-}; if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[path]'; fi
+    for h in "$CORE_HOME" "$(readlink -f "$CORE_HOME" 2>/dev/null)"; do
+      if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[path]'; fi
+    done
+    for h in "$top" "$root" "$main" $(if [[ -n "$main" ]]; then kc_repos "$main"; fi); do
+      h=${h##*/}; if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[repo]'; fi
+    done
+  } 2>/dev/null | LC_ALL=C sort -s -t "$(printf '\t')" -k1,1nr -k2,2 | awk -F '\t' '!seen[$2]++' | cut -f2- > "$pairs" \
+    || die "couldn't list the names to replace, so nothing was written"
+  redact_literals "$pairs" "$cnt" < "$raw" | redact_scrub "$pats" > "$scrubbed"
+  rc=$(( PIPESTATUS[0] | PIPESTATUS[1] ))
+  (( rc == 0 )) || die "couldn't scrub the report (check IDENTIFIER_PATTERNS in the repo's config), so nothing was written"
+  n0=$(grep -oE '\[(link|id|ip|host|path|file|user|home|core|repo)\]' "$raw" | wc -l) || true
+  n1=$(grep -oE '\[(link|id|ip|host|path|file|user|home|core|repo)\]' "$scrubbed" | wc -l) || true
+  n=$(( n1 - n0 )); (( n >= 0 )) || n=0
+  printf '\nRead this file before carrying it to another machine: the scrub removes known shapes and names, not everything.\n' >> "$scrubbed" || exit 2
+  # .agent/ stays out of git, as kit-status's require_writable does.
+  dir="$top/.agent/bug-reports"
+  if ! git -C "$top" check-ignore -q ".agent/bug-reports/x.md" 2>/dev/null; then
+    ex=$(git -C "$top" rev-parse --git-path info/exclude) || die "couldn't find the exclude file"
+    [[ "$ex" == /* ]] || ex="$top/$ex"
+    { mkdir -p "$(dirname "$ex")" && echo '.agent/' >> "$ex"; } || die "couldn't exclude .agent/ from git ($ex)"
+  fi
+  mkdir -p "$dir" || die "couldn't make $dir"
+  ts=$(date -u +%Y%m%dT%H%M%SZ); path="$dir/$ts.md"
+  while [[ -e "$path" ]]; do sleep 1; ts=$(date -u +%Y%m%dT%H%M%SZ); path="$dir/$ts.md"; done
+  mv "$scrubbed" "$path" || die "couldn't write $path"
+  chmod 600 "$path"
+  printf 'wrote %s (%s value%s replaced); read it before you carry it to another machine\n' "$path" "$n" "$( (( n == 1 )) && echo "" || echo s)"
+}
+
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,28p' "$0" ;;
+  -h|--help|help) sed -n '3,33p' "$0" ;;
+  notify-test) shift; cmd_notify_test "$@"; exit $? ;;
+  bug-report) shift; kc_trust_prime_here "$PWD" || die "$KC_TRUST_WHY"; cmd_bug_report "$@" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;
   get) [[ -n "${2:-}" ]] || die "usage: kit-info get <KEY>"; ka_get "$2" ;;
