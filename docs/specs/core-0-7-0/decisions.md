@@ -115,3 +115,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because nothing in its night needs a locked edit, and the edit that does is made attended. Confidence: medium.
   What would change it: a T8-T22 task turning out to change a pinned source. If it turns out wrong: it parks, the check-in sees it, and S1c's other tasks still land.
 **Timeline impact:** A: none (2026-12-11), plus about an hour of the check-in. B: none if clean. C: a day.
+
+### D-8: S2's two specs aren't written, and IB-7's rename touches about 23 locked test files: how should S2 go?            [blocks: S2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-07 by moab-checkin · **Decided:** 2026-12-07
+**Answer (user):** B, by the user at the 2026-12-07 evening check-in: S2 is tidy (IB-5) alone on Tuesday night; the IB-7 rename is its own stage, S2b, on Wednesday night, after an attended pass over its locked edits; S3 and S4 each move a night (0.7.0 on 2026-12-12 at the earliest). campaign.md re-planned to match.
+**Unblocked:** S2
+**Why it matters now:** a stage without an approved, planned spec doesn't start (campaign.md Risks), and S2 is Tuesday night (D-6 A). Its specs were due Monday.
+**Context:** `docs/specs/core-0-7-0-overstreet` and `core-0-7-0-tidy` exist on no branch (checked 2026-12-07). campaign.md's Risks row: IB-7's `SKILL_SHIP` default touches 23 test files that mention `SKILL_SHIP` or `/ship`, and skills/ship's render sums; each edit is the user's at a check-in. S1, S1b and S1c each stopped on a locked edit. IB-5 (`kit-info tidy`) is a new read-only command (guess: no locked edit; its spec isn't written). Budget: 7 days; plan 2026-12-11.
+**Options:**
+  A. Both specs tomorrow, every IB-7 locked edit at Tuesday's check-in, S2 whole on Tuesday night — keeps 2026-12-11, but a long check-in, and one missed edit parks the night.
+  B. Split: S2 is tidy on Tuesday night; S2b is the rename on Wednesday night, after an attended pass over its locked edits — finish 2026-12-12, the budget's last day.
+  C. Defer: S2 waits until both specs exist; each missed day moves the finish a night.
+**Recommendation:** B because Tuesday still lands work that needs no locked edit, and the risky rename gets an unhurried attended pass. Confidence: medium.
+  What would change it: IB-7's spec needing only a few locked edits; then A.
+  If it turns out wrong: a night is spent that wasn't needed, seen at Wednesday's check-in; undo by folding S2b back into S2.
+**Timeline impact:** A: none (2026-12-11). B: one night (2026-12-12, no spare). C: a night per day missed.
