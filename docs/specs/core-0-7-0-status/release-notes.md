@@ -70,10 +70,12 @@ web mock; none is an `AGENT_*` or `SKILL_*` key)
   items each task covers (`2.1, 2.2`, `T3`). `sync` reads it, the view counts a task's box ticked when every item it
   lists is ticked, and `--check` reports an item that isn't a box. Without the column, the table reads as in 0.6.2,
   a goal holding `|` included. The planner agent says when to write it: when tasks.md's numbering isn't the plan's.
-- **A `done when` column in requirements.md's Milestones** (R22, R24, C-46): a phase name or `deployed:<stage>`. The
-  milestone is done once the spec reaches it, dated by the first history entry that did, with no `mark milestone` (a
-  `mark milestone` date still wins). The view computes it and never writes it. The detail reads
-  `done <date> (phase <p>)` or `(stage <s>)` (D-6 A). `sync` refuses any other value, naming the milestone.
+- **A `done when` column in requirements.md's Milestones** (R22, R24, C-46): a fourth column headed `done when`
+  (any case), holding a phase name or `deployed:<stage>`. A fourth column with any other header is ignored, as in 0.6.2.
+  The milestone is done once the spec reaches it, dated by the first history entry that did (a redeploy doesn't move
+  it), with no `mark milestone` (a `mark milestone` date still wins). The view computes it and never writes it. The
+  detail reads `done <date> (phase <p>)` or `(stage <s>)` (D-6 A), and `--json` gives `done_by` only for a milestone
+  with a `done when` value. `sync` refuses any other value, naming the milestone.
 - **`bugfix.md` read as a spec's requirements** (R16, C-37) when there is no requirements.md: for the next action,
   `--check` and `sync`'s title and milestones.
 - **A `READY — <qualifier>` evidence line** (R18, C-38): in `verified`, `handoff` or `pr-open`, the spec's `--line`
