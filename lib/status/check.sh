@@ -98,6 +98,7 @@ check_tasks() {  # check_tasks <slug> <view file>
                     (((.deps // []) - $d) | if length > 0 then join(",") else "-" end)] | @tsv' "$v")
   [[ -n "$unticked" ]] && cnote "done but unticked in tasks.md:$unticked (normal for pipeline tasks: only Kiro ticks boxes)"
   while read -r why; do [[ -n "$why" ]] && cnote "$why no longer appears in plan.md's ## Task index, but has already started"; done < <(jq -r '.tasks[] | select(.removed_from_plan) | .id' "$v")
+  local n; n=$(jq -r .counts.unmatched_ticked "$v"); (( n > 0 )) && cnote "$n ticked box(es) in tasks.md match no plan task"
   return 0
 }
 check_sources() {  # the committed tables vs. what was imported
@@ -106,7 +107,11 @@ check_sources() {  # the committed tables vs. what was imported
   while IFS=$'\t' read -r id why; do
     [[ -n "$id" ]] && mismatch "$id maps to tasks.md item $why, which isn't a box in tasks.md"
   done <<<"$missing"
-  local n; n=$(jq -r .counts.unmatched_ticked "$v"); (( n > 0 )) && cnote "$n ticked box(es) in tasks.md match no plan task"
+  # check_tasks gives this note, last (0.6.2's place). Where it doesn't run (a workspace with CHECK_WORKSPACE_REPOS off)
+  # 0.6.2 gave none; the note is given here only for a plan that maps tasks to tasks.md items, which is new.
+  if kc_multi && ! cwr_on && jq -e '.tasks | any((.tasks_md | type) == "array")' "$v" >/dev/null; then
+    local n; n=$(jq -r .counts.unmatched_ticked "$v"); (( n > 0 )) && cnote "$n ticked box(es) in tasks.md match no plan task"
+  fi
   plan=$(spec_cat "$slug" plan.md 2>/dev/null || true)
   if [[ -n "$plan" ]] && has_section "Task index" <<<"$plan"; then
     local hdr; hdr=$(md_header "Task index" <<<"$plan") || hdr='[]'
@@ -116,7 +121,7 @@ check_sources() {  # the committed tables vs. what was imported
   fi
   reqs=$(spec_reqs "$slug" 2>/dev/null || true)
   if [[ -n "$reqs" ]] && has_section Milestones <<<"$reqs"; then
-    a=$(md_table Milestones <<<"$reqs" | jq -c 'map([.[0], (.[2] // "" | if test("^(none|tbd|-*)$"; "i") then null else . end), (.[3] // "" | if test("^-*$") then null else . end)]) | sort')
+    a=$(md_table Milestones <<<"$reqs" | milestone_rows "$(md_header Milestones <<<"$reqs")" | jq -c 'map([.id, .target, (.done_when // null)]) | sort')
     b=$(jq -c '.milestones | map([.id, .target, (.done_when // null)]) | sort' "$v")
     [[ "$a" == "$b" ]] || mismatch "requirements.md's ## Milestones differs from the status file (ids or dates). Run: kit-status sync $slug"
   fi

@@ -102,7 +102,7 @@ def throughput($hist; $now; $mask; $raw):
 def auto_done($s):
   (.done_when // null) as $dw
   | if $dw == null then null
-    elif ($dw | startswith("deployed:")) then ($s.deployed[$dw[9:]].at // null)
+    elif ($dw | startswith("deployed:")) then (([($s.history // [])[] | select(.what == "deployed" and .stage == $dw[9:]) | .at] | first) // $s.deployed[$dw[9:]].at // null)
     else
       ($dw | phase_rank) as $rp
       | ([($s.history // [])[] | . as $h | ($h.to // (if $h.what == "deployed" then "deployed" else null end)) as $to
@@ -129,7 +129,8 @@ def milestone_view($tasks; $tp; $today; $mask; $s):
        | (($today + "T00:00:00Z" | fromdateiso8601) / 86400 | floor) as $e
        | {days: $d, date: ((if $mask then workdays_walk($mask; $e; $d) else $e + $d end) * 86400 | strftime("%Y-%m-%d"))} end) as $fc
   | $m + {done_at: $done_at} + (if $m.done_at == null and $auto != null then {auto_done_at: $auto} else {} end)
-    + (if $done_at == null then {} else {done_by: (if $m.done_at then "mark" elif ($m.done_when | startswith("deployed:")) then "stage" else "phase" end)} end)
+    + (if $done_at == null then {} elif $m.done_at then (if $m.done_when then {done_by: "mark"} else {} end)
+       else {done_by: (if ($m.done_when | startswith("deployed:")) then "stage" else "phase" end)} end)
     + (if ($hb | length) > 0 then {hand_blocked: $hb} else {} end)
     + {
       tasks: ($all | map(.id)), left: ($left | map(.id)), points_left: $points, blockers: $blockers,
@@ -205,7 +206,7 @@ def view:
   | ($raw | map(. as $t
       | (if ($t.tasks_md | type) == "array" then ($boxes | map(select(.key as $k | $t.tasks_md | index($k) != null)))
          else ($boxes | map(select(.key == $t.id))) end) as $box
-      | (if ($t.tasks_md | type) == "array" then (($box | length) > 0 and ($box | all(.checked))) else ($box | any(.checked)) end) as $ticked
+      | (if ($t.tasks_md | type) == "array" then (($t.tasks_md | length) > 0 and ($t.tasks_md | all(. as $k | $boxes | any(.key == $k and .checked)))) else ($box | any(.checked)) end) as $ticked
       | ($open | map(select(.blocks | index($t.id)) | .id)) as $waiting
       | $t + {ticked: $ticked, has_box: (($box | length) > 0), waiting: $waiting,
               external: (($t.source == "tasks.md" and $t.status == "done") or ($t.status != "done" and $ticked)),
