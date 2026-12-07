@@ -365,7 +365,9 @@ says. An unapproved config file (exit 2) makes agent-verify refuse: it prints th
 before any step, writing no stamp, while the hooks, kit-status, Hawthorne, Moab and kit-info read nothing from it.
 A deny file is always read live, and on exit 0 its approved copy too, so the lines that apply are their union:
 adding a deny line applies at once, and removing one waits for approval. With the function undefined, every file
-is read as it is.
+is read as it is. A kit whose `kit_config_file` can answer 2 for a file must offer a way to approve that file. A kit
+that approves only some of its `REPO_CONFIG` files sets `REPO_CONFIG_EDIT` to one it approves, so the hints name a file
+the user can approve.
 
 | exit | `config` | `allow` | `deny` |
 |---|---|---|---|
