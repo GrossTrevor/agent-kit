@@ -72,7 +72,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: none. B: most of S1 moves to the next night.
 
 ### D-5: Update the two planner.md sums in tests/fixtures/render-0.4.0.sha256 for T6's planner paragraph?            [blocks: T6, and T8-T16 and T18 through view.jq/check.sh/write.sh/store.sh]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-07 by hawthorne
+**Status:** decided · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (user):** A: the user updated the two planner.md sums and added the header line, at the 2026-12-07 check-in.
+**Unblocked:** T6, and T8-T16 and T18 through view.jq/check.sh/write.sh/store.sh
 **Why it matters now:** T6 must add the sixth-column paragraph and example to agents/planner.md (R8; the committed tests/test-status-tasksmd-column.sh requires it). Five locked tests render planner.md and compare it with two sums in the locked fixture, so each fails 2 cases until those sums change, and `agent-verify fast` is red. An unattended run can't edit a locked test or fixture (delegation "Must park").
 **Context:**
 - Failing, only on the planner sums: test-kit-info-render-stack, test-pipeline-isolation, test-pipeline-places-review-r1, test-pipeline-places-review-s4-r2, test-pipeline-specs-untracked (implementer's agent-verify fast: 268 files, 5 fail).
