@@ -30,7 +30,10 @@ def report($since; $today; $seen):
         + ((.tasks | map(select(.eff == "in_progress") | .goal | clean)) as $g | if ($g | length) > 0 then ". Working on: \($g | join("; "))" else "" end)] as $wip
   | [$active[] | "\(.title | clean): \(.next.plain | clean)"] as $next
   | [$active[] | (.title | clean) as $t
-      | ( (.milestones[] | select(.state == "at-risk") | "\($t): \(.name | clean) has a target of \(.target), and the estimate is \(.forecast.date), about \(n_of(days_late; "day")) late"),
+      | . as $v
+      | ( (.milestones[] | select(.state == "at-risk" and (.hand_blocked | length) > 0)
+           | "\($t): \(.name | clean) has a target of \(.target), and work on it is blocked by hand: \([.hand_blocked[] as $b | $v.tasks[] | select(.id == $b) | .goal | clean] | join("; "))"),
+          (.milestones[] | select(.state == "at-risk" and (.hand_blocked | length) == 0 and .forecast != null) | "\($t): \(.name | clean) has a target of \(.target), and the estimate is \(.forecast.date), about \(n_of(days_late; "day")) late"),
           (.milestones[] | select(.state == "missed") | "\($t): the \(.target) target for \(.name | clean) has passed" + (if (.left | length) > 0 then " with \(n_of(.left | length; "task")) left" else "; the tasks are done, but it isn't marked reached" end)),
           (.ready_qualifier | select(. != null) | "\($t): verified, with a caveat: \(. | clean)"),
           (.tasks[] | select(.eff == "blocked" and .reason) | "\($t): blocked on \(.goal | clean): \(.reason | clean)"),
@@ -61,5 +64,5 @@ def report($since; $today; $seen):
      else "| Work | Milestone | Target | Estimate | Status |", "|---|---|---|---|---|", $dates[] end),
     "",
     (($views[0].throughput // {ok: false}) as $tp
-     | if $tp.ok then "Estimates assume the recent pace continues (\(n_of($tp.tasks; "task")) finished over the last \(n_of($tp.span_days; "day"))). They cover build work, not review or deployment."
+     | if $tp.ok then "Estimates assume the recent pace continues (\(n_of($tp.tasks; "task")) finished over the last \(n_of($tp.span_days; if ($tp.note | contains("working days (")) then "working day" else "day" end))). They cover build work, not review or deployment."
        else "Not enough history yet to estimate dates (\(n_of($tp.tasks // 0; "task")) finished recently)." end);

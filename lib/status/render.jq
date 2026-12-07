@@ -11,15 +11,16 @@ def tally: if .counts.total == 0 then "no tasks yet" else "\(.counts.done)/\(.co
 def plural($n; $w): "\($n) \($w)" + (if $n == 1 then "" else "s" end);
 def days_late: (((.forecast.date + "T00:00:00Z" | fromdateiso8601) - (.target + "T00:00:00Z" | fromdateiso8601)) / 86400 | floor);
 def ms_status:
-  if .state == "done" then "done \(.done_at[:10])"
+  if .state == "done" then "done \(.done_at[:10])" + (if .done_by == "phase" then " (phase \(.done_when))" elif .done_by == "stage" then " (stage \(.done_when[9:]))" else "" end)
   elif .state == "tasks-done" then "tasks done, not yet marked (kit-status mark … milestone \(.id))"
   elif .state == "missed" then (if (.left | length) == 0 and (.tasks | length) > 0 then "target passed; tasks done, not yet marked" else "target passed, \(plural(.left | length; "task")) left" end)
+  elif .state == "at-risk" and (.hand_blocked | length) > 0 then "at risk: blocked by hand (\(.hand_blocked | join(", ")))"
   elif (.tasks | length) == 0 then "no tasks mapped to it yet, so no estimate"
   elif .forecast == null then "no estimate yet"
   elif .target == null then "no target; estimate \(.forecast.date)"
   elif .state == "at-risk" then "estimate \(.forecast.date): at risk, about \(plural(days_late; "day")) late"
   else "estimate \(.forecast.date): on track" end
-  + (if (.blockers | length) > 0 and .forecast != null then "; assumes blocked work clears now (\(.blockers | join(", ")))" else "" end);
+  + (if (.blockers | length) > 0 and .forecast != null and (.state != "at-risk" or (.hand_blocked | length) == 0) then "; assumes blocked work clears now (\(.blockers | join(", ")))" else "" end);
 def ms_line: "\(.id) \(.name | clean) · target \(.target // "none") · " + ms_status;
 def task_line:
   (.eff | if . == "in_progress" then "doing  " elif . == "blocked" then "blocked" elif . == "done" then "done   " else "pending" end) as $w
