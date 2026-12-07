@@ -50,7 +50,9 @@ lines, then run the command for their choice:
   `kit-status decision answer <log> D-<n> --status deferred-with-default --answer-file <f>`
 
 Report what the command prints: what it unblocked, what's still waiting, how many are left. Don't work out
-what it unblocked yourself.
+what it unblocked yourself. An answer also sets back a task blocked by hand whose reason names this decision and no
+other (`Unblocked by the answer: <ids>`). A task still on the "Marked blocked by hand" line names another decision as
+well, or none: it stays blocked until the lead runs `kit-status set <spec> task <id> unblock`.
 
 If the command refuses:
 - It names the branch to switch to: give it as a step (CORE-RULES, Copy-ready steps), or run it if the user agrees.

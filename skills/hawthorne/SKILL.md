@@ -23,7 +23,9 @@ Interactive, about ten minutes, on the base branch. Goal: nothing is left to ask
    passes. Stop if the user doesn't want to fix something. `init` refuses until preflight has passed on the code as it stands, and
    commits that only touch docs, like answered decisions, don't undo that.
 2. **Questions.** `hawthorne questions <slug...>` lists every open D-entry, planner question, unclear spec item and
-   unfiled proposal. Read the specs yourself as well, looking for what an implementer would have to guess. Check
+   unfiled proposal, and for each spec the tasks plan.md gives no verify command and the tasks already blocked or
+   waiting on a decision, with why. Settle those now: a task with no verify command can't finish, and init parks a
+   task blocked by hand (kind `hand`), so the run never starts it. Read the specs yourself as well, looking for what an implementer would have to guess. Check
    `kit-status decision list <slug>` first: decided stays decided. File each new one as a decision brief with
    `kit-status decision add`, then walk the user through them the way `/decide` does (one at a time, brief first, then the
 {{!SPECS_UNTRACKED}}   question tool). Commit the answered `decisions.md` before the run: worktrees only see commits.
@@ -200,4 +202,6 @@ then decide or park. Tasks that depend on a parked task wait; `hawthorne next` k
 `hawthorne report` writes and prints the report, computed from the run file, git and the gate log. Open with its one line and
 take the user through it in its order: what needs the user, what was decided for the user (and `/decide` to review those), the morning
 actions' step blocks exactly as printed: numbers, lines and order, then evidence, timeline and the next run. You run none of the morning actions. If the
-report shows the base branch or remote refs moved, or commands denied with no parked task, say that first.
+report shows the base branch or remote refs moved, or commands denied with no parked task, say that first. A task parked
+because "it was blocked before the run" was blocked by hand before init: it waits on the reason given, then
+`kit-status set <spec> task <id> unblock`.
