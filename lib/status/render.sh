@@ -44,7 +44,7 @@ all_views() {  # one JSON view per line, every spec with a status file
   for s in $(active_slugs); do view_json "$s" | jq -c .; done
 }
 cmd_screen() {
-  local views untracked hidden
+  local all=${1:-0} views untracked hidden
   views=$(all_views)
   hidden=$(jq -s 'map(select(.active | not)) | length' <<<"$views")
   untracked=$(untracked_specs | tr '\n' ' ')
@@ -59,7 +59,10 @@ cmd_screen() {
         ($a[] | block, ""),
         "Forecast basis: \($a[0].throughput.note)"' <<<"$views"
   fi
-  (( hidden > 0 )) && echo "($hidden finished, hidden: closed or deployed to every stage)"
+  if (( all )); then
+    echo "Finished:"
+    jq -rs -L "$SLIB" 'include "render"; map(select(.active | not))[] | block, ""' <<<"$views"
+  elif (( hidden > 0 )); then echo "($hidden finished, hidden: closed or deployed to every stage)"; fi
   [[ -z "$untracked" ]] || echo "Specs with no status file: ${untracked% } (start tracking one: kit-status init <slug> && kit-status sync <slug>)"
   return 0
 }

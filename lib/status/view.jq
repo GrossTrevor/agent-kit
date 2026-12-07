@@ -207,6 +207,10 @@ def view:
       next: next_action($s; ($open | map(select(.ask == null))); ($open | map(select(.ask != null))); $tasks; $ready; $i.files; $i.review; $i.evidence; $i.names),
       review: $i.review, evidence: $i.evidence, files: $i.files, metrics_rows: $i.metrics_rows
     }
+  # The caveat after `READY —` in the evidence; the key is there only when there is one (the fixtures pin the view's keys).
+  | . + (if ($s.phase | IN("verified", "handoff", "pr-open"))
+         then ($i.evidence.first // "" | capture("^READY +(--|—|–|-) *(?<q>.+)$") | {ready_qualifier: .q}) // {}
+         else {} end)
   # Mapped tasks naming an item that isn't a box in tasks.md; the key is there only when there are some.
   | . + (([$ts0[] | select((.tasks_md | type) == "array") | . as $t | $t.tasks_md[] | select(. as $k | ($boxes | map(.key) | index($k)) == null) | {task: $t.id, item: .}]) as $mb
          | if ($i.files.tasks // false) and ($mb | length) > 0 then {missing_boxes: $mb} else {} end);

@@ -39,7 +39,8 @@ def block:
      + (if $mine != "" then ", waiting on you: " + $mine else "" end)
      + (map(select(.ask != null) | "; get \(.id) answered by \(.ask | clean)") | join(""))),
   ((.next_milestone | select(. != null)) | "  next milestone: " + ms_line),
-  "  next: \(.next.owner) — \(.next.action | clean)";
+  "  next: \(.next.owner) — \(.next.action | clean)",
+  (.ready_qualifier | select(. != null) | "  READY — \(. | clean)");
 
 def line:
   (.open_decisions | map(select(.ask == null))) as $mine
@@ -49,6 +50,7 @@ def line:
   + ($theirs | map(" · get \(.id) answered by \(.ask | clean)") | join(""))
   + (if .counts.blocked > 0 then " · \(.counts.blocked) blocked" else "" end)
   + (if .next_milestone then " · \(.next_milestone.id) \(.next_milestone.target // "no target") \(.next_milestone.state | if . == "unknown" then "no estimate" else gsub("-"; " ") end)" else "" end)
+  + (if .ready_qualifier != null then " · READY — \(.ready_qualifier | clean)" else "" end)
   + " · next: \(.next.owner) — \(.next.action | clean)";
 
 def detail:
