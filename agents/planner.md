@@ -45,6 +45,16 @@ Rules:
   | T1 | M | - | M1 | Order schema and migration |
   | T2 | S | T1 | M1,M2 | Order API |
   ```
+  When tasks.md's items aren't numbered by the plan's ids (Kiro numbers them `1.1`, `2.3`), add a last column
+  `tasks.md`, after `goal`, listing the tasks.md items the task covers, comma-separated, `-` for none. A task is
+  ticked only when all its items are, and `2.1` and `T2.1` name the same item. Leave the column out when the
+  items are numbered by the plan's ids.
+  ```
+  | id | size | deps | milestones | goal | tasks.md |
+  |---|---|---|---|---|---|
+  | T1 | M | - | M1 | Order schema and migration | 1.1, 1.2 |
+  | T2 | S | T1 | M1,M2 | Order API | 2.1 |
+  ```
 - End with a mermaid DAG.
 - Last, run `kit-status set <slug> phase planned`. It imports the table and refuses bad sizes, unknown
   deps, unknown milestones and cycles. Fix the plan and rerun until it passes; say so if it can't.

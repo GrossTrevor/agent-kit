@@ -185,11 +185,12 @@ names_json() {  # the kit's skill and agent names, for the next action
     --arg reviewer "$(ka_get AGENT_REVIEWER)" --arg verifier "$(ka_get AGENT_VERIFIER)" '{spec: $spec, ship: $ship, reviewer: $reviewer, verifier: $verifier}')
   echo "$NAMES_JSON"
 }
-boxes_json() {  # stdin: tasks.md → [{key, checked, text}]; "T3", "3." and "**T3**" all name T3; Kiro ticks these
-  jq -Rn '[inputs | capture("^\\s*[-*] \\[(?<c>[ xX])\\]\\s*(?<t>.*)$")?
-    | (.t | split(" ")[0] // "" | gsub("[*`]"; "") | sub("[.:)]+$"; "")) as $w
-    | {key: (if ($w | test("^[0-9][0-9.]*$")) then "T" + $w elif ($w | test("^[A-Za-z]+-?[0-9][0-9.]*$")) then $w else null end),
-       checked: (.c != " "), text: (.t | gsub("[*`]"; ""))}]'
+# The box-key rule, shared by boxes_json and the Task index's tasks.md column: "T3", "3." and "**T3**" all name T3.
+BOXKEY_JQ='def boxkey: gsub("[*`]"; "") | sub("[.:)]+$"; "")
+  | if test("^[0-9][0-9.]*$") then "T" + . elif test("^[A-Za-z]+-?[0-9][0-9.]*$") then . else null end;'
+boxes_json() {  # stdin: tasks.md → [{key, checked, text}]; Kiro ticks these
+  jq -Rn "$BOXKEY_JQ"'[inputs | capture("^\\s*[-*] \\[(?<c>[ xX])\\]\\s*(?<t>.*)$")?
+    | {key: (.t | split(" ")[0] // "" | boxkey), checked: (.c != " "), text: (.t | gsub("[*`]"; ""))}]'
 }
 active_slugs() {  # every spec with a status file, in name order
   local f
