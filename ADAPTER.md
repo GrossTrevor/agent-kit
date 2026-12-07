@@ -45,6 +45,8 @@ copy), and `@CORE@` is the core's own directory.
 | `ENABLE_MARKER` | `.kit/kit.env` | a file, relative to a repo (or workspace) root, that turns the kit on there |
 | `ENABLE_HINT` | `create {{ENABLE_MARKER}}` | what turns the kit on, for errors that end "… first" |
 | `REPO_CONFIG` | `{{ENABLE_MARKER}}`, `.agent/kit.local.env` | list: per-repo config, `KEY=value`, read with a sed parse; later wins. The core reads `BASE_BRANCH`, `SPECS_DIR` and `IDENTIFIER_PATTERNS` from it. An environment variable of the same name wins |
+| `REPO_CONFIG_EDIT` | (none: the first `REPO_CONFIG` entry) | the `REPO_CONFIG` file the core's hints tell users to edit. It must equal one of `REPO_CONFIG`'s entries; `kit-info health` FAILs otherwise, and the hints name the first entry |
+| `REPO_DECISIONS_FILE` | (none: `<SPECS_DIR>/decisions.md`) | the repo decision log, relative to the main checkout, with no `..` component; `kit-info health` FAILs otherwise, and the default is used |
 | `SPECS_DIR` | `docs/specs` | where specs live; a repo's own `SPECS_DIR` config wins |
 | `BRANCH_PREFIX` | `ship/` | a spec's integration branch is `<prefix><slug>` |
 | `AGENT_PLANNER`, `AGENT_TEST_WRITER`, `AGENT_IMPLEMENTER`, `AGENT_REVIEWER`, `AGENT_VERIFIER` | `planner`, `test-writer`, `implementer`, `reviewer`, `verifier` | the kit's subagents |
@@ -53,6 +55,12 @@ copy), and `@CORE@` is the core's own directory.
 | `PROPOSALS_DIR` | `docs/proposals` | where agents in a worktree leave proposals for the lead to file |
 | `ACTIONS_DIR` | `.agent/actions` | where agents write action scripts (`<NN>-<slug>.sh`) for the user to run, in their own checkout |
 | `METRICS_FILE` | `.agent/metrics.csv` | one row a finished task, if the kit keeps metrics |
+
+### Status
+
+| key | default | |
+|---|---|---|
+| `FORECAST_WORKDAYS` | (none: every day) | the days kit-status forecasts count: day names `mon` to `sun`, single or ranges (`fri-mon` wraps), comma-separated, e.g. `mon-fri`. `kit-info health` FAILs on an invalid value, and every day is counted |
 
 ### Repo shape
 
@@ -357,7 +365,9 @@ says. An unapproved config file (exit 2) makes agent-verify refuse: it prints th
 before any step, writing no stamp, while the hooks, kit-status, Hawthorne, Moab and kit-info read nothing from it.
 A deny file is always read live, and on exit 0 its approved copy too, so the lines that apply are their union:
 adding a deny line applies at once, and removing one waits for approval. With the function undefined, every file
-is read as it is.
+is read as it is. A kit whose `kit_config_file` can answer 2 for a file must offer a way to approve that file. A kit
+that approves only some of its `REPO_CONFIG` files sets `REPO_CONFIG_EDIT` to one it approves, so the hints name a file
+the user can approve.
 
 | exit | `config` | `allow` | `deny` |
 |---|---|---|---|

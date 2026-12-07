@@ -35,6 +35,21 @@ md_table() {  # stdin: markdown; $1: section → rows (header and rule dropped) 
   | jq -Rn '[inputs | sub("^\\s*\\|"; "") | sub("\\|\\s*$"; "") | split("|") | map(gsub("^\\s+|\\s+$"; "") | gsub("[[:cntrl:]]"; " "))]
       | map(select(.[0] | test("^:?-+:?$") | not)) | .[1:]'
 }
+md_header() {  # stdin: markdown; $1: section → its header row, lowercased and trimmed, as a JSON array ([] with no rows)
+  awk -v h="## $1" 'BEGIN { h = tolower(h) }
+    /^## / { on = (index(tolower($0), h) == 1); next }
+    on && /^[ \t]*\|/ { print; exit }' \
+  | jq -Rn '[inputs | sub("^\\s*\\|"; "") | sub("\\|\\s*$"; "") | split("|") | map(gsub("^\\s+|\\s+$"; "") | gsub("[[:cntrl:]]"; " ") | ascii_downcase)] | .[0] // []'
+}
+task_rows() {  # stdin: md_table rows; $1: md_header JSON → tasks. The tasks.md column (last, after goal) gives tasks_md: [keys],
+  # an item that isn't a box id's shape as "?<item>"; a row shorter than the header maps nothing; no column, no field.
+  jq -c --argjson h "$1" "$BOXKEY_JQ"'def list: gsub(","; " ") | [splits("\\s+")] | map(select(. != "" and . != "-" and . != "none"));
+    ($h | index("tasks.md")) as $tc | ($h | length) as $hl
+    | map(. as $r | (if $tc != null and ($r | length) >= $hl then ($r[-1] | gsub("[*`]"; "") | list | map(boxkey // ("?" + .))) else [] end) as $m
+      | {id: .[0], size: (.[1] // "" | ascii_upcase), deps: (.[2] // "" | list), milestones: (.[3] // "" | list),
+         goal: (if $tc != null and ($r | length) >= $hl then .[4:-1] else .[4:] end | join("|"))}
+        + (if $tc != null then {tasks_md: $m} else {} end))'
+}
 has_section() { grep -qiE "^## $1" ; }
 sync_slug() {  # sync_slug <slug>; prints what changed. The caller holds the lock.
   local slug=$1 reqs="" plan="" ms='null' ts='null' bad t title=""
@@ -52,8 +67,12 @@ sync_slug() {  # sync_slug <slug>; prints what changed. The caller holds the loc
     [[ -z "$bad" ]] || die "requirements.md ## Milestones: duplicate id: $bad"
   fi
   if [[ -n "$plan" ]] && has_section "Task index" <<<"$plan"; then
-    ts=$(md_table "Task index" <<<"$plan" | jq -c 'def list: gsub(","; " ") | [splits("\\s+")] | map(select(. != "" and . != "-" and . != "none"));
-      map({id: .[0], size: (.[1] // "" | ascii_upcase), deps: (.[2] // "" | list), milestones: (.[3] // "" | list), goal: (.[4:] | join("|"))})')
+    local hdr; hdr=$(md_header "Task index" <<<"$plan") || die "couldn't read plan.md's ## Task index header"
+    bad=$(jq -r 'index("tasks.md") as $i | if $i == null or ($i >= 5 and $i == length - 1) then "" else "x" end' <<<"$hdr")
+    [[ -z "$bad" ]] || die "plan.md ## Task index: the tasks.md column goes last, after goal"
+    ts=$(md_table "Task index" <<<"$plan" | task_rows "$hdr") || die "couldn't read plan.md's ## Task index"
+    bad=$(jq -r 'map(select(.tasks_md // [] | any(startswith("?"))) | . as $t | "\($t.id): \($t.tasks_md | map(select(startswith("?")) | .[1:]) | join(", "))") | join("; ")' <<<"$ts")
+    [[ -z "$bad" ]] || die "plan.md ## Task index: a tasks.md item isn't a box id (like 2.1, T2.1 or C-26): $bad"
     jq -e 'length > 0' <<<"$ts" >/dev/null || die "plan.md ## Task index has no rows (columns: id | size | deps | milestones | goal)"
     bad=$(jq -r 'map(select(.id | test("^[A-Za-z][A-Za-z0-9._-]*$") | not) | .id) | join(" ")' <<<"$ts")
     [[ -z "$bad" ]] || die "plan.md ## Task index: bad task id: $bad"

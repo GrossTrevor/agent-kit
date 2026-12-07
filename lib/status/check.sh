@@ -98,15 +98,20 @@ check_tasks() {  # check_tasks <slug> <view file>
                     (((.deps // []) - $d) | if length > 0 then join(",") else "-" end)] | @tsv' "$v")
   [[ -n "$unticked" ]] && cnote "done but unticked in tasks.md:$unticked (normal for pipeline tasks: only Kiro ticks boxes)"
   while read -r why; do [[ -n "$why" ]] && cnote "$why no longer appears in plan.md's ## Task index, but has already started"; done < <(jq -r '.tasks[] | select(.removed_from_plan) | .id' "$v")
-  local n; n=$(jq -r .counts.unmatched_ticked "$v"); (( n > 0 )) && cnote "$n ticked box(es) in tasks.md match no plan task"
   return 0
 }
 check_sources() {  # the committed tables vs. what was imported
-  local slug=$1 v=$2 plan reqs a b
+  local slug=$1 v=$2 plan reqs a b id why
+  local missing; missing=$(jq -r '.missing_boxes[]? | [.task, .item] | @tsv' "$v") || return 1
+  while IFS=$'\t' read -r id why; do
+    [[ -n "$id" ]] && mismatch "$id maps to tasks.md item $why, which isn't a box in tasks.md"
+  done <<<"$missing"
+  local n; n=$(jq -r .counts.unmatched_ticked "$v"); (( n > 0 )) && cnote "$n ticked box(es) in tasks.md match no plan task"
   plan=$(spec_cat "$slug" plan.md 2>/dev/null || true)
   if [[ -n "$plan" ]] && has_section "Task index" <<<"$plan"; then
-    a=$(md_table "Task index" <<<"$plan" | jq -c 'map([.[0], ((.[1] // "") | ascii_upcase)]) | sort')
-    b=$(jq -c '.tasks | map(select((.removed_from_plan | not) and .source == null) | [.id, .size]) | sort' "$v")
+    local hdr; hdr=$(md_header "Task index" <<<"$plan") || hdr='[]'
+    a=$(md_table "Task index" <<<"$plan" | task_rows "$hdr" | jq -c 'map([.id, .size, (.tasks_md // null)]) | sort') || a=""
+    b=$(jq -c '.tasks | map(select((.removed_from_plan | not) and .source == null) | [.id, .size, (.tasks_md // null)]) | sort' "$v")
     [[ "$a" == "$b" ]] || mismatch "plan.md's ## Task index differs from the status file (ids or sizes). Run: kit-status sync $slug"
   fi
   reqs=$(spec_cat "$slug" requirements.md 2>/dev/null || true)

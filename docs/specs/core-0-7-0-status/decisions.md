@@ -54,3 +54,38 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: a kit script relying on exit 2 from `kit-status <slug>` for an untracked spec.
   If it turns out wrong: that script misreads exit 0; R17 moves behind a flag in a patch.
 **Timeline impact:** A, C: none. B: about two tasks, up to a night.
+
+### D-4: May T2's three new keys be added to the two kit-info fixtures that tests/test-kit-info.sh reads?            [blocks: T2]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (Hawthorne, review in the morning):** Option A. the locked test's header says a new key is one added line in each fixture, and every earlier key-adding T2 did exactly this.
+  To reverse: remove the three added lines from tests/fixtures/kit-info-defaults.tsv and tests/fixtures/kit-info-full.tsv in one commit. (cost: one small commit; tests/test-kit-info.sh then fails its two key-list cases until the keys are removed too.)
+**Unblocked:** T2
+**Why it matters now:** adding the three adapter keys makes two locked cases of `tests/test-kit-info.sh` fail ("every key has its documented default, and no key is missing or extra" and "every key the kit sets is read"; 172 of 174 pass), so `agent-verify fast` is red for T2 and every task after it. plan.md's "Frozen here" lists "the existing fixtures", so the implementer stopped.
+**Context:** `tests/test-kit-info.sh:11-13`: "The two expected key lists are fixtures (core-workflow D-5), so a new key is one added line in each, not an edit to this file." The fixtures are `tests/fixtures/kit-info-defaults.tsv` and `tests/fixtures/kit-info-full.tsv`. Every earlier key-adding task added its lines there in its own feat commit (`git log -- tests/fixtures/kit-info-defaults.tsv`: f4cc63c, 32f5d3d, 0a8079e, 41ed495, a08a22b). The test guard does not cover `tests/fixtures/` (no match in `lib/kit-rules.sh` or `hooks/kit-guard-tests.sh`). AGENTS.md requires every new key to be documented and tested; R1 requires the keys. The lines needed in each, after `MIN_DISK_MB` in KA_KEYS order: `REPO_CONFIG_EDIT<tab>`, `REPO_DECISIONS_FILE<tab>`, `FORECAST_WORKDAYS<tab>` (empty values: the demo adapter sets none). Additions only; no existing line changes; no assertion moves.
+**Options:**
+  A. Add the three lines to each of the two fixtures in T2 — restores a green suite, additions only, as every earlier key did; widens T2's owned files by two fixtures.
+  B. Leave the fixtures alone — `tests/test-kit-info.sh` keeps failing two cases, T2 parks, and T4, T12, T16 and everything chained on them wait for the check-in.
+  (C. defer — the default is B.)
+**Recommendation:** A because the locked test's own header names this as how a key is added, and every earlier key did it. Confidence: high.
+  What would change it: a ruling that "existing fixtures" are untouchable even for additions the locked test asks for.
+  If it turns out wrong: revert the six added lines in one commit; nothing else reads them.
+**Timeline impact:** A: none. B: most of S1 moves to the next night.
+
+### D-5: Update the two planner.md sums in tests/fixtures/render-0.4.0.sha256 for T6's planner paragraph?            [blocks: T6, and T8-T16 and T18 through view.jq/check.sh/write.sh/store.sh]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (user):** A: the user updated the two planner.md sums and added the header line, at the 2026-12-07 check-in.
+**Unblocked:** T6, and T8-T16 and T18 through view.jq/check.sh/write.sh/store.sh
+**Why it matters now:** T6 must add the sixth-column paragraph and example to agents/planner.md (R8; the committed tests/test-status-tasksmd-column.sh requires it). Five locked tests render planner.md and compare it with two sums in the locked fixture, so each fails 2 cases until those sums change, and `agent-verify fast` is red. An unattended run can't edit a locked test or fixture (delegation "Must park").
+**Context:**
+- Failing, only on the planner sums: test-kit-info-render-stack, test-pipeline-isolation, test-pipeline-places-review-r1, test-pipeline-places-review-s4-r2, test-pipeline-specs-untracked (implementer's agent-verify fast: 268 files, 5 fail).
+- T6's own test passes 147/147, R31's 2000 generated tables included. The code is committed as c7981af on branch worktree-agent-a22c629f5354c378d, not merged into the ship branch.
+- The fixture's header (tests/fixtures/render-0.4.0.sha256:7) says "A later spec that changes a source ... updates this file in the same commit"; core-status-people T8 and core-0-6-1 T6 and T16 did. 0.6.2's locked edits were made by the user (7e0e59d).
+- Lines 13 and 27 hold the planner sums. New values, from the implementer's SHOW_SUMS=1 run (a guess until recomputed): web c287062f159aa39d9ba3d3a20c384b7e89aff40d1288dfe4895ffd735a34bbda, workspace 8922c35449bccb8d2df55b74e43e299e9b671c0935e57c5bd27310b662931536.
+- The lead's read-only grep while checking this was refused by the run guard (it named the kit's config directory); nothing was changed.
+**Options:**
+  A. The user replaces lines 13 and 27 with the new sums and adds the header line "core-0-7-0-status T6 added the tasks.md column paragraph to the planner agent, so those two sums are updated.", on the ship branch with T6's merge — the five tests pass; T6 lands at the check-in and the chain behind it runs next night.
+  B. Shorten the planner text so the sums don't move — not possible: the T6 test needs a new header, a six-cell example row and a tasks.md line.
+  (C. defer — T6 stays parked, and every task behind it on the shared files waits.)
+**Recommendation:** A because it is what the fixture's header prescribes and earlier specs did the same. Confidence: high.
+  What would change it: planner.md changing again before release (recompute with SHOW_SUMS=1 then). If it turns out wrong: the five tests fail loudly on the next agent-verify fast; undoing it is a one-file revert.
+**Timeline impact:** A: T6 and the tasks behind it move to the next night. C: core-0-7-0-status stalls until decided.

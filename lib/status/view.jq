@@ -165,8 +165,9 @@ def view:
   | ($decs | map(select(.status == "open"))) as $open
   | ($i.boxes | map(select(.key))) as $boxes
   | ($raw | map(. as $t
-      | ($boxes | map(select(.key == $t.id))) as $box
-      | ($box | any(.checked)) as $ticked
+      | (if ($t.tasks_md | type) == "array" then ($boxes | map(select(.key as $k | $t.tasks_md | index($k) != null)))
+         else ($boxes | map(select(.key == $t.id))) end) as $box
+      | (if ($t.tasks_md | type) == "array" then (($box | length) > 0 and ($box | all(.checked))) else ($box | any(.checked)) end) as $ticked
       | ($open | map(select(.blocks | index($t.id)) | .id)) as $waiting
       | $t + {ticked: $ticked, has_box: (($box | length) > 0), waiting: $waiting,
               external: (($t.source == "tasks.md" and $t.status == "done") or ($t.status != "done" and $ticked)),
@@ -195,11 +196,17 @@ def view:
                blocked: ($tasks | map(select(.eff == "blocked")) | length),
                pending: ($tasks | map(select(.eff == "pending")) | length),
                external: ($tasks | map(select(.external)) | length),
-               unmatched_ticked: (if ($ts0 | length) > 0 then ($i.boxes | map(select(.checked and (.key as $k | ($ts0 | map(.id) | index($k)) == null))) | length) else 0 end)},
+               unmatched_ticked: (if ($ts0 | length) > 0
+                 then ($ts0 | map(select((.tasks_md | type) != "array") | .id)) as $plain | ($ts0 | map(.tasks_md // []) | add // []) as $mapped
+                      | ($i.boxes | map(select(.checked and (.key as $k | ($plain | index($k)) == null and ($mapped | index($k)) == null))) | length)
+                 else 0 end)},
       last_activity: (if $agod <= 0 then "today" elif $agod == 1 then "yesterday" else "\($agod) days ago" end),
       active: (if $s.phase == "closed" then false
                elif ($s.phase == "merged" or $s.phase == "deployed") and ($s.stages | length) > 0 and (($s.stages - ($s.deployed | keys)) | length) == 0 then false
                else true end),
       next: next_action($s; ($open | map(select(.ask == null))); ($open | map(select(.ask != null))); $tasks; $ready; $i.files; $i.review; $i.evidence; $i.names),
       review: $i.review, evidence: $i.evidence, files: $i.files, metrics_rows: $i.metrics_rows
-    };
+    }
+  # Mapped tasks naming an item that isn't a box in tasks.md; the key is there only when there are some.
+  | . + (([$ts0[] | select((.tasks_md | type) == "array") | . as $t | $t.tasks_md[] | select(. as $k | ($boxes | map(.key) | index($k)) == null) | {task: $t.id, item: .}]) as $mb
+         | if ($i.files.tasks // false) and ($mb | length) > 0 then {missing_boxes: $mb} else {} end);

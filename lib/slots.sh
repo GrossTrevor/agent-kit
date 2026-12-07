@@ -114,10 +114,16 @@ ks_value() {
   return 0
 }
 
-# ks__repo_cfg: where a user sets a repo key: the first REPO_CONFIG entry.
+# ks__repo_cfg: where a user sets a repo key: REPO_CONFIG_EDIT when it is a REPO_CONFIG entry, else the first entry.
 ks__repo_cfg() {
-  local list; ka_val list REPO_CONFIG
+  local list v line
+  ka_val list REPO_CONFIG; ka_val v REPO_CONFIG_EDIT
   KS_CFG=${list%%$'\n'*}
+  [[ -n "$v" ]] || return 0
+  while IFS= read -r line; do
+    [[ "$line" == "$v" ]] && { KS_CFG=$v; return 0; }
+  done <<<"$list"
+  return 0
 }
 
 # ks__merged <root> <KEY>: sets KS_V to an additive key's merged list: the adapter's lines (default then kit), then each

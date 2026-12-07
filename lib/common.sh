@@ -144,9 +144,52 @@ cfg_get() {  # cfg_get <root> <KEY> → value without sourcing; an environment v
   done <<<"$files"
   printf '%s\n' "$v"
 }
-kc_config_name() {  # where a user sets BASE_BRANCH and friends: the first REPO_CONFIG entry
-  local list; ka_val list REPO_CONFIG
+kc_config_name() {  # where a user sets BASE_BRANCH and friends: kc_config_edit's file
+  kc_config_edit
+}
+kc_config_edit() {  # the file hints name for a repo's settings: REPO_CONFIG_EDIT when it is a REPO_CONFIG entry, else the first entry
+  local list v line
+  ka_val list REPO_CONFIG; ka_val v REPO_CONFIG_EDIT
+  if [[ -n "$v" ]]; then
+    while IFS= read -r line; do [[ "$line" == "$v" ]] && { printf '%s\n' "$v"; return 0; }; done <<<"$list"
+  fi
   [[ -z "$list" ]] || printf '%s\n' "${list%%$'\n'*}"
+}
+kc_config_edit_ok() {  # 1 when REPO_CONFIG_EDIT is set and isn't one of REPO_CONFIG's entries
+  local list v line
+  ka_val list REPO_CONFIG; ka_val v REPO_CONFIG_EDIT
+  [[ -n "$v" ]] || return 0
+  while IFS= read -r line; do [[ "$line" == "$v" ]] && return 0; done <<<"$list"
+  return 1
+}
+kc_relpath_ok() {  # kc_relpath_ok <path>: relative, with no .. component
+  local p=${1-}
+  [[ "$p" != /* && "$p" != ".." && "$p" != ../* && "$p" != */.. && "$p" != */../* ]]
+}
+kc_workdays() {  # kc_workdays [<value>]: FORECAST_WORKDAYS as a JSON array of seven booleans, index 0 = Sunday; empty: all true
+  local v tok a b i n out="" d
+  local -a days=() parts
+  if (( $# )); then v=$1; else ka_val v FORECAST_WORKDAYS; fi
+  v=${v,,}; v=${v//[[:space:]]/}
+  for i in 0 1 2 3 4 5 6; do days[i]=false; done
+  if [[ -z "$v" ]]; then for i in 0 1 2 3 4 5 6; do days[i]=true; done
+  else
+    IFS=, read -ra parts <<<"$v,"
+    for tok in "${parts[@]}"; do
+      [[ -n "$tok" ]] || return 1
+      a=${tok%%-*}; b=$a
+      if [[ "$tok" == *-* ]]; then b=${tok#*-}; [[ "$b" != *-* ]] || return 1; fi
+      a=$(kc__dayno "$a") || return 1; b=$(kc__dayno "$b") || return 1
+      for ((n = 0, i = a; n < 7; n++, i = (i + 1) % 7)); do
+        days[i]=true; (( i == b )) && break
+      done
+    done
+  fi
+  for d in "${days[@]}"; do out+="${out:+,}$d"; done
+  printf '[%s]\n' "$out"
+}
+kc__dayno() {  # day name to 0 (sun) .. 6 (sat)
+  case "$1" in sun) echo 0 ;; mon) echo 1 ;; tue) echo 2 ;; wed) echo 3 ;; thu) echo 4 ;; fri) echo 5 ;; sat) echo 6 ;; *) return 1 ;; esac
 }
 kc_specs_dir() {  # kc_specs_dir <main>: the repo's own SPECS_DIR wins over the kit's
   local s; s=$(cfg_get "$1" SPECS_DIR); s=${s:-$(ka_get SPECS_DIR)}; echo "${s%/}"
