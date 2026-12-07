@@ -25,6 +25,10 @@
 #   kit-info slots brief e2e         the onboarding decision brief for the e2e slot, for kit-status decision add
 #   kit-info tools [--install]       probe every CHECK_TOOLS tool by running it: a row each (ok, MISSING, BROKEN, or -
 #                                    for an optional one), then Needs attention (exit 1) or All required tools work
+#   kit-info bug-report [--cmd <text>] [--output-file <file>]
+#                                    write a scrubbed report (versions, health, slots, <text>, the output read from the file or
+#                                    stdin) to <repo>/.agent/bug-reports/<time>.md, mode 600. <text> is only written down, never
+#                                    run: pipe the failing command's output in. Read the file before you carry it elsewhere.
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -849,9 +853,99 @@ cmd_render() {
   } > "${out:-/dev/stdout}"
 }
 
+# cmd_bug_report [--cmd <text>] [--output-file <file>]: a scrubbed report under <top>/.agent/bug-reports/ (design §11).
+# <text> is only written into the report; it is never run. Every step that fails exits 2 before anything is written.
+cmd_bug_report() {
+  local cmdtext="" ofile="" have_cmd=0 top root main pats tmp="" raw scrubbed pairs cnt out rc hrc cap=262144 total cut n0 n1 n ts dir path ex
+  while (( $# )); do
+    case "$1" in
+      --cmd) (( $# >= 2 )) || die "--cmd needs the command's text"; cmdtext=$2; have_cmd=1; shift 2 ;;
+      --output-file) (( $# >= 2 )) || die "--output-file needs a file"; ofile=$2; shift 2 ;;
+      *) die "unknown argument: $1 (kit-info bug-report [--cmd <text>] [--output-file <file>])" ;;
+    esac
+  done
+  [[ -z "$ofile" || -f "$ofile" ]] || die "no such file: $ofile"
+  top=$(git rev-parse --show-toplevel 2>/dev/null) || die "not inside a git repo: a bug report is written under <repo>/.agent/bug-reports/"
+  # shellcheck source=../lib/redact.sh
+  . "$CORE_HOME/lib/redact.sh" || die "lib/redact.sh didn't load"
+  umask 077
+  tmp=$(mktemp -d "${TMPDIR:-/tmp}/kit-bug-report.XXXXXX") || die "couldn't make a scratch directory"
+  # shellcheck disable=SC2064  # $tmp is fixed now, on purpose
+  trap "rm -rf '$tmp'" EXIT
+  raw="$tmp/raw"; scrubbed="$tmp/scrubbed"; pairs="$tmp/pairs"; cnt="$tmp/count"
+  root=$(kc_find_root "$PWD") || root=""
+  pats=""; main=""
+  if [[ -n "$root" ]]; then
+    main=$(kc_main "$root")
+    pats=$(cfg_get "$main" IDENTIFIER_PATTERNS) || pats=""
+  fi
+  # The output, capped at the last 256 KiB.
+  if [[ -n "$ofile" ]]; then cat -- "$ofile" > "$tmp/out.full" || die "couldn't read $ofile"
+  elif [[ ! -t 0 ]]; then head -c 134217728 > "$tmp/out.full" || die "couldn't read the output from stdin"
+  else : > "$tmp/out.full"; fi
+  total=$(wc -c < "$tmp/out.full") || exit 2; total=${total//[[:space:]]/}
+  tail -c "$cap" "$tmp/out.full" > "$tmp/out" || exit 2
+  cut=$(( total > cap ? total - cap : 0 ))
+  # Gather. Fences are tildes, because the scrub deletes backticks.
+  {
+    printf '# Versions\n\n~~~~~\n'
+    "$CORE_HOME/bin/kit-info" --version 2>&1 || true
+    printf '~~~~~\n\n# Health\n\n~~~~~\n'
+    "$CORE_HOME/bin/kit-info" health --no-verify 2>&1 < /dev/null; hrc=$?
+    printf '~~~~~\n\nHealth exit code: %s\n\n# Slots\n\n~~~~~\n' "$hrc"
+    "$CORE_HOME/bin/kit-info" slots 2>&1 < /dev/null || true
+    printf '~~~~~\n\n# Command\n\n~~~~~\n'
+    if (( have_cmd )); then printf '%s\n' "$cmdtext"; else printf '(none given)\n'; fi
+    printf '~~~~~\n\n# Output\n\n'
+    if (( cut > 0 )); then printf 'Only the last %s of %s bytes are kept; the first %s bytes were cut.\n\n' "$cap" "$total" "$cut"; fi
+    printf '~~~~~\n'
+    cat "$tmp/out"
+    [[ ! -s "$tmp/out" || -z "$(tail -c 1 "$tmp/out")" ]] || printf '\n'
+    printf '~~~~~\n'
+  } > "$raw" || exit 2
+  # The literal names, longest first: this machine's, the user's, the home and core paths, and each repo's directory.
+  {
+    local h
+    for h in "$(hostname -f 2>/dev/null)" "$(hostname 2>/dev/null)" "$(hostname -s 2>/dev/null)" "${HOSTNAME:-}"; do
+      [[ ${#h} -ge 3 && "$h" != localhost ]] && printf '%s\t%s\t%s\n' "${#h}" "$h" '[host]'
+    done
+    for h in "${USER:-$(id -un 2>/dev/null)}" "${LOGNAME:-}"; do
+      [[ ${#h} -ge 3 ]] && printf '%s\t%s\t%s\n' "${#h}" "$h" '[user]'
+    done
+    h=${HOME:-}; [[ ${#h} -ge 3 ]] && printf '%s\t%s\t%s\n' "${#h}" "$h" '[home]'
+    for h in "$CORE_HOME" "$(readlink -f "$CORE_HOME" 2>/dev/null)"; do
+      [[ ${#h} -ge 3 ]] && printf '%s\t%s\t%s\n' "${#h}" "$h" '[core]'
+    done
+    for h in "$top" "$root" "$main" $(if [[ -n "$main" ]]; then kc_repos "$main"; fi); do
+      h=${h##*/}; [[ ${#h} -ge 3 ]] && printf '%s\t%s\t%s\n' "${#h}" "$h" '[repo]'
+    done
+  } 2>/dev/null | LC_ALL=C sort -s -t "$(printf '\t')" -k1,1nr -u | cut -f2- > "$pairs" || exit 2
+  redact_literals "$pairs" "$cnt" < "$raw" | redact_scrub "$pats" > "$scrubbed"
+  rc=$(( PIPESTATUS[0] | PIPESTATUS[1] ))
+  (( rc == 0 )) || die "couldn't scrub the report (check IDENTIFIER_PATTERNS in the repo's config), so nothing was written"
+  n0=$(grep -oE '\[(link|id|ip|host|path|file|user|home|core|repo)\]' "$raw" | wc -l) || true
+  n1=$(grep -oE '\[(link|id|ip|host|path|file|user|home|core|repo)\]' "$scrubbed" | wc -l) || true
+  n=$(( n1 - n0 )); (( n >= 0 )) || n=0
+  printf '\nRead this file before carrying it to another machine: the scrub removes known shapes and names, not everything.\n' >> "$scrubbed" || exit 2
+  # .agent/ stays out of git, as kit-status's require_writable does.
+  dir="$top/.agent/bug-reports"
+  if ! git -C "$top" check-ignore -q ".agent/bug-reports/x.md" 2>/dev/null; then
+    ex=$(git -C "$top" rev-parse --git-path info/exclude) || die "couldn't find the exclude file"
+    [[ "$ex" == /* ]] || ex="$top/$ex"
+    { mkdir -p "$(dirname "$ex")" && echo '.agent/' >> "$ex"; } || die "couldn't exclude .agent/ from git ($ex)"
+  fi
+  mkdir -p "$dir" || die "couldn't make $dir"
+  ts=$(date -u +%Y%m%dT%H%M%SZ); path="$dir/$ts.md"
+  while [[ -e "$path" ]]; do sleep 1; ts=$(date -u +%Y%m%dT%H%M%SZ); path="$dir/$ts.md"; done
+  mv "$scrubbed" "$path" || die "couldn't write $path"
+  chmod 600 "$path"
+  printf 'wrote %s (%s value%s replaced); read it before you carry it to another machine\n' "$path" "$n" "$( (( n == 1 )) && echo "" || echo s)"
+}
+
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,28p' "$0" ;;
+  -h|--help|help) sed -n '3,32p' "$0" ;;
+  bug-report) shift; kc_trust_prime_here "$PWD" || die "$KC_TRUST_WHY"; cmd_bug_report "$@" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;
   get) [[ -n "${2:-}" ]] || die "usage: kit-info get <KEY>"; ka_get "$2" ;;
