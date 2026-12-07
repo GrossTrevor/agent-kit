@@ -95,3 +95,10 @@ never report status from memory. `kit-status --check` lists where the status fil
   Give the user the command as a step (Copy-ready steps). Never run `mark` unless the user explicitly asks.
 - Every hand-off opens with `kit-status <slug> --line`.
 - Forecasts are estimates, labelled with what they're based on. With too little history, say that.
+
+## Background work
+- Wait for a notification instead of polling anything that notifies you (a finished background task or subagent).
+- Use Monitor only for what nothing notifies: a log line, a file, a port coming up.
+- Stop what you started before you finish: background shells, servers, watchers and sessions.
+- Leave cleanup of worktrees, branches and sessions to the user, through `kit-info tidy --script`. Never remove
+  another session's worktree or branch.
