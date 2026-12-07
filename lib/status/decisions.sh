@@ -4,7 +4,13 @@
 # Agents add entries here rather than writing the file: the planner, reviewer and verifier have Write but no
 # Edit, so a direct write could replace the whole log, and only this assigns ids safely.
 
-dec_rel() { if [[ "$1" == repo ]]; then echo "$SPECS_DIR/decisions.md"; else echo "$SPECS_DIR/$1/decisions.md"; fi; }
+# R12: one path for every reader and writer of the repo log: REPO_DECISIONS_FILE when it is relative with no .. component,
+# else <specs dir>/decisions.md (unset, empty and invalid values all fall back).
+dec_repo_rel() {
+  local v; ka_val v REPO_DECISIONS_FILE || v=""
+  if [[ -n "$v" ]] && kc_relpath_ok "$v"; then printf '%s\n' "$v"; else printf '%s\n' "$SPECS_DIR/decisions.md"; fi
+}
+dec_rel() { if [[ "$1" == repo ]]; then dec_repo_rel; else echo "$SPECS_DIR/$1/decisions.md"; fi; }
 dec_cat() {
   if [[ "$1" == repo ]]; then local f; f="$MAIN/$(dec_rel repo)"; [[ -f "$f" ]] && cat "$f"; return 0; fi
   spec_cat "$1" decisions.md 2>/dev/null || true

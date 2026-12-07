@@ -26,7 +26,7 @@ report_scrub() {
   | if [[ -n "$extra" ]]; then PAT="$extra" awk '{ gsub(ENVIRON["PAT"], "[id]"); print }'; else cat; fi
 }
 cmd_report() {
-  local since="" explicit=0 record=1 rec="$STATUS_DIR/.last-report.json" seen='{}' views="$CTX/views.json" out="$CTX/report.txt" n
+  local since="" explicit=0 record=1 rec="$STATUS_DIR/.last-report.json" seen='{}' views="$CTX/views.json" out="$CTX/report.txt" n repo
   while (( $# )); do
     case "$1" in
       --since) since=$(at_ts "${2:-}") || exit 2; [[ "${2:-}" == *T* ]] || since="${since:0:10}T00:00:00Z"; explicit=1; shift 2 ;;
@@ -39,8 +39,9 @@ cmd_report() {
   fi
   if is_linked_worktree "$ROOT" && (( record )); then say_err "agent worktree: the report isn't recorded"; record=0; fi
   all_views | jq -s . > "$views" || die "couldn't read the status files"
-  jq -r -L "$SLIB" --arg since "$since" --arg today "$(today)" --argjson seen "$seen" \
-    'include "report"; report($since; $today; $seen)' "$views" > "$out.raw" || die "couldn't build the report (kit bug)"
+  repo=$(if [[ -f "$MAIN/$(dec_rel repo)" ]]; then dec_json repo; else echo '[]'; fi) || die "couldn't read the repo decision log"
+  jq -r -L "$SLIB" --arg since "$since" --arg today "$(today)" --argjson seen "$seen" --argjson repo "$repo" \
+    'include "report"; report($since; $today; $seen; $repo)' "$views" > "$out.raw" || die "couldn't build the report (kit bug)"
   campaign_report >> "$out.raw" || die "couldn't add the campaigns to the report (kit bug)"
   report_scrub < "$out.raw" > "$out" || die "couldn't apply IDENTIFIER_PATTERNS, so no report was printed. Check that value in $(kc_config_name)."
   cat "$out"
