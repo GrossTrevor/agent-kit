@@ -54,3 +54,19 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: a kit script relying on exit 2 from `kit-status <slug>` for an untracked spec.
   If it turns out wrong: that script misreads exit 0; R17 moves behind a flag in a patch.
 **Timeline impact:** A, C: none. B: about two tasks, up to a night.
+
+### D-4: May T2's three new keys be added to the two kit-info fixtures that tests/test-kit-info.sh reads?            [blocks: T2]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (Hawthorne, review in the morning):** Option A. the locked test's header says a new key is one added line in each fixture, and every earlier key-adding T2 did exactly this.
+  To reverse: remove the three added lines from tests/fixtures/kit-info-defaults.tsv and tests/fixtures/kit-info-full.tsv in one commit. (cost: one small commit; tests/test-kit-info.sh then fails its two key-list cases until the keys are removed too.)
+**Unblocked:** T2
+**Why it matters now:** adding the three adapter keys makes two locked cases of `tests/test-kit-info.sh` fail ("every key has its documented default, and no key is missing or extra" and "every key the kit sets is read"; 172 of 174 pass), so `agent-verify fast` is red for T2 and every task after it. plan.md's "Frozen here" lists "the existing fixtures", so the implementer stopped.
+**Context:** `tests/test-kit-info.sh:11-13`: "The two expected key lists are fixtures (core-workflow D-5), so a new key is one added line in each, not an edit to this file." The fixtures are `tests/fixtures/kit-info-defaults.tsv` and `tests/fixtures/kit-info-full.tsv`. Every earlier key-adding task added its lines there in its own feat commit (`git log -- tests/fixtures/kit-info-defaults.tsv`: f4cc63c, 32f5d3d, 0a8079e, 41ed495, a08a22b). The test guard does not cover `tests/fixtures/` (no match in `lib/kit-rules.sh` or `hooks/kit-guard-tests.sh`). AGENTS.md requires every new key to be documented and tested; R1 requires the keys. The lines needed in each, after `MIN_DISK_MB` in KA_KEYS order: `REPO_CONFIG_EDIT<tab>`, `REPO_DECISIONS_FILE<tab>`, `FORECAST_WORKDAYS<tab>` (empty values: the demo adapter sets none). Additions only; no existing line changes; no assertion moves.
+**Options:**
+  A. Add the three lines to each of the two fixtures in T2 — restores a green suite, additions only, as every earlier key did; widens T2's owned files by two fixtures.
+  B. Leave the fixtures alone — `tests/test-kit-info.sh` keeps failing two cases, T2 parks, and T4, T12, T16 and everything chained on them wait for the check-in.
+  (C. defer — the default is B.)
+**Recommendation:** A because the locked test's own header names this as how a key is added, and every earlier key did it. Confidence: high.
+  What would change it: a ruling that "existing fixtures" are untouchable even for additions the locked test asks for.
+  If it turns out wrong: revert the six added lines in one commit; nothing else reads them.
+**Timeline impact:** A: none. B: most of S1 moves to the next night.
