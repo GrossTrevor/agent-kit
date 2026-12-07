@@ -1,0 +1,235 @@
+#!/usr/bin/env bash
+# lib/tidy.sh — kit-info tidy: what is stale in each repo's linked worktrees and branches. Sourced by bin/kit-info only.
+# Read-only: it writes nothing in any repo. Every git call is `git --no-optional-locks`, and GIT_OPTIONAL_LOCKS=0 is
+# exported, so even a `status` never refreshes an index. Every list comes from git (never a glob); the worktree list is
+# read with an exit sentinel, so a failing git can't pass for an empty repo. Design: docs/specs/core-0-7-0-tidy/design.md
+# sections 2 and 3. A later task adds sessions (T4), --script (T6) and the health count (T8) to this file.
+export GIT_OPTIONAL_LOCKS=0
+
+TIDY_DAY=86400
+
+# tidy_now: epoch seconds. KIT_TIDY_NOW is a test hook, never an adapter key.
+tidy_now() { if [[ "${KIT_TIDY_NOW:-}" =~ ^[0-9]+$ ]]; then printf '%s' "$KIT_TIDY_NOW"; else date +%s; fi; }
+
+# tidy_q <var> <text>: <var> = <text> as printf %q prints it, so an odd name can't break a line.
+tidy_q() { local _tq; printf -v _tq "%q" "$2"; printf -v "$1" "%s" "$_tq"; }
+# tidy_plain <var> <text>: <text> with control characters shown as ?, for free text such as a lock reason.
+tidy_plain() { printf -v "$1" '%s' "${2//[[:cntrl:]]/?}"; }
+
+# tidy_ancestor <sha> <ref>: 0 only when git says <sha> is in <ref>'s history. An error counts as "no": keep, don't delete.
+tidy_ancestor() { git --no-optional-locks -C "$TIDY_REPO" merge-base --is-ancestor "$1" "$2" 2>/dev/null; }
+
+# tidy_holder <sha> <allow_prefix 0|1> <self branch>: TIDY_HOLD is what holds <sha>, or "" for unmerged. In R2's order:
+# the base branch, a remote-tracking branch of the base, then (D-4 A: only for a branch that isn't itself a
+# BRANCH_PREFIX one) each other BRANCH_PREFIX branch, by name.
+tidy_holder() {
+  local sha=$1 allow=$2 self=$3 x
+  TIDY_HOLD=""
+  if (( TIDY_BASE_OK )) && tidy_ancestor "$sha" "refs/heads/$TIDY_BASE"; then TIDY_HOLD=$TIDY_BASE; return 0; fi
+  for x in ${TIDY_REMOTES[@]+"${TIDY_REMOTES[@]}"}; do
+    if tidy_ancestor "$sha" "$x"; then TIDY_HOLD=${x#refs/remotes/}; return 0; fi
+  done
+  (( allow )) || return 0
+  for x in ${TIDY_PFX[@]+"${TIDY_PFX[@]}"}; do
+    [[ "$x" == "$self" ]] && continue
+    if tidy_ancestor "$sha" "refs/heads/$x"; then TIDY_HOLD=$x; return 0; fi
+  done
+  return 0
+}
+
+# tidy_scan <repo> <main> <days> <now> <here>: reads one repo into the TW_* (linked worktrees) and TB_* (branches)
+# arrays, with each entry's verdict. Returns 1, with TIDY_WHY, when the repo can't be read.
+tidy_scan() {
+  local repo=$1 main=$2 days=$3 now=$4 here=$5
+  local f p="" h="" b="" lk=0 lr="" pr=0 st=1 i n out line name sha ts rem x top gd ma mi age
+  TIDY_REPO=$repo TIDY_WHY=""
+  TW_P=() TW_H=() TW_B=() TW_LK=() TW_LR=() TW_PR=()
+  TW_AGE=() TW_DIRTY=() TW_HOLD=() TW_REASONS=() TW_CLEAN=() TW_STALE=()
+  TB_N=() TB_SHA=() TB_AGE=() TB_HOLD=() TB_REASONS=() TB_CLEAN=() TB_STALE=()
+  TIDY_REMOTES=() TIDY_PFX=()
+  declare -gA TIDY_KEPT_WT=()
+  top=$(git --no-optional-locks -C "$repo" rev-parse --show-toplevel 2>/dev/null) || { TIDY_WHY="git doesn't see a repository here"; return 1; }
+  [[ "$(realpath -m -- "$top")" == "$(realpath -m -- "$repo")" ]] || { TIDY_WHY="git doesn't see a repository here"; return 1; }
+  TIDY_BASE=$(base_branch "$repo" "$main")
+  TIDY_BASE_OK=0
+  git --no-optional-locks -C "$repo" rev-parse --verify -q "refs/heads/$TIDY_BASE^{commit}" >/dev/null 2>&1 && TIDY_BASE_OK=1
+
+  # 1. The worktree list, with an exit sentinel. Entry 0 is the main checkout.
+  while IFS= read -r -d '' f; do
+    case $f in
+      'worktree '*|'@@tidy-exit '*)
+        if [[ -n $p ]]; then TW_P+=("$p"); TW_H+=("$h"); TW_B+=("$b"); TW_LK+=("$lk"); TW_LR+=("$lr"); TW_PR+=("$pr"); fi
+        p="" h="" b="" lk=0 lr="" pr=0
+        if [[ $f == '@@tidy-exit '* ]]; then st=${f#@@tidy-exit }; else p=${f#worktree }; fi ;;
+      'HEAD '*) h=${f#HEAD } ;;
+      'branch refs/heads/'*) b=${f#branch refs/heads/} ;;
+      locked) lk=1 ;;
+      'locked '*) lk=1; lr=${f#locked } ;;
+      prunable|'prunable '*) pr=1 ;;
+    esac
+  done < <(git --no-optional-locks -C "$repo" worktree list --porcelain -z 2>/dev/null; printf '@@tidy-exit %d\0' $?)
+  if [[ "$st" != 0 ]] || (( ${#TW_P[@]} == 0 )); then TIDY_WHY="git worktree list failed"; return 1; fi
+
+  # 2. Branches, refs and the remote-tracking branches of the base.
+  out=$(git --no-optional-locks -C "$repo" for-each-ref --format='%(refname)%09%(objectname)%09%(committerdate:unix)' refs/heads/ 2>/dev/null) \
+    || { TIDY_WHY="git for-each-ref failed"; return 1; }
+  rem=$(git --no-optional-locks -C "$repo" for-each-ref --format='%(refname)' refs/remotes/ 2>/dev/null) \
+    || { TIDY_WHY="git for-each-ref failed"; return 1; }
+  while IFS= read -r x; do
+    [[ "$x" == refs/remotes/?*/"$TIDY_BASE" ]] && TIDY_REMOTES+=("$x")
+  done <<<"$rem"
+  local pfx; ka_val pfx BRANCH_PREFIX
+  local -a bn=() bs=() bt=()
+  while IFS=$'\t' read -r line sha ts; do
+    [[ -n "$line" ]] || continue
+    name=${line#refs/heads/}
+    bn+=("$name"); bs+=("$sha"); bt+=("$ts")
+    if [[ -n "$pfx" && "$name" == "$pfx"* && "$name" != "$TIDY_BASE" ]]; then TIDY_PFX+=("$name"); fi
+  done <<<"$out"
+
+  # 3. Each linked worktree (index 0 is the main checkout and never a candidate).
+  for (( i = 1; i < ${#TW_P[@]}; i++ )); do
+    p=${TW_P[i]}; b=${TW_B[i]}
+    age="?"; TW_DIRTY[i]=""
+    if (( ! TW_PR[i] )) && [[ -d "$p" ]]; then
+      gd=$(git --no-optional-locks -C "$p" rev-parse --absolute-git-dir 2>/dev/null) || gd=""
+      if [[ -n "$gd" ]]; then
+        ma=$(stat -c %Y -- "$gd/HEAD" 2>/dev/null) || ma=""
+        mi=$(stat -c %Y -- "$gd/index" 2>/dev/null) || mi=""
+        # Under a fixed clock (KIT_TIDY_NOW, the test hook) a modification time after it is the real clock showing
+        # through, not an edit "in the future", so it is left out. With the real clock, a later time counts as now.
+        if [[ "${KIT_TIDY_NOW:-}" =~ ^[0-9]+$ ]]; then
+          [[ "$ma" =~ ^[0-9]+$ ]] && (( ma > now )) && ma=""
+          [[ "$mi" =~ ^[0-9]+$ ]] && (( mi > now )) && mi=""
+        fi
+        [[ "$ma" =~ ^[0-9]+$ ]] || { ma=$mi; mi=""; }
+        if [[ "$ma" =~ ^[0-9]+$ ]]; then
+          [[ "$mi" =~ ^[0-9]+$ ]] && (( mi > ma )) && ma=$mi
+          age=$(( now > ma ? now - ma : 0 ))
+        fi
+      fi
+      TW_DIRTY[i]=$(tidy_dirty "$p")
+    fi
+    TW_AGE[i]=$age
+    TW_STALE[i]=0
+    [[ "$age" != "?" ]] && (( age >= days * TIDY_DAY )) && TW_STALE[i]=1
+    n=1; [[ -n "$pfx" && -n "$b" && "$b" == "$pfx"* ]] && n=0
+    tidy_holder "${TW_H[i]}" "$n" "$b"; TW_HOLD[i]=$TIDY_HOLD
+    local -a rs=()
+    if (( TW_PR[i] )); then
+      TW_STALE[i]=1
+      [[ "$(realpath -m -- "$p")" == "$here" ]] && rs+=("this checkout")
+    else
+      [[ "$age" == "?" ]] && rs+=("age unknown")
+      (( TW_STALE[i] )) || { [[ "$age" == "?" ]] || rs+=("fresh"); }
+      [[ -z "${TW_HOLD[i]}" ]] && rs+=("unmerged")
+      [[ -n "${TW_DIRTY[i]}" ]] && rs+=("dirty")
+      (( TW_LK[i] )) && rs+=("locked")
+      [[ "$(realpath -m -- "$p")" == "$here" ]] && rs+=("this checkout")
+    fi
+    TW_REASONS[i]=$(IFS=,; printf '%s' "${rs[*]}" | sed 's/,/, /g')
+    TW_CLEAN[i]=0; (( ${#rs[@]} )) || TW_CLEAN[i]=1
+    if (( ! TW_CLEAN[i] )) && [[ -n "$b" ]]; then TIDY_KEPT_WT[$b]=1; fi
+  done
+
+  # 4. Branches: worktree-*, BRANCH_PREFIX*, or checked out in a linked worktree; never the base.
+  local -A inwt=()
+  for (( i = 1; i < ${#TW_P[@]}; i++ )); do [[ -n "${TW_B[i]}" ]] && inwt[${TW_B[i]}]=1; done
+  for (( i = 0; i < ${#bn[@]}; i++ )); do
+    name=${bn[i]}
+    [[ "$name" == "$TIDY_BASE" ]] && continue
+    if [[ "$name" != worktree-* && -z "${inwt[$name]:-}" && ! ( -n "$pfx" && "$name" == "$pfx"* ) ]]; then continue; fi
+    local bage bstale
+    n=1; [[ -n "$pfx" && "$name" == "$pfx"* ]] && n=0
+    tidy_holder "${bs[i]}" "$n" "$name"
+    ts=${bt[i]}; bage=$(( now > ts ? now - ts : 0 ))
+    bstale=0; (( bage >= days * TIDY_DAY )) && bstale=1
+    local -a rs=()
+    (( bstale )) || rs+=("fresh")
+    [[ -z "$TIDY_HOLD" ]] && rs+=("unmerged")
+    [[ -n "${TIDY_KEPT_WT[$name]:-}" ]] && rs+=("checked out in a kept worktree")
+    if [[ -n "${TW_B[0]}" && "${TW_B[0]}" == "$name" ]]; then
+      if [[ "$(realpath -m -- "${TW_P[0]}")" == "$here" ]]; then rs+=("this checkout"); else rs+=("checked out in the main checkout"); fi
+    fi
+    TB_N+=("$name"); TB_SHA+=("${bs[i]}"); TB_AGE+=("$bage"); TB_HOLD+=("$TIDY_HOLD"); TB_STALE+=("$bstale")
+    TB_REASONS+=("$(IFS=,; printf '%s' "${rs[*]}" | sed 's/,/, /g')")
+    if (( ${#rs[@]} )); then TB_CLEAN+=(0); else TB_CLEAN+=(1); fi
+  done
+  return 0
+}
+
+# tidy_dirty <worktree>: the first three paths git doesn't have there (modified, staged or untracked), then ...
+tidy_dirty() {
+  local f skip=0 cnt=0 names="" nm sts
+  while IFS= read -r -d '' f; do
+    if (( skip )); then skip=0; continue; fi
+    [[ ${#f} -gt 3 ]] || continue
+    sts=${f:0:2}; nm=${f:3}
+    [[ "$sts" == [RC]* || "$sts" == ?[RC] ]] && skip=1
+    cnt=$(( cnt + 1 ))
+    if (( cnt <= 3 )); then tidy_q nm "$nm"; names+="${names:+ }$nm"; fi
+  done < <(git --no-optional-locks -C "$1" status --porcelain -z --untracked-files=all 2>/dev/null; printf '\0')
+  (( cnt > 3 )) && names+=" ..."
+  printf '%s' "$names"
+}
+
+# tidy_days <seconds>: an age as <n>d.
+tidy_days() { printf '%sd' "$(( $1 / TIDY_DAY ))"; }
+
+# tidy_verdict <clean 0|1> <reasons>: the verdict text a row ends with.
+tidy_verdict() { if (( $1 )); then printf 'clean up'; else printf 'kept: %s' "$2"; fi; }
+
+# tidy_print_repo <name>: the repo's section, and TIDY_STALE_W / _B / TIDY_CLEAN counts added to.
+tidy_print_repo() {
+  local name=$1 i q hold age row lr br
+  printf '%s  (base branch: %s)\n' "$name" "$TIDY_BASE"
+  for (( i = 1; i < ${#TW_P[@]}; i++ )); do
+    tidy_q q "${TW_P[i]}"
+    hold=${TW_HOLD[i]:-unmerged}; [[ "$hold" == unmerged ]] || hold="held by $hold"
+    age=${TW_AGE[i]}; [[ "$age" == "?" ]] || age=$(tidy_days "$age")
+    br="(detached)"; [[ -z "${TW_B[i]}" ]] || tidy_q br "${TW_B[i]}"
+    row="  $q  $br  $age  $hold"
+    [[ -n "${TW_DIRTY[i]}" ]] && row+="  dirty: ${TW_DIRTY[i]}"
+    if (( TW_LK[i] )); then tidy_plain lr "${TW_LR[i]}"; row+="  locked${lr:+: $lr}"; fi
+    (( TW_PR[i] )) && row+="  prunable"
+    printf '%s  %s\n' "$row" "$(tidy_verdict "${TW_CLEAN[i]}" "${TW_REASONS[i]}")"
+    (( TW_STALE[i] )) && TIDY_STALE_W=$(( TIDY_STALE_W + 1 ))
+    (( TW_CLEAN[i] )) && TIDY_CLEAN=$(( TIDY_CLEAN + 1 ))
+  done
+  for (( i = 0; i < ${#TB_N[@]}; i++ )); do
+    tidy_q q "${TB_N[i]}"
+    hold=${TB_HOLD[i]:-unmerged}; [[ "$hold" == unmerged ]] || hold="held by $hold"
+    printf '  %s  %s  %s  %s\n' "$q" "$(tidy_days "${TB_AGE[i]}")" "$hold" "$(tidy_verdict "${TB_CLEAN[i]}" "${TB_REASONS[i]}")"
+    (( TB_STALE[i] )) && TIDY_STALE_B=$(( TIDY_STALE_B + 1 ))
+    (( TB_CLEAN[i] )) && TIDY_CLEAN=$(( TIDY_CLEAN + 1 ))
+  done
+}
+
+# tidy_run <main> <days> <sessions 0|1> <script 0|1>: the listing for every repo of the kit. Exit 0, or 1 when a repo
+# couldn't be read.
+tidy_run() {
+  local main=$1 days=$2 sessions=$3 script=$4 now repo name here rc=0 first=1 s=0 n repos
+  if (( script )); then echo 'echo "kit-info tidy --script is not available yet"'; return 0; fi
+  now=$(tidy_now)
+  here=$(git rev-parse --show-toplevel 2>/dev/null) && here=$(realpath -m -- "$here") || here=""
+  TIDY_STALE_W=0 TIDY_STALE_B=0 TIDY_CLEAN=0
+  repos=$(kc_repos "$main") || { echo "kit-info: couldn't list the kit's repos" >&2; return 2; }
+  while IFS= read -r repo; do
+    [[ -n "$repo" ]] || continue
+    name=$(kc_repo_name "$repo" "$main")
+    (( first )) || echo
+    first=0
+    if tidy_scan "$repo" "$main" "$days" "$now" "$here"; then
+      tidy_print_repo "$name"
+    else
+      printf '%s: cannot read: %s; the script leaves it out\n' "$name" "$TIDY_WHY"
+      rc=1
+    fi
+  done <<<"$repos"
+  (( sessions )) && printf 'sessions: not checked: not available yet\n'
+  n=$(( TIDY_STALE_W + TIDY_STALE_B + s ))
+  if (( n == 0 )); then echo "Nothing stale."
+  else printf '%s stale: %s worktrees, %s branches, %s sessions; %s to clean up: kit-info tidy --script prints the script.\n' \
+    "$n" "$TIDY_STALE_W" "$TIDY_STALE_B" "$s" "$TIDY_CLEAN"; fi
+  return "$rc"
+}
