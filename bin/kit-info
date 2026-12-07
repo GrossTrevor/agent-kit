@@ -562,6 +562,16 @@ cmd_health() {
   case "$(ka_get ENABLE_PRECOMMIT)" in hookspath|gitdir) ;; *) hline FAIL adapter "ENABLE_PRECOMMIT must be hookspath or gitdir, not '$(ka_get ENABLE_PRECOMMIT)'" ;; esac
   a=$(ka_get PROJECT_NOTES_FILE)
   if [[ -z "$a" || "$a" == /* || "/$a/" == */../* ]]; then hline FAIL adapter "PROJECT_NOTES_FILE must be a path relative to the root, with no .. segment, not '$a'"; fi
+  # The 0.7.0 keys print nothing when valid or unset; the readers fall back to the default on an invalid value.
+  kc_config_edit_ok || hline FAIL adapter "REPO_CONFIG_EDIT '$(ka_get REPO_CONFIG_EDIT)' isn't one of REPO_CONFIG's entries: hints name the first entry instead"
+  a=$(ka_get REPO_DECISIONS_FILE)
+  kc_relpath_ok "$a" || hline FAIL adapter "REPO_DECISIONS_FILE must be relative to the main checkout, with no .. component, not '$a': the default <specs dir>/decisions.md is used"
+  a=$(ka_get FORECAST_WORKDAYS)
+  if [[ -n "${KA_FROM[FORECAST_WORKDAYS]:-}" && "${KA[FORECAST_WORKDAYS]}" =~ ^[[:space:]]+$ ]]; then
+    hline FAIL adapter "FORECAST_WORKDAYS is only whitespace: name days (mon-fri) or leave it unset; every day is counted"
+  elif [[ -n "$a" ]]; then
+    kc_workdays "$a" >/dev/null || hline FAIL adapter "FORECAST_WORKDAYS '$a' must name days, mon to sun, single or ranges (mon-fri), comma-separated: every day is counted"
+  fi
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
     if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"

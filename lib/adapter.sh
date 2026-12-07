@@ -113,6 +113,9 @@ KA_KEYS=(
   "PROPOSALS_DIR|s|docs/proposals|where worktree agents leave unfiled proposals"
   "ACTIONS_DIR|s|.agent/actions|where agents write action scripts for the user to run"
   "MIN_DISK_MB|s|1024|health fails below this much free disk"
+  "REPO_CONFIG_EDIT|s||the REPO_CONFIG file the core's hints tell users to edit; empty: the first entry"
+  "REPO_DECISIONS_FILE|s||the repo decision log, relative to the main checkout; empty: <specs dir>/decisions.md"
+  "FORECAST_WORKDAYS|s||the days kit-status forecasts count (mon-fri); empty: every day"
 )
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint kit_probe_tool kit_install_tool kit_project_name)
 KA_FUNCTIONS+=(kit_config_file kit_test_globs)  # 0.4.0
