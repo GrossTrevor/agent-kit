@@ -29,6 +29,7 @@
 #                                    write a scrubbed report (versions, health, slots, <text>, the output read from the file or
 #                                    stdin) to <repo>/.agent/bug-reports/<time>.md, mode 600. <text> is only written down, never
 #                                    run: pipe the failing command's output in. Read the file before you carry it elsewhere.
+#   kit-info notify-test             send the heartbeat's one line (zero counts) to the notifier: sent (exit 0), or not sent: why. Exit 0 only when sent
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -36,6 +37,8 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 . "$CORE_HOME/lib/adapter.sh"
 # shellcheck source=../lib/common.sh
 . "$CORE_HOME/lib/common.sh"
+# shellcheck source=../lib/notify.sh
+. "$CORE_HOME/lib/notify.sh"
 
 # The hook libraries load tolerantly: a missing one is a FAIL hooks line in health, not a crash.
 KI_LIBS=1
@@ -520,16 +523,31 @@ health_precommit_steps() {
 }
 # health_notifier (R29): one notifier line. It looks the notifier up and never runs it.
 health_notifier() {
-  local n=${HAWTHORNE_NOTIFY:-} k src
-  k=$(ka_get NOTIFY_CMD)
-  if [[ -n "$n" ]]; then src="HAWTHORNE_NOTIFY"
-    [[ -e "$n" ]] || { hline WARN notifier "$src $n isn't found: heartbeats won't be sent"; return 0; }
-  elif [[ -n "$k" ]]; then src="NOTIFY_CMD $k"
-    n=$(command -v "$k" 2>/dev/null) || n=""
-    [[ -n "$n" ]] || { hline WARN notifier "$src isn't found on PATH: heartbeats won't be sent"; return 0; }
-  else hline PASS notifier "none set (no heartbeats are sent; set HAWTHORNE_NOTIFY or the kit's NOTIFY_CMD)"; return 0; fi
-  [[ -x "$n" ]] || { hline WARN notifier "$src: $n isn't executable: heartbeats won't be sent"; return 0; }
-  hline PASS notifier "$src: $n"
+  local src
+  if kn_resolve; then
+    if [[ -n "${HAWTHORNE_NOTIFY:-}" ]]; then src="HAWTHORNE_NOTIFY"; else src="NOTIFY_CMD $KN_KEY"; fi
+    hline PASS notifier "$src: $KN_PATH"; return 0
+  fi
+  case $KN_WHY in
+    "no notifier set") hline PASS notifier "none set (no heartbeats are sent; set HAWTHORNE_NOTIFY or the kit's NOTIFY_CMD)" ;;
+    "HAWTHORNE_NOTIFY "*" not found") hline WARN notifier "HAWTHORNE_NOTIFY ${HAWTHORNE_NOTIFY:-} isn't found: heartbeats won't be sent" ;;
+    "NOTIFY_CMD "*" not found") hline WARN notifier "NOTIFY_CMD $KN_KEY isn't found on PATH: heartbeats won't be sent" ;;
+    *) if [[ -n "${HAWTHORNE_NOTIFY:-}" ]]; then src="HAWTHORNE_NOTIFY"; else src="NOTIFY_CMD $KN_KEY"; fi
+       hline WARN notifier "$src: $KN_WHY: heartbeats won't be sent" ;;
+  esac
+}
+# cmd_notify_test (R30): the heartbeat's line with zero counts, through the shared lookup. Exit 0 only when sent.
+cmd_notify_test() {
+  local secs rc=0
+  (( $# == 0 )) || die "usage: kit-info notify-test"
+  if ! kn_resolve; then printf 'not sent: %s\n' "$(printf '%s' "$KN_WHY" | tr -d '\000-\037\177')"; return 1; fi
+  secs=$(kn_secs)
+  kn_send "hawthorne: 0/0 tasks done, 0 parked, running" "$secs" || rc=$?
+  case $rc in
+    0) echo "sent (exit 0)" ;;
+    124|137) printf 'not sent: timed out after %s s\n' "$secs"; return 1 ;;
+    *) printf 'not sent: exited %s\n' "$rc"; return 1 ;;
+  esac
 }
 cmd_health() {
   local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min
@@ -944,7 +962,8 @@ cmd_bug_report() {
 
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,32p' "$0" ;;
+  -h|--help|help) sed -n '3,33p' "$0" ;;
+  notify-test) shift; cmd_notify_test "$@"; exit $? ;;
   bug-report) shift; kc_trust_prime_here "$PWD" || die "$KC_TRUST_WHY"; cmd_bug_report "$@" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;

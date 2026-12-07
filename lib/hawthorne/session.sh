@@ -5,6 +5,10 @@
 # not depend on the model: the time budget, the stop file, restarts, heartbeats and the end-of-run checks.
 # The pane is a one-line-per-event log to watch; there's nothing to type into.
 
+# shellcheck source-path=SCRIPTDIR
+# shellcheck source=../notify.sh
+. "$CORE_HOME/lib/notify.sh"
+
 hw_mtime() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
 hw_alive() {  # the pid may be in another namespace (a sandboxed `hawthorne status`), so a fresh tick counts too
   local p now; now=$(date +%s)
@@ -17,18 +21,10 @@ hw_counts() {  # "<done>/<total> tasks done, <n> parked"
   jq -r '"\([.tasks[] | select(.status == "done")] | length)/\(.tasks | length) tasks done, \([.tasks[] | select(.status == "parked")] | length) parked"' "$RUN_JSON"
 }
 hw_notifier() {  # sets HW_NOTIFY_PATH, or HW_NOTIFY_WHY (and returns 1): $HAWTHORNE_NOTIFY, else NOTIFY_CMD on PATH
-  local n=${HAWTHORNE_NOTIFY:-} k
-  HW_NOTIFY_PATH=""; HW_NOTIFY_WHY=""
-  k=$(ka_get NOTIFY_CMD); HW_NOTIFY_KEY=$k
-  if [[ -n "$n" ]]; then
-    [[ -e "$n" ]] || { HW_NOTIFY_WHY="HAWTHORNE_NOTIFY $n not found"; return 1; }
-  else
-    [[ -n "$k" ]] || { HW_NOTIFY_WHY="no notifier set"; return 1; }
-    n=$(command -v "$k" 2>/dev/null) || n=""
-    [[ -n "$n" ]] || { HW_NOTIFY_WHY="NOTIFY_CMD $k not found"; return 1; }
-  fi
-  [[ -x "$n" ]] || { HW_NOTIFY_WHY="$n not executable"; return 1; }
-  HW_NOTIFY_PATH=$n
+  local rc=0
+  kn_resolve || rc=1
+  HW_NOTIFY_PATH=$KN_PATH; HW_NOTIFY_WHY=$KN_WHY; HW_NOTIFY_KEY=$KN_KEY
+  return "$rc"
 }
 hw_warn_notifier() {  # R30: heartbeats are on and nothing resolves: say so on stderr, and go on
   (( $(st -r '.heartbeat_seconds // 0') > 0 )) || return 0
@@ -38,13 +34,14 @@ hw_warn_notifier() {  # R30: heartbeats are on and nothing resolves: say so on s
   return 0
 }
 hw_heartbeat() {  # only counts, and no repo name: the push goes through a third party. One run note says what happened
-  local state=$1 rc=0 why secs=${HW_NOTIFY_SECS:-20}
-  [[ $secs =~ ^[0-9]+$ ]] && (( secs > 0 )) || secs=20
+  local state=$1 rc=0 why secs
+  secs=$(kn_secs)
   if ! hw_notifier; then
     why=$(printf '%s' "$HW_NOTIFY_WHY" | tr -d '\000-\037\177')
     st_update 'note("heartbeat not sent: \($w)")' --arg w "$why"; return 0
   fi
-  jq -cn --arg m "hawthorne: $(hw_counts), $state" '{message: $m, cwd: "/hawthorne"}' | timeout -k 2 "$secs" "$HW_NOTIFY_PATH" >/dev/null 2>&1 || rc=${PIPESTATUS[1]}
+  KN_PATH=$HW_NOTIFY_PATH
+  kn_send "hawthorne: $(hw_counts), $state" "$secs" || rc=$?
   case $rc in
     0) st_update 'note("heartbeat sent (\($s))")' --arg s "$state" ;;
     124|137) st_update 'note("heartbeat not sent: timed out after \($n) s")' --arg n "$secs" ;;
