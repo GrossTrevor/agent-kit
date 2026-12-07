@@ -91,10 +91,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: T6 and the tasks behind it move to the next night. C: core-0-7-0-status stalls until decided.
 
 ### D-6: Should an auto-done milestone's detail read `done <date> (phase merged)`, as the locked test pins, or `(by phase merged)`, as design §9 writes it?            [blocks: T14]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Status:** decided · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (user):** Confirmed option A, by the user at the 2026-12-07 check-in: keep `done <date> (phase merged)` / `(stage prod)` as the locked test pins; design.md's example loses its "by" later.
+**Unblocked:** T14
 **Answer (Hawthorne, review in the morning):** Option A. the locked test pins `(phase merged)`, the meaning matches design §9, and message wording is inside the delegation rules.
   To reverse: the user edits tests/test-status-milestones-auto.sh's is_done regex at a check-in to expect "(by <phase|stage> <p>)", then ms_status in lib/status/render.jq adds "by ". (cost: about ten minutes and one agent-verify fast run; no data or state changes.)
-**Unblocked:** T14
 **Why it matters now:** T14 is built and green with `(phase merged)` / `(stage prod)`. The two sources disagree, so one has to give; the test is locked tonight.
 **Context:** design.md:178 gives `done 2026-12-08 (by phase merged)`. The committed test `tests/test-status-milestones-auto.sh:85` (`is_done`) asserts ` · done <date> \(<phase|stage> <p>\)`, with no "by"; its own header comment (:12) says "by phase", so the omission looks accidental. Only the test checks this text; no other locked test, skill or doc reads it (grep of `by phase` across specs and `lib/status/`). The delegation rules put message wording in "May decide". Changing the test is the user's, at a check-in (AGENTS.md D-1, R45).
 **Options:**
@@ -107,7 +108,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: none. B: none tonight; one small task at a later check-in. C: the rest of S1c slips a night.
 
 ### D-7: May the user change one synthetic email in the locked tests/test-kit-info-bug-report.sh so tests/test-clean.sh passes?            [blocks: T20, T22, T24]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-07 by hawthorne
+**Status:** decided · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (user):** Option A, by the user at the 2026-12-07 check-in: change ops@corp-synth.invalid on line 273 of tests/test-kit-info-bug-report.sh to ops@example.invalid (a locked edit the user approves), then merge T20's code (abb91fc) and run its verify.
+**Unblocked:** T20, T22, T24
 **Why it matters now:** T20's code is done and its own test passes 188 of 188, but `agent-verify fast` fails on the ship branch: `tests/test-clean.sh` ("no real email addresses") flags `ops@corp-synth.invalid` in the committed T20 test. A committed test is locked, so the run can't fix it, and every later `agent-verify fast` on `ship/core-0-7-0-s1c-core-0-7-0-status` fails the same way until it changes.
 **Context:** `tests/test-kit-info-bug-report.sh:273` (commit 246165f, merged to the ship branch as 676e3fc) puts `ops@corp-synth.invalid` in the corpus that checks `report_scrub` is byte-identical to 0.6.2's. `tests/test-clean.sh:22` allows only `@example.(invalid|com|org)` and `@anthropic.com`. The address is synthetic (`.invalid` TLD), but the scanner is right not to know that. The line's purpose is only to have some email in the corpus. AGENTS.md (Tests, D-1, R45): edits to a locked test are the user's, at a check-in. The implementer's branch `worktree-agent-aaa07814e5f26e24d` (abb91fc) is ready to merge after the edit; its run: 274 of 277 pass, and all 3 failures come from this line.
 **Options:**
