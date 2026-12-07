@@ -78,7 +78,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** none for A or C. With B, T5's generator changes, which adds about 15 minutes.
 
 ### D-5: Which assertion of the locked `tests/test-kit-info-tidy.sh` gives way: the one-row count for the stack branch, or the holder on `worktree-heldpfx`?   [blocks: T2 merge, stage S2's `agent-verify fast`]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-07 by hawthorne
+**Status:** decided · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (user):** A, counting by first field: edit the locked tests/test-kit-info-tidy.sh so that `row_of br <name>` counts only lines whose first field is the branch name (and that hold no wtdir- path). A holder named in another branch's row ("held by <name>") then no longer counts as a second row. Line 242's holder check on worktree-heldpfx and line 247's one-row check on <prefix>stackhigh both stay. This pins the branch row's layout to the name first, as lib/tidy.sh prints it (bb39fbb, lib/tidy.sh:202); R1 names the columns but not their order. The user makes the edit at this check-in, on the stage branch.
+**Unblocked:** T2 merge, stage S2's `agent-verify fast`
 **Why it matters now:** the locked test asks for two things no output can both give, so it fails 2 assertions (one per mock) however `lib/tidy.sh` prints. Only the user edits a locked test, at a check-in.
 **Context:**
 - `chk br worktree-heldpfx "+$(tok "${p}stackhigh")"` (test line 242) needs the heldpfx row to name `<prefix>stackhigh` as its holder (R2, D-4 A: prefix branches still hold `worktree-*` branches).
