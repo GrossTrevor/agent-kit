@@ -532,6 +532,8 @@ health_notifier() {
     "no notifier set") hline PASS notifier "none set (no heartbeats are sent; set HAWTHORNE_NOTIFY or the kit's NOTIFY_CMD)" ;;
     "HAWTHORNE_NOTIFY "*" not found") hline WARN notifier "HAWTHORNE_NOTIFY ${HAWTHORNE_NOTIFY:-} isn't found: heartbeats won't be sent" ;;
     "NOTIFY_CMD "*" not found") hline WARN notifier "NOTIFY_CMD $KN_KEY isn't found on PATH: heartbeats won't be sent" ;;
+    *" not executable") if [[ -n "${HAWTHORNE_NOTIFY:-}" ]]; then src="HAWTHORNE_NOTIFY"; else src="NOTIFY_CMD $KN_KEY"; fi
+       hline WARN notifier "$src: ${KN_WHY% not executable} isn't executable: heartbeats won't be sent" ;;
     *) if [[ -n "${HAWTHORNE_NOTIFY:-}" ]]; then src="HAWTHORNE_NOTIFY"; else src="NOTIFY_CMD $KN_KEY"; fi
        hline WARN notifier "$src: $KN_WHY: heartbeats won't be sent" ;;
   esac
@@ -897,12 +899,24 @@ cmd_bug_report() {
     main=$(kc_main "$root")
     pats=$(cfg_get "$main" IDENTIFIER_PATTERNS) || pats=""
   fi
-  # The output, capped at the last 256 KiB.
-  if [[ -n "$ofile" ]]; then cat -- "$ofile" > "$tmp/out.full" || die "couldn't read $ofile"
-  elif [[ ! -t 0 ]]; then head -c 134217728 > "$tmp/out.full" || die "couldn't read the output from stdin"
-  else : > "$tmp/out.full"; fi
-  total=$(wc -c < "$tmp/out.full") || exit 2; total=${total//[[:space:]]/}
-  tail -c "$cap" "$tmp/out.full" > "$tmp/out" || exit 2
+  # The output, capped at the last 256 KiB of the whole stream: stdin is read to its end, keeping only the tail
+  # (bounded memory) and counting the bytes.
+  if [[ -n "$ofile" ]]; then
+    cat -- "$ofile" > "$tmp/out.full" || die "couldn't read $ofile"
+    total=$(wc -c < "$tmp/out.full") || exit 2
+    tail -c "$cap" "$tmp/out.full" > "$tmp/out" || exit 2
+  elif [[ ! -t 0 ]]; then
+    local wcpid
+    exec 7> >(wc -c > "$tmp/count.n"); wcpid=$!
+    tee /dev/fd/7 | tail -c "$cap" > "$tmp/out"; rc=$(( PIPESTATUS[0] | PIPESTATUS[1] ))
+    exec 7>&-; wait "$wcpid" 2>/dev/null || true
+    (( rc == 0 )) || die "couldn't read the output from stdin"
+    total=$(cat "$tmp/count.n") || exit 2
+  else
+    : > "$tmp/out"; total=0
+  fi
+  total=${total//[[:space:]]/}
+  [[ "$total" =~ ^[0-9]+$ ]] || die "couldn't count the output's bytes, so nothing was written"
   cut=$(( total > cap ? total - cap : 0 ))
   # Gather. Fences are tildes, because the scrub deletes backticks.
   {
@@ -925,19 +939,20 @@ cmd_bug_report() {
   {
     local h
     for h in "$(hostname -f 2>/dev/null)" "$(hostname 2>/dev/null)" "$(hostname -s 2>/dev/null)" "${HOSTNAME:-}"; do
-      [[ ${#h} -ge 3 && "$h" != localhost ]] && printf '%s\t%s\t%s\n' "${#h}" "$h" '[host]'
+      if [[ ${#h} -ge 3 && "$h" != localhost ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[host]'; fi
     done
     for h in "${USER:-$(id -un 2>/dev/null)}" "${LOGNAME:-}"; do
-      [[ ${#h} -ge 3 ]] && printf '%s\t%s\t%s\n' "${#h}" "$h" '[user]'
+      if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[user]'; fi
     done
-    h=${HOME:-}; [[ ${#h} -ge 3 ]] && printf '%s\t%s\t%s\n' "${#h}" "$h" '[home]'
+    h=${HOME:-}; if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[home]'; fi
     for h in "$CORE_HOME" "$(readlink -f "$CORE_HOME" 2>/dev/null)"; do
-      [[ ${#h} -ge 3 ]] && printf '%s\t%s\t%s\n' "${#h}" "$h" '[core]'
+      if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[core]'; fi
     done
     for h in "$top" "$root" "$main" $(if [[ -n "$main" ]]; then kc_repos "$main"; fi); do
-      h=${h##*/}; [[ ${#h} -ge 3 ]] && printf '%s\t%s\t%s\n' "${#h}" "$h" '[repo]'
+      h=${h##*/}; if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[repo]'; fi
     done
-  } 2>/dev/null | LC_ALL=C sort -s -t "$(printf '\t')" -k1,1nr -u | cut -f2- > "$pairs" || exit 2
+  } 2>/dev/null | LC_ALL=C sort -s -t "$(printf '\t')" -k1,1nr -k2,2 | awk -F '\t' '!seen[$2]++' | cut -f2- > "$pairs" \
+    || die "couldn't list the names to replace, so nothing was written"
   redact_literals "$pairs" "$cnt" < "$raw" | redact_scrub "$pats" > "$scrubbed"
   rc=$(( PIPESTATUS[0] | PIPESTATUS[1] ))
   (( rc == 0 )) || die "couldn't scrub the report (check IDENTIFIER_PATTERNS in the repo's config), so nothing was written"
