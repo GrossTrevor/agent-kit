@@ -105,3 +105,16 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: the user preferring the design's wording for the release notes or skills.
   If it turns out wrong: the user sees it in the morning report; undoing is a locked-test edit at the check-in plus one line in render.jq, about ten minutes.
 **Timeline impact:** A: none. B: none tonight; one small task at a later check-in. C: the rest of S1c slips a night.
+
+### D-7: May the user change one synthetic email in the locked tests/test-kit-info-bug-report.sh so tests/test-clean.sh passes?            [blocks: T20, T22, T24]  [reversible: yes]
+**Status:** open · **Raised:** 2026-12-07 by hawthorne
+**Why it matters now:** T20's code is done and its own test passes 188 of 188, but `agent-verify fast` fails on the ship branch: `tests/test-clean.sh` ("no real email addresses") flags `ops@corp-synth.invalid` in the committed T20 test. A committed test is locked, so the run can't fix it, and every later `agent-verify fast` on `ship/core-0-7-0-s1c-core-0-7-0-status` fails the same way until it changes.
+**Context:** `tests/test-kit-info-bug-report.sh:273` (commit 246165f, merged to the ship branch as 676e3fc) puts `ops@corp-synth.invalid` in the corpus that checks `report_scrub` is byte-identical to 0.6.2's. `tests/test-clean.sh:22` allows only `@example.(invalid|com|org)` and `@anthropic.com`. The address is synthetic (`.invalid` TLD), but the scanner is right not to know that. The line's purpose is only to have some email in the corpus. AGENTS.md (Tests, D-1, R45): edits to a locked test are the user's, at a check-in. The implementer's branch `worktree-agent-aaa07814e5f26e24d` (abb91fc) is ready to merge after the edit; its run: 274 of 277 pass, and all 3 failures come from this line.
+**Options:**
+  A. At the check-in, the user changes `ops@corp-synth.invalid` on line 273 to `ops@example.invalid`; the next stage merges abb91fc and runs T20's verify — one-word edit, test meaning unchanged.
+  B. The user removes line 273's email from the corpus — also clears it, but the byte-identical check loses its email case.
+  (C. defer — T20, T22 and T24 stay parked, and the ship branch's `agent-verify fast` keeps failing on test-clean.)
+**Recommendation:** A because it keeps the test's coverage and only swaps a domain for the one the scanner reserves for this purpose. Confidence: high.
+  What would change it: test-clean.sh being meant to allow every `.invalid` address (then the scanner, not the test, would change, which is a loosening and the user's call).
+  If it turns out wrong: the T20 test fails its byte-identical email case after the edit; undoing is reverting the one-word change.
+**Timeline impact:** A or B: T20 lands at the next stage, about 20 minutes plus verify; T22 and T24 follow it. C: they slip until it's answered.
