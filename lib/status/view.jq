@@ -66,7 +66,19 @@ def ranked($tasks):
 def min_tasks: 5;
 def min_days: 3;
 def window_days: 28;
-def throughput($hist; $now):
+def wday: (. + 4) % 7;  # epoch day to weekday, 0 = Sunday (1970-01-01 was a Thursday)
+def workdays_between($mask; $a; $b):  # working days in (a, b], epoch days: whole weeks plus the remainder
+  ($b - $a) as $n
+  | ($mask | map(select(.)) | length) as $per
+  | ($n / 7 | floor) as $w
+  | $w * $per + ([range(1; $n - $w * 7 + 1) | select($mask[($a + .) | wday])] | length);
+def workdays_walk($mask; $e; $d):  # the epoch day $d working days after $e: whole weeks, then single days
+  ($mask | map(select(.)) | length) as $per
+  | ((($d - 1) / $per) | floor) as $w
+  | {e: ($e + $w * 7), left: ($d - $w * $per)}
+  | until(.left == 0; .e += 1 | if $mask[.e | wday] then .left -= 1 else . end)
+  | .e;
+def throughput($hist; $now; $mask; $raw):
   ($now | fromdateiso8601) as $n
   | ($n - window_days * 86400) as $from
   | [$hist[] | select((.finished | fromdateiso8601) as $f | $f > $from and $f <= $n)] as $w
@@ -78,12 +90,15 @@ def throughput($hist; $now):
     else
       ($w | map(.size | pts) | add) as $p
       | ([$w[] | .started | fromdateiso8601] | min | if . < $from then $from else . end) as $start
-      | ((($n - $start) / 86400) | if . < 1 then 1 else . end) as $span
+      | (if $mask then (workdays_between($mask; ($start / 86400 | floor); ($n / 86400 | floor)) | if . < 1 then 1 else . end)
+         else ((($n - $start) / 86400) | if . < 1 then 1 else . end) end) as $span
+      | (if $mask then "working days (\($raw | clean))" else "days" end) as $unit
+      | (if $mask then "a working day" else "a day" end) as $per
       | {ok: true, tasks: $count, days: $days, points: $p, span_days: ($span | ceil), per_day: ($p / $span),
-         note: "estimate from \($count) tasks finished over the last \($span | ceil) days in this repo, at \(($p / $span * 10 | round) / 10) points a day (S=1 M=2 L=4); tasks only, not review or deploy"}
+         note: "estimate from \($count) tasks finished over the last \($span | ceil) \($unit) in this repo, at \(($p / $span * 10 | round) / 10) points \($per) (S=1 M=2 L=4); tasks only, not review or deploy"}
     end;
 
-def milestone_view($tasks; $tp; $today):
+def milestone_view($tasks; $tp; $today; $mask):
   . as $m
   | ([$tasks[] | select((.milestones // []) | index($m.id)) | .id]) as $marked
   | closure($tasks; $marked) as $req
@@ -93,7 +108,8 @@ def milestone_view($tasks; $tp; $today):
   | ($left | map(select(.eff == "blocked") | .id)) as $blockers
   | (if $m.done_at or ($marked | length) == 0 or ($left | length) == 0 or ($tp.ok | not) then null
      else (($points / $tp.per_day) | ceil) as $d
-       | {days: $d, date: (($today + "T00:00:00Z" | fromdateiso8601) + $d * 86400 | strftime("%Y-%m-%d"))} end) as $fc
+       | (($today + "T00:00:00Z" | fromdateiso8601) / 86400 | floor) as $e
+       | {days: $d, date: ((if $mask then workdays_walk($mask; $e; $d) else $e + $d end) * 86400 | strftime("%Y-%m-%d"))} end) as $fc
   | $m + {
       tasks: ($all | map(.id)), left: ($left | map(.id)), points_left: $points, blockers: $blockers,
       critical: chain($left), forecast: $fc,
@@ -178,8 +194,8 @@ def view:
                     else "pending" end)})) as $tasks
   | ($tasks | map(select(.eff == "done") | .id)) as $doneids
   | ($tasks | map(select(.eff == "pending" and (((.deps // []) - $doneids) | length == 0)))) as $ready
-  | throughput($i.history; $i.now) as $tp
-  | ($s.milestones | map(milestone_view($tasks; $tp; $i.today))) as $ms
+  | throughput($i.history; $i.now; $i.workdays; $i.workdays_raw) as $tp
+  | ($s.milestones | map(milestone_view($tasks; $tp; $i.today; $i.workdays))) as $ms
   | ($ms | map(select(.state != "done")) | sort_by(.target // "9999")) as $upcoming
   | ([($s.updated | fromdateiso8601), ($i.git.last_commit // 0)] | max | if . > $nowe then $nowe else . end) as $last
   | (($nowe / 86400 | floor) - ($last / 86400 | floor)) as $agod
