@@ -5,6 +5,18 @@
 render() {  # render <jq def from render.jq>  (stdin: a view)
   jq -r -L "$SLIB" "include \"render\"; $1"
 }
+untracked_detail() {  # untracked_detail <slug> <detail|line>: the boxes and next step of a spec with no status file
+  local slug=$1 mode=$2 tasks boxes total ticked prog next
+  next="agent — kit-status init $slug && kit-status sync $slug"
+  if tasks=$(spec_cat "$slug" tasks.md 2>/dev/null); then
+    boxes=$(boxes_json <<<"$tasks") || die "couldn't read tasks.md for '$slug'"
+    total=$(jq 'length' <<<"$boxes"); ticked=$(jq 'map(select(.checked)) | length' <<<"$boxes")
+    prog="$ticked/$total boxes ticked"
+    if [[ $mode == line ]]; then printf '%s: no status file · %s in tasks.md · next: %s\n' "$slug" "$prog" "$next"
+    else printf '%s — no status file\ntasks.md: %s\nNext: %s\n' "$slug" "$prog" "$next"; fi
+  elif [[ $mode == line ]]; then printf '%s: no status file · no tasks.md · next: %s\n' "$slug" "$next"
+  else printf '%s — no status file\nno tasks.md\nNext: %s\n' "$slug" "$next"; fi
+}
 cmd_detail() {
   local slug=$1 mode=detail; shift
   check_slug "$slug"
@@ -17,6 +29,7 @@ cmd_detail() {
     shift
   done
   store_exists "$slug" || {
+    if [[ $mode != json ]] && spec_exists_anywhere "$slug"; then untracked_detail "$slug" "$mode"; return 0; fi
     spec_exists_anywhere "$slug" && die "$slug has a spec but no status file yet. Start tracking it: kit-status init $slug && kit-status sync $slug"
     die "no spec or status called '$slug'. See kit-status."
   }

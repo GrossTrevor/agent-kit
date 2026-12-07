@@ -114,7 +114,7 @@ check_sources() {  # the committed tables vs. what was imported
     b=$(jq -c '.tasks | map(select((.removed_from_plan | not) and .source == null) | [.id, .size, (.tasks_md // null)]) | sort' "$v")
     [[ "$a" == "$b" ]] || mismatch "plan.md's ## Task index differs from the status file (ids or sizes). Run: kit-status sync $slug"
   fi
-  reqs=$(spec_cat "$slug" requirements.md 2>/dev/null || true)
+  reqs=$(spec_reqs "$slug" 2>/dev/null || true)
   if [[ -n "$reqs" ]] && has_section Milestones <<<"$reqs"; then
     a=$(md_table Milestones <<<"$reqs" | jq -c 'map([.[0], (.[2] // "" | if test("^(none|tbd|-*)$"; "i") then null else . end)]) | sort')
     b=$(jq -c '.milestones | map([.id, .target]) | sort' "$v")
@@ -140,7 +140,7 @@ check_phase() {
     done <<<"$rs"
   fi
   all_ext=$(jq -r '(.tasks | length) > 0 and (.tasks | all(.eff != "done" or .external))' "$v")
-  (( rank >= 1 )) && ! spec_has "$slug" requirements.md && mismatch "phase is $phase, but requirements.md isn't in the checkout, on $PREFIX$slug or on the base branch"
+  (( rank >= 1 )) && ! spec_reqs "$slug" >/dev/null 2>&1 && mismatch "phase is $phase, but neither requirements.md nor bugfix.md is in the checkout, on $PREFIX$slug or on the base branch"
   (( rank >= 2 )) && ! spec_has "$slug" plan.md && [[ "$all_ext" != true ]] && mismatch "phase is $phase, but there's no plan.md"
   if (( rank >= 4 && rank <= 7 && ! ship )); then
     if [[ "$all_ext" == true ]]; then cnote "no $PREFIX$slug branch; the tasks were all done outside the pipeline"
