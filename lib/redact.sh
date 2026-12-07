@@ -30,3 +30,40 @@ redact_ids() {
     printf '%s' "$built"; return 3
   fi
 }
+
+# redact_scrub <identifier patterns>: stdin to stdout. The free-text scrub that kit-status --report and kit-info
+# bug-report share: links, ids, IPs, emails, paths, host names and file names become tokens, backticks go, and the
+# kit's IDENTIFIER_PATTERNS (an ERE, or empty) become [id]. Fails when those patterns can't be applied.
+redact_scrub() {
+  local extra=${1:-}
+  sed -E \
+    -e 's#https?://[^ )|]+#[link]#g' \
+    -e "$REDACT_ARN_SED" \
+    -e "$REDACT_ID12_SED" \
+    -e 's#(^|[^0-9.])[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}([^0-9.]|$)#\1[ip]\2#g' \
+    -e 's#[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+#[id]#g' \
+    -e 's#(^|[ (`"'"'"'])(\.{0,2}/|~/)[A-Za-z0-9._/*-]+#\1[path]#g' \
+    -e 's#(^|[ (`"'"'"'])(apps|packages|src|lib|docs|scripts|tests?|e2e|formal|prisma|supabase|ship|\.agent|\.kit|\.claude)/[A-Za-z0-9._/*-]*#\1[path]#g' \
+    -e 's#[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._/*-]*#[path]#g' \
+    -e 's#([a-z0-9-]+\.)+(com|net|org|io|dev|app|internal|local|cloud|co)([^a-z0-9.-]|$)#[host]\3#g' \
+    -e 's#[A-Za-z0-9_.-]+\.(tsx?|jsx?|mjs|cjs|md|json|ya?ml|toml|sh|py|sql|css|html|lock|env)([^A-Za-z0-9]|$)#[file]\2#g' \
+    -e 's#`##g' \
+  | sed -E -e "$REDACT_ARN_SED" -e "$REDACT_ID12_SED" \
+  | if [[ -n "$extra" ]]; then PAT="$extra" awk '{ gsub(ENVIRON["PAT"], "[id]"); print }'; else cat; fi
+}
+
+# redact_literals <pairs file> <count file>: stdin to stdout. Each line of the pairs file is `<literal><TAB><token>`,
+# longest literal first, and every occurrence of the literal becomes its token. Literals go through index(), not a
+# regex, so a name with regex characters can't break the pass. The number of replacements goes to the count file.
+redact_literals() {
+  awk -v cf="$2" 'BEGIN { FS = "\t" }
+    FILENAME == ARGV[1] { if ($1 != "") { lit[++n] = $1; tok[n] = $2 } next }
+    { line = $0
+      for (i = 1; i <= n; i++) {
+        out = ""
+        while ((p = index(line, lit[i])) > 0) { out = out substr(line, 1, p - 1) tok[i]; line = substr(line, p + length(lit[i])); c++ }
+        line = out line
+      }
+      print line }
+    END { print c + 0 > cf }' "$1" -
+}

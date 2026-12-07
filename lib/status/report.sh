@@ -8,23 +8,7 @@
 
 # Goals and reasons are free text, so anything path- or identifier-shaped comes out here. Uses the same
 # IDENTIFIER_PATTERNS as the kit's own risky-values scan, if it has one.
-report_scrub() {
-  local extra; extra=$(cfg_get "$MAIN" IDENTIFIER_PATTERNS)
-  sed -E \
-    -e 's#https?://[^ )|]+#[link]#g' \
-    -e "$REDACT_ARN_SED" \
-    -e "$REDACT_ID12_SED" \
-    -e 's#(^|[^0-9.])[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}([^0-9.]|$)#\1[ip]\2#g' \
-    -e 's#[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]+#[id]#g' \
-    -e 's#(^|[ (`"'"'"'])(\.{0,2}/|~/)[A-Za-z0-9._/*-]+#\1[path]#g' \
-    -e 's#(^|[ (`"'"'"'])(apps|packages|src|lib|docs|scripts|tests?|e2e|formal|prisma|supabase|ship|\.agent|\.kit|\.claude)/[A-Za-z0-9._/*-]*#\1[path]#g' \
-    -e 's#[A-Za-z0-9._-]+/[A-Za-z0-9._-]+/[A-Za-z0-9._/*-]*#[path]#g' \
-    -e 's#([a-z0-9-]+\.)+(com|net|org|io|dev|app|internal|local|cloud|co)([^a-z0-9.-]|$)#[host]\3#g' \
-    -e 's#[A-Za-z0-9_.-]+\.(tsx?|jsx?|mjs|cjs|md|json|ya?ml|toml|sh|py|sql|css|html|lock|env)([^A-Za-z0-9]|$)#[file]\2#g' \
-    -e 's#`##g' \
-  | sed -E -e "$REDACT_ARN_SED" -e "$REDACT_ID12_SED" \
-  | if [[ -n "$extra" ]]; then PAT="$extra" awk '{ gsub(ENVIRON["PAT"], "[id]"); print }'; else cat; fi
-}
+report_scrub() { redact_scrub "$(cfg_get "$MAIN" IDENTIFIER_PATTERNS)"; }
 cmd_report() {
   local since="" explicit=0 record=1 rec="$STATUS_DIR/.last-report.json" seen='{}' views="$CTX/views.json" out="$CTX/report.txt" n repo
   while (( $# )); do
