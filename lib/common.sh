@@ -144,9 +144,8 @@ cfg_get() {  # cfg_get <root> <KEY> → value without sourcing; an environment v
   done <<<"$files"
   printf '%s\n' "$v"
 }
-kc_config_name() {  # where a user sets BASE_BRANCH and friends: the first REPO_CONFIG entry
-  local list; ka_val list REPO_CONFIG
-  [[ -z "$list" ]] || printf '%s\n' "${list%%$'\n'*}"
+kc_config_name() {  # where a user sets BASE_BRANCH and friends: kc_config_edit's file
+  kc_config_edit
 }
 kc_config_edit() {  # the file hints name for a repo's settings: REPO_CONFIG_EDIT when it is a REPO_CONFIG entry, else the first entry
   local list v line
