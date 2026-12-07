@@ -53,7 +53,7 @@ web mock; none is an `AGENT_*` or `SKILL_*` key)
   kit's versions, `kit-info health --no-verify`, `kit-info slots`, and, when given, the command's text and its output
   (from `--output-file`, or from stdin when stdin isn't a terminal). **It never runs `--cmd`** (D-1 A): the text is
   only recorded. Everything goes through the report scrubber with the kit's `IDENTIFIER_PATTERNS`, then the host name,
-  user name, home directory and repo directory names become `[host]`, `[user]`, `[path]` and `[repo]`. If any step of
+  user name, home and core directories, and repo directory names become `[host]`, `[user]`, `[path]` and `[repo]`. If any step of
   the scrub fails, nothing is written and it exits 2; outside a git repo it exits 2. It prints the file's path and the
   number of values replaced, and the file ends with a line asking the user to read it before carrying it to another
   machine.
@@ -122,6 +122,8 @@ on 0.6.2, apart from the six behaviour changes above.
 - design.md §9 writes an auto-done milestone's detail as `(by phase merged)`; the code and the locked test say
   `(phase merged)` (D-6 A). The meaning is the same.
 - `kit-info bug-report`'s scrub is pattern-based, like the report's: a machine name or identifier that matches none of
-  its patterns and isn't the host, user, home or repo name passes through. The closing line asks the user to read the
-  file for that reason.
+  its patterns and isn't the host, user, home or repo name passes through. A host, user or directory name under three
+  characters, and the host name `localhost`, are never replaced (replacing them would mangle ordinary text), so a
+  two-letter user name stays in the report. The closing line asks the user to read the file for that reason.
+- Piped output is read to its end, and only its last 256 KiB goes in the report, with a note giving the full size.
 - `kit-info notify-test` checks that the notifier accepts the line and exits 0, not that a message arrived.
