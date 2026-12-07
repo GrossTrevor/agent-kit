@@ -10,6 +10,10 @@
 . "$CORE_HOME/lib/redact.sh"
 
 hw_clean() { LC_ALL=C sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | LC_ALL=C tr -d '\000-\010\013-\037\177'; }
+hw_hand_reason() {  # hw_hand_reason <slug> <id> <waiting>: the reason alone, from init's "You: <reason>; then kit-status set <slug> task <id> unblock"
+  local r=${3#"You: "}; r=${r%"; then kit-status set $1 task $2 unblock"}
+  printf 'it was blocked before the run: %s\n' "$r"
+}
 hw_blocks_of() {  # hw_blocks_of <slug> <id>: everything in this run that can't start until this task finishes
   st -r --arg s "$1" --arg i "$2" '
     [.tasks[] | select(.slug == $s)] as $ts
@@ -24,7 +28,7 @@ hw_section_needs() {
     [[ -n "$slug" ]] || continue
     n=$((n + 1))
     say "### $slug $id: $goal"
-    say "- **Parked because:** $(case "$kind" in retries) echo "it failed the retry limit" ;; blocked) echo "a guard or the sandbox blocked a command" ;; *) echo "it needs a decision outside the rules" ;; esac)"
+    say "- **Parked because:** $(case "$kind" in retries) echo "it failed the retry limit" ;; blocked) echo "a guard or the sandbox blocked a command" ;; hand) hw_hand_reason "$slug" "$id" "$waiting" ;; *) echo "it needs a decision outside the rules" ;; esac)"
     say "- **Waiting on:** $waiting"
     say "- **Blocks:** $(hw_blocks_of "$slug" "$id")"
     [[ "$log" == - ]] || say "- **Last failure log:** \`$log\`"
