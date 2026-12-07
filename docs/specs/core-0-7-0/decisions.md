@@ -101,3 +101,17 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because it is the mitigation campaign.md already planned, and main stays green. Confidence: high.
   What would change it: the T2 fix not landing in S1's branch before tonight. If it turns out wrong: S1b's preflight or first task fails, and the next check-in sees it; undo by deleting the stage from campaign.md.
 **Timeline impact:** A: one night (finish 2026-12-11). B: none on paper, likely a spill. C: two days.
+
+### D-7: Three runs stopped on locked-test edits: run only tasks that need none tonight (S1c), with T23, T24 and the review attended?            [blocks: tonight's stage, S2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-07 by moab-checkin · **Decided:** 2026-12-07
+**Answer (user):** A: land T6 with D-5 A's sums now and merge S1b into main; S1c runs T8-T22 tonight from main; T23, T24 and the spec's review are done attended at the 2026-12-08 check-in. Also: pre-scan each stage for locked or pinned edits at its check-in, and two backlog items (planner check; bound locked edit). By the user.
+**Unblocked:** tonight's stage, S2
+**Why it matters now:** T6 parked on locked sums (D-5), and T23 edits three skills the same fixture pins (plan.md T23), so tonight would park again. A third stacked stage is refused (lib/moab/stage.sh:79).
+**Context:** The 2026-11-30, S1 and S1b runs each stopped on a locked-file edit only the user may make (hooks/kit-guard-tests.sh; AGENTS.md "Tests"). T8-T22 touch no pinned source (tests/fixtures/render-0.4.0.sha256). T6 merges cleanly into S1b's branch.
+**Options:**
+  A. Now: land T6 with D-5 A's sums; merge S1b into main. Tonight S1c: T8-T22 from main. At tomorrow's check-in: T23 with its sums, T24, and the review against 9c2686f. Finish stays 2026-12-11.
+  B. As A, but T23's skill text is written today from the spec and its sums land with T6's; S1c also runs T24 and the review. Any skill line changed tonight parks again.
+  C. defer: nothing runs tonight; the finish moves a day.
+**Recommendation:** A because nothing in its night needs a locked edit, and the edit that does is made attended. Confidence: medium.
+  What would change it: a T8-T22 task turning out to change a pinned source. If it turns out wrong: it parks, the check-in sees it, and S1c's other tasks still land.
+**Timeline impact:** A: none (2026-12-11), plus about an hour of the check-in. B: none if clean. C: a day.
