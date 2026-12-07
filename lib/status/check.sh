@@ -195,6 +195,24 @@ check_decisions() {
   [[ "$snap" == "$live" ]] || mismatch "the status file lists open decisions $snap, but decisions.md has $live (hand-edited?). Run: kit-status sync $slug"
   return 0
 }
+check_repo_log() {  # R14: the repo decision log, under the slug "repo", worded as check_decisions
+  local f entries id st shown
+  f="$MAIN/$(dec_rel repo)"
+  [[ -f "$f" ]] || return 0
+  entries=$(dec_json repo) || { mismatch "can't read $(dec_rel repo)"; return 0; }
+  while IFS=$'\t' read -r id st; do
+    [[ -n "$id" ]] || continue
+    case "$st" in
+      open|superseded) ;;
+      decided) shown=$(cmd_dec_show repo "$id"); grep -Eq -e "$DEC_ANSWER_ERE" -e '^\*\*Status:\*\*[[:space:]]*decided[[:space:]]+[0-9]{4}-[0-9]{2}-[0-9]{2}[[:space:]]+\([A-Z]\)' <<<"$shown" || mismatch "$id is decided, but has no recorded answer" ;;
+      deferred-with-default) shown=$(cmd_dec_show repo "$id"); grep -Eq '^\*\*Deferred \([A-Za-z]+\):\*\*' <<<"$shown" || mismatch "$id is deferred, but records no default" ;;
+      decided-by-hawthorne) shown=$(cmd_dec_show repo "$id"); grep -q '^\*\*Answer (Hawthorne' <<<"$shown" || mismatch "$id is decided by Hawthorne, but has no recorded answer" ;;
+      *) mismatch "$id has no valid status line ('$st') in $(dec_rel repo)" ;;
+    esac
+  done < <(jq -r '.[] | [.id, (if .status == "" then "-" else .status end)] | @tsv' <<<"$entries")
+  while read -r id; do [[ -n "$id" ]] && mismatch "two decisions share the id $id"; done < <(jq -r 'group_by(.id) | map(select(length > 1) | .[0].id) | .[]' <<<"$entries")
+  return 0
+}
 check_verify() {  # how stale is the last passing verify in this checkout? Only for a kit whose verify leaves a stamp.
   local slug=$1 v=$2 rank stamp age cur fp="" vc
   [[ -n "$(ka_get VERIFY_STAMP)" ]] || return 0
@@ -232,6 +250,7 @@ cmd_check() {
       check_one "$s"; count=$((count + 1))
     done
     CHECK_SLUG=repo
+    check_repo_log
     for s in $(untracked_specs); do
       if cwr_on && spec_has "$s" plan.md; then mismatch "$s has plan.md but no status file (kit-status init $s && kit-status sync $s)"
       else cnote "$s has a spec but no status file (kit-status init $s && kit-status sync $s)"; fi
