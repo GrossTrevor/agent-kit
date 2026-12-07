@@ -944,9 +944,9 @@ cmd_bug_report() {
     for h in "${USER:-$(id -un 2>/dev/null)}" "${LOGNAME:-}"; do
       if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[user]'; fi
     done
-    h=${HOME:-}; if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[home]'; fi
+    h=${HOME:-}; if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[path]'; fi
     for h in "$CORE_HOME" "$(readlink -f "$CORE_HOME" 2>/dev/null)"; do
-      if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[core]'; fi
+      if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[path]'; fi
     done
     for h in "$top" "$root" "$main" $(if [[ -n "$main" ]]; then kc_repos "$main"; fi); do
       h=${h##*/}; if [[ ${#h} -ge 3 ]]; then printf '%s\t%s\t%s\n' "${#h}" "$h" '[repo]'; fi
