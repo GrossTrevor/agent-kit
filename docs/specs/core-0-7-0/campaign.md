@@ -15,7 +15,7 @@ machine.
 Nights only (D-2 A): S1 Sunday 2026-12-06, S2 Monday, S3 Tuesday, S4 Wednesday, so 0.7.0 lands Thursday 2026-12-10 at
 the earliest, a day after the roadmap's 2026-12-09 estimate. core-0-7-0-status' own milestone (M1, 2026-12-09) is S1.
 Re-planned 2026-12-07 (D-6 A): S1b on Monday, S2 to S4 Tuesday to Thursday, so 0.7.0 lands Friday 2026-12-11 at the
-earliest.
+earliest. S1b ran the morning of 2026-12-07 and parked T6 (D-7 A): S1c takes Monday night, the dates hold.
 
 ## Definition of done
 - `tests/run.sh` passes on main with every stage merged, and shellcheck ran (no "NOT RUN" line).
@@ -78,9 +78,24 @@ earliest.
   - core-0-7-0-status has `release-notes.md` naming every behaviour change and each new key
   - core-0-7-0-status has a review with the Codex second opinion; every confirmed finding is fixed with a test, or filed as a brief
 
+### S1c: kit-status tier 2 and 3, the tasks that need no locked edit
+<!-- Re-planned at the 2026-12-07 morning check-in (campaign D-7 A, by the user): S1b parked T6 on the locked
+     render-0.4.0.sha256 sums (core-0-7-0-status D-5), the third run in a row to stop on a locked-file edit. T6 lands
+     at the check-in with D-5 A's sums, and S1b is merged into main. S1c runs only T8-T22, which own no pinned source
+     and no locked test. T23 (three pinned skills), T24 and the spec's review (against 9c2686f, so it covers S1 to S1c)
+     are done attended at the 2026-12-08 check-in, before S2's night; S1b's exit criteria 6 and 7 are checked there. -->
+- Covers: core-0-7-0-status: T8 T10 T12 T14 T16 T18 T20 T22
+- Depends on: S1, S1b
+- Exit criteria:
+  - T8, T10, T12, T14, T16, T18, T20 and T22 are done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - the property tests R21, R31 and R32 pass with their stated case counts
+  - with the new keys unset and no new columns, every locked test passes unchanged (R33)
+  - `kit-info bug-report` never runs `--cmd`, and `kit-info notify-test` sends the pinned heartbeat line
+  - no commit on the stage branch changes `tests/fixtures/render-0.4.0.sha256`, an `agents/*.md` or `skills/*/SKILL.md` source, or a locked test
+
 ### S2: /overstreet by default, and tidy (IB-7, IB-5)
 - Covers: core-0-7-0-overstreet; core-0-7-0-tidy
-- Depends on: S1, S1b
+- Depends on: S1, S1b, S1c
 - Exit criteria:
   - every core-0-7-0-overstreet and core-0-7-0-tidy task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - `SKILL_SHIP` defaults to `overstreet`, MIGRATION.md's "Renamed commands" row and "New adapter keys" row say so, and the `ship/` prefix and `--ship` still work
@@ -88,8 +103,12 @@ earliest.
   - both specs have `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test, or filed as a brief
 
 ### S3: The backlog (IB-12, IB-12.1)
+<!-- D-7 A adds two entries the backlog must hold: (1) the planner and `kit-status --check` flag a task whose owned
+     files are a locked test or a source pinned in tests/fixtures/render-0.4.0.sha256, so plans say so up front;
+     (2) v0.8.0: a user-approved locked edit bounded to recomputed sum lines for named sources, so a run can finish
+     such a task. -->
 - Covers: core-0-7-0-backlog
-- Depends on: S1, S1b, S2
+- Depends on: S1, S1b, S1c, S2
 - Exit criteria:
   - every core-0-7-0-backlog task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - the backlog holds the roadmap's open rows and the follow-ups files' open items (IB-12.1), and review follow-ups are filed as backlog entries rather than decision briefs
@@ -98,7 +117,7 @@ earliest.
 
 ### S4: Release 0.7.0
 - Covers: release-0-7-0
-- Depends on: S1, S1b, S2, S3
+- Depends on: S1, S1b, S1c, S2, S3
 - Exit criteria:
   - every release-0-7-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - `VERSION` is 0.7.0, CHANGELOG.md's first heading is `## 0.7.0 (<date>)` with every spec's release notes, and MIGRATION.md's 0.6.2 to 0.7.0 section lists every new key with its default and the `SKILL_SHIP` rename
@@ -112,7 +131,7 @@ earliest.
 | IB-7's rename breaks locked tests: 23 test files mention `SKILL_SHIP` or `/ship` | high | medium | core-0-7-0-overstreet's spec lists every locked assertion it changes, and the user makes those edits at S2's check-in, before the night |
 | S2's and S3's specs aren't written and approved before their night | medium | medium | Write them during the day before (S2's on Monday, S3's by Tuesday); a stage without an approved, planned spec doesn't start, and the campaign moves a night |
 | IB-12 conflicts with S1's kit-status changes | medium | medium | S3 starts from main after S1 merges; the spec names the files S1 changed |
-| A locked test blocks a change a spec needs (S1's MIGRATION rows were caught at planning) | medium | medium | Every spec names the locked files it touches; `tests/test-migration.sh` and `tests/test-release-files.sh` run in each task's verify |
+| A locked test blocks a change a spec needs (S1's MIGRATION rows were caught at planning; S1 and S1b then each stopped on a locked edit: T2's kit-info fixtures, T6's render sums) | high | high | Every spec names the locked files it touches; `tests/test-migration.sh` and `tests/test-release-files.sh` run in each task's verify. D-7 A: before every prep, the check-in lists the stage's tasks that own a locked test or a source pinned in `tests/fixtures/render-0.4.0.sha256` (every `agents/*.md` and `skills/*/SKILL.md`), and each is either edited by the user then or kept out of the night |
 | R40 or a timing test flakes under parallel load | medium | low | Machine-sensitive files run alone; `TEST_JOBS=1` restores the serial run |
 | Sandbox quirks: bwrap BROKEN, semgrep times out offline | high | low | Tests stub both (CLAUDE.local.md) |
 
@@ -140,6 +159,7 @@ No data to restore.
 - Campaign D-5 (decided, B): S1 runs whole on 10 h a night rather than splitting into S1 and S1b; if it ends on its budget, the check-in moves T18-T24 to an S1b.
 - Campaign D-4 (decided, A): a check-in every morning (`UNATTENDED_NIGHTS: 1`).
 - Campaign D-6 (decided, A): S1 halted after one task, so S1b runs the rest of core-0-7-0-status on Monday 2026-12-07, stacked on S1's branch, and S2 to S4 each move a night (0.7.0 on 2026-12-11 at the earliest).
+- Campaign D-7 (decided, A): S1b parked T6 on locked sums (the third run to stop on a locked edit), so S1c runs T8-T22 on the night of 2026-12-07 from main; T23, T24 and core-0-7-0-status's review are attended at the 2026-12-08 check-in; every check-in pre-scans its stage for locked or pinned edits before prep.
 - core-0-7-0-status D-1 (decided, A) and D-2 (decided, A): `bug-report` never runs the command; M1 by 2026-12-09.
 - core-0-7-0-status D-3 (decided, A): R9, R10, R11, R17, R23 and R26 change outputs by design; R33 excepts them.
 - Repo D-9 (decided, A) set S1's scope; repo D-8 (decided, A) put RD-4, RD-6 and RD-7.2 in 0.7.0.
