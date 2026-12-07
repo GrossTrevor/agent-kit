@@ -130,3 +130,24 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: IB-7's spec needing only a few locked edits; then A.
   If it turns out wrong: a night is spent that wasn't needed, seen at Wednesday's check-in; undo by folding S2b back into S2.
 **Timeline impact:** A: none (2026-12-11). B: one night (2026-12-12, no spare). C: a night per day missed.
+
+### D-9: S2 stopped on a locked-test contradiction after one task: add stage S2c for the rest of tidy, stacked on S2's branch?            [blocks: tonight's stage, S2b]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-07 by moab-checkin · **Decided:** 2026-12-07
+**Answer (user):** A, by the user at the 2026-12-07 late check-in: add S2c, the rest of core-0-7-0-tidy (T4, T6, T8, T11) and its review, on Tuesday night, stacked on S2's unmerged branch (moab prep --stack), with S2's exit criteria. S2b, S3 and S4 also depend on S2c and keep their nights (0.7.0 on 2026-12-12). campaign.md re-planned to match.
+**Unblocked:** tonight's stage, S2b
+**Why it matters now:** S2 ended with 1 of 6 tidy tasks done (T2 parked on core-0-7-0-tidy D-5, now decided A), so `moab prep` offers S2b next, which can't run: its spec doesn't exist and D-8 B gives it an attended locked-edit pass first.
+**Context:**
+- Check-in output: S2 1/6 tasks, T2 parked; T4, T6, T8 and T11 never started; exit criteria 1, 2 and 4 fail.
+- D-5 A's edit makes T2's own test pass 321/321 on T2's branch (bb39fbb); the user lands T2 and the edit on S2's branch at this check-in (action script 02).
+- core-0-7-0-tidy plan.md "Locked-file pre-scan": T4, T6, T8 and T11 own no locked or pinned file.
+- `docs/specs/core-0-7-0-overstreet` doesn't exist on any branch (checked 2026-12-07).
+- D-8 B put S2 on Tuesday night and S2b on Wednesday; S2 ran on Monday night, so Tuesday is free. Budget: 7 days, 0.7.0 on 2026-12-12.
+- Precedent: D-6 A added S1b, stacked on S1's unmerged branch, for the same shape.
+**Options:**
+  A. Add S2c: core-0-7-0-tidy's remaining tasks and its review, stacked on S2's branch (`moab prep --stack`) on Tuesday night, with S2's exit criteria; S2b, S3 and S4 also depend on S2c. Effort: one campaign.md section. Risk: T4 or T6 hit another locked-test contradiction in tidy's test and park again.
+  B. Finish tidy attended today, then merge S2 and run S2b on Tuesday. Effort: several hours of attended work; S2b's spec and its locked-edit pass still have to be ready by Tuesday, which is unlikely.
+  C. Defer: nothing runs tonight; S2b still needs its spec, and every later stage moves a night past the budget.
+**Recommendation:** A because Tuesday night was already S2's, so nothing after it moves, and the remaining tasks need no locked edit. Confidence: high.
+  What would change it: S2b's spec and locked edits being ready today; then S2c and S2b could still not share a night, so A stands.
+  If it turns out wrong: S2c parks again, seen at Wednesday's check-in; cost one night, and S2b moves to Thursday.
+**Timeline impact:** A: none (0.7.0 on 2026-12-12). B: none if the attended work and S2b's spec land today, otherwise a night. C: a night (2026-12-13, past the budget).
