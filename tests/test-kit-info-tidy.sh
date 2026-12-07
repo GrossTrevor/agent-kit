@@ -178,12 +178,12 @@ tidy_in() {
   ERR=$(cat "$WORK/tidy.err"); out=$OUT${ERR:+$'\n'$ERR}
   if (( SHOW )); then printf '\n$ (in %s) kit-info tidy --no-sessions %s\n%s\n' "$d" "$*" "$out"; fi
 }
-# row_of <wt|br> <name>: ROW is the one line of OUT for that worktree (wtdir-<name>) or branch (<name>, on a line with
-# no wtdir- path), trailing blanks dropped. Not exactly one such line is a failure, and ROW is "".
+# row_of <wt|br> <name>: ROW is the one line of OUT for that worktree (wtdir-<name>) or branch (the line whose first
+# field is <name>, with no wtdir- path), trailing blanks dropped. Not exactly one such line is a failure, and ROW is "".
 row_of() {
   local lines n
   if [[ $1 == wt ]]; then lines=$(N="wtdir-$2" awk 'index($0, ENVIRON["N"])' <<<"$OUT")
-  else lines=$(N="$2" awk 'index($0, ENVIRON["N"]) && !index($0, "wtdir-")' <<<"$OUT"); fi
+  else lines=$(N="$2" awk '$1 == ENVIRON["N"] && !index($0, "wtdir-")' <<<"$OUT"); fi
   if [[ -z "$lines" ]]; then n=0; else n=$(wc -l <<<"$lines"); n=${n// /}; fi
   ROW=""
   if (( n == 1 )); then ROW=$(sed -E 's/[[:space:]]+$//' <<<"$lines"); return 0; fi
