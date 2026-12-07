@@ -87,3 +87,17 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: wanting one long night over a moved release.
   If it turns out wrong: a check-in splits or merges stages and the user re-approves.
 **Timeline impact:** A: release about a day later. B: none, if the night holds.
+
+### D-6: S1 halted after one task: add stage S1b tonight for the rest of core-0-7-0-status, and move S2-S4 a night?            [blocks: S2, tonight's stage]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-07 by moab-checkin · **Decided:** 2026-12-07
+**Answer (user):** A: add stage S1b, stacked on S1's branch, for the rest of core-0-7-0-status; S2 depends on S1b. By the user at the 2026-12-07 check-in.
+**Unblocked:** S2, tonight's stage
+**Why it matters now:** Moab counts S1 as finished (0/13 tasks), so `moab prep` refuses S1 again (lib/moab/stage.sh:122) and S2 depends on S1's unfinished work. Nothing can run tonight without a re-plan.
+**Context:** S1 parked T2 on a denied commit after 1h of 10h, and T4-T24 never started (report-20261207T001504Z). T2's code is done and verified in worktree-agent-a03a0f92146086a7f. campaign.md's Risks row already names this mitigation: "The check-in splits what's left into its own stage (S1b) and moves the rest a night". Budget: day 1 of 7, 3 stages left (campaign.md Budget).
+**Options:**
+  A. Add `### S1b` covering core-0-7-0-status with S1's exit criteria, depending on S1, stacked on S1's branch (`moab prep --stack`); S2 depends on S1b. Cost: one night; finish moves from 2026-12-10 to 2026-12-11, one spare night left.
+  B. Merge S1's red stage branch to main and let S2 absorb the rest. Cost: main goes red; S2 doubles in size and spills.
+  C. defer — nothing runs tonight; the finish moves two days, with no spare nights left.
+**Recommendation:** A because it is the mitigation campaign.md already planned, and main stays green. Confidence: high.
+  What would change it: the T2 fix not landing in S1's branch before tonight. If it turns out wrong: S1b's preflight or first task fails, and the next check-in sees it; undo by deleting the stage from campaign.md.
+**Timeline impact:** A: one night (finish 2026-12-11). B: none on paper, likely a spill. C: two days.
