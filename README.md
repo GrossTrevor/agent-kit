@@ -16,7 +16,8 @@ What it holds:
 - **kit-status** (`bin/kit-status`, `skills/status/`): where each spec stands, computed from files and git, with a
   forecast labelled as an estimate; and the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks.
 - **The pipeline** (`agents/`, `skills/{spec,ship,verify,onboard,formal-model}/`, `rules/WORKFLOW-RULES.md`): the five
-  agents, the five skills and the workflow rules, as templates a kit renders with its adapter.
+  agents, the five skills (the pipeline skill is installed as `/overstreet`
+  unless the kit's `SKILL_SHIP` says otherwise) and the workflow rules, as templates a kit renders with its adapter.
 - **kit-info** (`bin/kit-info`): the adapter's keys, health checks and credential checks.
 - **Core rules** (`rules/CORE-RULES.md`): truthfulness, decision briefs, unattended runs and status, for every kit.
 
