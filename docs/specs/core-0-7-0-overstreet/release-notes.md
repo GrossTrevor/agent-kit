@@ -68,6 +68,8 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run, none needing g
   and an upgrade from `SKILL_SHIP=ship` prunes the old file or keeps it when edited, on both mocks.
 - `tests/test-kit-info-skill-names.sh` (T5, written as T4): the `WARN skill-name` line for `ship`, `ship-local` and
   `steward`, the values that give none, no FAIL and no change to the rest of health's output, on both mocks.
+- `tests/test-kit-info-skill-names-exact.sh` (T5's review fix round): a value matches only when it equals a listed name
+  (`stew`, `hip`, `ship-loc` and the multi-word `ship ship-local` give no line), on both mocks.
 
 ## The user's locked edits
 
