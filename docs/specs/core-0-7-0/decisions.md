@@ -191,7 +191,7 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: finish forecast moves to about 2026-12-10, with two spare nights before the budget's last day. B: finish stays about 2026-12-11.
 
 ### D-12: S3's spec (core-0-7-0-backlog) isn't written: write it with /spec now, so S3 can run Wednesday night, or at Wednesday's check-in?            [blocks: S3, Wednesday night's stage]  [reversible: yes]
-**Status:** decided · **Raised:** 2026-12-08 by moab-checkin · **Decided:** 2026-12-08
+**Status:** superseded · **Raised:** 2026-12-08 by moab-checkin · **Decided:** 2026-12-08 · **Superseded:** 2026-12-08 by D-13
 **Answer (user):** A, by the user at the 2026-12-08 evening check-in: write core-0-7-0-backlog's spec with /spec tonight, after the check-in; plan and prep at Wednesday's check-in, S3 runs Wednesday night.
 **Unblocked:** S3, Wednesday night's stage
 **Why it matters now:** S3 can't be prepared without an approved spec and a plan (Hawthorne's preflight needs plan.md). If neither happens before Wednesday evening, Wednesday night runs nothing and the spare night D-11 bought is spent.
@@ -207,3 +207,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because an L spec has open questions that are easier to settle with a night to think, and it keeps Wednesday's check-in to the usual ten minutes. Confidence: medium.
   What would change it: the user not having the time tonight. If it turns out wrong: the spec spills into Wednesday's check-in, as in B, at no extra cost.
 **Timeline impact:** A: none, S3 Wednesday night, forecast 2026-12-10 holds. B: none if the sitting finishes Wednesday; otherwise S3 moves to Thursday and the finish to about 2026-12-11.
+
+### D-13: Run S3 (the backlog) tonight, Tuesday 2026-12-08, as a second stage after S2b, instead of Wednesday night?            [blocks: S3, tonight's stage]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by moab-checkin · **Supersedes:** D-12 · **Decided:** 2026-12-08
+**Answer (user):** A, by the user, 2026-12-08 22:15 UTC: "let's go ahead with the full run. why wait". S3 is planned, prepped and run tonight, a second stage after S2b; every purpose of one-stage-a-night is met (S2b merged and closed, two check-ins since).
+**Unblocked:** S3, tonight's stage
+**Why it matters now:** Moab's locked defaults say one stage a night, and S2b ran this evening (18:40 to 21:09 UTC); D-12 A put S3 on Wednesday night. Running it tonight needs the plan, prep and your overlay approval now.
+**Context:**
+- The default's purpose is one branch, one review and one check-in per stage (moab skill, locked defaults). S2b is merged (PR #33) and closed, and two check-ins ran after it (`moab status core-0-7-0`, 2026-12-08 22:14 UTC).
+- The script enforces one stage at a time, not the calendar (`lib/moab/stage.sh:79`, `:287`).
+- S3's spec is approved and needs no locked edit (`docs/specs/core-0-7-0-backlog/requirements.md`, pre-scan); S3 starts from main at 49249fb.
+- Budget: 10 hours a night; S2b used 2.3 h; day 2 of 7, $73.91 spent.
+**Options:**
+  A. Tonight: plan, prep and approve now; S3 runs overnight, and Wednesday's check-in reviews it.
+  B. Wednesday night, as D-12 A: plan now or at Wednesday's check-in.
+  C. defer: B.
+**Recommendation:** A, the user's call: every purpose of the default is met, and only the calendar wording isn't. Confidence: medium.
+  What would change it: a usage limit too low for a second run today. If it turns out wrong: the run stops or parks, and Wednesday's check-in sees it, at the cost of a night's spend.
+**Timeline impact:** A: S3 lands a day early; S4 could run Wednesday night, so the finish is about 2026-12-10 with spare days. B: forecast 2026-12-10.

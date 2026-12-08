@@ -191,7 +191,8 @@ status word per entry, with no transition that gates anything. R3, R4 and R17's 
 | `tests/test-core-rules-backlog.sh` | R24, R25: the section, its place, its four rules, in the source and a scratch install |
 | `tests/test-backlog-seed.sh` | R26-R29 on this repo's files: every unreleased open row has a B-id and an entry with its source; the follow-ups lines |
 
-`tests/test-backlog-seed.sh` reads `$CORE/docs/specs/`, never the current repo's: the release is `git archive HEAD`
-(`tools/make-release.sh:22`), so a kit's vendored `core/` has the same files, and the test needs no git history
-(AGENTS.md, Traps). The seed's text is tracked, so `tests/test-clean.sh` must keep passing: copy rows as the roadmap
+`tests/test-backlog-seed.sh` reads `$CORE/docs/specs/`, never the current repo's, and needs no git history (AGENTS.md,
+Traps). The release is `git archive HEAD` (`tools/make-release.sh:22`), and `.gitattributes` has `docs/specs/
+export-ignore`, so a kit's vendored `core/` has no specs: there the test prints a `# SKIP` note and checks nothing, as
+`tests/test-release-files.sh` does (fixed by the planner, plan.md "Needs attention" 4). The seed's text is tracked, so `tests/test-clean.sh` must keep passing: copy rows as the roadmap
 words them, and name no kit, person or host.
