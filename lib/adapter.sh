@@ -30,7 +30,7 @@ KA_KEYS=(
   "AGENT_REVIEWER|s|reviewer|the subagent that reviews a branch"
   "AGENT_VERIFIER|s|verifier|the subagent that assembles the evidence"
   "SKILL_SPEC|s|spec|the skill that writes a spec"
-  "SKILL_SHIP|s|ship|the skill that runs a spec through the pipeline"
+  "SKILL_SHIP|s|overstreet|the skill that runs a spec through the pipeline"
   "SKILL_VERIFY|s|verify|the skill that explains verification"
   "SKILL_ONBOARD|s|onboard|the skill that onboards a repo"
   "SKILL_STATUS|s|kit-status|the core's status skill, installed under this name"

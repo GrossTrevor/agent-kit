@@ -50,7 +50,7 @@ copy), and `@CORE@` is the core's own directory.
 | `SPECS_DIR` | `docs/specs` | where specs live; a repo's own `SPECS_DIR` config wins |
 | `BRANCH_PREFIX` | `ship/` | a spec's integration branch is `<prefix><slug>` |
 | `AGENT_PLANNER`, `AGENT_TEST_WRITER`, `AGENT_IMPLEMENTER`, `AGENT_REVIEWER`, `AGENT_VERIFIER` | `planner`, `test-writer`, `implementer`, `reviewer`, `verifier` | the kit's subagents |
-| `SKILL_SPEC`, `SKILL_SHIP`, `SKILL_VERIFY`, `SKILL_ONBOARD` | `spec`, `ship`, `verify`, `onboard` | the kit's skills, as `/name` |
+| `SKILL_SPEC`, `SKILL_SHIP`, `SKILL_VERIFY`, `SKILL_ONBOARD` | `spec`, `overstreet`, `verify`, `onboard` | the kit's skills, as `/name` |
 | `SKILL_STATUS` | `kit-status` | the name the core's status skill is installed under: the name of the CLI whose output it explains |
 | `PROPOSALS_DIR` | `docs/proposals` | where agents in a worktree leave proposals for the lead to file |
 | `ACTIONS_DIR` | `.agent/actions` | where agents write action scripts (`<NN>-<slug>.sh`) for the user to run, in their own checkout |
