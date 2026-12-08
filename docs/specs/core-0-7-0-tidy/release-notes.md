@@ -12,7 +12,8 @@ adapter key. With no linked worktree that has been idle for 7 days, `kit-info he
 **New command**
 - `kit-info tidy [--days <n>] [--no-sessions] [--script]` (R1 to R14, R17): lists what is stale in each repo of the
   kit: its linked worktrees, its `worktree-*` branches and its `BRANCH_PREFIX` branches. Each row shows its age, what
-  holds its commits, and a verdict (`clean up`, or `kept: <why>`). A summary line follows, with the counts of stale
+  holds its commits, and a verdict (`clean up`, or `kept: <why>`; a worktree whose `git status` fails is `kept: status unreadable`, and one with a
+  populated submodule is `kept: submodules`, because git refuses to remove it and the script never uses `--force`). A summary line follows, with the counts of stale
   worktrees, branches and sessions, and how many are to clean up.
   - `--days <n>` sets the idle age, from 0 to 3650 (default 7). Anything else prints the usage line and exits 2, before
     anything is read.
@@ -23,7 +24,7 @@ adapter key. With no linked worktree that has been idle for 7 days, `kit-info he
     form. You read the script and run it yourself.
   - **`kit-info tidy` and `--script` write nothing.** Every git call is read-only and takes no optional locks, so not
     even an index is refreshed. A property test checks this on 40 or more generated repos.
-  - Sessions come from `claude agents --json --all --cwd <root>` with a 20 s timeout, and stdin from `/dev/null`
+  - Sessions come from `claude agents --json --all --cwd <root>` with a 20 s timeout (killed 2 s later if it ignores the first signal), and stdin from `/dev/null`
     (D-1 A). Any failure prints `sessions: not checked: <why>` and the listing goes on. Claude Code's own files under
     `~/.claude/` are never read.
   - **D-4's answer (A):** only the base branch, or a remote-tracking branch of the base, holds a `BRANCH_PREFIX`
@@ -35,14 +36,17 @@ adapter key. With no linked worktree that has been idle for 7 days, `kit-info he
 **New health line**
 - `kit-info health` prints `WARN tidy <repo>: <n> merged worktrees idle 7+ days: kit-info tidy lists them, and
   kit-info tidy --script prints their cleanup`, one line per repo that has any (R15). It counts the worktrees the
-  script would remove: idle 7 days or more, held by the base, clean, unlocked, and not the checkout you are in. A WARN
+  script would remove: idle 7 days or more, held (by the base, its remote-tracking branch, or a `BRANCH_PREFIX`
+  branch), clean, readable, with no populated submodule, unlocked, and not the checkout you are in. A WARN
   never makes health exit 1, and with no such worktree health's output is unchanged. Health never calls the claude
   CLI.
 
 **New rule**
 - `rules/CORE-RULES.md` gains `## Background work` after `## Status` (R16, D-2 A): wait for a notification instead of
   polling, use Monitor only for what nothing notifies, stop what you started, and leave cleanup of worktrees,
-  branches and sessions to the user through `kit-info tidy --script`. It is four bullets. No agent prompt or skill
+  branches and sessions to the user through `kit-info tidy --script`. It is four bullets (8 lines with its heading) and carries R16's clauses: Monitor with a
+  timeout sized to the job and never as a timer, name what you leave running and why, and give the cleanup as an
+  action script. No agent prompt or skill
   changed, so no render sum moved.
 
 **Docs**
@@ -63,6 +67,9 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run, none needing g
 - `tests/test-kit-info-tidy-health.sh` (T8): the `WARN tidy` line, the cases that give none, and no change to the rest
   of health's output.
 - `tests/test-core-rules-background.sh` (T10): the `## Background work` section's place, length and required words.
+- `tests/test-kit-info-tidy-review-fixes.sh` (S2c fix round): regression cases for the review's findings, on both mocks:
+  a failing `git status` is `kept: status unreadable`, a nameless session still ages, a CLI that ignores the first
+  signal is killed, a populated submodule is `kept: submodules`, and R16's four clauses.
 
 ## The user's locked edits
 
@@ -91,3 +98,9 @@ it prints yourself.
   touch both.
 - Reviewer's note, from reading the code: ages come from the modification time of each linked worktree's `HEAD` and
   `index`, whichever is newer. A tool that touches them (a plain `git status`) makes a worktree look fresh.
+- Open question for the user, not decided (review D-6, brief `docs/proposals/core-0-7-0-tidy-review-s2c-head.md`): a
+  detached worktree that gets a commit after the listing is still removed by the script, leaving that commit on no ref.
+  A worktree on a branch is safe, because `del_branch` stops on the moved branch. Today's behaviour stands.
+- Open question for the user, not decided (review D-7, brief `docs/proposals/core-0-7-0-tidy-review-s2c-ignored.md`):
+  ignored files in a removed worktree (such as notes under `.agent/`) are deleted with it, because they don't make a
+  worktree dirty and `git worktree remove` deletes them without `--force`. Today's behaviour stands.

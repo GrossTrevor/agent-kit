@@ -44,7 +44,7 @@ tidy_scan() {
   local f p="" h="" b="" lk=0 lr="" pr=0 st=1 i n out line name sha ts rem x top gd ma mi age
   TIDY_REPO=$repo TIDY_WHY=""
   TW_P=() TW_H=() TW_B=() TW_LK=() TW_LR=() TW_PR=()
-  TW_AGE=() TW_DIRTY=() TW_HOLD=() TW_REASONS=() TW_CLEAN=() TW_STALE=()
+  TW_AGE=() TW_DIRTY=() TW_HOLD=() TW_REASONS=() TW_CLEAN=() TW_STALE=() TW_UNRD=() TW_SUB=()
   TB_N=() TB_SHA=() TB_AGE=() TB_HOLD=() TB_REASONS=() TB_CLEAN=() TB_STALE=()
   TIDY_REMOTES=() TIDY_PFX=()
   declare -gA TIDY_KEPT_WT=()
@@ -90,7 +90,7 @@ tidy_scan() {
   # 3. Each linked worktree (index 0 is the main checkout and never a candidate).
   for (( i = 1; i < ${#TW_P[@]}; i++ )); do
     p=${TW_P[i]}; b=${TW_B[i]}
-    age="?"; TW_DIRTY[i]=""
+    age="?"; TW_DIRTY[i]="" TW_UNRD[i]=0 TW_SUB[i]=0
     if (( ! TW_PR[i] )) && [[ -d "$p" ]]; then
       gd=$(git --no-optional-locks -C "$p" rev-parse --absolute-git-dir 2>/dev/null) || gd=""
       if [[ -n "$gd" ]]; then
@@ -108,7 +108,9 @@ tidy_scan() {
           age=$(( now > ma ? now - ma : 0 ))
         fi
       fi
-      TW_DIRTY[i]=$(tidy_dirty "$p")
+      TW_DIRTY[i]=$(tidy_dirty "$p") || { TW_DIRTY[i]=""; TW_UNRD[i]=1; }
+      # git refuses `worktree remove` (and the script never forces) for a worktree with a populated submodule.
+      if [[ -n "$gd" ]] && tidy_submodules "$p" "$gd"; then TW_SUB[i]=1; fi
     fi
     TW_AGE[i]=$age
     TW_STALE[i]=0
@@ -124,6 +126,8 @@ tidy_scan() {
       (( TW_STALE[i] )) || { [[ "$age" == "?" ]] || rs+=("fresh"); }
       [[ -z "${TW_HOLD[i]}" ]] && rs+=("unmerged")
       [[ -n "${TW_DIRTY[i]}" ]] && rs+=("dirty")
+      (( TW_UNRD[i] )) && rs+=("status unreadable")
+      (( TW_SUB[i] )) && rs+=("submodules")
       (( TW_LK[i] )) && rs+=("locked")
       [[ "$(realpath -m -- "$p")" == "$here" ]] && rs+=("this checkout")
     fi
@@ -158,19 +162,39 @@ tidy_scan() {
   return 0
 }
 
-# tidy_dirty <worktree>: the first three paths git doesn't have there (modified, staged or untracked), then ...
+# tidy_dirty <worktree>: the first three paths git doesn't have there (modified, staged or untracked), then ... Returns 1
+# when git status fails or can't be read (read with an exit sentinel), so an unreadable worktree never reads as clean.
 tidy_dirty() {
-  local f skip=0 cnt=0 names="" nm sts
+  local f skip=0 cnt=0 names="" nm sts st=1
   while IFS= read -r -d '' f; do
     if (( skip )); then skip=0; continue; fi
+    if [[ "$f" == '@@tidy-exit '* ]]; then st=${f#@@tidy-exit }; continue; fi
     [[ ${#f} -gt 3 ]] || continue
     sts=${f:0:2}; nm=${f:3}
     [[ "$sts" == [RC]* || "$sts" == ?[RC] ]] && skip=1
     cnt=$(( cnt + 1 ))
     if (( cnt <= 3 )); then tidy_q nm "$nm"; names+="${names:+ }$nm"; fi
-  done < <(git --no-optional-locks -C "$1" status --porcelain -z --untracked-files=all 2>/dev/null; printf '\0')
+  done < <(git --no-optional-locks -C "$1" status --porcelain -z --untracked-files=all 2>/dev/null; printf '@@tidy-exit %d\0' $?)
   (( cnt > 3 )) && names+=" ..."
   printf '%s' "$names"
+  [[ "$st" == 0 ]]
+}
+
+# tidy_submodules <worktree> <git dir>: 0 when the worktree holds a populated submodule, or when that can't be told (keep
+# it: git refuses to remove one, and the script never forces). git's own two signs: a modules/ directory in the
+# worktree's git dir, or a gitlink in its index whose directory is a repository.
+tidy_submodules() {
+  local p=$1 gd=$2 f st=1 mode path
+  [[ -d "$gd/modules" ]] && return 0
+  while IFS= read -r -d '' f; do
+    if [[ "$f" == '@@tidy-exit '* ]]; then st=${f#@@tidy-exit }; continue; fi
+    mode=${f%% *}
+    [[ "$mode" == 160000 ]] || continue
+    path=${f#*$'\t'}
+    [[ -e "$p/$path/.git" ]] && return 0
+  done < <(git --no-optional-locks -C "$p" ls-files -z --stage 2>/dev/null; printf '@@tidy-exit %d\0' $?)
+  [[ "$st" == 0 ]] || return 0
+  return 1
 }
 
 # tidy_health_count <repo> <main>: prints how many linked worktrees R8 step 1 would clean up at 7 days (stale by R3, held
@@ -179,8 +203,8 @@ tidy_dirty() {
 # is printed (rc 1) when git can't be read. It never calls claude.
 tidy_health_count() {
   local repo=$1 main=$2 now here top f p="" h="" b="" lk=0 pr=0 st=1 i n=0 out line pfx name
-  local gd ma mi age x
-  local -a P=() H=() B=() LK=() PR=()
+  local gd ma mi age x d
+  local -a P=() H=() B=() LK=() PR=() GD=()
   now=$(tidy_now)
   TIDY_REPO=$repo
   top=$(git --no-optional-locks -C "$repo" rev-parse --show-toplevel 2>/dev/null) || return 1
@@ -217,7 +241,7 @@ tidy_health_count() {
     [[ "$ma" =~ ^[0-9]+$ ]] || continue
     [[ "$mi" =~ ^[0-9]+$ ]] && (( mi > ma )) && ma=$mi
     age=$(( now > ma ? now - ma : 0 ))
-    (( age >= 7 * TIDY_DAY )) && cand+=("$i")
+    (( age >= 7 * TIDY_DAY )) && { cand+=("$i"); GD[i]=$gd; }
   done
   (( ${#cand[@]} )) || { printf '0\n'; return 0; }
   # Held (R2): the base, a remote-tracking base, then other BRANCH_PREFIX branches (not for a prefixed branch itself).
@@ -239,7 +263,9 @@ tidy_health_count() {
     x=1; [[ -n "$pfx" && -n "$b" && "$b" == "$pfx"* ]] && x=0
     tidy_holder "${H[i]}" "$x" "$b"
     [[ -n "$TIDY_HOLD" ]] || continue
-    [[ -z "$(tidy_dirty "${P[i]}")" ]] || continue
+    d=$(tidy_dirty "${P[i]}") || continue
+    [[ -z "$d" ]] || continue
+    ! tidy_submodules "${P[i]}" "${GD[i]}" || continue
     n=$(( n + 1 ))
   done
   printf '%s\n' "$n"
@@ -288,8 +314,8 @@ tidy_sessions() {
   [[ "$secs" =~ ^[0-9]+$ ]] && (( secs > 0 )) || secs=20
   if ! command -v claude >/dev/null 2>&1; then echo "sessions: not checked: claude isn't installed"; return 0; fi
   root=$(kc_find_root "$PWD") || { echo "sessions: not checked: the kit root isn't known"; return 0; }
-  raw=$(timeout "$secs" claude agents --json --all --cwd "$root" </dev/null 2>/dev/null) || rc=$?
-  if (( rc == 124 )); then echo "sessions: not checked: claude took too long"; return 0; fi
+  raw=$(timeout -k 2 "$secs" claude agents --json --all --cwd "$root" </dev/null 2>/dev/null) || rc=$?
+  if (( rc == 124 || rc == 137 )); then echo "sessions: not checked: claude took too long"; return 0; fi
   if (( rc != 0 )); then echo "sessions: not checked: claude exited with an error"; return 0; fi
   if ! jq -e 'type == "array" and all(.[]; type == "object")' >/dev/null 2>&1 <<<"$raw"; then
     echo "sessions: not checked: claude printed something unexpected"; return 0
@@ -298,11 +324,11 @@ tidy_sessions() {
   rows=$(jq -r '.[] | [ (.id // "" | tostring), (.name // "" | tostring), (.state // "" | tostring),
       ( .startedAt | if type == "number" then (. / 1000 | floor)
           elif type == "string" then (sub("\\.[0-9]+"; "") | try fromdateiso8601 catch "")
-          else "" end | tostring ) ] | @tsv' 2>/dev/null <<<"$raw") \
+          else "" end | tostring ) ] | map(gsub("[[:cntrl:]]"; "?")) | join("\u001f")' 2>/dev/null <<<"$raw") \
     || { echo "sessions: not checked: claude printed something unexpected"; return 0; }
   echo "sessions (from claude agents --json --all, for this kit; Claude Code's own files aren't read):"
   if [[ -z "$rows" ]]; then echo "  none listed"; return 0; fi
-  while IFS=$'\t' read -r id nm st ep; do
+  while IFS=$'\x1f' read -r id nm st ep; do
     tidy_plain id "$id"; tidy_plain nm "$nm"; tidy_plain st "$st"
     tidy_q q1 "$id"; tidy_q q2 "$nm"; tidy_q q3 "$st"
     age="?" verdict="age unknown"

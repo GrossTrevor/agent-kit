@@ -98,7 +98,9 @@ never report status from memory. `kit-status --check` lists where the status fil
 
 ## Background work
 - Wait for a notification instead of polling anything that notifies you (a finished background task or subagent).
-- Use Monitor only for what nothing notifies: a log line, a file, a port coming up.
-- Stop what you started before you finish: background shells, servers, watchers and sessions.
-- Leave cleanup of worktrees, branches and sessions to the user, through `kit-info tidy --script`. Never remove
-  another session's worktree or branch.
+- Use Monitor only for what nothing notifies (a log line, a file, a port coming up), with a timeout sized to the job.
+  Never use Monitor as a timer.
+- Before your final message, stop every background shell, server, watcher, Monitor and session you started, or name
+  each one you leave running and why.
+- Cleanup of worktrees, branches and sessions is the user's: give `kit-info tidy --script`'s output as an action
+  script (Copy-ready steps). Never remove another session's worktree or branch.
