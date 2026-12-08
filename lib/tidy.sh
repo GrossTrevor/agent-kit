@@ -357,7 +357,7 @@ tidy_script_repo() {
     tidy_q qp "${TW_P[i]}"
     printf -v msg 'echo %q\n' "Removing worktree ${TW_P[i]} in $repo"
     _body+="$msg"
-    _body+="git -C $qr worktree remove $qp"$'\n'
+    _body+="rm_worktree $qr $qp ${TW_H[i]}"$'\n'  # D-6 A: stops if its HEAD moved since the listing
   done
   if (( prune )); then
     printf -v msg 'echo %q\n' "Pruning worktrees in $repo"
@@ -407,6 +407,17 @@ del_branch() {  # del_branch <repo> <branch> <sha>: deletes it only while it's s
   git -C "$1" branch -D -- "$2"
 }
 FN
+  # rm_worktree only when a line uses it, so a script that removes no worktree never says `worktree remove`.
+  if [[ $'\n'"$body" == *$'\n'"rm_worktree "* ]]; then
+    cat <<'FN'
+rm_worktree() {  # rm_worktree <repo> <path> <sha>: removes it only while its HEAD is still at <sha>
+  [[ -e "$2" ]] || { echo "$2 is already gone in $1"; return 0; }
+  local now; now=$(git -C "$2" rev-parse --verify -q HEAD) || { echo "STOP: can't read the HEAD of $2 in $1" >&2; exit 1; }
+  [[ "$now" == "$3" ]] || { echo "STOP: worktree $2 in $1 moved from $3 to $now since kit-info tidy listed it" >&2; exit 1; }
+  git -C "$1" worktree remove "$2"
+}
+FN
+  fi
   printf '%s%s' "$body" "$cmts"
   echo 'echo Done.'
   return "$rc"

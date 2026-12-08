@@ -2,7 +2,7 @@
 
 The CHANGELOG lines for release-0-7-0 (which owns CHANGELOG.md, VERSION, README.md and MIGRATION.md), the new test
 files, the user's locked edits, the user's steps and the known limits. Built from the requirements (R1 to R20), the
-decisions D-1 to D-5 (`kit-status decision list core-0-7-0-tidy`) and the merged `feat(Tn)` commits of this spec.
+decisions D-1 to D-8 (`kit-status decision list core-0-7-0-tidy`) and the merged `feat(Tn)` commits of this spec.
 
 ## CHANGELOG lines
 
@@ -18,13 +18,16 @@ adapter key. With no linked worktree that has been idle for 7 days, `kit-info he
   - `--days <n>` sets the idle age, from 0 to 3650 (default 7). Anything else prints the usage line and exits 2, before
     anything is read.
   - `--no-sessions` skips the sessions list, so the claude CLI is never called.
-  - `--script` prints an action script instead of the listing: `worktree remove`, `worktree prune` and a `del_branch`
-    guard that deletes a branch only if it still points at the commit that was listed. It never uses `--force`. A
+  - `--script` prints an action script instead of the listing: an `rm_worktree` guard that removes a worktree only
+    while its HEAD is still the commit that was listed (D-6 A), `worktree prune`, and a `del_branch` guard that
+    deletes a branch only if it still points at the commit that was listed. Either guard stops the script, naming
+    both commits, when something moved. It never uses `--force`. A
     session is only ever a `#` comment in it, never a command. With nothing to clean it prints the nothing-to-clean
     form. You read the script and run it yourself.
   - **`kit-info tidy` and `--script` write nothing.** Every git call is read-only and takes no optional locks, so not
     even an index is refreshed. A property test checks this on 40 or more generated repos.
-  - Sessions come from `claude agents --json --all --cwd <root>` with a 20 s timeout (killed 2 s later if it ignores the first signal), and stdin from `/dev/null`
+  - Sessions come from `claude agents --json --all --cwd <root>` with a 20 s timeout (`timeout -k 2`: the CLI is killed 2 s after the first signal if it ignores it; see Known
+    limits for its children), and stdin from `/dev/null`
     (D-1 A). Any failure prints `sessions: not checked: <why>` and the listing goes on. Claude Code's own files under
     `~/.claude/` are never read.
   - **D-4's answer (A):** only the base branch, or a remote-tracking branch of the base, holds a `BRANCH_PREFIX`
@@ -70,12 +73,22 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run, none needing g
 - `tests/test-kit-info-tidy-review-fixes.sh` (S2c fix round): regression cases for the review's findings, on both mocks:
   a failing `git status` is `kept: status unreadable`, a nameless session still ages, a CLI that ignores the first
   signal is killed, a populated submodule is `kept: submodules`, and R16's four clauses.
+- `tests/test-kit-info-tidy-moved-head.sh` (D-6 A, at the 2026-12-08 check-in): `rm_worktree` on both mocks: a
+  detached or branch worktree that got a commit after the listing stops the script and keeps the commit; an unchanged
+  one is removed; one deleted after the listing is "already gone"; a script that removes no worktree has no
+  `rm_worktree`.
 
 ## The user's locked edits
 
-One, made at the check-in (D-5 A): `tests/test-kit-info-tidy.sh`, T2's own test, was edited so `row_of br <name>`
-counts a branch row by its first field. The test asked for a holder name in another row and a one-row count that no
-output could both give. Every other test file passes unchanged.
+Two, each made at a check-in:
+- D-5 A: `tests/test-kit-info-tidy.sh`, T2's own test, was edited so `row_of br <name>` counts a branch row by its
+  first field. The test asked for a holder name in another row and a one-row count that no output could both give.
+- D-6 A (2026-12-08): `tests/test-kit-info-tidy-script.sh` (its header, `fmt_check`'s function check, `remove_line`,
+  the main-checkout check and the "two removes come first" check) and `tests/test-kit-info-tidy-review-fixes.sh`
+  (the readable worktree's remove line) now expect `rm_worktree <repo> <path> <HEAD sha>` where they expected
+  `git -C <repo> worktree remove <path>`.
+
+Every other test file passes unchanged.
 
 ## The user's steps
 
@@ -98,9 +111,12 @@ it prints yourself.
   touch both.
 - Reviewer's note, from reading the code: ages come from the modification time of each linked worktree's `HEAD` and
   `index`, whichever is newer. A tool that touches them (a plain `git status`) makes a worktree look fresh.
-- Open question for the user, not decided (review D-6, brief `docs/proposals/core-0-7-0-tidy-review-s2c-head.md`): a
-  detached worktree that gets a commit after the listing is still removed by the script, leaving that commit on no ref.
-  A worktree on a branch is safe, because `del_branch` stops on the moved branch. Today's behaviour stands.
-- Open question for the user, not decided (review D-7, brief `docs/proposals/core-0-7-0-tidy-review-s2c-ignored.md`):
-  ignored files in a removed worktree (such as notes under `.agent/`) are deleted with it, because they don't make a
-  worktree dirty and `git worktree remove` deletes them without `--force`. Today's behaviour stands.
+- Ignored files in a removed worktree (such as notes under `.agent/`) are deleted with it, because they don't make a
+  worktree dirty and `git worktree remove` deletes them without `--force` (D-7, deferred by the user: this note is
+  its default). Keep anything you need out of a worktree's ignored paths before running the script.
+- The sessions timeout bounds the claude CLI's own process, not its children, under uutils `timeout` (as on Ubuntu's
+  default `/usr/bin/timeout`): a child that ignores the signal can keep `kit-info tidy` waiting past 20 s. GNU
+  `timeout` doesn't have this. `--no-sessions` skips the call (D-8 B).
+- A worktree whose `git status` fails is kept (`kept: status unreadable`), but its reasons also say `submodules`
+  even when it has none, because the submodule check can't read the index either. The verdict is right; the extra
+  reason is not (D-8 B).
