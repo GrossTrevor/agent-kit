@@ -82,7 +82,7 @@ for MOCK in web workspace; do
     "WARN tidy $rname: 1 merged worktrees idle 7+ days: kit-info tidy lists them, and kit-info tidy --script prints their cleanup"
   in_kit "$KI" tidy --no-sessions --script
   hasnt "$L: the script never names the unreadable worktree" "wt-a"
-  has "$L: the script removes the readable one" "worktree remove .*wt-b"
+  has "$L: the script removes the readable one" "^rm_worktree .*wt-b"
 
   # ---- session: a null name keeps its fields (finding 3) ---------------------------------------------------------
   L="$MOCK session"

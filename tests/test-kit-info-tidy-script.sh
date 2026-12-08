@@ -6,9 +6,10 @@
 # them is one the test expects (so a wrong script can't reach anything else).
 # - Shape, one fixed kit (web: one repo; workspace: pkg-fixed and pkg-empty): line 1 `#!/usr/bin/env bash`, line 2
 #   `set -euo pipefail`, then a header comment naming `kit-info tidy --script`, the date of KIT_TIDY_NOW (YYYY-MM-DD,
-#   UTC or local) and `--days 7`, and a header line saying what success looks like ("Done."); one function, del_branch;
-#   an `echo` line right before every command; the commands, exactly, in R8's order: `git -C <repo> worktree remove
-#   <path>` (the stale clean held one), `git -C <repo> worktree prune` (a prunable one), then `del_branch <repo>
+#   UTC or local) and `--days 7`, and a header line saying what success looks like ("Done."); no function but
+#   del_branch and rm_worktree (D-6 A), each defined when a command line uses it;
+#   an `echo` line right before every command; the commands, exactly, in R8's order: `rm_worktree <repo> <path>
+#   <HEAD sha>` (the stale clean held one), `git -C <repo> worktree prune` (a prunable one), then `del_branch <repo>
 #   <branch> <full sha>` for the four stale held branches (any order); the stale session as R10's exact comment and
 #   never as a command; nothing for the fresh session, the fresh worktree or the unmerged branch; no --force; the last
 #   line echoes Done. Run in place, it exits 0, prints Done. last, and does just that; re-listing finds nothing to
@@ -17,7 +18,7 @@
 # - R9: a branch moved after the listing stops the script at its del_branch with exit 1, naming the branch and both
 #   commits; the branch before it is deleted, it and the one after it are kept, and Done. never prints. A branch
 #   deleted after the listing is "already gone": the script goes on and ends with Done.
-# - A worktree made dirty after the listing stops the script at its `worktree remove` (non-zero exit): it, its new
+# - A worktree made dirty after the listing stops the script at its `rm_worktree` (non-zero exit): it, its new
 #   file, the other worktree and every branch stay.
 # - Paths with spaces and quotes: a repo (web) or workspace repo whose directory holds spaces and both quotes, a
 #   worktree directory and branch names holding quotes: each named with printf %q, and the script runs.
@@ -35,8 +36,9 @@
 #   entry, worktree file (content and modification time) and per-worktree HEAD and index as they were. Re-listing
 #   then finds nothing to clean up.
 # Formatting assumptions (the implementer builds to these): design §4's script; each command one line, exactly
-# `git -C <repo> worktree remove <path>`, `git -C <repo> worktree prune` or `del_branch <repo> <branch> <sha>`, every
-# word `printf %q`'d, <repo> and <path> absolute as git lists them, <sha> the full 40-hex commit; the listing as T2
+# `rm_worktree <repo> <path> <sha>`, `git -C <repo> worktree prune` or `del_branch <repo> <branch> <sha>`, every
+# word `printf %q`'d, <repo> and <path> absolute as git lists them, <sha> the full 40-hex commit (for rm_worktree, the
+# worktree's HEAD when listed: D-6 A); the listing as T2
 # prints it (one row an entry, ending `clean up` or `kept: ...`; a branch row's first field is the %q'd name).
 # Clock: KIT_TIDY_NOW (epoch seconds). Synthetic data only, every tree under $WORK. Needs no git history of this repo.
 # SHOW=1 prints each command's output; TIDY_SEED=<n> reruns the generator with another seed.
@@ -158,15 +160,22 @@ split_script() {
     S_CMD+=("$line"); S_PREV+=("${L[i-1]}")
   done
 }
-# fmt_check: R8's frame for any script that cleans something: shebang, set line, a header, del_branch the only
-# function, an echo right before each command, and Done. echoed last.
+# fmt_check: R8's frame for any script that cleans something: shebang, set line, a header, no function but del_branch
+# and rm_worktree (D-6 A), each one a command line uses defined, an echo right before each command, and Done. echoed
+# last.
 fmt_check() {
-  local i
+  local i f fnok=1 cmds
   eq "$LBL: line 1 is the shebang" "$(head -n 1 <<<"$SCRIPT")" '#!/usr/bin/env bash'
   eq "$LBL: line 2 is set -euo pipefail" "$(sed -n 2p <<<"$SCRIPT")" 'set -euo pipefail'
   if (( ${#S_HDR[@]} > 0 )); then ok; else out=$SCRIPT; bad "$LBL: a header comment follows the set line"; fi
-  if [[ -z "${S_FN[*]:-}" || "${S_FN[*]}" == del_branch ]]; then ok; else out="functions: ${S_FN[*]}"; bad "$LBL: del_branch is the script's only function"; fi
-  if [[ $'\n'"$(printf '%s\n' ${S_CMD[@]+"${S_CMD[@]}"})" == *$'\n'del_branch\ * ]]; then eq "$LBL: del_branch is defined" "${S_FN[*]:-}" del_branch; fi
+  for f in ${S_FN[@]+"${S_FN[@]}"}; do [[ $f == del_branch || $f == rm_worktree ]] || fnok=0; done
+  if (( fnok )); then ok; else out="functions: ${S_FN[*]}"; bad "$LBL: del_branch and rm_worktree are the script's only functions"; fi
+  cmds=$'\n'"$(printf '%s\n' ${S_CMD[@]+"${S_CMD[@]}"})"
+  for f in del_branch rm_worktree; do
+    if [[ $cmds == *$'\n'"$f "* ]]; then
+      if [[ " ${S_FN[*]:-} " == *" $f "* ]]; then ok; else out="functions: ${S_FN[*]:-}"; bad "$LBL: $f is defined"; fi
+    fi
+  done
   for (( i = 0; i < ${#S_CMD[@]}; i++ )); do
     if [[ ${S_PREV[i]} == 'echo '* ]]; then ok; else out="before: ${S_PREV[i]}"$'\n'"command: ${S_CMD[i]}"; bad "$LBL: an echo right before each command"; fi
   done
@@ -201,7 +210,8 @@ only_lines() {
     if (( ! hit )); then SAFE=0; out="line: $c"; bad "$lbl: a command line the test doesn't expect (the script isn't run)"; fi
   done
 }
-remove_line() { printf 'git -C %s worktree remove %s' "$(q "$1")" "$(q "$2")"; }
+# remove_line <repo> <path>: the worktree's HEAD is read now, so call it after the listing and before the script runs.
+remove_line() { printf 'rm_worktree %s %s %s' "$(q "$1")" "$(q "$2")" "$(git -C "$2" rev-parse --verify -q HEAD)"; }
 prune_line() { printf 'git -C %s worktree prune' "$(q "$1")"; }
 del_line() { printf 'del_branch %s %s %s' "$(q "$1")" "$(q "$2")" "$3"; }
 refs_of() { git --no-optional-locks -C "$1" for-each-ref --format='%(refname) %(objectname)'; }
@@ -315,7 +325,7 @@ for MOCK in web workspace; do
   hasntF "$LBL: the fresh worktree isn't named" wtdir-fresh
   hasntF "$LBL: the unmerged branch isn't named" worktree-unm
   out=$(printf '%s\n' ${S_CMD[@]+"${S_CMD[@]}"}); hasnt "$LBL: no command line runs claude" '(^|[;&|[:space:]])claude([[:space:]]|$)'
-  hasnt "$LBL: the main checkout is never removed" "worktree remove $(q "$R")\$"
+  hasntF "$LBL: the main checkout is never removed" "rm_worktree $(q "$R") $(q "$R") "
   [[ $MOCK == workspace ]] && hasntF "$LBL: pkg-empty has nothing to clean" pkg-empty
   if [[ -s "$WORK/claude-calls" ]]; then ok; else bad "$LBL: --script asked claude for the sessions"; fi
   only_lines "$LBL" "$WANT_RM" "$WANT_PR" "$(del_line "$R" "${PFX}done" "$FX_C10")" "$(del_line "$R" worktree-gone "$FX_C10")" \
@@ -420,7 +430,7 @@ for MOCK in web workspace; do
   only_lines "$LBL" "$(remove_line "$R" "$P1")" "$(remove_line "$R" "$P2")" "$(prune_line "$R")" \
     "$(del_line "$R" worktree-d1 "$D_C10")" "$(del_line "$R" worktree-d2 "$D_C10")" "$(del_line "$R" worktree-dx "$D_C10")"
   C0=${S_CMD[0]:-} C1=${S_CMD[1]:-}
-  eq "$LBL: two removes come first" "${C0%% worktree remove *} ${C1%% worktree remove *}" "git -C $(q "$R") git -C $(q "$R")"
+  eq "$LBL: two removes come first" "${C0%% *} ${C1%% *}" "rm_worktree rm_worktree"
   if (( SAFE && ${#S_CMD[@]} >= 2 )); then
     FIRST=$P1 OTHER=$P2
     [[ $C0 == "$(remove_line "$R" "$P2")" ]] && FIRST=$P2 OTHER=$P1
