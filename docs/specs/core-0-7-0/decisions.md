@@ -170,3 +170,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: the user can't stay for about 45 minutes this morning.
   If it turns out wrong: the fix needs more than one pass; it becomes S2d tonight (B), with no date lost.
 **Timeline impact:** A: none, and tonight stays spare; B: none; C: S2b slips a night, so 0.7.0 moves past 2026-12-12, the budget's last day.
+
+### D-11: Run S2b (/overstreet by default) tonight, Tuesday 2026-12-08, a night ahead of plan, or keep it on Wednesday night?            [blocks: S2b, tonight's stage]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by moab-checkin · **Decided:** 2026-12-08
+**Answer (user):** A, by the user at the 2026-12-08 check-in: S2b runs tonight; plan, T1 and prep at this check-in.
+**Unblocked:** S2b, tonight's stage
+**Why it matters now:** Tonight is open because S2c ran a night early. Running S2b tonight needs its plan, T1 (the user's locked fixture edit and the default flip) and the overlay approval during this check-in; if that doesn't happen now, tonight runs nothing.
+**Context:**
+- Campaign D-8 B put S2b on Wednesday night after an attended pass over its locked edits (docs/specs/core-0-7-0/decisions.md:121).
+- The last check-in's verdict (moab status): "tonight is spare since S2c ran a night early".
+- core-0-7-0-overstreet is approved; D-1 and D-2 are decided; it has no plan.md yet, which Hawthorne's preflight requires (lib/hawthorne/run.sh:241-242).
+- The spec's M1 (2026-12-09) is the spec approved plus T1 landed; M2 (2026-12-10) is S2b merged (core-0-7-0-overstreet decisions.md D-2).
+- Forecast finish 2026-12-11; the budget's last day is 2026-12-12 (7 days).
+**Options:**
+  A. Tonight: plan it, land T1 and prep S2b now; about 30 to 45 minutes attended. M1 and M2 each land a day early, and the spare night moves to after S3.
+  B. Wednesday as planned: nothing runs tonight; plan, T1 and prep happen at Wednesday's check-in.
+  C. defer: same as B.
+**Recommendation:** A because the work is ready and a spare night is worth more at the end, where S4's release check can spill. Confidence: medium.
+  What would change it: the user not having the time now. If it turns out wrong: the planner raises a question or T1 fails; S2b falls back to Wednesday at no cost.
+**Timeline impact:** A: finish forecast moves to about 2026-12-10, with two spare nights before the budget's last day. B: finish stays about 2026-12-11.
