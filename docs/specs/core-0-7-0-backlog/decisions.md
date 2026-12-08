@@ -1,0 +1,90 @@
+# Decisions — core-0-7-0-backlog
+
+Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide core-0-7-0-backlog`.
+
+### D-1: Where does the backlog live: `<SPECS_DIR>/backlog.md` written by kit-status, or an untracked `.agent/backlog.jsonl`?            [blocks: spec, T2-T7]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-12-08 by spec · **Decided:** 2026-12-08
+**Answer (user):** A, by the user, 2026-12-08: backlog at <SPECS_DIR>/backlog.md, written only by kit-status backlog.
+**Unblocked:** T2-T7
+**Why it matters now:** every task builds on the store's format and place; changing it after S3 means migrating every entry.
+**Context:**
+- INBOX-2 item 12 proposed `<SPECS_DIR>/backlog.md`; item 9 proposed `.agent/ledger.jsonl`. The triage lead recommended the markdown file, with item 9's export reading it (`~/kits/INBOX-2.md:1018-1024`).
+- The repo decision log already lives at `<SPECS_DIR>/decisions.md`, written only by `kit-status` from the main checkout (`lib/status/store.sh`, `decisions.sh`).
+- The campaign's rollback assumes "a file in the repo; reverting S3 removes it" (`docs/specs/core-0-7-0/campaign.md:171`).
+**Options:**
+  A. `<SPECS_DIR>/backlog.md`: `### B-<n>:` entries, append-only, `kit-status backlog` the only writer; `SPECS_TRACKED` makes it shared or personal, like decisions.md.
+  B. `.agent/backlog.jsonl`, untracked: easy to parse, never visible in a team repo, lost with the checkout.
+  C. defer: A.
+**Recommendation:** A because it reuses the decision log's writer, lock and branch rules, and you can read it. Confidence: high.
+  What would change it: a team repo that must never show kit issues. If it turns out wrong: a one-off conversion script, plus `SPECS_TRACKED=false` meanwhile.
+**Timeline impact:** none for either option.
+
+### D-2: Does `/triage` ship in S3, with a new `SKILL_TRIAGE` key and your one locked fixture line at Wednesday's check-in, or wait for v0.8.0?            [blocks: spec, T1, T7]  [reversible: yes]
+**Status:** superseded · **Raised:** 2026-12-08 by spec · **Decided:** 2026-12-08 · **Superseded:** 2026-12-08 by D-5
+**Answer (user):** A, by the user, 2026-12-08: /triage ships in S3; T1 attended at Wednesday's check-in lands SKILL_TRIAGE, its rows and the user's fixture line.
+**Unblocked:** T1, T7
+**Why it matters now:** a new key fails `tests/test-kit-info.sh` ("no key is missing or extra") until `tests/fixtures/kit-info-defaults.tsv` has its row, a locked file only you edit (campaign D-7 A).
+**Context:**
+- Roadmap row IB-12 is "backlog-ledger with /triage" (`docs/specs/roadmap-1-0/plan.md:141`).
+- `/triage` is a recipe: pick a batch, one read-only research agent per entry, a table; your picks go to `/spec` (`~/kits/INBOX-2.md:972-974`).
+- S2b's T1 did the same kind of edit attended in about ten minutes (`docs/specs/core-0-7-0-overstreet/tasks.md`, T1).
+- A new `SKILL_*` key also needs ADAPTER.md, MIGRATION.md (both tables) and a mock value (AGENTS.md, Rules for changes).
+**Options:**
+  A. Ship it: T1 at Wednesday's check-in lands the key, its rows and your fixture line together; the skill is the night's last task, so a slip parks only it.
+  B. Defer: S3 ships the ledger, rules and wiring; `/triage` becomes a v0.8.0 backlog entry. No locked edit, a shorter night.
+  C. defer: B.
+**Recommendation:** A because the roadmap row includes it and the locked edit is one line. Confidence: medium.
+  What would change it: you'd rather keep Wednesday's check-in to ten minutes. If it turns out wrong: the task parks and moves to v0.8.0, at no cost to the rest.
+**Timeline impact:** A: about 15 minutes more at Wednesday's check-in, and about 40 minutes of the night (a guess). B: none.
+
+### D-3: Which items does IB-12.1 seed into the backlog, and do the roadmap's rows leave the roadmap?            [blocks: spec, T6]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by spec · **Decided:** 2026-12-08
+**Answer (user):** A, by the user, 2026-12-08: seed the unreleased milestones' rows (v0.8.0 to v1.x), the open follow-up items not already roadmap rows, and D-7's two entries; roadmap rows stay, each gaining its B-id.
+**Unblocked:** T6
+**Why it matters now:** "move this roadmap's open rows" (`docs/specs/roadmap-1-0/plan.md:142`) reads as 99 rows, but 32 of them shipped in 0.6.1 and 0.6.2 and were never ticked, and S4 still ticks the v0.7.0 rows.
+**Context:**
+- Open rows in `docs/specs/roadmap-1-0/tasks.md`: v0.6.1 14, v0.6.2 18, v0.7.0 18, v0.8.0 14, v0.9.0 14, v0.10.0 7, v1.0.0 10, v1.x 4 (counted 2026-12-08).
+- The roadmap closes with 1.0.0 and keeps its release order (roadmap R7, `requirements.md:50-55`).
+- The follow-ups files' items mostly duplicate roadmap rows (K-1 to K-3, G-12, G-13), and several are already fixed.
+- D-7 A adds two entries that aren't roadmap rows (campaign.md, S3 comment).
+**Options:**
+  A. Seed the 49 rows of unreleased milestones (v0.8.0 to v1.x), each with its milestone as a target; the still-open follow-up items not already a roadmap row; and D-7's two. Roadmap rows stay as the release plan, each with its B-id added.
+  B. Move all 99 open rows and delete them from the roadmap. Imports shipped work, and S4 has nothing left to tick.
+  C. defer: A.
+**Recommendation:** A because it seeds only real open work, and keeps S4's ticking and the roadmap's milestones. Confidence: medium.
+  What would change it: you want the roadmap to stop listing future rows. If it turns out wrong: a later pass deletes the rows that have B-ids.
+**Timeline impact:** none for either option; B needs a CHANGELOG check of 32 rows that S3 has no time for.
+
+### D-4: What target dates should core-0-7-0-backlog's two milestones have?            [blocks: spec]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by spec · **Decided:** 2026-12-08
+**Answer (user):** A, by the user, 2026-12-08: M1 2026-12-09, M2 2026-12-10.
+**Unblocked:** spec
+**Why it matters now:** `kit-status` reads the milestone table, and the campaign's forecast assumes S3 runs Wednesday night (campaign D-12 A).
+**Context:**
+- Campaign D-12 A: spec tonight, plan and prep at Wednesday's check-in, S3 runs Wednesday night 2026-12-09.
+- The forecast finish is 2026-12-10, and the budget's last day is 2026-12-12 (`moab checkin core-0-7-0`, 2026-12-08).
+- S4 (the release) depends on S3 merged.
+**Options:**
+  A. M1 "spec approved, plan and T1 landed" 2026-12-09; M2 "S3 merged: the backlog is on main" 2026-12-10.
+  B. No dates: both targets `none`.
+  C. defer: A.
+**Recommendation:** A because it matches the campaign's plan, and `kit-status` flags a slip at the next check-in. Confidence: high.
+  What would change it: S3 not running Wednesday night. If it turns out wrong: move the dates at that check-in, at no cost.
+**Timeline impact:** none for either option.
+
+### D-5: `/triage` also needs two locked render sums and its final text at the check-in: keep it in S3, or move it to v0.8.0?            [blocks: spec, T1]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by spec · **Supersedes:** D-2 · **Decided:** 2026-12-08
+**Answer (user):** B, by the user, 2026-12-08: /triage moves to v0.8.0 as a backlog entry; S3 has no locked edit and no attended T1.
+**Unblocked:** spec, T1
+**Why it matters now:** D-2's brief said one fixture line and about 15 minutes. That was wrong: every `skills/*/SKILL.md` needs a sum in `tests/fixtures/render-0.4.0.sha256` on both mocks (`tests/test-kit-info-render-stack.sh:234-256`, R4), so the skill's whole text must be final and land attended with them.
+**Context:**
+- D-2 A (decided tonight) rests on the 15-minute estimate (this log, D-2).
+- Locked edits stopped three runs before (campaign D-7); a later wording fix to the skill re-breaks both sums.
+- Without `/triage`, S3 needs no locked edit at all, and no attended T1.
+**Options:**
+  A. Keep it: the spec carries the skill's text in full (design.md); T1 at Wednesday's check-in lands it with the key, its rows, the defaults line and the two sums. About 30 to 45 minutes attended (a guess), and about 30 more tonight on the spec.
+  B. Move `/triage` to v0.8.0 as a backlog entry: S3 ships the ledger, export, rules, wiring and seed. No locked edit, and no attended T1.
+  C. defer: B.
+**Recommendation:** B because it removes the night's only locked edit, and `/triage` loses nothing by waiting one release. Confidence: medium.
+  What would change it: you want `/triage` in 0.7.0 itself. If it turns out wrong: it ships in v0.8.0, the next release.
+**Timeline impact:** A: about 30 to 45 minutes more at Wednesday's check-in. B: none, and IB-12's roadmap row is ticked without `/triage`, naming its B-id.
