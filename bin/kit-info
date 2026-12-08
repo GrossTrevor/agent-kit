@@ -561,7 +561,7 @@ cmd_notify_test() {
   esac
 }
 cmd_health() {
-  local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min tn e sk sv sd sp
+  local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min tn e sk sv sd sp n
   while (( $# )); do
     case "$1" in
       --hours) hours=${2:-}; shift 2 || die "--hours needs a number" ;;
@@ -586,7 +586,13 @@ cmd_health() {
     sv=""; ka_val sv "$sk"; [[ -n "$sv" ]] || continue
     sd=${e#*|*|}; sd=${sd%%|*}
     sp=""; [[ $sv == ship ]] && sp=", and it pushes"
-    case " $KI_CC_SKILLS " in *" $sv "*) hline WARN skill-name "$sk=$sv: Claude Code's own /$sv takes this name in interactive sessions$sp; set another name, or delete the override for the default ($sd)" ;; esac
+    set -f   # the listed names are split on blanks, never globbed
+    for n in $KI_CC_SKILLS; do
+      [[ $sv == "$n" ]] || continue
+      hline WARN skill-name "$sk=$sv: Claude Code's own /$sv takes this name in interactive sessions$sp; set another name, or delete the override for the default ($sd)"
+      break
+    done
+    set +f
   done
   case "$(ka_get PREFLIGHT_VERIFY)" in
     run) ;;
