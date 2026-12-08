@@ -189,3 +189,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because the work is ready and a spare night is worth more at the end, where S4's release check can spill. Confidence: medium.
   What would change it: the user not having the time now. If it turns out wrong: the planner raises a question or T1 fails; S2b falls back to Wednesday at no cost.
 **Timeline impact:** A: finish forecast moves to about 2026-12-10, with two spare nights before the budget's last day. B: finish stays about 2026-12-11.
+
+### D-12: S3's spec (core-0-7-0-backlog) isn't written: write it with /spec now, so S3 can run Wednesday night, or at Wednesday's check-in?            [blocks: S3, Wednesday night's stage]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by moab-checkin · **Decided:** 2026-12-08
+**Answer (user):** A, by the user at the 2026-12-08 evening check-in: write core-0-7-0-backlog's spec with /spec tonight, after the check-in; plan and prep at Wednesday's check-in, S3 runs Wednesday night.
+**Unblocked:** S3, Wednesday night's stage
+**Why it matters now:** S3 can't be prepared without an approved spec and a plan (Hawthorne's preflight needs plan.md). If neither happens before Wednesday evening, Wednesday night runs nothing and the spare night D-11 bought is spent.
+**Context:**
+- `docs/specs/core-0-7-0-backlog/` doesn't exist (checked 2026-12-08 21:23 UTC). A campaign never approves its own specs (moab skill, plan step 3).
+- IB-12 is an L, IB-12.1 an S (`docs/specs/roadmap-1-0/plan.md:141-142`); D-7 A added two entries the backlog must hold (campaign.md S3 comment).
+- S3 depends on S2b, which is unmerged: merge it first, or stack S3 on it (`moab checkin` Tonight section). The campaign's risk row says S3 starts from main after S1 merges (campaign.md:163).
+- Forecast finish 2026-12-10; the budget's last day is 2026-12-12 (`moab checkin`, Course check).
+**Options:**
+  A. Now: run /spec core-0-7-0-backlog in this session after this check-in records, about 45 to 90 minutes attended (a guess); plan and prep at Wednesday's check-in. S3 runs Wednesday night.
+  B. At Wednesday's check-in: spec, plan and prep in one sitting, about 1.5 to 2 hours (a guess). S3 still runs Wednesday night if it finishes in time.
+  C. defer: same as B.
+**Recommendation:** A because an L spec has open questions that are easier to settle with a night to think, and it keeps Wednesday's check-in to the usual ten minutes. Confidence: medium.
+  What would change it: the user not having the time tonight. If it turns out wrong: the spec spills into Wednesday's check-in, as in B, at no extra cost.
+**Timeline impact:** A: none, S3 Wednesday night, forecast 2026-12-10 holds. B: none if the sitting finishes Wednesday; otherwise S3 moves to Thursday and the finish to about 2026-12-11.

@@ -37,3 +37,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: running S2b tonight (2026-12-08), the spare night, which would move both a day earlier.
   If it turns out wrong: kit-status shows a late milestone; `kit-status sync` after editing the table fixes it.
 **Timeline impact:** none for either option.
+
+### D-3: Should the review fix round (4d84747, db59fd7) get its own review before S2b merges?            [blocks: S2b merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by moab-checkin · **Decided:** 2026-12-08
+**Answer (user):** A, by the user at the 2026-12-08 evening check-in: S2b merges on the verifier's evidence, no re-review of the fix round.
+**Unblocked:** S2b merge
+**Why it matters now:** the review file still reads `fix-needed`. Merging at the check-in accepts a fix that only the verifier checked.
+**Context:** two low findings in `kit-info health`'s WARN-only line (review file, Findings). The fix is 18 lines in `bin/kit-info:584-596` and one new test. It touches no guard, hook or installer, so AGENTS.md ("A review's fix round gets its own review") doesn't require a round. I checked both fixes: repro 02 is clean, and both mutants are killed (this file, Verify). The reviewer expected "this branch's normal re-review".
+**Options:**
+  A. Merge at the check-in on this evidence. No cost. The risk is a missed bug in a WARN-only line.
+  B. Re-run the reviewer on 51fafe6 first. About 30-60 min (a guess). Gives a clean review verdict.
+  C. defer — the default: the check-in treats it as A.
+**Recommendation:** A, because the line can only WARN and the fix is pinned both ways. Confidence: medium.
+  What would change it: a later change to `cmd_health` that relies on the noglob state `set +f` restores.
+  If it turns out wrong: a wrong or missing WARN line in `kit-info health`, fixed in a patch release.
+**Timeline impact:** A none. B moves M2 (2026-12-10) by about an hour, a guess.
