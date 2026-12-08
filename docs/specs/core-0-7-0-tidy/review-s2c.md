@@ -1,4 +1,4 @@
-fix-needed
+ready
 
 # core-0-7-0-tidy: review, stage S2c
 
@@ -321,3 +321,60 @@ file written); both copies were left waiting on stdin.
   cases; 14 fail on the round-1 code). Both cases of repro `fr2-1` now stop with exit 1 and keep the commit.
 - Finding 2 (low): fixed in docs. design.md states the guarantee as R9 does and names the moved-back HEAD as a known
   limit; release-notes.md lists it under Known limits.
+
+## Fix round 3 (check-in 2026-12-08)
+
+Scope: `298c495` only (`rm_worktree`'s missing-directory branch in `lib/tidy.sh`, the new
+`tests/test-kit-info-tidy-gone-head.sh`, design/release-notes text). **Fix round 3 verdict: ready.** The emitted
+function does what fix round 2's finding 1 asked, nothing is loosened compared with `f4e772a`, and the one confirmed
+item is a test-only nit (Codex P3) that doesn't block.
+
+**What ran:** `fr3-1-gone-head-edges.sh` (real `kit-info tidy --script` runs, each moved then deleted): a name with a
+newline, `$(touch PWNED)` and a glob STOPs, keeps the commit and runs nothing from the name; `worktree.useRelativePaths`
+(gitdir `../../../../wt-c/.git`) STOPs; a worktree added through a symlinked parent (absolute and relative gitdir), with
+the real directory and the link deleted, STOPs, because git stores and lists the real path both times. `fr3-2`: the new
+test on `f4e772a`'s tree fails 14 of 44 (every STOP and "still recorded" case, both mocks), on `298c495`'s passes 44 of
+44. `bash tests/test-kit-info-tidy*.sh`: all eight files (gone-head, health, moved-head, readonly, review-fixes, script,
+sessions and the base file) `# fail 0`. The new
+test is 100755 and `shellcheck -x -S style` clean with `lib/tidy.sh`; a generated script with an `rm_worktree` line is
+shellcheck clean; the commit has no twelve-digit run. Repros in `.agent/review/ship/core-0-7-0-s2c-core-0-7-0-tidy/`
+(`bash <path>`, scratch under `$TMPDIR`). `agent-verify` wasn't run here: a run was in progress in this checkout.
+
+**Codex second opinion:** `codex review --commit 298c495` ran: "The new worktree check appears sound for the cases
+reviewed", one P3 (below).
+
+### Findings
+
+- [confirmed] **nit** (test only, non-blocking) · `tests/test-kit-info-tidy-gone-head.sh:77` (`rec_head`): the path
+  goes through `awk -v w="worktree $1"`, and awk turns a literal backslash-n in it into a newline. With a `TMPDIR` whose
+  name holds `\n`, the two "git still records the late commit" checks get an empty sha and fail (42 of 44) although
+  the script stopped and kept the commit. Repro: `fr3-3-test-tmpdir-backslash.sh` (plain `TMPDIR` 44 of 44; `a\nb` 42
+  of 44). Fix: read `git worktree list --porcelain -z` and compare the `worktree ` field literally (as
+  `test-kit-info-tidy-script.sh` does), passing the path through `ENVIRON` or bash, not `awk -v`. The file is locked
+  now, so that's a user's edit at a check-in or a new file; harmless to leave, since `mktemp -d` never makes such a
+  name. Source: codex (P3 "Parse NUL-delimited worktree records in the regression test").
+
+### Dropped
+
+- [dropped] `set -euo pipefail` in the emitted function: `[[ "$p" == "$2" ]] && now=...` inside the `case` inside the
+  `for` never trips errexit (a failing `&&` list, and the compound command that ends with one, are exempt; `fr3-1` (f)
+  shows the script going on); the last element is always the sentinel, which matches no `case` arm, so the loop ends
+  on status 0 anyway. `[[ -z "$now" || "$now" == "$3" ]] && {...; return 0; }` falls through to the next line when
+  false. `local now=""` before `now=$(...) || {...}` keeps the `rev-parse` status, as `f4e772a` did.
+- [dropped] Empty array: `wl` can't be empty (the `printf` sentinel always lands). Forced empty, `${wl[${#wl[@]}-1]:-}`
+  is "bad array subscript", which ends the script before any prune (`fr3-1` (f)): fail-closed.
+- [dropped] Path matching: `$2` comes from the same `worktree list --porcelain -z` listing (`tidy_scan`), which git
+  prints from the stored gitdir (absolute, real path at add time) or, with relative paths, resolves it; both forms
+  matched after the directory was gone (`fr3-1` (c), (d), (d2)). Neither git nor the listing adds a trailing slash.
+  A `worktree move` after the listing makes `$2` unmatched ("already gone"), but the moved worktree exists, so the
+  prune keeps its record and the commit.
+- [dropped] A worktree recorded twice: git won't make one. `worktree add -f` over a missing, registered path replaces
+  the old registration itself (`fr3-1` (e): one entry left, the old commit lost by git's own `add -f`, before any tidy
+  script), and the directory then exists, so `rm_worktree` takes the `-e` branch it had in `f4e772a`.
+- [dropped] A record with an unresolvable HEAD: porcelain still prints `HEAD` (all zeros), which differs from the
+  listed sha, so it STOPs: fail-closed.
+- [dropped] Loosening against `f4e772a`: the `-e` branch is byte-for-byte the old check; the missing branch only adds
+  a STOP where `f4e772a` returned "already gone". `mapfile -d ''` needs bash 4.4; an older bash fails that line, and
+  `set -e` ends the script before the prune: fail-closed.
+- [dropped] Docs: design.md section 4 and the "State machine" line, and release-notes.md's new test line and
+  moved-back-HEAD known limit, match the code (finding 2 of round 2 is fixed).
