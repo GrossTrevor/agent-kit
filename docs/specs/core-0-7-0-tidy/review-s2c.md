@@ -147,3 +147,92 @@ AGENTS.md: a fix round that touches a guard, a hook or the installer gets its ow
 `lib/tidy.sh` decides what a deletion script names, so a short re-review of the fix round is worth it. New cases go in
 new test files (every file here is locked). The `tidy_dirty` and submodule fixes change verdicts only for inputs the
 locked generators don't make (a guess, from reading them).
+
+## Fix round re-review
+
+Scope: `66b94a5` (`tests/test-kit-info-tidy-review-fixes.sh`) and `24b19af` (`lib/tidy.sh`, `rules/CORE-RULES.md`,
+`release-notes.md`), that is `git diff 66b94a5^ 24b19af`, against the findings above. **Re-review verdict:
+fix-needed**, for two low findings: finding 4's own repro still runs past the bound on this machine, and an
+unreadable worktree is labelled `submodules`. D-6 and D-7 are still the user's, as before.
+
+**What ran:** every original repro again; new repros `rr-1` to `rr-5` in the same directory
+(`.agent/review/ship/core-0-7-0-s2c-core-0-7-0-tidy/`, each `bash <path>`, scratch under `$TMPDIR`);
+`bash tests/test-kit-info-tidy-review-fixes.sh` (57 of 57 pass); `shellcheck -x -S style` on it and `lib/tidy.sh`
+(clean); the new test is mode 100755 and the diff has no twelve-digit run. `agent-verify` wasn't run here: a full run
+was in progress in this checkout.
+
+**Codex second opinion:** `codex exec`, scoped to the fix round, per REVIEW.md and AGENTS.md Traps. It raised two
+points, both reproduced (`rr-4`, `rr-5`) and both dropped below, with the reason.
+
+**Each finding of the first review:**
+- Finding 1 (status failure reads clean): fixed. Repro 1: `wt-a` is `kept: status unreadable, ...`, health counts 1
+  (only `wt-b`), and the script names only `wt-b` and ends with `Done.`.
+- Finding 3 (empty session name): fixed. Repro 2: `session s-noname  ''  failed  12d  stale`, with its
+  `# stale session` comment.
+- Finding 4 (timeout without `-k`): fixed for one process, not for a process tree on this machine. See the first
+  confirmed line below.
+- Finding 5 (submodules): fixed. Repro 5: `kept: submodules`, the script has no remove line, runs to `Done.` and
+  deletes `worktree-zz`.
+- Finding 6 (R16's clauses): fixed. Repro 8 finds all six clauses; the section is 8 lines with its heading (at most 10).
+  R16's first bullet ("don't poll or Monitor what ... notifies") is covered by bullets 1 and 2 together.
+- Finding 7 (release notes on health): fixed. The line now names the base, its remote-tracking branch and a
+  `BRANCH_PREFIX` branch, plus "readable" and "no populated submodule". Repro 7: health 4, listing 4.
+- Findings 2 and 8 (D-6, D-7): unchanged, as intended. Repros 4 and 6 still show the behaviour. release-notes.md's last
+  two bullets state today's behaviour as open questions ("not decided ... Today's behaviour stands"), not as
+  decisions, and both briefs exist in `docs/proposals/`. `kit-status decision list core-0-7-0-tidy` shows D-1 to D-5
+  only, so "review D-6" and "D-7" are labels until filed; they match the assigned ids only if the lead files the HEAD
+  brief first.
+
+### Findings
+
+- [confirmed] **low** · `lib/tidy.sh:317` (`timeout -k 2 "$secs" claude agents ...`), with release-notes.md:27
+  ("killed 2 s later if it ignores the first signal"): finding 4's fix bounds a single process, but not a process tree
+  under uutils coreutils' `timeout`, which is `/usr/bin/timeout` here (uutils 0.10.0). uutils sends the KILL to the
+  child only, so a grandchild that inherited an ignored TERM keeps the `$(...)` pipe open and the listing waits for it.
+  The original repro 3 stub (`sh`, `trap "" TERM`, a non-exec'd `sleep 8`) still takes 8 to 9 s with a 1 s bound; with
+  GNU `timeout` (`gnutimeout` 9.7) it takes 3 s. Even `timeout -s KILL 1` takes 8 s under uutils. The new test passes
+  because its stub `exec`s `sleep` (one process). Repro: `rr-1-timeout-process-tree.sh`. Fix: bound the wait on the
+  output, not only the child, for example read the command through a process substitution with `read -t` and an exit
+  sentinel; or, at least, say in release-notes.md that a CLI whose children ignore TERM can outlast the bound where
+  `timeout` is uutils. The regression case goes in a new test file (the fix round's test is locked now). Source: claude.
+- [confirmed] **low** · `lib/tidy.sh:130` with `:196` (`tidy_submodules` returns 0, "has one", when `git ls-files`
+  fails): a worktree with no submodule at all, whose index is unreadable, lists `kept: status unreadable, submodules`.
+  Keeping it is right (fail-closed), but "submodules" is false, and release-notes.md:15-16 says `kept: submodules` means
+  a populated submodule. Every unreadable-index worktree shows it (repro 1 too). Repro:
+  `rr-2-unreadable-says-submodules.sh` (no gitlink, no `modules/`, still `submodules`). Fix: have `tidy_submodules`
+  return 2 when it can't tell, and handle that explicitly in both callers: in `tidy_scan` a third state with its own
+  reason (or no submodule reason when `TW_UNRD` is already set), never treated as "none"; health's
+  `! tidy_submodules ... || continue` already keeps on any non-zero. Careful: a bare `if tidy_submodules` in
+  `tidy_scan` would read 2 as "none" and fail open. Source: claude.
+
+### Dropped
+
+- [dropped] Codex: `git ls-files --stage` (`lib/tidy.sh:195`) freshens a split index's `sharedindex.<sha>` mtime, even
+  with `--no-optional-locks`. Reproduced (`rr-4-split-index-freshen.sh`, git 2.53.0), but `git status` in `tidy_dirty`
+  already did the same, to the same file, in the same pass before this fix round, so the round touches nothing new. R13
+  lists what must stay the same (refs, the worktree list, each worktree's files, `HEAD` and `index` content and mtime,
+  config, the `.git` file list), and all of it does; git freshens that file on every index read to keep `gc` from
+  expiring it, and no flag turns that off. Worth a known-limit line in release-notes.md if the user wants R13's "change
+  nothing" read literally.
+- [dropped] Codex: an exit 137 at once (a CLI SIGKILLed on its own) reads "claude took too long" (`lib/tidy.sh:318`).
+  Reproduced (`rr-5-exit-137.sh`, 0 s), but R7's behaviour holds: `sessions: not checked: <why>` and the listing goes
+  on. R7 names no reason text; this is wording only.
+- [dropped] Loosening: a worktree's verdict only gains reasons (`TW_CLEAN` needs an empty `rs`, and the round only adds
+  `status unreadable` and `submodules`), so the script can't name a worktree or branch it couldn't before; sessions
+  only add `#` comments. `rr-3` (a): the script's only lines are comments, `echo`s and the fixed header; `bash -n` ok.
+- [dropped] Fail-closed: `tidy_dirty` and `tidy_submodules` start with `st=1` and read an exit sentinel; a failing or
+  truncated stream (even a rename record whose second path eats the sentinel) leaves `st` non-zero and keeps the
+  worktree. An empty git dir gives `age unknown` (kept). Health skips on either (`:266`, `:268`). Codex's probe with a
+  failing `git`: `tidy_dirty` rc 1, `tidy_submodules` rc 0. Sentinel lines can't collide with a path: status entries
+  start with `XY `, `ls-files --stage` entries with a mode.
+- [dropped] Session fields (the jq change): `rr-3` (a) feeds `\x1f` inside a field, `\n`, `\r`, NUL, U+0085, U+2028,
+  empty and null fields, an object and an array as ids, and `startedAt` 1e30. No field shifts, every comment stays one
+  line, control characters become `?` (in jq, then again in `tidy_plain`), U+2028 isn't a line break to bash, and
+  1e30 reads `age unknown`. jq without regex support fails the call, which reads "printed something unexpected".
+- [dropped] R13 for the round's new reads: `rr-3` (b) snapshots the repo, a submodule worktree, a garbled-index
+  worktree and the submodule source (names, sizes, mtimes, modes) around `tidy`, `--script`, `--days 0`, health and a
+  run from the worktree: nothing changed.
+- [dropped] R15: health and the listing agree in repro 1 (1 and 1), repro 7 (4 and 4) and `rr-3` (b) (0 and 0).
+- [dropped] AGENTS.md Traps: both new loops read process substitutions ending in an exit sentinel that's checked;
+  `TW_DIRTY[i]=$(tidy_dirty ...) || {...}` and `d=$(tidy_dirty ...) || continue` carry the status (repro 1 shows it);
+  no new `| grep -q` under pipefail.
