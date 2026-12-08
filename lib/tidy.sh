@@ -205,6 +205,45 @@ tidy_print_repo() {
   done
 }
 
+# tidy_sessions <days> <now>: the sessions the claude CLI lists for this kit (its `agents --json --all --cwd <kit root>`),
+# or one line saying why they weren't checked (design section 5, D-1 A). That command is the only source: nothing under
+# ~/.claude/ is read. Sets TIDY_STALE_S to the stale count (0 when not checked). A session is never cleaned up, so none
+# counts to clean up.
+tidy_sessions() {
+  local days=$1 now=$2 root secs raw rc=0 rows id nm st ep age verdict q1 q2 q3
+  TIDY_STALE_S=0
+  secs=${KIT_TIDY_SESSIONS_SECS:-20}
+  [[ "$secs" =~ ^[0-9]+$ ]] && (( secs > 0 )) || secs=20
+  if ! command -v claude >/dev/null 2>&1; then echo "sessions: not checked: claude isn't installed"; return 0; fi
+  root=$(kc_find_root "$PWD") || { echo "sessions: not checked: the kit root isn't known"; return 0; }
+  raw=$(timeout "$secs" claude agents --json --all --cwd "$root" </dev/null 2>/dev/null) || rc=$?
+  if (( rc == 124 )); then echo "sessions: not checked: claude took too long"; return 0; fi
+  if (( rc != 0 )); then echo "sessions: not checked: claude exited with an error"; return 0; fi
+  if ! jq -e 'type == "array" and all(.[]; type == "object")' >/dev/null 2>&1 <<<"$raw"; then
+    echo "sessions: not checked: claude printed something unexpected"; return 0
+  fi
+  # startedAt: ISO 8601 (fraction dropped, which fromdateiso8601 refuses) or epoch milliseconds; else empty (age ?).
+  rows=$(jq -r '.[] | [ (.id // "" | tostring), (.name // "" | tostring), (.state // "" | tostring),
+      ( .startedAt | if type == "number" then (. / 1000 | floor)
+          elif type == "string" then (sub("\\.[0-9]+"; "") | try fromdateiso8601 catch "")
+          else "" end | tostring ) ] | @tsv' 2>/dev/null <<<"$raw") \
+    || { echo "sessions: not checked: claude printed something unexpected"; return 0; }
+  echo "sessions (from claude agents --json --all, for this kit; Claude Code's own files aren't read):"
+  if [[ -z "$rows" ]]; then echo "  none listed"; return 0; fi
+  while IFS=$'\t' read -r id nm st ep; do
+    tidy_plain id "$id"; tidy_plain nm "$nm"; tidy_plain st "$st"
+    tidy_q q1 "$id"; tidy_q q2 "$nm"; tidy_q q3 "$st"
+    age="?" verdict="age unknown"
+    if [[ "$ep" =~ ^[0-9]+$ ]]; then
+      age=$(( now > ep ? now - ep : 0 ))
+      if (( age >= days * TIDY_DAY )); then verdict="stale"; TIDY_STALE_S=$(( TIDY_STALE_S + 1 )); else verdict="fresh"; fi
+      age=$(tidy_days "$age")
+    fi
+    printf '  session %s  %s  %s  %s  %s\n' "$q1" "$q2" "$q3" "$age" "$verdict"
+  done <<<"$rows"
+  return 0
+}
+
 # tidy_run <main> <days> <sessions 0|1> <script 0|1>: the listing for every repo of the kit. Exit 0, or 1 when a repo
 # couldn't be read.
 tidy_run() {
@@ -226,7 +265,7 @@ tidy_run() {
       rc=1
     fi
   done <<<"$repos"
-  (( sessions )) && printf 'sessions: not checked: not available yet\n'
+  if (( sessions )); then tidy_sessions "$days" "$now"; s=$TIDY_STALE_S; fi
   n=$(( TIDY_STALE_W + TIDY_STALE_B + s ))
   if (( n == 0 )); then echo "Nothing stale."
   else printf '%s stale: %s worktrees, %s branches, %s sessions; %s to clean up: kit-info tidy --script prints the script.\n' \
