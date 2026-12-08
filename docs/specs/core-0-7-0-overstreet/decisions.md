@@ -3,7 +3,9 @@
 Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide core-0-7-0-overstreet`.
 
 ### D-1: Should `kit-info health` warn when a kit names one of its skills after a Claude Code built-in (`ship`, `ship-local`, `steward`)?   [blocks: T4, T5]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-08 by spec
+**Status:** decided · **Raised:** 2026-12-08 by spec · **Decided:** 2026-12-08
+**Answer (user):** A: WARN per `SKILL_*` key whose value is on a fixed list of three (`ship`, `ship-local`, `steward`); never FAIL. One list in `bin/kit-info`, tasks T4 and T5.
+**Unblocked:** T4, T5
 **Why it matters now:** the new default fixes kits on the default, but a kit that overrides `SKILL_SHIP=ship` keeps the clash silently, and following kit-status then runs Claude Code's `/ship`, which pushes.
 **Context:**
 - Claude Code's docs, as the INBOX-2 triage (item 7) quotes them: a user skill named `ship`, `ship-local` or `steward` isn't loaded where `/ship` is available.
@@ -19,7 +21,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: about an hour inside S2b's night; B, C: none.
 
 ### D-2: What target dates should core-0-7-0-overstreet's two milestones have?   [blocks: spec]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-08 by spec
+**Status:** decided · **Raised:** 2026-12-08 by spec · **Decided:** 2026-12-08
+**Answer (user):** A: M1 2026-12-09 and M2 2026-12-10, the campaign's nights.
+**Unblocked:** spec
 **Why it matters now:** kit-status forecasts against these, and the campaign's last day is 2026-12-12, so a slipped S2b moves S3 and S4.
 **Context:**
 - Campaign core-0-7-0 (campaign.md, Stages) runs S2b on Wednesday night 2026-12-09, after S2 and S2c merged (PR #32 is on main).
