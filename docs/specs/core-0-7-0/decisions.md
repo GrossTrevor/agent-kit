@@ -151,3 +151,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: S2b's spec and locked edits being ready today; then S2c and S2b could still not share a night, so A stands.
   If it turns out wrong: S2c parks again, seen at Wednesday's check-in; cost one night, and S2b moves to Thursday.
 **Timeline impact:** A: none (0.7.0 on 2026-12-12). B: none if the attended work and S2b's spec land today, otherwise a night. C: a night (2026-12-13, past the budget).
+
+### D-10: Where does the tidy fix round (core-0-7-0-tidy D-6 A, D-7 and D-8 notes) happen before S2c merges?   [blocks: S2c merge, S2b]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by lead · **Decided:** 2026-12-08
+**Answer (user):** A. Attended now: the user approves the locked edits, the lead implements the fix and notes on the S2c branch, runs agent-verify full and a short re-review; the user merges S2 then S2c today. Tonight stays free.
+**Unblocked:** S2c merge, S2b
+**Why it matters now:** S2c is NOT READY until D-6 A's `rm_worktree` check and the release-notes lines land, and S2b can't start until S2 and S2c are merged.
+**Context:**
+- D-6 A needs two locked edits in `tests/test-kit-info-tidy-script.sh` (:168, :196-202), the user's, at a check-in (campaign.md, Scope limits), plus about 20 lines in `lib/tidy.sh` and a new test file (D-6 brief: "about 20 minutes ... plus one fix task").
+- S2c ran a night early (report 20261208T001347Z), so tonight has no stage; S2b keeps Wednesday night.
+- A stage stacks on one unmerged stage only (`lib/moab/stage.sh:78`): a night fix stage needs S2 merged into main first.
+- S2b's, S3's and S4's specs don't exist yet (`kit-status`); S2b also needs an attended pass over about 23 locked files (D-8 B).
+**Options:**
+  A. Attended now: the user approves the locked edits, the lead implements the fix and notes on the S2c branch, runs `agent-verify full` (about 25 min) and a short re-review; the user merges S2 then S2c today. Tonight stays free.
+  B. Add a stage S2d tonight for the fix: the user makes the locked edits and merges S2 now; S2d stacks on S2c; S2c and S2d merge Wednesday morning. Costs a full night's run for about an hour's work.
+  (C. defer — leave S2c unmerged; S2b can't prep until someone picks A or B.)
+**Recommendation:** A because it is under an hour, the locked edits must be made attended anyway, and it frees the day for S2b's spec. Confidence: high.
+  What would change it: the user can't stay for about 45 minutes this morning.
+  If it turns out wrong: the fix needs more than one pass; it becomes S2d tonight (B), with no date lost.
+**Timeline impact:** A: none, and tonight stays spare; B: none; C: S2b slips a night, so 0.7.0 moves past 2026-12-12, the budget's last day.
