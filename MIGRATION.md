@@ -90,6 +90,7 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `ENABLE_FILES` | `@CORE@/templates/repo/AGENTS.md AGENTS.md\|@CORE@/templates/repo/CLAUDE.md CLAUDE.md` | core; kits add | its config and REVIEW.md templates |
 | `ENABLE_EXCLUDES` | `.agent/\|/.claude/worktrees/` | core; kits add | its own tool output directories |
 | `SKILL_STATUS` (changed) | `kit-status` | core | delete its override (see "Renamed commands") |
+| `SKILL_SHIP` (changed in 0.7.0) | `overstreet` | core | delete an override that sets `ship`: Claude Code's own `/ship` takes that name, and it pushes (see "Renamed commands") |
 | `ACTIONS_DIR` | `.agent/actions` | core | nothing; set it to keep the user's action scripts elsewhere |
 | `GUARD_PROD_RULES` | (none; the core's built-in rules always apply) | core; kits add | its own hosting or deploy CLIs, as `label\|re:<ERE>` or `label\|cmd:<words>` lines (a kit that moved from its own guard copies its provider rules here) |
 | `GUARD_DESTRUCTIVE_DB` | (none; built-in ORM entries) | core; kits add | nothing, unless its stack has another destructive tool |
@@ -158,7 +159,7 @@ kit-prefixed name deletes its override (the line in `kit/adapter.conf`) to take 
 | key | 0.3.0 default | before |
 |---|---|---|
 | `SKILL_SPEC` | `spec` | often kit-prefixed, e.g. `/<prefix>-spec` |
-| `SKILL_SHIP` | `ship` | often kit-prefixed, e.g. `/<prefix>-ship` |
+| `SKILL_SHIP` | `overstreet` | `ship` until 0.7.0 (often kit-prefixed before 0.3.0, e.g. `/<prefix>-ship`) |
 | `SKILL_VERIFY` | `verify` | often kit-prefixed, e.g. `/<prefix>-verify` |
 | `SKILL_ONBOARD` | `onboard` | often kit-prefixed, e.g. `/<prefix>-onboard` |
 | `SKILL_STATUS` | `kit-status` | each kit's own name (0.2.3's default was `status`) |

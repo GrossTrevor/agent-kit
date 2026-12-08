@@ -50,7 +50,7 @@ copy), and `@CORE@` is the core's own directory.
 | `SPECS_DIR` | `docs/specs` | where specs live; a repo's own `SPECS_DIR` config wins |
 | `BRANCH_PREFIX` | `ship/` | a spec's integration branch is `<prefix><slug>` |
 | `AGENT_PLANNER`, `AGENT_TEST_WRITER`, `AGENT_IMPLEMENTER`, `AGENT_REVIEWER`, `AGENT_VERIFIER` | `planner`, `test-writer`, `implementer`, `reviewer`, `verifier` | the kit's subagents |
-| `SKILL_SPEC`, `SKILL_SHIP`, `SKILL_VERIFY`, `SKILL_ONBOARD` | `spec`, `ship`, `verify`, `onboard` | the kit's skills, as `/name` |
+| `SKILL_SPEC`, `SKILL_SHIP`, `SKILL_VERIFY`, `SKILL_ONBOARD` | `spec`, `overstreet`, `verify`, `onboard` | the kit's skills, as `/name` |
 | `SKILL_STATUS` | `kit-status` | the name the core's status skill is installed under: the name of the CLI whose output it explains |
 | `PROPOSALS_DIR` | `docs/proposals` | where agents in a worktree leave proposals for the lead to file |
 | `ACTIONS_DIR` | `.agent/actions` | where agents write action scripts (`<NN>-<slug>.sh`) for the user to run, in their own checkout |
@@ -233,7 +233,7 @@ repo a step works in. This isn't a boundary:
 | `REVIEW_PATHS` | `.agent/review/{branch}.md` | list: where the reviewer writes its verdict (first line `approve`, `fix-needed` or `spec-question`) |
 | `EVIDENCE_PATHS` | `.agent/evidence/{branch}.md` | list: where the verifier writes evidence (first line `READY` or `NOT READY`); the first that exists wins |
 | `EVIDENCE_DOCUMENTED` | none | the evidence path your docs name, when the verifier may write another; `--check` notes the difference |
-| `HANDOFF_TEMPLATE` | none | a file (`@KIT@` and `@CORE@` expand) of the steps /ship's hand-off gives the user, printed by `kit-status handoff <slug>` in place of the built-in push and browser steps. It uses the morning-actions syntax and variables below. **Text for the human; nothing ever runs it.** Empty: the built-in steps |
+| `HANDOFF_TEMPLATE` | none | a file (`@KIT@` and `@CORE@` expand) of the steps the `SKILL_SHIP` skill's hand-off gives the user, printed by `kit-status handoff <slug>` in place of the built-in push and browser steps. It uses the morning-actions syntax and variables below. **Text for the human; nothing ever runs it.** Empty: the built-in steps |
 
 `{slug}` and `{branch}` (`<BRANCH_PREFIX><slug>`) are filled in. The morning-actions template (and `HANDOFF_TEMPLATE`'s) takes:
 
@@ -259,7 +259,7 @@ The `kit-status mark` lines that follow are the core's.
 | `ONBOARD_STEPS_FILE` | empty | a file of onboarding steps the onboard template includes (`{{?…}}` lines) |
 | `TOOLS_CHECK_CMD` | empty | the command the onboard template runs to check the kit's tools (`{{?…}}` and `{{!…}}` lines) |
 | `AGENT_ISOLATION` | `worktree` | where the test-writer and implementer run: `worktree` (each task in its own git worktree), `none` (in place, in the main checkout of each repo, one task at a time) or `caller` (the skills run `kit-info isolation <dir>` before each spawn, which asks `kit_isolation`) |
-| `SPECS_TRACKED` | `yes` | `no`: specs are personal. /ship reads them from the main checkout's `SPECS_DIR`, never commits them, and `kit-info specs-ignored` checks that git ignores them |
+| `SPECS_TRACKED` | `yes` | `no`: specs are personal. The `SKILL_SHIP` skill reads them from the main checkout's `SPECS_DIR`, never commits them, and `kit-info specs-ignored` checks that git ignores them |
 | `USER_LABEL` | `user` | the name `kit-status decision answer` writes for the person who answered, as `**Answer (<label>):**`. Letters, digits, `.`, `_` and `-`, starting with a letter, at most 32 characters; `kit-info health` FAILs otherwise |
 | `CHECK_WORKSPACE_REPOS` | `off` | `on`: in a multi-repo workspace, `kit-status --check` also runs its git checks (task commits, branches, merges) in each repo. `off` or `on`; `kit-info health` FAILs anything else |
 
