@@ -14,7 +14,7 @@ AGENT_IMPLEMENTER	implementer
 AGENT_REVIEWER	reviewer
 AGENT_VERIFIER	verifier
 SKILL_SPEC	spec
-SKILL_SHIP	ship
+SKILL_SHIP	overstreet
 SKILL_VERIFY	verify
 SKILL_ONBOARD	onboard
 SKILL_STATUS	kit-status
