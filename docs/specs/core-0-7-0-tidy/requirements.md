@@ -93,13 +93,16 @@ night's worktree list and session list hard to read.
   CORE-RULES.md's format (`#!/usr/bin/env bash`, `set -euo pipefail`, a header comment saying what it does and what
   success looks like, an `echo` before each command) that, for each repo, in this order:
   1. removes each linked worktree that is stale, clean, unlocked, not prunable, not the checkout `kit-info` runs in,
-     and whose branch something holds (R2), with `git -C <repo> worktree remove <path>`, never `--force`;
+     and whose branch something holds (R2), with `rm_worktree <repo> <path> <sha>` (R9, D-6 A), which runs
+     `git -C <repo> worktree remove <path>`, never `--force`;
   2. runs `git -C <repo> worktree prune` when it removed one or git lists one as prunable;
   3. deletes each branch that is stale, held (R2), not checked out in a worktree it keeps, and not the branch of the
      checkout `kit-info` runs in.
   Every path and name SHALL be quoted with `printf %q`, and `<repo>` SHALL be absolute.
 - R9. Each branch deletion SHALL happen only while the branch still points at the commit `kit-info tidy` saw; when it
-  has moved, the script SHALL stop at that line with a message naming the branch and both commits.
+  has moved, the script SHALL stop at that line with a message naming the branch and both commits. Likewise (D-6 A),
+  each worktree removal SHALL happen only while the worktree's HEAD is the commit `kit-info tidy` saw; when it has
+  moved, the script SHALL stop at that line with a message naming the worktree and both commits.
 - R10. Each stale session SHALL appear in the script only as a `#` comment, `# stale session <id> (<state>, <n> days):
   claude rm <id>`. When there's nothing to clean, `--script` SHALL print a script whose only command is an `echo`
   saying so.

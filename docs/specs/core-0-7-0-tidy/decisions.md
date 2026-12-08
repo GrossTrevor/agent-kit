@@ -76,3 +76,76 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: wanting merged stacked ship branches swept routinely.
   If it turns out wrong: stale ship branches stay listed as `kept: unmerged`. Moving to B is a few lines in lib/tidy.sh and one new test file.
 **Timeline impact:** none for A or C. With B, T5's generator changes, which adds about 15 minutes.
+
+### D-5: Which assertion of the locked `tests/test-kit-info-tidy.sh` gives way: the one-row count for the stack branch, or the holder on `worktree-heldpfx`?   [blocks: T2 merge, stage S2's `agent-verify fast`]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-07 by hawthorne · **Decided:** 2026-12-07
+**Answer (user):** A, counting by first field: edit the locked tests/test-kit-info-tidy.sh so that `row_of br <name>` counts only lines whose first field is the branch name (and that hold no wtdir- path). A holder named in another branch's row ("held by <name>") then no longer counts as a second row. Line 242's holder check on worktree-heldpfx and line 247's one-row check on <prefix>stackhigh both stay. This pins the branch row's layout to the name first, as lib/tidy.sh prints it (bb39fbb, lib/tidy.sh:202); R1 names the columns but not their order. The user makes the edit at this check-in, on the stage branch.
+**Unblocked:** T2 merge, stage S2's `agent-verify fast`
+**Why it matters now:** the locked test asks for two things no output can both give, so it fails 2 assertions (one per mock) however `lib/tidy.sh` prints. Only the user edits a locked test, at a check-in.
+**Context:**
+- `chk br worktree-heldpfx "+$(tok "${p}stackhigh")"` (test line 242) needs the heldpfx row to name `<prefix>stackhigh` as its holder (R2, D-4 A: prefix branches still hold `worktree-*` branches).
+- `chk br "${p}stackhigh" ...` (line 247) calls `row_of br`, which fails unless exactly one line without `wtdir-` holds that name (lines 183-191). The heldpfx row is such a line, so stackhigh's own row makes two.
+- Result on both mocks: `not ok - one row for br ship/stackhigh (found 2)` (web) and `... feature/stackhigh (found 2)` (workspace). The other 317 of 319 assertions pass.
+- The implementation shows the holder, as R1 asks (`held by ship/stackhigh`). Code: `bb39fbb` on `worktree-agent-a4b5d67c3bdf0439e`; test: `37c7a41` on `worktree-agent-a81990de16beb0cb3` (lead's check: `row_of` at test lines 182-191 matches the literal name on any non-`wtdir-` line, so the contradiction is confirmed).
+- Also worth knowing: the test's own `sane_full` runs a plain `git status` in `wtdir-stale` and `wtdir-dirty` after `wtage`, which rewrites their index mtime to the real clock (git 2.53 does here). I made `lib/tidy.sh` leave out an mtime later than `KIT_TIDY_NOW` when that hook is set, so the ages read as the test intends. With the real clock a later mtime counts as now.
+**Options:**
+  A. Edit the test: have `row_of br` skip lines that hold "held by" for the stack case, or have `chk br ... stackhigh` count rows by the line's first field. Effort: a few lines. Rules out nothing; keeps R1's holder in every row.
+  B. Edit the test to drop the heldpfx holder token check. Effort: one line. Rules out pinning R2's "first by name" order for `worktree-*` branches.
+  C. defer: the stage's `fast` run fails on this test, and T4, T6 and T8 stack on it.
+**Recommendation:** A because it pins both R1 and R2 and costs the least. Confidence: high.
+  What would change it: a wish to print holders in a different shape (for example on a separate line). If it turns out wrong: the test fails again at the next check-in; cost is one more edit.
+**Timeline impact:** A or B: none once edited at the check-in. C: the stage cannot merge.
+
+### D-6: Should `kit-info tidy --script` refuse to remove a worktree whose HEAD moved after the listing?   [blocks: S2c merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by reviewer · **Decided:** 2026-12-08
+**Answer (user):** A. A helper `rm_worktree <repo> <path> <sha>` that stops when the worktree's HEAD moved after the listing; the two locked checks in `tests/test-kit-info-tidy-script.sh` (only function :168, command lines :196-202) are edited by the user at this check-in.
+**Unblocked:** nothing else
+**Why it matters now:** a detached worktree listed `clean up` that gets a commit before the script runs is still removed, leaving that commit on no ref (review-s2c.md, repro 4). Every code fix needs a locked test edit.
+**Context:**
+- R9 checks the commit for branches only (requirements.md:101). The design's "State machine" (design.md:104-108) claims every change between listing and running is caught; this one isn't.
+- A worktree on a branch is safe: the commit moves the branch, and `del_branch` stops.
+- Locked `tests/test-kit-info-tidy-script.sh:168` pins `del_branch` as the only function, :196-202 pin each command line; locked `tests/test-kit-info-tidy.sh:237,312` pin a stale detached worktree as `clean up`.
+**Options:**
+  A. A helper `rm_worktree <repo> <path> <sha>` that stops when HEAD moved. Closes the gap; two locked checks edited.
+  B. List detached worktrees `kept: detached`. Edits the T2 test's two detached checks; misses one switched to detached later.
+  (C. defer — ship as is, with a known-limit line in release-notes.md; a run's default.)
+**Recommendation:** A because it covers every HEAD change, as R9 does for branches. Confidence: medium.
+  What would change it: wanting S2c merged now with no locked edit.
+  If it turns out wrong: an extra STOP; re-listing prints a fresh script.
+**Timeline impact:** A or B: about 20 minutes at the check-in plus one fix task; C: none.
+
+### D-7: Should `kit-info tidy --script` remove a worktree that holds ignored files, such as `.agent/` notes?   [blocks: S2c merge]  [reversible: yes]
+**Status:** deferred-with-default · **Raised:** 2026-12-08 by reviewer · **Deferred:** 2026-12-08
+**Deferred (user):** Deferred. Default: ship as is, with a known-limit line in release-notes.md (ignored files, such as a worktree's `.agent/` notes, are removed with the worktree).
+**Unblocked:** nothing else
+**Why it matters now:** the listing calls such a worktree clean, and `git worktree remove` deletes ignored files without `--force` (review-s2c.md, repro 6), so a note that exists only there is lost, unannounced.
+**Context:**
+- R1: dirty means holding "names ... git doesn't have" (requirements.md:59); the design's `git status --untracked-files=all` leaves ignored files out (design.md:30).
+- This repo ignores `.agent/` (`.git/info/exclude`), where agents write reviews and evidence.
+- Counting every ignored file would keep nearly every worktree with build output (a guess).
+**Options:**
+  A. Count ignored files under `.agent/` as dirty (`kept: dirty`). Keeps kit notes; one more status call per candidate; no locked test seems to pin it (a guess).
+  B. Remove as now, with a known-limit line in release-notes.md. No code change.
+  (C. defer — a run's default is B's line only.)
+**Recommendation:** B because notes normally reach the ship branch or the main checkout's `.agent/`, and A guesses which ignored paths matter. Confidence: low.
+  What would change it: agents keeping the only copy of evidence in a worktree's `.agent/`.
+  If it turns out wrong: a missing note shows up at review; A is a few lines in lib/tidy.sh.
+**Timeline impact:** none for B or C; A adds one small task.
+
+### D-8: Should the two re-review lows in `lib/tidy.sh` be fixed before S2c merges?   [blocks: S2c merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by reviewer · **Decided:** 2026-12-08
+**Answer (user):** B. Fix neither; correct release-notes.md:27 (the "killed 2 s later" claim) and add both lows as known limits.
+**Unblocked:** S2c merge
+**Why it matters now:** both are known and unfixed; merging as is ships a 20 s bound that can be outlasted and a false `submodules` reason.
+**Context:**
+- Low 3: `lib/tidy.sh:317`; uutils `timeout` kills the child only (review-s2c.md, re-review, `rr-1`). release-notes.md:27 claims a kill after 2 s.
+- Low 4: `lib/tidy.sh:130`, `:196`; the worktree is still kept, only the reason is wrong (`rr-2`).
+- Neither changes what the script deletes (re-review, "Loosening").
+**Options:**
+  A. Fix both in a short task (read the CLI output with `read -t` and an exit sentinel; `tidy_submodules` returns 2 when unsure), new test file, one more re-review.
+  B. Fix neither; correct release-notes.md:27 and add both as known limits.
+  (C. defer — B's notes only, as tonight's default.)
+**Recommendation:** B because neither can lose data, and A touches the deletion logic's inputs. Confidence: medium.
+  What would change it: sessions listing hanging in practice.
+  If it turns out wrong: a slow `kit-info tidy`, seen at once; A is about an hour.
+**Timeline impact:** A: about 1 h plus a re-review; B, C: none.

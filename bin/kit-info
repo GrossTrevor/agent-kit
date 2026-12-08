@@ -29,6 +29,10 @@
 #                                    write a scrubbed report (versions, health, slots, <text>, the output read from the file or
 #                                    stdin) to <repo>/.agent/bug-reports/<time>.md, mode 600. <text> is only written down, never
 #                                    run: pipe the failing command's output in. Read the file before you carry it elsewhere.
+#   kit-info tidy [--days <n>] [--no-sessions] [--script]
+#                                    what is stale in each repo: linked worktrees and worktree-*/BRANCH_PREFIX* branches idle
+#                                    <n> days (default 7), with what holds them and a verdict (clean up, or kept: why), then
+#                                    a summary line. Reads only; --script prints the cleanup for you to read and run.
 #   kit-info notify-test             send the heartbeat's one line (zero counts) to the notifier: sent (exit 0), or not sent: why. Exit 0 only when sent
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
@@ -42,10 +46,13 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 
 # The hook libraries load tolerantly: a missing one is a FAIL hooks line in health, not a crash.
 KI_LIBS=1
+KI_TIDY=1
 # shellcheck source=../lib/kit-common.sh
 . "$CORE_HOME/lib/kit-common.sh" 2>/dev/null || KI_LIBS=0
 # shellcheck source=../lib/kit-rules.sh
 . "$CORE_HOME/lib/kit-rules.sh" 2>/dev/null || KI_LIBS=0
+# shellcheck source=../lib/tidy.sh
+. "$CORE_HOME/lib/tidy.sh" 2>/dev/null || KI_TIDY=0
 KI_RESOLVE=1
 # shellcheck source=../lib/verify/resolve.sh
 . "$CORE_HOME/lib/verify/resolve.sh" 2>/dev/null || KI_RESOLVE=0
@@ -552,7 +559,7 @@ cmd_notify_test() {
   esac
 }
 cmd_health() {
-  local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min
+  local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min tn
   while (( $# )); do
     case "$1" in
       --hours) hours=${2:-}; shift 2 || die "--hours needs a number" ;;
@@ -661,6 +668,9 @@ cmd_health() {
       if [[ -n "$(base_ref "$r" "$main")" ]]; then hline PASS base "$name: $b exists"; else hline FAIL base "$name: base branch $b doesn't exist (set BASE_BRANCH in $(kc_config_name))"; fi
       dirty=$(git -C "$r" status --porcelain --untracked-files=all 2>/dev/null | head -n 3 | tr '\n' ' ')
       if [[ -z "$dirty" ]]; then hline PASS tree "$name: clean"; else hline FAIL tree "$name: not clean: $dirty"; fi
+      if (( KI_TIDY )) && tn=$(tidy_health_count "$r" "$main" 2>/dev/null) && [[ "$tn" =~ ^[0-9]+$ ]] && (( tn >= 1 )); then
+        hline WARN tidy "$name: $tn merged worktrees idle 7+ days: kit-info tidy lists them, and kit-info tidy --script prints their cleanup"
+      fi
       [[ "$(git -C "$r" symbolic-ref --short -q HEAD)" == "$b" && -z "$dirty" ]] || all_on_base=0
       [[ "$r" != "$root" ]] || seen_root=1
       [[ "$r" != "$wr" ]] || seen_wr=1
@@ -975,10 +985,31 @@ cmd_bug_report() {
   printf 'wrote %s (%s value%s replaced); read it before you carry it to another machine\n' "$path" "$n" "$( (( n == 1 )) && echo "" || echo s)"
 }
 
+# cmd_tidy [--days <n>] [--no-sessions] [--script]: flags first (a usage error exits 2 before anything is read).
+cmd_tidy() {
+  local tdays=7 sessions=1 script=0 u="usage: kit-info tidy [--days <n>] [--no-sessions] [--script] (<n> is 0 to 3650)" r main
+  while (( $# )); do
+    case "$1" in
+      --days)
+        [[ -n "${2:-}" && "$2" =~ ^[0-9]{1,4}$ ]] || die "$u"
+        tdays=$((10#$2)); (( tdays <= 3650 )) || die "$u"; shift 2 ;;
+      --no-sessions) sessions=0; shift ;;
+      --script) script=1; shift ;;
+      *) die "$u" ;;
+    esac
+  done
+  kc_trust_prime_here "$PWD" || die "$KC_TRUST_WHY"
+  r=$(kc_find_root "$PWD") || die "not inside a kit-enabled repo or workspace"
+  (( KI_TIDY )) || die "lib/tidy.sh didn't load"
+  main=$(kc_main "$r")
+  tidy_run "$main" "$tdays" "$sessions" "$script"; exit $?
+}
+
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,33p' "$0" ;;
+  -h|--help|help) sed -n '3,37p' "$0" ;;
   notify-test) shift; cmd_notify_test "$@"; exit $? ;;
+  tidy) shift; cmd_tidy "$@" ;;
   bug-report) shift; kc_trust_prime_here "$PWD" || die "$KC_TRUST_WHY"; cmd_bug_report "$@" ;;
   --version|version) printf 'agent-kit-core %s\n%s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)" ;;
   --json) cmd_json ;;
