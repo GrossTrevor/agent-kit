@@ -109,9 +109,23 @@ earliest, the budget's last day, with no spare night.
   - no commit on the stage branch changes `tests/fixtures/render-0.4.0.sha256` or a locked test, unless the user made it at the check-in
   - core-0-7-0-tidy has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test, or filed as a brief
 
+### S2c: the rest of tidy (IB-5)
+<!-- Re-planned at the 2026-12-07 late check-in (campaign D-9 A, by the user): S2 ran on Monday night and parked T2 on
+     a contradiction in its locked test (core-0-7-0-tidy D-5). The user landed D-5 A's edit and T2 on S2's branch at
+     the check-in. S2c stacks on S2's unmerged branch (moab prep --stack) and runs the rest of core-0-7-0-tidy (T4, T6,
+     T8, T11) and its review on Tuesday night, the night D-8 gave S2, so S2b, S3 and S4 keep their nights. It takes
+     over S2's exit criteria. -->
+- Covers: core-0-7-0-tidy
+- Depends on: S1, S1b, S1c, S2
+- Exit criteria:
+  - every core-0-7-0-tidy task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - `kit-info tidy` lists stale worktrees, branches and sessions and changes nothing, on both mock kits
+  - no commit on the stage branch changes `tests/fixtures/render-0.4.0.sha256` or a locked test, unless the user made it at the check-in
+  - core-0-7-0-tidy has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test, or filed as a brief
+
 ### S2b: /overstreet by default (IB-7)
 - Covers: core-0-7-0-overstreet
-- Depends on: S1, S1b, S1c, S2
+- Depends on: S1, S1b, S1c, S2, S2c
 - Exit criteria:
   - every core-0-7-0-overstreet task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - `SKILL_SHIP` defaults to `overstreet`, MIGRATION.md's "Renamed commands" row and "New adapter keys" row say so, and the `ship/` prefix and `--ship` still work
@@ -124,7 +138,7 @@ earliest, the budget's last day, with no spare night.
      (2) v0.8.0: a user-approved locked edit bounded to recomputed sum lines for named sources, so a run can finish
      such a task. -->
 - Covers: core-0-7-0-backlog
-- Depends on: S1, S1b, S1c, S2, S2b
+- Depends on: S1, S1b, S1c, S2, S2c, S2b
 - Exit criteria:
   - every core-0-7-0-backlog task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - the backlog holds the roadmap's open rows and the follow-ups files' open items (IB-12.1), and review follow-ups are filed as backlog entries rather than decision briefs
@@ -133,7 +147,7 @@ earliest, the budget's last day, with no spare night.
 
 ### S4: Release 0.7.0
 - Covers: release-0-7-0
-- Depends on: S1, S1b, S1c, S2, S2b, S3
+- Depends on: S1, S1b, S1c, S2, S2c, S2b, S3
 - Exit criteria:
   - every release-0-7-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - `VERSION` is 0.7.0, CHANGELOG.md's first heading is `## 0.7.0 (<date>)` with every spec's release notes, and MIGRATION.md's 0.6.2 to 0.7.0 section lists every new key with its default and the `SKILL_SHIP` rename
@@ -177,6 +191,7 @@ No data to restore.
 - Campaign D-6 (decided, A): S1 halted after one task, so S1b runs the rest of core-0-7-0-status on Monday 2026-12-07, stacked on S1's branch, and S2 to S4 each move a night (0.7.0 on 2026-12-11 at the earliest).
 - Campaign D-7 (decided, A): S1b parked T6 on locked sums (the third run to stop on a locked edit), so S1c runs T8-T22 on the night of 2026-12-07 from main; T23, T24 and core-0-7-0-status's review are attended at the 2026-12-08 check-in; every check-in pre-scans its stage for locked or pinned edits before prep.
 - Campaign D-8 (decided, B): S2's specs weren't written by Monday, so S2 runs tidy (IB-5) alone on Tuesday and the IB-7 rename gets its own stage, S2b, on Wednesday, after an attended pass over its locked edits; S3 and S4 each move a night (0.7.0 on 2026-12-12 at the earliest).
+- Campaign D-9 (decided, A): S2 parked T2 on a locked-test contradiction (core-0-7-0-tidy D-5, edit landed at the check-in), so S2c runs the rest of core-0-7-0-tidy on Tuesday night, stacked on S2's branch; S2b, S3 and S4 keep their nights (0.7.0 on 2026-12-12).
 - core-0-7-0-status D-1 (decided, A) and D-2 (decided, A): `bug-report` never runs the command; M1 by 2026-12-09.
 - core-0-7-0-status D-3 (decided, A): R9, R10, R11, R17, R23 and R26 change outputs by design; R33 excepts them.
 - Repo D-9 (decided, A) set S1's scope; repo D-8 (decided, A) put RD-4, RD-6 and RD-7.2 in 0.7.0.
