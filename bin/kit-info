@@ -46,6 +46,8 @@ CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 
 # The hook libraries load tolerantly: a missing one is a FAIL hooks line in health, not a crash.
 KI_LIBS=1
+# Claude Code's bundled skills take these names in interactive sessions (R9): one list, here.
+KI_CC_SKILLS="ship ship-local steward"
 KI_TIDY=1
 # shellcheck source=../lib/kit-common.sh
 . "$CORE_HOME/lib/kit-common.sh" 2>/dev/null || KI_LIBS=0
@@ -559,7 +561,7 @@ cmd_notify_test() {
   esac
 }
 cmd_health() {
-  local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min tn
+  local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min tn e sk sv sd sp
   while (( $# )); do
     case "$1" in
       --hours) hours=${2:-}; shift 2 || die "--hours needs a number" ;;
@@ -578,6 +580,14 @@ cmd_health() {
   case "$(ka_get MOAB_STATUS)" in experimental|off) ;; *) hline FAIL adapter "MOAB_STATUS must be experimental or off" ;; esac
   case "$(ka_get MOAB_MAX_UNATTENDED_NIGHTS)" in 1|2) ;; *) hline FAIL adapter "MOAB_MAX_UNATTENDED_NIGHTS must be 1 or 2: never more than 2 nights without a check-in" ;; esac
   case "$(ka_get KIT_CREDENTIALS)" in ""|none) ;; *) hline FAIL adapter "KIT_CREDENTIALS must be empty or none" ;; esac
+  # A SKILL_* value that Claude Code's own skill already uses (R9, R10, D-1 A): a warning, never a failure.
+  for e in "${KA_KEYS[@]}"; do
+    sk=${e%%|*}; [[ $sk == SKILL_* ]] || continue
+    sv=""; ka_val sv "$sk"; [[ -n "$sv" ]] || continue
+    sd=${e#*|*|}; sd=${sd%%|*}
+    sp=""; [[ $sv == ship ]] && sp=", and it pushes"
+    case " $KI_CC_SKILLS " in *" $sv "*) hline WARN skill-name "$sk=$sv: Claude Code's own /$sv takes this name in interactive sessions$sp; set another name, or delete the override for the default ($sd)" ;; esac
+  done
   case "$(ka_get PREFLIGHT_VERIFY)" in
     run) ;;
     stamp) [[ -n "$(ka_get VERIFY_STAMP_TRUSTED)" ]] || hline FAIL adapter "PREFLIGHT_VERIFY=stamp needs VERIFY_STAMP_TRUSTED, which is empty: preflight has no trusted stamp to read" ;;
