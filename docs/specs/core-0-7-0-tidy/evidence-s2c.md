@@ -1,4 +1,4 @@
-READY: D-6 A, D-7 (deferred) and D-8 B were decided at the 2026-12-08 check-in; D-6 A landed with two fix rounds, and the third re-review is `ready`. Verify passes on HEAD `298c495`.
+READY: D-6 A, D-7 (deferred) and D-8 B were decided at the 2026-12-08 check-in; D-6 A landed with two fix rounds, and the third re-review approves it. Verify passes on HEAD `298c495`.
 
 # core-0-7-0-tidy: evidence, stage S2c
 
@@ -39,7 +39,7 @@ them (`decisions.md`), and the lead ran the fix round attended (campaign D-10 A)
 4. **The two re-review lows, D-8 B:** the uutils `timeout` child-process bound and the false `submodules` reason on
    an unreadable index are known limits; release-notes.md no longer overstates the kill bound.
 
-Fix round 3's re-review: **`ready`**, with one test-only nit left (`tests/test-kit-info-tidy-gone-head.sh:77` misreads
+Fix round 3's re-review: **`approve`**, with one test-only nit left (`tests/test-kit-info-tidy-gone-head.sh:77` misreads
 a `TMPDIR` holding a literal backslash-n; `mktemp -d` never makes one). Repros for every round:
 `.agent/review/ship/core-0-7-0-s2c-core-0-7-0-tidy/` (each `bash <path>`, scratch under `$TMPDIR`).
 
@@ -114,7 +114,7 @@ a `TMPDIR` holding a literal backslash-n; `mktemp -d` never makes one). Repros f
 ## Reviewer verdict
 
 `review-s2c.md`: first review `fix-needed` (8 confirmed); the run's fix round re-review `fix-needed` (D-6, D-7 and two
-lows, all decided at the check-in); fix round 2 `fix-needed` (two lows, fixed in `298c495`); fix round 3 **`ready`**
+lows, all decided at the check-in); fix round 2 `fix-needed` (two lows, fixed in `298c495`); fix round 3 **`approve`**
 (one test-only nit). Codex second opinion ran in every round; its unconfirmed points are under "Dropped" with reasons.
 
 ## What the user must do

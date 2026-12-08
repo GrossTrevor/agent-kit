@@ -1,4 +1,4 @@
-ready
+approve
 
 # core-0-7-0-tidy: review, stage S2c
 
