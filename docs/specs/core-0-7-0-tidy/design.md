@@ -64,8 +64,17 @@ del_branch() {  # del_branch <repo> <branch> <sha>: deletes it only while it's s
   git -C "$1" branch -D -- "$2"
 }
 rm_worktree() {  # rm_worktree <repo> <path> <sha>: removes it only while its HEAD is still at <sha>
-  [[ -e "$2" ]] || { echo "$2 is already gone in $1"; return 0; }
-  local now; now=$(git -C "$2" rev-parse --verify -q HEAD) || { echo "STOP: can't read the HEAD of $2 in $1" >&2; exit 1; }
+  local now="" f p=""; local -a wl=()
+  if [[ -e "$2" ]]; then
+    now=$(git -C "$2" rev-parse --verify -q HEAD) || { echo "STOP: can't read the HEAD of $2 in $1" >&2; exit 1; }
+  else  # no directory: the HEAD git still records for it, which the prune after this would drop
+    mapfile -t -d '' wl < <(git -C "$1" worktree list --porcelain -z; printf '@@exit %d\0' $?)
+    [[ "${wl[${#wl[@]}-1]:-}" == "@@exit 0" ]] || { echo "STOP: can't list the worktrees of $1" >&2; exit 1; }
+    for f in "${wl[@]}"; do
+      case $f in 'worktree '*) p=${f#worktree } ;; 'HEAD '*) [[ "$p" == "$2" ]] && now=${f#HEAD } ;; esac
+    done
+    [[ -z "$now" || "$now" == "$3" ]] && { echo "$2 is already gone in $1"; return 0; }
+  fi
   [[ "$now" == "$3" ]] || { echo "STOP: worktree $2 in $1 moved from $3 to $now since kit-info tidy listed it" >&2; exit 1; }
   git -C "$1" worktree remove "$2"
 }
@@ -79,8 +88,10 @@ del_branch /abs/repo worktree-x 0123abcd…
 echo "Done."
 ```
 The two helpers are the script's only functions (D-6 A added `rm_worktree`, defined only when a line uses it);
-everything else is one command a line with its `echo`. `rm_worktree` stops on a worktree whose HEAD moved after the
-listing, so a commit made in a detached worktree is never left on no ref. `git worktree remove` without `--force`
+everything else is one command a line with its `echo`. `rm_worktree` removes a worktree only while its HEAD is the
+commit the listing saw (R9), and stops otherwise. With the directory missing, it reads the HEAD git still records for
+it, because the prune after it would drop that record; it says "already gone" only when that HEAD is the listed one
+or no record is left. A HEAD moved away and back again passes the check (a known limit). `git worktree remove` without `--force`
 refuses a worktree that became dirty or locked after the listing, and `set -e` stops the script there. `branch -D`
 refuses a branch checked out anywhere, and `del_branch` refuses one that moved (R9).
 
@@ -113,7 +124,8 @@ Entries have no lifecycle the core tracks: `tidy` keeps no state between runs. T
 user's: listing → script saved → script run, with the repo free to change in between. Section 4's guards cover each
 change: a worktree that got dirty or locked (remove refuses), a worktree whose HEAD moved (`rm_worktree` stops,
 D-6 A), a branch that moved (`del_branch` stops), a branch checked out again (`branch -D` refuses), a worktree
-already gone (`rm_worktree` says so and goes on; the prune drops its record). Ignored files are the exception: they
+already gone (`rm_worktree` stops if the HEAD git records for it moved, otherwise says so and goes on; the prune
+drops its record). Ignored files are the exception: they
 don't make a worktree dirty, and remove deletes them (D-7, deferred: a known limit).
 
 ## Authorization

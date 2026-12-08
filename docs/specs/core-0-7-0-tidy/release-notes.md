@@ -77,6 +77,9 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run, none needing g
   detached or branch worktree that got a commit after the listing stops the script and keeps the commit; an unchanged
   one is removed; one deleted after the listing is "already gone"; a script that removes no worktree has no
   `rm_worktree`.
+- `tests/test-kit-info-tidy-gone-head.sh` (D-6 A, fix round 2): a worktree whose directory is missing or unsearchable
+  when the script runs is checked against the HEAD git records for it: moved, the script stops and the commit stays
+  recorded; unmoved, or with no record left, it is "already gone".
 
 ## The user's locked edits
 
@@ -111,6 +114,9 @@ it prints yourself.
   touch both.
 - Reviewer's note, from reading the code: ages come from the modification time of each linked worktree's `HEAD` and
   `index`, whichever is newer. A tool that touches them (a plain `git status`) makes a worktree look fresh.
+- `rm_worktree` compares the worktree's HEAD when the script runs with the one listed. A commit made after the
+  listing and then left behind by moving HEAD back to the listed commit (`git checkout --detach <sha>`, `reset --hard`)
+  passes the check, and the commit goes with the worktree's reflog. Re-list right before running the script.
 - Ignored files in a removed worktree (such as notes under `.agent/`) are deleted with it, because they don't make a
   worktree dirty and `git worktree remove` deletes them without `--force` (D-7, deferred by the user: this note is
   its default). Keep anything you need out of a worktree's ignored paths before running the script.

@@ -411,8 +411,17 @@ FN
   if [[ $'\n'"$body" == *$'\n'"rm_worktree "* ]]; then
     cat <<'FN'
 rm_worktree() {  # rm_worktree <repo> <path> <sha>: removes it only while its HEAD is still at <sha>
-  [[ -e "$2" ]] || { echo "$2 is already gone in $1"; return 0; }
-  local now; now=$(git -C "$2" rev-parse --verify -q HEAD) || { echo "STOP: can't read the HEAD of $2 in $1" >&2; exit 1; }
+  local now="" f p=""; local -a wl=()
+  if [[ -e "$2" ]]; then
+    now=$(git -C "$2" rev-parse --verify -q HEAD) || { echo "STOP: can't read the HEAD of $2 in $1" >&2; exit 1; }
+  else  # no directory: the HEAD git still records for it, which the prune after this would drop
+    mapfile -t -d '' wl < <(git -C "$1" worktree list --porcelain -z; printf '@@exit %d\0' $?)
+    [[ "${wl[${#wl[@]}-1]:-}" == "@@exit 0" ]] || { echo "STOP: can't list the worktrees of $1" >&2; exit 1; }
+    for f in "${wl[@]}"; do
+      case $f in 'worktree '*) p=${f#worktree } ;; 'HEAD '*) [[ "$p" == "$2" ]] && now=${f#HEAD } ;; esac
+    done
+    [[ -z "$now" || "$now" == "$3" ]] && { echo "$2 is already gone in $1"; return 0; }
+  fi
   [[ "$now" == "$3" ]] || { echo "STOP: worktree $2 in $1 moved from $3 to $now since kit-info tidy listed it" >&2; exit 1; }
   git -C "$1" worktree remove "$2"
 }

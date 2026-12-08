@@ -236,3 +236,88 @@ points, both reproduced (`rr-4`, `rr-5`) and both dropped below, with the reason
 - [dropped] AGENTS.md Traps: both new loops read process substitutions ending in an exit sentinel that's checked;
   `TW_DIRTY[i]=$(tidy_dirty ...) || {...}` and `d=$(tidy_dirty ...) || continue` carry the status (repro 1 shows it);
   no new `| grep -q` under pipefail.
+
+## Fix round 2 (D-6 A, check-in 2026-12-08)
+
+Scope: `6da372e..f4e772a`: `78fca73` (the user's edits to the locked `tests/test-kit-info-tidy-script.sh` and
+`tests/test-kit-info-tidy-review-fixes.sh`) and `f4e772a` (`rm_worktree` in `lib/tidy.sh`, the new
+`tests/test-kit-info-tidy-moved-head.sh`, requirements/design/release-notes text). **Fix round 2 verdict:
+fix-needed**, for one low code finding (the "already gone" branch skips the HEAD check, and the next `worktree prune`
+drops a moved HEAD) and one low doc overclaim. Nothing is loosened compared to the old `git -C <repo> worktree remove
+<path>` line.
+
+**What ran:** repro 4 again (now `STOP: worktree ... moved from ... to ...`, exit 1, the commit kept);
+`bash tests/test-kit-info-tidy-moved-head.sh` (66 of 66), `bash tests/test-kit-info-tidy-script.sh` (862 of 862),
+`bash tests/test-kit-info-tidy-review-fixes.sh` (57 of 57); the new test against the pre-fix tree (`git archive
+6da372e` under `$TMPDIR`, the new test copied in): 26 of 66 fail, so it catches the old code; the new test is mode
+100755 and `shellcheck -x -S style` clean with `lib/tidy.sh`; a generated script is shellcheck clean; the diff has no
+twelve-digit run. New repros `fr2-1` to `fr2-3` in `.agent/review/ship/core-0-7-0-s2c-core-0-7-0-tidy/` (each
+`bash <path>`, scratch under `$TMPDIR`). `agent-verify` wasn't run here: a run was in progress in this checkout.
+
+**Codex second opinion:** `codex review --commit f4e772a` ran (two P2s, below). `codex exec` with the REVIEW.md prompt
+did NOT RUN: started twice, it printed "Reading additional input from stdin..." and never got past it (no session
+file written); both copies were left waiting on stdin.
+
+### Findings
+
+- [confirmed] **low** · `lib/tidy.sh:414` (`[[ -e "$2" ]] || { echo "$2 is already gone in $1"; return 0; }`), with the
+  `git -C <repo> worktree prune` line the script always adds after a removal (`lib/tidy.sh:356`): the "already gone"
+  branch never compares the HEAD git still records for that worktree (`worktrees/<id>/HEAD`) with the listed sha, and
+  the prune then deletes that record. A detached worktree that gets a commit after the listing and whose directory is
+  then deleted ends `Done.`, exit 0, with the commit on no ref; the same happens to a worktree that still exists but
+  whose parent can't be searched when the script runs (`-e` is false), and that live worktree is left with a `.git`
+  pointing at a deleted admin dir. Not a regression (the old `worktree remove` on a missing path also exited 0 and
+  dropped the record), but it is outside R9's new clause and contradicts design.md:82-83. Repro:
+  `fr2-1-gone-path-prunes-moved-head.sh` (variants a and b). Fix: in the "already gone" branch, read the HEAD git
+  records for `<path>` (`git -C "$1" worktree list --porcelain -z`, the entry whose `worktree` is `$2`); STOP when it
+  differs from `$3`, and say "already gone" only when it matches or the entry is gone too. The regression case goes in
+  a new test file (`test-kit-info-tidy-moved-head.sh` is locked now). Source: claude and codex (P2 "Check registered
+  HEAD before skipping a missing worktree").
+- [confirmed] **low** · `docs/specs/core-0-7-0-tidy/design.md:82-83` ("so a commit made in a detached worktree is
+  never left on no ref"): `rm_worktree` compares only the HEAD it reads now, as D-6 A decided. A commit made after the
+  listing and then left (`git checkout --detach <listed sha>`, or `reset --hard HEAD~1`) passes the check, and `worktree
+  remove` deletes `worktrees/<id>/logs/HEAD`, its only record: exit 0, `Done.`, the commit on no ref. Repro:
+  `fr2-2-head-back-at-listed-sha.sh`. Fix: doc only; say what R9 says (removal happens only while HEAD is the listed
+  commit), and drop "never". Source: claude.
+
+### Dropped
+
+- [dropped] Codex P2 "Close the race between checking HEAD and removing the worktree" (`lib/tidy.sh:415-417`): a commit
+  that lands between `rev-parse` and `worktree remove` is lost. True in principle, but it's the same check-then-act
+  window `del_branch` has had since R9 (`rev-parse` then `branch -D`, accepted in every earlier round), it's
+  milliseconds wide in a script the user runs by hand, and `git worktree remove` has no expected-HEAD option to close
+  it. No repro beyond a stubbed `git`; worth a line in the design's "State machine" if the user wants it said.
+- [dropped] Loosening: the old line failed only through git's own refusals (dirty, locked, submodules, missing
+  registration); `rm_worktree` still ends in the same `git -C "$1" worktree remove "$2"` without `--force`, so each of
+  those still stops the script under `set -e` (the locked "dirty after listing" case passes), and it only adds STOPs.
+  The one new success path, "already gone", matches the old behaviour: `git worktree remove` on a missing directory
+  exits 0 and drops the record (checked with git 2.53.0, also with an unsearchable parent). Finding 1 is about that path.
+- [dropped] Quoting: `fr2-3-odd-paths.sh` makes seven stale detached worktrees named with a newline, `$(touch PWNED)`,
+  a glob, both quotes, a backslash, a leading dash and a trailing space. The script passes `bash -n`, removes all seven
+  (`Done.`), stops on the moved one with the STOP line, and runs nothing from the names. The sha is unquoted but comes
+  from `worktree list --porcelain -z`; an empty one can only STOP (no HEAD can equal "").
+- [dropped] `set -e` and exit codes: `local now; now=$(...) || {...}` keeps the status; `exit 1` in the function ends
+  the script (it's run with `bash`, never sourced); the function is only ever called as a plain statement, so errexit
+  holds inside it. The definition gate (`$'\n'"$body" == *$'\n'"rm_worktree "*`) can't be fooled by a name: every
+  `echo` line is `%q`'d, so no raw newline starts a line with `rm_worktree `.
+- [dropped] Locked edits: `fmt_check` now accepts any mix of `del_branch` and `rm_worktree` definitions, so a duplicate
+  definition would pass where `"${S_FN[*]}" == del_branch` failed before. No function body was ever checked there, and
+  the script is run behaviourally in the same file, so this loses no real check. The main-checkout check
+  (`hasntF "rm_worktree <R> <R> "`) and "two removes come first" (first word only) check less on their own, but
+  `only_lines` pins every command line exactly. `remove_line` reads the worktree's HEAD from the worktree itself, not
+  from `kit-info`, so a wrong sha in the script still fails. The review-fixes edit (`^rm_worktree .*wt-b`) is anchored,
+  so stricter than before.
+- [dropped] New test on old code: it fails 26 of 66 (above), including every STOP and "worktree stays" case on both
+  mocks, so it isn't a test of implementation details only.
+- [dropped] Docs: requirements.md R8/R9, release-notes.md (CHANGELOG line, new test, the user's locked edits) and the
+  design's "State machine" line on "already gone" match the code; the D-7 and D-8 known limits are the user's and
+  weren't re-examined.
+
+### Fixes at the check-in (fix round 2)
+
+- Finding 1 (low): fixed in `lib/tidy.sh`. With the directory missing, `rm_worktree` reads the HEAD git records for
+  the path (`worktree list --porcelain -z`, with an exit sentinel), stops when it differs from the listed sha, and says
+  "already gone" only when it matches or no record is left. New test `tests/test-kit-info-tidy-gone-head.sh` (44
+  cases; 14 fail on the round-1 code). Both cases of repro `fr2-1` now stop with exit 1 and keep the commit.
+- Finding 2 (low): fixed in docs. design.md states the guarantee as R9 does and names the moved-back HEAD as a known
+  limit; release-notes.md lists it under Known limits.
