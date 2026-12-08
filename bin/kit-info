@@ -559,7 +559,7 @@ cmd_notify_test() {
   esac
 }
 cmd_health() {
-  local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min
+  local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min tn
   while (( $# )); do
     case "$1" in
       --hours) hours=${2:-}; shift 2 || die "--hours needs a number" ;;
@@ -668,6 +668,9 @@ cmd_health() {
       if [[ -n "$(base_ref "$r" "$main")" ]]; then hline PASS base "$name: $b exists"; else hline FAIL base "$name: base branch $b doesn't exist (set BASE_BRANCH in $(kc_config_name))"; fi
       dirty=$(git -C "$r" status --porcelain --untracked-files=all 2>/dev/null | head -n 3 | tr '\n' ' ')
       if [[ -z "$dirty" ]]; then hline PASS tree "$name: clean"; else hline FAIL tree "$name: not clean: $dirty"; fi
+      if (( KI_TIDY )) && tn=$(tidy_health_count "$r" "$main" 2>/dev/null) && [[ "$tn" =~ ^[0-9]+$ ]] && (( tn >= 1 )); then
+        hline WARN tidy "$name: $tn merged worktrees idle 7+ days: kit-info tidy lists them, and kit-info tidy --script prints their cleanup"
+      fi
       [[ "$(git -C "$r" symbolic-ref --short -q HEAD)" == "$b" && -z "$dirty" ]] || all_on_base=0
       [[ "$r" != "$root" ]] || seen_root=1
       [[ "$r" != "$wr" ]] || seen_wr=1

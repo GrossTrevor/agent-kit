@@ -173,6 +173,78 @@ tidy_dirty() {
   printf '%s' "$names"
 }
 
+# tidy_health_count <repo> <main>: prints how many linked worktrees R8 step 1 would clean up at 7 days (stale by R3, held
+# by R2, clean, unlocked, not the checkout you're in). Cheap checks first: age and lock from the list, then the
+# ancestor checks, and git status only for what's left. Branches without a worktree are never looked at, and nothing
+# is printed (rc 1) when git can't be read. It never calls claude.
+tidy_health_count() {
+  local repo=$1 main=$2 now here top f p="" h="" b="" lk=0 pr=0 st=1 i n=0 out line pfx name
+  local gd ma mi age x
+  local -a P=() H=() B=() LK=() PR=()
+  now=$(tidy_now)
+  TIDY_REPO=$repo
+  top=$(git --no-optional-locks -C "$repo" rev-parse --show-toplevel 2>/dev/null) || return 1
+  [[ "$(realpath -m -- "$top")" == "$(realpath -m -- "$repo")" ]] || return 1
+  here=$(git --no-optional-locks rev-parse --show-toplevel 2>/dev/null) && here=$(realpath -m -- "$here") || here=""
+  while IFS= read -r -d '' f; do
+    case $f in
+      'worktree '*|'@@tidy-exit '*)
+        if [[ -n $p ]]; then P+=("$p"); H+=("$h"); B+=("$b"); LK+=("$lk"); PR+=("$pr"); fi
+        p="" h="" b="" lk=0 pr=0
+        if [[ $f == '@@tidy-exit '* ]]; then st=${f#@@tidy-exit }; else p=${f#worktree }; fi ;;
+      'HEAD '*) h=${f#HEAD } ;;
+      'branch refs/heads/'*) b=${f#branch refs/heads/} ;;
+      locked|'locked '*) lk=1 ;;
+      prunable|'prunable '*) pr=1 ;;
+    esac
+  done < <(git --no-optional-locks -C "$repo" worktree list --porcelain -z 2>/dev/null; printf '@@tidy-exit %d\0' $?)
+  [[ "$st" == 0 ]] || return 1
+  (( ${#P[@]} > 1 )) || { printf '0\n'; return 0; }
+  # The cheap pass: a linked, unlocked, present worktree whose age is known and at least 7 days.
+  local -a cand=()
+  for (( i = 1; i < ${#P[@]}; i++ )); do
+    (( LK[i] || PR[i] )) && continue
+    [[ -d "${P[i]}" ]] || continue
+    [[ "$(realpath -m -- "${P[i]}")" == "$here" ]] && continue
+    gd=$(git --no-optional-locks -C "${P[i]}" rev-parse --absolute-git-dir 2>/dev/null) || continue
+    ma=$(stat -c %Y -- "$gd/HEAD" 2>/dev/null) || ma=""
+    mi=$(stat -c %Y -- "$gd/index" 2>/dev/null) || mi=""
+    if [[ "${KIT_TIDY_NOW:-}" =~ ^[0-9]+$ ]]; then
+      [[ "$ma" =~ ^[0-9]+$ ]] && (( ma > now )) && ma=""
+      [[ "$mi" =~ ^[0-9]+$ ]] && (( mi > now )) && mi=""
+    fi
+    [[ "$ma" =~ ^[0-9]+$ ]] || { ma=$mi; mi=""; }
+    [[ "$ma" =~ ^[0-9]+$ ]] || continue
+    [[ "$mi" =~ ^[0-9]+$ ]] && (( mi > ma )) && ma=$mi
+    age=$(( now > ma ? now - ma : 0 ))
+    (( age >= 7 * TIDY_DAY )) && cand+=("$i")
+  done
+  (( ${#cand[@]} )) || { printf '0\n'; return 0; }
+  # Held (R2): the base, a remote-tracking base, then other BRANCH_PREFIX branches (not for a prefixed branch itself).
+  TIDY_BASE=$(base_branch "$repo" "$main")
+  TIDY_BASE_OK=0
+  git --no-optional-locks -C "$repo" rev-parse --verify -q "refs/heads/$TIDY_BASE^{commit}" >/dev/null 2>&1 && TIDY_BASE_OK=1
+  TIDY_REMOTES=() TIDY_PFX=()
+  out=$(git --no-optional-locks -C "$repo" for-each-ref --format='%(refname)' refs/remotes/ refs/heads/) || return 1
+  ka_val pfx BRANCH_PREFIX
+  while IFS= read -r line; do
+    [[ "$line" == refs/remotes/?*/"$TIDY_BASE" ]] && TIDY_REMOTES+=("$line")
+    if [[ "$line" == refs/heads/* ]]; then
+      name=${line#refs/heads/}
+      [[ -n "$pfx" && "$name" == "$pfx"* && "$name" != "$TIDY_BASE" ]] && TIDY_PFX+=("$name")
+    fi
+  done <<<"$out"
+  for i in "${cand[@]}"; do
+    b=${B[i]}
+    x=1; [[ -n "$pfx" && -n "$b" && "$b" == "$pfx"* ]] && x=0
+    tidy_holder "${H[i]}" "$x" "$b"
+    [[ -n "$TIDY_HOLD" ]] || continue
+    [[ -z "$(tidy_dirty "${P[i]}")" ]] || continue
+    n=$(( n + 1 ))
+  done
+  printf '%s\n' "$n"
+}
+
 # tidy_days <seconds>: an age as <n>d.
 tidy_days() { printf '%sd' "$(( $1 / TIDY_DAY ))"; }
 
