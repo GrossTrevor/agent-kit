@@ -95,3 +95,57 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because it pins both R1 and R2 and costs the least. Confidence: high.
   What would change it: a wish to print holders in a different shape (for example on a separate line). If it turns out wrong: the test fails again at the next check-in; cost is one more edit.
 **Timeline impact:** A or B: none once edited at the check-in. C: the stage cannot merge.
+
+### D-6: Should `kit-info tidy --script` refuse to remove a worktree whose HEAD moved after the listing?   [blocks: S2c merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by reviewer · **Decided:** 2026-12-08
+**Answer (user):** A. A helper `rm_worktree <repo> <path> <sha>` that stops when the worktree's HEAD moved after the listing; the two locked checks in `tests/test-kit-info-tidy-script.sh` (only function :168, command lines :196-202) are edited by the user at this check-in.
+**Unblocked:** nothing else
+**Why it matters now:** a detached worktree listed `clean up` that gets a commit before the script runs is still removed, leaving that commit on no ref (review-s2c.md, repro 4). Every code fix needs a locked test edit.
+**Context:**
+- R9 checks the commit for branches only (requirements.md:101). The design's "State machine" (design.md:104-108) claims every change between listing and running is caught; this one isn't.
+- A worktree on a branch is safe: the commit moves the branch, and `del_branch` stops.
+- Locked `tests/test-kit-info-tidy-script.sh:168` pins `del_branch` as the only function, :196-202 pin each command line; locked `tests/test-kit-info-tidy.sh:237,312` pin a stale detached worktree as `clean up`.
+**Options:**
+  A. A helper `rm_worktree <repo> <path> <sha>` that stops when HEAD moved. Closes the gap; two locked checks edited.
+  B. List detached worktrees `kept: detached`. Edits the T2 test's two detached checks; misses one switched to detached later.
+  (C. defer — ship as is, with a known-limit line in release-notes.md; a run's default.)
+**Recommendation:** A because it covers every HEAD change, as R9 does for branches. Confidence: medium.
+  What would change it: wanting S2c merged now with no locked edit.
+  If it turns out wrong: an extra STOP; re-listing prints a fresh script.
+**Timeline impact:** A or B: about 20 minutes at the check-in plus one fix task; C: none.
+
+### D-7: Should `kit-info tidy --script` remove a worktree that holds ignored files, such as `.agent/` notes?   [blocks: S2c merge]  [reversible: yes]
+**Status:** deferred-with-default · **Raised:** 2026-12-08 by reviewer · **Deferred:** 2026-12-08
+**Deferred (user):** Deferred. Default: ship as is, with a known-limit line in release-notes.md (ignored files, such as a worktree's `.agent/` notes, are removed with the worktree).
+**Unblocked:** nothing else
+**Why it matters now:** the listing calls such a worktree clean, and `git worktree remove` deletes ignored files without `--force` (review-s2c.md, repro 6), so a note that exists only there is lost, unannounced.
+**Context:**
+- R1: dirty means holding "names ... git doesn't have" (requirements.md:59); the design's `git status --untracked-files=all` leaves ignored files out (design.md:30).
+- This repo ignores `.agent/` (`.git/info/exclude`), where agents write reviews and evidence.
+- Counting every ignored file would keep nearly every worktree with build output (a guess).
+**Options:**
+  A. Count ignored files under `.agent/` as dirty (`kept: dirty`). Keeps kit notes; one more status call per candidate; no locked test seems to pin it (a guess).
+  B. Remove as now, with a known-limit line in release-notes.md. No code change.
+  (C. defer — a run's default is B's line only.)
+**Recommendation:** B because notes normally reach the ship branch or the main checkout's `.agent/`, and A guesses which ignored paths matter. Confidence: low.
+  What would change it: agents keeping the only copy of evidence in a worktree's `.agent/`.
+  If it turns out wrong: a missing note shows up at review; A is a few lines in lib/tidy.sh.
+**Timeline impact:** none for B or C; A adds one small task.
+
+### D-8: Should the two re-review lows in `lib/tidy.sh` be fixed before S2c merges?   [blocks: S2c merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-08 by reviewer · **Decided:** 2026-12-08
+**Answer (user):** B. Fix neither; correct release-notes.md:27 (the "killed 2 s later" claim) and add both lows as known limits.
+**Unblocked:** S2c merge
+**Why it matters now:** both are known and unfixed; merging as is ships a 20 s bound that can be outlasted and a false `submodules` reason.
+**Context:**
+- Low 3: `lib/tidy.sh:317`; uutils `timeout` kills the child only (review-s2c.md, re-review, `rr-1`). release-notes.md:27 claims a kill after 2 s.
+- Low 4: `lib/tidy.sh:130`, `:196`; the worktree is still kept, only the reason is wrong (`rr-2`).
+- Neither changes what the script deletes (re-review, "Loosening").
+**Options:**
+  A. Fix both in a short task (read the CLI output with `read -t` and an exit sentinel; `tidy_submodules` returns 2 when unsure), new test file, one more re-review.
+  B. Fix neither; correct release-notes.md:27 and add both as known limits.
+  (C. defer — B's notes only, as tonight's default.)
+**Recommendation:** B because neither can lose data, and A touches the deletion logic's inputs. Confidence: medium.
+  What would change it: sessions listing hanging in practice.
+  If it turns out wrong: a slow `kit-info tidy`, seen at once; A is about an hour.
+**Timeline impact:** A: about 1 h plus a re-review; B, C: none.
