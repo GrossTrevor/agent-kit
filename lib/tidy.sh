@@ -211,7 +211,7 @@ tidy_print_repo() {
 # counts to clean up.
 tidy_sessions() {
   local days=$1 now=$2 root secs raw rc=0 rows id nm st ep age verdict q1 q2 q3
-  TIDY_STALE_S=0
+  TIDY_STALE_S=0 TIDY_SESS_CMT=()
   secs=${KIT_TIDY_SESSIONS_SECS:-20}
   [[ "$secs" =~ ^[0-9]+$ ]] && (( secs > 0 )) || secs=20
   if ! command -v claude >/dev/null 2>&1; then echo "sessions: not checked: claude isn't installed"; return 0; fi
@@ -236,7 +236,9 @@ tidy_sessions() {
     age="?" verdict="age unknown"
     if [[ "$ep" =~ ^[0-9]+$ ]]; then
       age=$(( now > ep ? now - ep : 0 ))
-      if (( age >= days * TIDY_DAY )); then verdict="stale"; TIDY_STALE_S=$(( TIDY_STALE_S + 1 )); else verdict="fresh"; fi
+      if (( age >= days * TIDY_DAY )); then verdict="stale"; TIDY_STALE_S=$(( TIDY_STALE_S + 1 ))
+        TIDY_SESS_CMT+=("# stale session $id ($st, $(( age / TIDY_DAY )) days): claude rm $q1")
+      else verdict="fresh"; fi
       age=$(tidy_days "$age")
     fi
     printf '  session %s  %s  %s  %s  %s\n' "$q1" "$q2" "$q3" "$age" "$verdict"
@@ -244,14 +246,82 @@ tidy_sessions() {
   return 0
 }
 
+# tidy_script_repo <body var>: appends one repo's commands (R8's order: remove, prune, delete) to <body var>, for the
+# repo tidy_scan just read. Every word is printf %q'd; the repo and worktree paths are absolute as git lists them.
+tidy_script_repo() {
+  local -n _body=$1
+  local i repo qr qp prune=0 msg
+  repo=${TW_P[0]}; tidy_q qr "$repo"
+  for (( i = 1; i < ${#TW_P[@]}; i++ )); do
+    (( TW_CLEAN[i] )) || continue
+    if (( TW_PR[i] )); then prune=1; continue; fi
+    prune=1  # a removal is followed by the prune, so no stale record of it is left
+    tidy_q qp "${TW_P[i]}"
+    printf -v msg 'echo %q\n' "Removing worktree ${TW_P[i]} in $repo"
+    _body+="$msg"
+    _body+="git -C $qr worktree remove $qp"$'\n'
+  done
+  if (( prune )); then
+    printf -v msg 'echo %q\n' "Pruning worktrees in $repo"
+    _body+="$msg"
+    _body+="git -C $qr worktree prune"$'\n'
+  fi
+  for (( i = 0; i < ${#TB_N[@]}; i++ )); do
+    (( TB_CLEAN[i] )) || continue
+    tidy_q qp "${TB_N[i]}"
+    printf -v msg 'echo %q\n' "Deleting branch ${TB_N[i]} in $repo"
+    _body+="$msg"
+    _body+="del_branch $qr $qp ${TB_SHA[i]}"$'\n'
+  done
+}
+
+# tidy_script <main> <days> <sessions 0|1> <now> <here>: --script (design section 4). It only prints text; nothing here
+# changes a repo. A repo that can't be read is named on stderr and left out (exit 1).
+tidy_script() {
+  local main=$1 days=$2 sessions=$3 now=$4 here=$5 repos repo name rc=0 body="" c cmts=""
+  repos=$(kc_repos "$main") || { echo "kit-info: couldn't list the kit's repos" >&2; return 2; }
+  while IFS= read -r repo; do
+    [[ -n "$repo" ]] || continue
+    name=$(kc_repo_name "$repo" "$main")
+    if tidy_scan "$repo" "$main" "$days" "$now" "$here"; then
+      tidy_script_repo body
+    else
+      printf '%s: cannot read: %s; the script leaves it out\n' "$name" "$TIDY_WHY" >&2
+      rc=1
+    fi
+  done <<<"$repos"
+  TIDY_SESS_CMT=()
+  if (( sessions )); then tidy_sessions "$days" "$now" >/dev/null; fi
+  for c in ${TIDY_SESS_CMT[@]+"${TIDY_SESS_CMT[@]}"}; do cmts+="$c"$'\n'; done
+  printf '#!/usr/bin/env bash\nset -euo pipefail\n'
+  printf '# kit-info tidy --script, %s, --days %s: removes the merged, idle, clean worktrees and branches it listed.\n' \
+    "$(date -u -d "@$now" +%F 2>/dev/null || echo unknown)" "$days"
+  echo '# Success: it ends with "Done.", and kit-info tidy lists none of them.'
+  if [[ -z "$body" ]]; then
+    printf '%s' "$cmts"
+    echo 'echo "Nothing to clean up."'
+    return "$rc"
+  fi
+  cat <<'FN'
+del_branch() {  # del_branch <repo> <branch> <sha>: deletes it only while it's still at <sha>
+  local now; now=$(git -C "$1" rev-parse --verify -q "refs/heads/$2") || { echo "$2 is already gone in $1"; return 0; }
+  [[ "$now" == "$3" ]] || { echo "STOP: $2 in $1 moved from $3 to $now since kit-info tidy listed it" >&2; exit 1; }
+  git -C "$1" branch -D -- "$2"
+}
+FN
+  printf '%s%s' "$body" "$cmts"
+  echo 'echo Done.'
+  return "$rc"
+}
+
 # tidy_run <main> <days> <sessions 0|1> <script 0|1>: the listing for every repo of the kit. Exit 0, or 1 when a repo
 # couldn't be read.
 tidy_run() {
   local main=$1 days=$2 sessions=$3 script=$4 now repo name here rc=0 first=1 s=0 n repos
-  if (( script )); then echo 'echo "kit-info tidy --script is not available yet"'; return 0; fi
   now=$(tidy_now)
   here=$(git rev-parse --show-toplevel 2>/dev/null) && here=$(realpath -m -- "$here") || here=""
   TIDY_STALE_W=0 TIDY_STALE_B=0 TIDY_CLEAN=0
+  if (( script )); then tidy_script "$main" "$days" "$sessions" "$now" "$here"; return; fi
   repos=$(kc_repos "$main") || { echo "kit-info: couldn't list the kit's repos" >&2; return 2; }
   while IFS= read -r repo; do
     [[ -n "$repo" ]] || continue
