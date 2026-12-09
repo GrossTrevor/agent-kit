@@ -67,8 +67,18 @@ cmd_backlog() {
     set) bl_set "$@" ;;
     list) bl_list "$@" ;;
     show) bl_show "$@" ;;
-    *) die "unknown backlog verb: $v (add, set, list, show; see kit-status --help)" ;;
+    export) bl_export "$@" ;;
+    *) die "unknown backlog verb: $v (add, set, list, show, export; see kit-status --help)" ;;
   esac
+}
+
+redact_fail() {
+  echo "kit-status: not added: the kit-issue couldn't be redacted, so nothing was written. Check IDENTIFIER_PATTERNS in $(kc_config_name)." >&2
+  exit 2
+}
+redact_fail_empty() {
+  echo "kit-status: not added: the title is empty after redaction. Nothing was written." >&2
+  exit 2
 }
 
 bl_add() {
@@ -116,6 +126,16 @@ bl_add() {
     exit 2
   fi
 
+  if [[ "$kind" == kit-issue ]]; then  # R12, R13: a kit issue may leave the repo, so title and text are redacted first
+    local rt rx
+    rt=$(printf '%s\n' "$title" | redact_ids "$MAIN"; r=$?; printf x; exit "$r") && [[ "$rt" == *x ]] || redact_fail
+    rx=$(redact_ids "$MAIN" < "$tf"; r=$?; printf x; exit "$r") && [[ "$rx" == *x ]] || redact_fail
+    rt=${rt%x}; rx=${rx%x}
+    title=${rt%$'\n'}
+    if bl_blank "$title"; then redact_fail_empty; fi
+    printf '%s' "$rx" > "$tf"
+  fi
+
   require_writable
   local path n qn id cand dup="" entries; path=$(bl_path)
   bl_entries
@@ -140,6 +160,7 @@ bl_add() {
     printf '### B-%s: %s\n' "$n" "$title"
     printf -- '- **Kind:** %s · **Size:** %s · **Target:** %s\n' "$kind" "$size" "$target"
     printf -- '- **Status:** open · **Filed:** %s%s\n' "$(today)" "${by:+ by $by}"
+    [[ "$kind" != kit-issue ]] || printf -- '- **Versions:** core %s, %s %s\n' "$CORE_VERSION" "$(ka_get KIT_NAME)" "$(ka_get KIT_VERSION)"
     printf -- '- **Source:** %s\n' "$source"
     printf -- '- **Revisit when:** %s\n\n' "$revisit"
     cat "$tf"
@@ -242,4 +263,80 @@ bl_show() {
   entry=$(bl_find "$id") || die "$id isn't in $(bl_rel)"
   s=$(jq -r '.line' <<<"$entry"); e=$(jq -r '.end' <<<"$entry"); path=$(bl_path)
   sed -n "${s},${e}p" "$path" | awk '{ l[NR] = $0 } END { n = NR; while (n > 0 && l[n] == "") n--; for (i = 1; i <= n; i++) print l[i] }'
+}
+
+# export (design §3): scrubbed markdown for a bug report. Source lines are dropped (they name repo paths).
+bl_export() {
+  local kind="" status=open n out="$CTX/backlog.export" raw="$CTX/backlog.export.raw" path e i s en lbl
+  while (( $# )); do
+    case "$1" in
+      --kind) kind=${2-}; shift 2 || die "--kind needs a value" ;;
+      --status) status=${2-}; shift 2 || die "--status needs a value" ;;
+      *) die "unknown argument: $1 (kit-status backlog export [--kind <k>] [--status open|all|specced|done|merged|dropped])" ;;
+    esac
+  done
+  [[ -z "$kind" ]] || bl_in "$kind" "$BL_KINDS" || die "kind: '$kind' isn't one of: ${BL_KINDS// /, }"
+  case "$status" in open|all|specced|done|merged|dropped) ;; *) die "status: '$status' isn't one of: open, all, specced, done, merged, dropped" ;; esac
+  bl_entries
+  e=$(jq -c --arg kind "$kind" --arg st "$status" '
+    map(select(($kind == "" or .kind == $kind)
+      and ($st == "all" or (if $st == "open" then .status == "open" else .status | startswith($st) end))))' <<<"$BL_JSON") || exit 2
+  n=$(jq 'length' <<<"$e") || exit 2
+  path=$(bl_path)
+  lbl=$status; [[ -z "$kind" ]] || lbl="$lbl, kind $kind"
+  {
+    printf '# Backlog export, %s\n' "$(today)"
+    printf 'core %s · %s (%s). Scrubbed: links, paths, hosts, emails, file names and ids.\n' "$CORE_VERSION" "$(count_of "$n" entry entries)" "$lbl"
+    for (( i = 0; i < n; i++ )); do
+      s=$(jq -r ".[$i].line" <<<"$e"); en=$(jq -r ".[$i].end" <<<"$e")
+      printf '\n'
+      jq -r ".[$i] | \"### \\(.id): \\(.title)\\n- \\(.kind) · \\(.size) · target \\(.target) · \\(.status) · filed \\(.filed)\\(if .by != \"\" then \" by \\(.by)\" else \"\" end)\"" <<<"$e"
+      sed -n "${s},${en}p" "$path" | awk '
+        NR == 1 { next }
+        !past && $0 == "" { past = 1; if (v != "") print v; print ""; next }
+        !past { if (index($0, "- **Versions:** ") == 1) v = "- Versions: " substr($0, 17); next }
+        { l[++m] = $0 }
+        END { while (m > 0 && l[m] == "") m--; for (k = 1; k <= m; k++) print l[k] }'
+    done
+  } > "$raw" || die "couldn't build the export"
+  report_scrub < "$raw" > "$out" || { echo "kit-status: no export was printed: IDENTIFIER_PATTERNS couldn't be applied. Check that value in $(kc_config_name)." >&2; exit 2; }
+  cat "$out"
+}
+
+# bl_check: R20, one MISMATCH line per problem, from the raw lines (not bl_parse's fields, so one missing line is one problem).
+# The caller sets CHECK_SLUG=backlog. No file: nothing printed.
+bl_check() {
+  local f p; f=$(bl_path)
+  [[ -f "$f" ]] || return 0
+  p=$(jq -Rrn --arg kinds "$BL_KINDS" '
+    [inputs] as $L
+    | [range(0; $L | length) | select($L[.] | test("^### B-[0-9]+: "))] as $h
+    | [ range(0; $h | length) as $k
+        | $h[$k] as $i
+        | ($h[$k + 1] // ($L | length)) as $e
+        | ($L[$i] | capture("^### B-(?<n>[0-9]+): ")) as $m
+        | ($L[$i + 1:$e] | map(. == "") | index(true)) as $z
+        | ($L[$i + 1:$e] | if $z == null then . else .[:$z] end) as $b
+        | {id: "B-\($m.n)", num: ($m.n | tonumber), b: $b} ] as $E
+    | ($E | map(.id)) as $ids
+    | ($kinds | split(" ")) as $K
+    | reduce range(0; $E | length) as $x ({seen: [], max: 0, out: []};
+        $E[$x] as $en
+        | (if (.seen | index($en.id)) then .out += ["\($en.id): duplicate id"]
+           elif $en.num < .max then .out += ["\($en.id): id out of order (after B-\(.max))"] else . end)
+        | (([$en.b[] | select(startswith("- **Kind:** "))][0]) as $kl
+           | if $kl == null then .out += ["\($en.id): no kind line"]
+             else ($kl[12:] | sub(" · \\*\\*Size:.*$"; "")) as $kv
+               | if ($K | index($kv)) then . else .out += ["\($en.id): unknown kind \"\($kv)\""] end end)
+        | (([$en.b[] | select(startswith("- **Status:** "))][0]) as $sl
+           | if $sl == null then .out += ["\($en.id): no status line"]
+             else ($sl[14:] | sub(" · \\*\\*Filed:.*$"; "")) as $sv
+               | if ($sv | test("^(open|specced .+|done .+|dropped(: .*)?)$")) then .
+                 elif ($sv | test("^merged into B-[0-9]+$")) then
+                   (if ($ids | index($sv[12:])) then . else .out += ["\($en.id): merged into \($sv[12:]), which isn'"'"'t in the file"] end)
+                 else .out += ["\($en.id): unknown status \"\($sv)\""] end end)
+        | .seen += [$en.id] | .max = ([.max, $en.num] | max))
+    | .out[]' < "$f") || { mismatch "$(bl_rel) can't be read"; return 0; }
+  [[ -z "$p" ]] || while IFS= read -r line; do mismatch "$line"; done <<<"$p"
+  return 0
 }
