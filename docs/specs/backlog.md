@@ -508,7 +508,7 @@ The locked tests/test-backlog-seed.sh compares each seeded entry's target with b
 
 ### B-64: bl_check passes the whole backlog as one jq argument and fails past 128 KiB
 - **Kind:** follow-up · **Size:** S · **Target:** v0.7.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core-0-7-0-backlog, the R2 fix at the 2026-12-09 check-in (D-7 A), before S3 merged · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog review-r2 R2-1
 - **Revisit when:** none
 
@@ -516,7 +516,7 @@ The locked tests/test-backlog-seed.sh compares each seeded entry's target with b
 
 ### B-65: bl_check hides a bad status behind an unknown kind in the same entry
 - **Kind:** follow-up · **Size:** S · **Target:** v0.7.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core-0-7-0-backlog, the R2 fix at the 2026-12-09 check-in (D-7 A), before S3 merged · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog review-r2 R2-2
 - **Revisit when:** none
 

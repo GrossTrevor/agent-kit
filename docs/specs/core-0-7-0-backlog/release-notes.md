@@ -77,6 +77,7 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run, none needing g
 - `tests/test-status-backlog-check.sh`
 - `tests/test-status-backlog-export.sh`
 - `tests/test-status-backlog-props.sh`
+- `tests/test-status-backlog-r2-fixes.sh`
 - `tests/test-status-backlog-review-fixes.sh`
 - `tests/test-status-backlog.sh`
 
@@ -96,6 +97,3 @@ None. The backlog is read with `kit-status backlog list`, and the lead files new
 - `tests/test-backlog-seed.sh` pins each seeded entry's target and size against the roadmap. `kit-status backlog set
   B-<n> target` on a seeded entry, or moving a roadmap row, needs a matching change on the other side, or that test
   fails (B-63).
-- Unless fixed before S4, from the fix round's re-review (review-r2.md): an entry with an unknown kind and a bad status
-  gives one `--check` line, not two (B-65); and past about 128 KiB of parsed backlog, `--check` reports a clean
-  backlog as unreadable (B-64).
