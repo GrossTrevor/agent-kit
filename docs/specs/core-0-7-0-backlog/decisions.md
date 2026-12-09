@@ -90,10 +90,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: about 30 to 45 minutes more at Wednesday's check-in. B: none, and IB-12's roadmap row is ticked without `/triage`, naming its B-id.
 
 ### D-6: Does `kit-status backlog add` with no `--size` refuse (R6) or default to `?` (design §3)?            [blocks: T2]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-12-09 by hawthorne · **Decided:** 2026-12-09
+**Status:** decided · **Raised:** 2026-12-09 by hawthorne · **Decided:** 2026-12-09
+**Answer (user):** A, confirmed by the user at the 2026-12-09 check-in: --size defaults to ?, as Hawthorne decided.
+**Unblocked:** T2
 **Answer (Hawthorne, review in the morning):** Option A. design §3 spells out the defaults and `?` is already R5's explicit "not sized yet" value, so R6's "missing" reads as "invalid" for size.
   To reverse: make `add` refuse a missing --size in lib/status/backlog.sh and add a new test file for it; entries filed with `?` keep it. (cost: a one-line code change and one new test file; no data migration.)
-**Unblocked:** T2
 **Why it matters now:** R6 and design §3 disagree, and T2's implementer must pick one. T2's tests don't decide it: they always pass `--size`, and refuse only an invalid one.
 **Context:**
 - requirements.md R6: "IF an add's kind, size or title is missing or invalid ... refuse with exit 2".
@@ -109,7 +110,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** none for either option.
 
 ### D-7: Fix R2-1 and R2-2 (bl_check regressions from the F1-F4 fix round) before S3 merges, or merge as it is?            [blocks: S3 merge]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-09 by verifier
+**Status:** decided · **Raised:** 2026-12-09 by verifier · **Decided:** 2026-12-09
+**Answer (user):** A, by the user at the 2026-12-09 check-in: fix R2-1 (B-64) and R2-2 (B-65) on the S3 branch before it merges, attended, with a new test file and a re-review of the fix.
+**Unblocked:** S3 merge
 **Why it matters now:** review-r2.md reads `fix-needed` with both findings open. Merging ships two known `--check` bugs unless S4 fixes them before the tag.
 **Context:**
 - R2-1, medium (`lib/status/backlog.sh:322`): past 128 KiB of parsed backlog, a clean file reads as "can't be read", exit 1. This repo's 66 entries are about 17 KB as JSON.
