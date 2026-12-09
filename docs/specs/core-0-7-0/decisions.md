@@ -243,3 +243,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A because a release spec is small and mostly fixed by the exit criteria, and it lands 0.7.0 on 2026-12-10 with three budget days to spare. Confidence: medium.
   What would change it: no time today for the spec sitting. If it turns out wrong: the sitting spills past the evening and S4 moves to Thursday, as in B, at no extra cost.
 **Timeline impact:** A: 0.7.0 on 2026-12-10. B: 0.7.0 on 2026-12-11. Both inside the budget (2026-12-12).
+
+### D-15: Close core-0-7-0 now, or after you merge S4's review (Release 0.7.0)?            [blocks: campaign close]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-12-09 by moab-checkin · **Decided:** 2026-12-09
+**Answer (user):** A, by the user at the 2026-12-09 check-in: close after S4's review merges, so the final report shows every stage merged.
+**Unblocked:** campaign close
+**Why it matters now:** every stage has finished, so the check-in ends with `moab close`. Close writes final-report.md and archives the state once, and its stages table records whether each stage was merged at that moment.
+**Context:** S4 finished 4/4 with nothing parked and every exit criterion passing (`moab checkin core-0-7-0`). Its branch `ship/core-0-7-0-s4-release-0-7-0` is not pushed or merged yet (no remote branch holds 0082910). `cmd_close` (lib/moab/checkin.sh:147) needs no merge, but freezes the "merged" column; a second close is refused once the archive exists (:152).
+**Options:**
+  A. Close after S4 is merged — record today's check-in now, you open and merge the review, then `/moab close core-0-7-0`. The report shows every stage merged. Cost: one more short session.
+  B. Close now — the report is final today, with S4 shown as not merged. Cost: the archived report is slightly wrong for good.
+  C. defer — same as A: nothing closes until you say so.
+**Recommendation:** A because the final report should match what landed, and S4 is ready for review today. Confidence: high.
+  What would change it: if S4 won't be merged soon (a long review), close now and note the merge in the PR instead.
+  If it turns out wrong: the report shows S4 unmerged; fixing it means moving the archive away and closing again.
+**Timeline impact:** none for either option: the work is done on day 3 of 7; only the close moves.
