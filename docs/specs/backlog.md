@@ -473,3 +473,35 @@ An overlay allow rule for `kit-status backlog add`, so a run files entries witho
 - **Revisit when:** none
 
 `cmd_health` in `kit-info` runs `set +f`, which turns globbing on whatever the state was when it started; it should restore the prior state (S2b nit, docs/specs/core-0-7-0-overstreet/decisions.md).
+
+### B-60: report_scrub misses a path after = or : in --report and bug-report
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review
+- **Revisit when:** none
+
+`report_scrub` misses an absolute or home path that follows `=` or `:` (for example `HOME=/home/alice` or `cwd:/opt/acme`), so `kit-status --report` and `kit-info bug-report` can let one through. The S3 review (core-0-7-0-backlog review.md, dropped line 1) found it; the fix round closed it only for `kit-status backlog export` (F1, a path pass after `report_scrub` in `bl_export`). `report_scrub`'s output is pinned by the locked tests/test-kit-info-bug-report.sh, so the fix needs a new test file, and a locked edit at a check-in if the pinned output moves.
+
+### B-61: Filed for later says nothing was filed when the backlog cannot be read
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review
+- **Revisit when:** none
+
+The morning report's `## Filed for later` (`hw_section_later`, lib/hawthorne/report.sh) prints "Nothing was filed for later." when the run recorded `backlog_at_start` but the backlog can't be read at report time, which reads as "nothing was filed" rather than "couldn't read the backlog". The design names only the missing-mark case, so no requirement is broken. From the S3 review (core-0-7-0-backlog review.md, dropped line 3). The check-in's section (`mb_filed_later`) behaves the same way.
+
+### B-62: The check-in prints backlog titles without hw_clean
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review
+- **Revisit when:** none
+
+The Moab check-in's `## Filed for later` section (`mb_filed_later`, lib/moab/checkin.sh) prints backlog titles as they are, while the morning report passes them through `hw_clean`. The rest of the check-in prints run-file text raw too, and the review showed no harm. From the S3 review (core-0-7-0-backlog review.md, dropped line 4): decide whether the check-in should clean what it prints, as the report does.
+
+### B-63: test-backlog-seed.sh pins seeded targets and sizes to the roadmap
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog T9 test-writer
+- **Revisit when:** none
+
+The locked tests/test-backlog-seed.sh compares each seeded entry's target with backlog.md and with its roadmap heading, and each entry's size with docs/specs/roadmap-1-0/plan.md's Task index. So a legitimate `kit-status backlog set B-<n> target ...` on a seeded entry, or moving a roadmap row to another milestone or re-sizing it without the matching entry change, fails that test. A later change needs a new test file that supersedes those checks, or a locked edit at a check-in. Raised by T9's test-writer in S3.
