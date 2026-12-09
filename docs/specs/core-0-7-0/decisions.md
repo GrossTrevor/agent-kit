@@ -258,3 +258,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: if S4 won't be merged soon (a long review), close now and note the merge in the PR instead.
   If it turns out wrong: the report shows S4 unmerged; fixing it means moving the archive away and closing again.
 **Timeline impact:** none for either option: the work is done on day 3 of 7; only the close moves.
+
+### D-16: Which of core-0-7-0's lessons go into AGENTS.md and CLAUDE.local.md?            [blocks: campaign wrap-up]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by moab-close · **Decided:** 2026-12-09
+**Answer (user):** A, by the user at the 2026-12-09 close: both AGENTS.md groups (8 bullets) and the three CLAUDE.local.md quirks; the five history items dropped.
+**Unblocked:** campaign wrap-up
+**Why it matters now:** the campaign is closed, and `moab close` proposed 21 lessons (`.agent/moab/archive/core-0-7-0/lessons-proposal.md`). Only the ones the user approves go into the docs every later agent reads.
+**Context:** none of them is in AGENTS.md or CLAUDE.local.md yet (grep, 2026-12-09). Several overlap (three on locked fixtures, two on test-clean, two on release-note test lists, two on the guard's word rules). Five are history rather than rules: the 2026-12-08 decision record (already in decisions.md), S1c's daytime run, one test's row matching (S2), the spec-level park gap (a missing feature), and S2b's reviewer repro.
+**Options:**
+  A. The condensed set — 8 AGENTS.md bullets and 3 CLAUDE.local.md bullets, merged from 16 lessons, with the five history items dropped. Short enough that agents read it.
+  B. All 21 as proposed — nothing lost, but AGENTS.md grows by about a sixth with dated, stage-specific notes.
+  C. defer — nothing is added; the lessons stay only in the archive, where no agent reads them.
+**Recommendation:** A because merged, general rules are what later agents act on; the dropped items are recorded elsewhere. Confidence: medium.
+  What would change it: if one of the dropped items is a trap you expect to hit again (the spec-level park gap could be a backlog item instead).
+  If it turns out wrong: a repeat of the same mistake in a later run shows it; adding the line then costs one edit.
+**Timeline impact:** none for any option.

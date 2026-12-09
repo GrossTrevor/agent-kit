@@ -57,6 +57,11 @@ built-in rule lists and the matching.
   earlier the same night goes in another new file, never a `git reset` to edit the committed one (a branch that did
   that can't be merged). An approved edit to a locked test is the user's, made at the check-in before the night that
   needs it.
+- **Locked fixtures move with ordinary changes.** A new adapter key needs one added line in each of
+  `tests/fixtures/kit-info-defaults.tsv` and `kit-info-full.tsv`, and an edit to any `agents/*.md` or
+  `skills/*/SKILL.md` source moves its sums in `tests/fixtures/render-0.4.0.sha256`. Both are locked, so the plan names
+  the fixture edit and the user makes it at the check-in before the stage. Before asking for a locked edit, recount it
+  against every test file on the branch's HEAD, a fix round's new tests included.
 
 ## kit-status (`bin/kit-status` → `lib/status/`)
 
@@ -67,6 +72,10 @@ starts from `view_json`, so screens, checks and reports can't disagree.
 - **State is `.agent/status/<slug>.json` in the main checkout, not next to the spec.** If it were tracked, it would dirty
   the tree the ship skill needs clean and differ by branch. `decisions.md` is tracked and can sit on a ship branch, so
   `spec_cat` reads the live copy and `dec_write_guard` refuses a write that would fork it.
+- **`decision add` files into the branch that's checked out.** Campaign briefs belong on main: after filing spec
+  briefs on a ship branch, switch back to main before filing a campaign brief.
+- **`--check` reads a review's line 1 as `^approve`.** A reviewer briefed by hand still writes the reviewer agent's
+  verdict words (`approve`, `fix-needed`, `spec-question`; `agents/reviewer.md`), or `--check` reports a mismatch.
 - **Linked worktrees read but never write** (`require_writable`): the lead records what agents report.
 - **`--check` relies on subjects** (`feat(<task-id>)`, `test(<task-id>)`), because worktree branches get deleted after
   merging. Kits' agents must keep those subjects.
@@ -91,6 +100,8 @@ and `report.sh` the morning report. `policy.sh` says what a run may never do, an
   subagents (their calls are denied), so only one foreground task runs at a time. `dontAsk` denies before the hook
   runs, so the run uses `--permission-mode auto`. Don't "fix" either without re-probing Claude Code.
 - **Nothing in the core can turn a run's sandbox off.**
+- **Never continue a subagent with SendMessage during a run.** It resumes in the background, where its permission
+  prompts are denied and its commit fails. Start a fresh foreground agent for any follow-up.
 - **Check an option against the locked tests before deciding it.** An option that needs a locked test changed can't
   land in the run that decides it (only the user edits a locked test, at a check-in). Park it, naming the locked edit,
   rather than deciding it and shipping the old behaviour as a known limit.
@@ -122,6 +133,8 @@ lives in ADAPTER.md, so read it before adding one.
 - **Nothing kit-specific.** A kit changes what runs through config and adapter keys, never by editing the driver.
 - **Tests call the core's copy by path** (`$CORE/bin/agent-verify`), never one found on PATH, so they hold in a kit's
   vendored `core/` too.
+- **`agent-verify fast` takes about 15 minutes here** (`tests/run.sh` alone took 907 s), past the 600 s foreground
+  limit of an agent's shell: start it in the background and wait for it, rather than letting it time out mid-run.
 
 ## Install, enable and release (`tools/`, `lib/install/`, `templates/`)
 
@@ -136,6 +149,9 @@ lives in ADAPTER.md, so read it before adding one.
   never runs it.
 - **Build the tarball once, after the last review round.** `tools/make-release.sh` won't overwrite an existing
   `dist/` tarball of the same version without `--force`, so a tarball built before a fix round stays in `dist/`, stale.
+- **Release notes list test files from the diff,** never from memory: `git diff --name-only <last release commit> HEAD
+  -- tests/` (not `main`, once main holds the work), checked again after every fix round, whose new tests are the ones
+  missed.
 
 ## Traps
 
@@ -152,5 +168,10 @@ lives in ADAPTER.md, so read it before adding one.
   `shellcheck -x -S style` clean from the repo root, and no run of twelve digits, which `tests/test-clean.sh` refuses
   (write `touch -d @<epoch>`, not `touch -t`). Review files, briefs and docs hit the same check: quote a twelve-digit
   name as `<twelve digits>`.
+- `tests/test-clean.sh` refuses any email address outside `@example.(invalid|com|org)` and `@anthropic.com`, in every
+  tracked file, `decisions.md` included. Run it before committing a new test file, and in a brief write such a value
+  as `ops at host.invalid`.
+- Feed large JSON to jq on stdin, never through `--argjson`, which breaks past 128 KiB (one argument's limit). And a
+  fix round that merges two independent checks into one `elif` drops the second: keep them independent.
 - `tests/run.sh` also runs inside a kit, on the vendored copy, where the core is a plain directory in someone else's
   repo. Tests must not need this repo's git history.
