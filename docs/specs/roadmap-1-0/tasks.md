@@ -12,41 +12,41 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 ## v0.6.1
 
 - [x] H-1 Yours: mark the eight merged specs merged and the finished specs closed, so `kit-status --check` shows only real mismatches
-- [ ] K-1 `hw_plan_verifies` takes a task id from its `### Tn` heading only (followups 1); delete the AGENTS.md lesson
-- [ ] K-2 `kit-info render` stacks `{{?A}}{{!B}}` prefixes, default renders byte-identical; un-gate ship's three in-place lines (followups 2)
-- [ ] K-4 Enable: a guarded companion line for a global or system hooks path (core-enable-personal D-5 A, S7B-9)
-- [ ] K-5 Health FAILs on a missing or stale companion (core-enable-personal D-6 A and D-4 A, S7B-5); your edit of 12 locked assertions first
-- [ ] K-6 Fold: `hw_repo_dirty` and `hw_tree_dirty` read newline-named files (core-hawthorne-fold D-6 A)
-- [ ] K-7 Enable warns when `hookspath` shadows an existing `.git/hooks/pre-commit` (0.6.0 known limit)
-- [ ] K-8 Enable and health: R2-1 to R2-6 and S7B-4 (per-worktree hooksPath, newline paths, races, staging message, the holds-the-line parse)
-- [ ] K-9 Kit verify modes Q1 to Q3: a tab in a reserved name or an audit row, anchored VALUE_RULES under grep.column, `--help` listing unreachable modes
-- [ ] K-10 Workspaces: `av_values_init` reads each repo's vendored list; CHECK_WORKSPACE_REPOS path-prefix false touch
-- [ ] FB-1 A run's overlay refuses cross-session messages to the lead, and the overlay lint refuses one that allows them (INBOX-2 2's quick fix); +1 review
-- [ ] FB-2 A ship branch cut mid-run starts from the run's `base_sha`, not the base by name (`skills/hawthorne/SKILL.md:112-114`)
-- [ ] FB-3 Hawthorne init keeps a task that is done but not merged instead of dropping it (`lib/hawthorne/run.sh`, init)
-- [ ] FB-4 Implementer and test-writer run one git command per call, never `git add && git commit` (core-workflow-s4a item 4: 10 gate denials)
-- [ ] REL-0.6.1 VERSION 0.6.1, CHANGELOG, MIGRATION, release-check, tarball
+- [x] K-1 `hw_plan_verifies` takes a task id from its `### Tn` heading only (followups 1); delete the AGENTS.md lesson: core 0.6.1, core-0-6-1 (f02b2f4)
+- [x] K-2 `kit-info render` stacks `{{?A}}{{!B}}` prefixes, default renders byte-identical; un-gate ship's three in-place lines (followups 2): core 0.6.1, core-0-6-1 (83c2ff8)
+- [x] K-4 Enable: a guarded companion line for a global or system hooks path (core-enable-personal D-5 A, S7B-9): core 0.6.1, core-0-6-1 (ed6f6e4)
+- [x] K-5 Health FAILs on a missing or stale companion (core-enable-personal D-6 A and D-4 A, S7B-5); your edit of 12 locked assertions first: core 0.6.1, core-0-6-1 (ed6f6e4)
+- [x] K-6 Fold: `hw_repo_dirty` and `hw_tree_dirty` read newline-named files (core-hawthorne-fold D-6 A): core 0.6.1, core-0-6-1 (f02b2f4)
+- [x] K-7 Enable warns when `hookspath` shadows an existing `.git/hooks/pre-commit` (0.6.0 known limit): core 0.6.1, core-0-6-1 (763fbb9)
+- [x] K-8 Enable and health: R2-1 to R2-6 and S7B-4 (per-worktree hooksPath, newline paths, races, staging message, the holds-the-line parse): core 0.6.1, core-0-6-1 (763fbb9)
+- [x] K-9 Kit verify modes Q1 to Q3: a tab in a reserved name or an audit row, anchored VALUE_RULES under grep.column, `--help` listing unreachable modes: core 0.6.1, core-0-6-1 (3604b81)
+- [x] K-10 Workspaces: `av_values_init` reads each repo's vendored list; CHECK_WORKSPACE_REPOS path-prefix false touch: core 0.6.1, core-0-6-1 (3604b81)
+- [x] FB-1 A run's overlay refuses cross-session messages to the lead, and the overlay lint refuses one that allows them (INBOX-2 2's quick fix); +1 review: core 0.6.1, core-0-6-1 (fa2133d)
+- [x] FB-2 A ship branch cut mid-run starts from the run's `base_sha`, not the base by name (`skills/hawthorne/SKILL.md:112-114`): core 0.6.1, core-0-6-1 (f02b2f4)
+- [x] FB-3 Hawthorne init keeps a task that is done but not merged instead of dropping it (`lib/hawthorne/run.sh`, init): core 0.6.1, core-0-6-1 (f02b2f4)
+- [x] FB-4 Implementer and test-writer run one git command per call, never `git add && git commit` (core-workflow-s4a item 4: 10 gate denials): core 0.6.1, core-0-6-1 (6eb3436)
+- [x] REL-0.6.1 VERSION 0.6.1, CHANGELOG, MIGRATION, release-check, tarball: core 0.6.1, ship/release-0-6-1 (a653147)
 
 ## v0.6.2
 
-- [ ] G-1 Raw-rebase refusal covers the `HW_GIT` spellings and wrappers (0.6.0 known limit); +1 review
-- [ ] G-2 Record-hook rule: the 16 wrapper spellings, multi-line `$(`, `case`, empty expansion; `HW_C` before a push; the ancestor rule beyond `rm` (ADAPTER.md Known gaps); +1 review
-- [ ] G-3 The bash guard's length cap counts bytes, not characters (core-stamp-trust review s2d r2); +1 review
-- [ ] G-4 The installer writes `onFailure: "block"` on guard hook entries (ADAPTER.md Known gaps); +1 review
-- [ ] G-5 Every `user` verify mode joins a run's forbidden list and the shell guard (0.4.0 D-5 B); +1 review
-- [ ] G-6 VENDORED_PATHS and IDENTIFIER_PATTERNS stop reaching steps; EXTRA_FAST_CMD can't set guard keys (0.4.0 known limits); +1 review
-- [ ] G-7 `kit_config_file` probe: an exported or kit-set `KA__OK` and the residual D2, D4, D5 shapes (0.4.0 known limits); +1 review
-- [ ] G-8 Guards refuse `systemd-run`, `at` and `crontab` wrapping the user's Hawthorne and Moab commands (INBOX-2, found along the way); +1 review
-- [ ] G-9 The env-file rule stops refusing heredoc text that only names the file type (40 of 76 blocks); narrows a guard: brief first, +1 review
-- [ ] G-10 Decide floor: deferral and confidence parsing, `[ask:]` lookalikes, the session line and /decide route `[ask:]`, USER_LABEL locale, 100 KB speed (0.5.0 known limits)
-- [ ] G-11 Pipeline places: glob characters in SPECS_DIR, link chains, newlines, SPECS_DIR as a file (0.5.0 known limits)
-- [ ] G-12 Capability slots D-6 A: the four adapter-only keys stop reading env and repo config; your edit of 9 locked cases first
-- [ ] G-13 Capability slots follow-ups 2 to 5: a repro each (unquoted FILES globs, a bracket class matching `/`, script-only frameworks, mobile depth); fix what reproduces
-- [ ] K-3 Run guard: `hw_touches_base` only in the run's own repos; `-n` inside a quoted message isn't the hook-skip flag; cases on both sides, +1 review (followups 3); moved from 0.6.1 by core-0-6-1 D-6 B, redone in core-0-6-2
-- [ ] K-4.1 Enable and health: a worktree hook linked into the global or system hooks directory, or a local hooks path naming it, gets the guarded line (0.6.1 known limit, review r3 findings 4 and 5); +1 review
-- [ ] RD-5 Hawthorne heartbeat: a pinned contract and its 12 stop reasons, `stop_reason` clamped, failure notes, a report line, a health line, `NOTIFY_CMD` and finish-ping tests (repo D-5 A)
-- [ ] RD-7.1 A run note for every heartbeat, the notifier exit-code rule, and init and start warnings (repo D-7 A, per D-8 A)
-- [ ] REL-0.6.2 VERSION 0.6.2, CHANGELOG, MIGRATION, release-check, tarball
+- [x] G-1 Raw-rebase refusal covers the `HW_GIT` spellings and wrappers (0.6.0 known limit); +1 review: core 0.6.2, core-0-6-2 (7298091)
+- [x] G-2 Record-hook rule: the 16 wrapper spellings, multi-line `$(`, `case`, empty expansion; `HW_C` before a push; the ancestor rule beyond `rm` (ADAPTER.md Known gaps); +1 review: core 0.6.2, core-0-6-2 (cf8aead, 7298091)
+- [x] G-3 The bash guard's length cap counts bytes, not characters (core-stamp-trust review s2d r2); +1 review: core 0.6.2, core-0-6-2 (cf8aead)
+- [x] G-4 The installer writes `onFailure: "block"` on guard hook entries (ADAPTER.md Known gaps); +1 review: core 0.6.2, core-0-6-2 (505a44d)
+- [x] G-5 Every `user` verify mode joins a run's forbidden list and the shell guard (0.4.0 D-5 B); +1 review: core 0.6.2, core-0-6-2 (7298091, cf8aead)
+- [x] G-6 VENDORED_PATHS and IDENTIFIER_PATTERNS stop reaching steps; EXTRA_FAST_CMD can't set guard keys (0.4.0 known limits); +1 review: core 0.6.2, core-0-6-2 (ee3e919, abef7af)
+- [x] G-7 `kit_config_file` probe: an exported or kit-set `KA__OK` and the residual D2, D4, D5 shapes (0.4.0 known limits); +1 review: core 0.6.2, core-0-6-2 (5ec5797, eb3e1f2)
+- [x] G-8 Guards refuse `systemd-run`, `at` and `crontab` wrapping the user's Hawthorne and Moab commands (INBOX-2, found along the way); +1 review: core 0.6.2, core-0-6-2 (7298091, cf8aead)
+- [x] G-9 The env-file rule stops refusing heredoc text that only names the file type (40 of 76 blocks); narrows a guard: brief first, +1 review: core 0.6.2, core-0-6-2 (eb27c88)
+- [x] G-10 Decide floor: deferral and confidence parsing, `[ask:]` lookalikes, the session line and /decide route `[ask:]`, USER_LABEL locale, 100 KB speed (0.5.0 known limits): core 0.6.2, core-0-6-2 (ac9c010)
+- [x] G-11 Pipeline places: glob characters in SPECS_DIR, link chains, newlines, SPECS_DIR as a file (0.5.0 known limits): core 0.6.2, core-0-6-2 (de7052a)
+- [x] G-12 Capability slots D-6 A: the four adapter-only keys stop reading env and repo config; your edit of 9 locked cases first: core 0.6.2, core-0-6-2 (cb314e6)
+- [x] G-13 Capability slots follow-ups 2 to 5: a repro each (unquoted FILES globs, a bracket class matching `/`, script-only frameworks, mobile depth); fix what reproduces: core 0.6.2, core-0-6-2 (d8eef11, 8dcdd28)
+- [x] K-3 Run guard: `hw_touches_base` only in the run's own repos; `-n` inside a quoted message isn't the hook-skip flag; cases on both sides, +1 review (followups 3); moved from 0.6.1 by core-0-6-1 D-6 B, redone in core-0-6-2: core 0.6.2, core-0-6-2 (f01126d)
+- [x] K-4.1 Enable and health: a worktree hook linked into the global or system hooks directory, or a local hooks path naming it, gets the guarded line (0.6.1 known limit, review r3 findings 4 and 5); +1 review: core 0.6.2, core-0-6-2 (a668c7e)
+- [x] RD-5 Hawthorne heartbeat: a pinned contract and its 12 stop reasons, `stop_reason` clamped, failure notes, a report line, a health line, `NOTIFY_CMD` and finish-ping tests (repo D-5 A): core 0.6.2, core-0-6-2 (c9a62dc)
+- [x] RD-7.1 A run note for every heartbeat, the notifier exit-code rule, and init and start warnings (repo D-7 A, per D-8 A): core 0.6.2, core-0-6-2 (c9a62dc)
+- [x] REL-0.6.2 VERSION 0.6.2, CHANGELOG, MIGRATION, release-check, tarball: core 0.6.2, release-0-6-2 (b104cd2)
 
 ## v0.7.0
 

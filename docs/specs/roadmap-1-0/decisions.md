@@ -43,3 +43,22 @@ so if 1.0 includes them, its date isn't ours to set.
   What would change it: a trigger firing before 0.10.0; that item then moves into the next release (a re-plan).
   If it turns out wrong: the cost is one minor release after 1.0.
 **Timeline impact:** A: none. B: 1.0 has no date until herdr-core and a work repo are ready.
+
+### D-3: How should roadmap-1-0's status catch up with the ticked rows: tick only, or also `kit-status set … done`?            [blocks: the v0.6.1/v0.6.2 reconciliation commit]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by lead · **Decided:** 2026-12-09
+**Answer (user):** C. Tick only (R7); the user marks v0.6.1 and v0.6.2 with `kit-status mark roadmap-1-0 milestone <id>` (v0.7.0 waits: FB-6 and IA-3 are still open there); the lead files one S backlog follow-up so `--check` folds a roadmap spec's ticked rows into one note line.
+**Unblocked:** the v0.6.1/v0.6.2 reconciliation commit
+**Why it matters now:** the reconciliation ticks 32 rows. The request was to fix the status with sync or set, but the spec says not to use set for its rows, so one of the two has to give way.
+**Context:**
+- requirements.md R7: the lead ticks the box and never runs `kit-status set roadmap-1-0 task <id> done`. A ticked box is "done outside the pipeline", a note. The user marks each release with `kit-status mark roadmap-1-0 milestone <id>`.
+- lib/status/view.jq:209-213: a ticked box counts as done (`eff`), so ticking alone clears the "milestone has passed with N tasks left" notes.
+- Probe on a scratch copy: `kit-status sync roadmap-1-0` changed only `updated`. `set … task IA-1 done` (ticked) swapped the note for "marked done with no commits found … may have been done outside the pipeline". `set … task K-1 done` (unticked) gave a MISMATCH (lib/status/check.sh:76-90).
+- No milestone has `done_at` (`.agent/status/roadmap-1-0.json`).
+**Options:**
+  A. Tick only (R7), and the user marks v0.6.1, v0.6.2 and v0.7.0 with `mark … milestone`. Overdue notes clear. The 52 "done outside the pipeline" notes stay, by design.
+  B. Tick, then `set … done` on every ticked row. Same note count, reworded; departs from R7; no gain.
+  C. A, plus a backlog follow-up so `--check` folds a roadmap spec's ticked rows into one note line.
+**Recommendation:** C because ticking already fixes the milestones, set only rewords the notes, and the noise is a kit issue worth one small fix. Confidence: high.
+  What would change it: wanting the JSON itself to say done for some other reader.
+  If it turns out wrong: `kit-status set … task <id> done` later is quick and reversible with `reset`.
+**Timeline impact:** none for any option; C adds one S backlog entry, unscheduled.
