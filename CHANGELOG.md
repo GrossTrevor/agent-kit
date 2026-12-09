@@ -1,5 +1,346 @@
 # Changelog
 
+## 0.7.0 (2026-12-09)
+
+A minor release of four specs: kit-status and kit-info (core-0-7-0-status), tidy (core-0-7-0-tidy), the renamed
+pipeline skill (core-0-7-0-overstreet) and the backlog (core-0-7-0-backlog). The interface it adds is 3 adapter keys
+(`FORECAST_WORKDAYS`, `REPO_CONFIG_EDIT`, `REPO_DECISIONS_FILE`), each defaulting to 0.6.2's behaviour, and no new
+adapter.sh function. It changes one default: `SKILL_SHIP` is now `overstreet` (was `ship`), because Claude Code ships
+its own `/ship`, which takes that name in interactive sessions and commits, pushes and opens a PR. It adds
+`kit-status --all`, `kit-status backlog` (`add`, `set`, `list`, `show`, `export`), `kit-info tidy`,
+`kit-info bug-report` and `kit-info notify-test`. [MIGRATION.md](MIGRATION.md) has the section `## 0.6.2 to 0.7.0`,
+with each key, the new default and the steps. With none of the new inputs present, every kit-status output is 0.6.2's
+except the six behaviour changes listed first under kit-status. These change behaviour:
+
+**kit-status and kit-info (core-0-7-0-status)**
+
+A minor release: three adapter keys, each defaulting to 0.6.2's behaviour, a `kit-status --all` flag and two
+`kit-info` commands.
+
+**Behaviour changes with no new input** (D-3 A: each row states its change, and no locked test pins the old output)
+- **R9: answering a decision unblocks the task waiting on it.** `kit-status decision answer <slug> D-<n>` with
+  `decided`, `deferred-with-default` or `decided-by-hawthorne` sets back every task of the spec that is blocked by hand
+  with a reason naming exactly `D-<n>` and no other decision: to `in_progress` if it had started, else `pending`, with
+  its reason cleared and a history entry (`by: decision`). It prints `Unblocked by the answer: <ids>`. A reason naming
+  another decision as well, or none, leaves the task blocked, and the "Marked blocked by hand" line lists it as before.
+  A `superseded` answer and an answer in the repo log unblock nothing.
+- **R10: a Hawthorne run parks a task that was blocked by hand before it started** (park kind `hand`), instead of
+  importing it as ready. The morning report says "it was blocked before the run: <reason>".
+- **R11: `hawthorne questions` lists two more things per spec:** the tasks plan.md gives no verify command, and the
+  tasks already blocked by hand or waiting on a decision, with why.
+- **R17: `kit-status <slug>` and `kit-status <slug> --line` for a spec with a directory but no status file** give its
+  tasks.md progress (`<ticked>/<total> boxes ticked in tasks.md`, or `no tasks.md`) and the next step
+  (`kit-status init <slug> && kit-status sync <slug>`), and **exit 0, not 2**. `--json` still refuses (exit 2), so
+  Hawthorne and Moab read such a spec as untracked, as before.
+- **R23: a milestone with a target and a remaining task blocked by hand is `at-risk`** (unless its target has passed),
+  and the detail, screen and report name the blocked tasks: `at risk: blocked by hand (T4, T7)`.
+- **R26: `kit-status --report` lists a spec in `pr-open`** under "Decisions or help needed" as
+  `<title>: the pull request needs reviewers`.
+
+**New adapter keys** (R1, R2; each has an ADAPTER.md row, a MIGRATION.md "New adapter keys" row and a value in the
+web mock; none is an `AGENT_*` or `SKILL_*` key)
+- `REPO_CONFIG_EDIT` (default: the first `REPO_CONFIG` entry): the `REPO_CONFIG` file the core's "edit this file"
+  hints name (slot fixes, the /onboard brief, base-branch errors, report warnings), for a kit that approves only some
+  of its config files (RD-4, repo D-4 A). ADAPTER.md's "Approved config" says such a kit sets it (R4).
+- `REPO_DECISIONS_FILE` (default: `<SPECS_DIR>/decisions.md`): where the repo decision log lives, relative to the main
+  checkout. Every reader and writer of the `repo` log uses it (R12).
+- `FORECAST_WORKDAYS` (default: every day counts): the days kit-status forecasts count, as day names, ranges and
+  commas (`mon-fri`, `sun-thu`, `fri-mon` wraps). The forecast basis then says `working days (<value>)`, and a
+  milestone's estimate falls on a working day (R19 to R21).
+- An invalid value (`REPO_CONFIG_EDIT` that isn't a `REPO_CONFIG` entry, a `FORECAST_WORKDAYS` that doesn't parse, a
+  `REPO_DECISIONS_FILE` that is absolute or holds `..`) FAILs `kit-info health` `adapter` naming the key, and every
+  command that reads it uses the default.
+
+**New commands**
+- `kit-status --all` (R25): the screen with the finished specs too (closed, or deployed to every planned stage), after
+  the active ones under a `Finished:` heading. Without `--all` the screen is 0.6.2's.
+- `kit-info bug-report [--cmd <text>] [--output-file <file>]` (R27 to R29, RD-6, repo D-6 A): writes
+  `.agent/bug-reports/<UTC timestamp>.md` (mode 600) at the top of the checkout it runs in, holding the core's and the
+  kit's versions, `kit-info health --no-verify`, `kit-info slots`, and, when given, the command's text and its output
+  (from `--output-file`, or from stdin when stdin isn't a terminal). **It never runs `--cmd`** (D-1 A): the text is
+  only recorded. Everything goes through the report scrubber with the kit's `IDENTIFIER_PATTERNS`, then the host name,
+  user name, home and core directories, and repo directory names become `[host]`, `[user]`, `[path]` and `[repo]`. If
+  any step of the scrub fails, nothing is written and it exits 2; outside a git repo it exits 2. It prints the file's
+  path and the number of values replaced, and the file ends with a line asking the user to read it before carrying it
+  to another machine.
+- `kit-info notify-test` (R30, RD-7.2, repo D-7 A): resolves the notifier as a heartbeat does (`$HAWTHORNE_NOTIFY`,
+  else `NOTIFY_CMD` on PATH), sends ADAPTER.md's pinned heartbeat line
+  `{"message":"hawthorne: 0/0 tasks done, 0 parked, running","cwd":"/hawthorne"}` with the heartbeat's timeout (20 s,
+  or `HW_NOTIFY_SECS`), and prints `sent (exit 0)`, `not sent: exited <n>`, `not sent: timed out after <secs> s` or
+  `not sent: <why it didn't resolve>` (`no notifier set` when there is none), on one line, with the notifier's own
+  output dropped. It exits 0 when sent and 1 otherwise. The heartbeat, `kit-info health` and this command now share one
+  notifier lookup (`lib/notify.sh`); the heartbeat's timeout, notes and messages, and health's wording, are 0.6.2's.
+
+**New optional inputs**
+- **A `tasks.md` column in plan.md's Task index** (R5 to R8, C-26), as the last column after `goal`: the tasks.md
+  items each task covers (`2.1, 2.2`, `T3`). `sync` reads it, the view counts a task's box ticked when every item it
+  lists is ticked, and `--check` reports an item that isn't a box. Without the column, the table reads as in 0.6.2,
+  a goal holding `|` included. The planner agent says when to write it: when tasks.md's numbering isn't the plan's.
+- **A `done when` column in requirements.md's Milestones** (R22, R24, C-46): a fourth column headed `done when`
+  (any case), holding a phase name or `deployed:<stage>`. A fourth column with any other header is ignored, as in 0.6.2.
+  The milestone is done once the spec reaches it, dated by the first history entry that did (a redeploy doesn't move
+  it), with no `mark milestone` (a `mark milestone` date still wins). The view computes it and never writes it. The
+  detail reads `done <date> (phase <p>)` or `(stage <s>)` (D-6 A), and `--json` gives `done_by` only for a milestone
+  with a `done when` value. `sync` refuses any other value, naming the milestone.
+- **`bugfix.md` read as a spec's requirements** (R16, C-37) when there is no requirements.md: for the next action,
+  `--check` and `sync`'s title and milestones.
+- **A `READY — <qualifier>` evidence line** (R18, C-38): in `verified`, `handoff` or `pr-open`, the spec's `--line`
+  and screen block add `READY — <qualifier>`, and `--report` adds `<title>: verified, with a caveat: <qualifier>` to its
+  risks. Plain `READY` adds nothing.
+- **The repo decision log on every surface** (R13 to R15, C-36): with open entries, the screen shows
+  `repo decisions: <n> open, waiting on you: <ids>` and `--line` adds ` · repo: <n> decision(s) waiting on you
+  (/decide repo)`, also with no active spec; `--check` checks the log as a spec's (findings under `repo`); `--report`
+  lists its open entries as `Across the project: <question>` and its decided ones under "Done". The prefix's count is
+  still the specs' count.
+
+**Docs and skills**
+- The status, hawthorne and decide skills describe `--all`, the repo line, the qualifier, done-when milestones, working
+  days, the `hand` park kind, the new `questions` sections and an answer's unblock (T23).
+- `bin/kit-status`'s and `bin/kit-info`'s headers list the new flag and commands, and AGENTS.md's `--help` ranges match
+  (R34). ADAPTER.md's "Notifier" names the shared lookup.
+
+**Tidy (core-0-7-0-tidy)**
+
+A minor release addition: one new `kit-info` command, one new `kit-info health` line and one new rules section. No new
+adapter key. With no linked worktree that has been idle for 7 days, `kit-info health` prints what it did in 0.6.2.
+
+**New command**
+- `kit-info tidy [--days <n>] [--no-sessions] [--script]` (R1 to R14, R17): lists what is stale in each repo of the
+  kit: its linked worktrees, its `worktree-*` branches and its `BRANCH_PREFIX` branches. Each row shows its age, what
+  holds its commits, and a verdict (`clean up`, or `kept: <why>`; a worktree whose `git status` fails is
+  `kept: status unreadable`, and one with a populated submodule is `kept: submodules`, because git refuses to remove it
+  and the script never uses `--force`). A summary line follows, with the counts of stale worktrees, branches and
+  sessions, and how many are to clean up.
+  - `--days <n>` sets the idle age, from 0 to 3650 (default 7). Anything else prints the usage line and exits 2, before
+    anything is read.
+  - `--no-sessions` skips the sessions list, so the claude CLI is never called.
+  - `--script` prints an action script instead of the listing: an `rm_worktree` guard that removes a worktree only
+    while its HEAD is still the commit that was listed (D-6 A), `worktree prune`, and a `del_branch` guard that
+    deletes a branch only if it still points at the commit that was listed. Either guard stops the script, naming
+    both commits, when something moved. It never uses `--force`. A session is only ever a `#` comment in it, never a
+    command. With nothing to clean it prints the nothing-to-clean form. You read the script and run it yourself.
+  - **`kit-info tidy` and `--script` write nothing.** Every git call is read-only and takes no optional locks, so not
+    even an index is refreshed. A property test checks this on 40 or more generated repos.
+  - Sessions come from `claude agents --json --all --cwd <root>` with a 20 s timeout (`timeout -k 2`: the CLI is killed
+    2 s after the first signal if it ignores it; see Known limits for its children), and stdin from `/dev/null`
+    (D-1 A). Any failure prints `sessions: not checked: <why>` and the listing goes on. Claude Code's own files under
+    `~/.claude/` are never read.
+  - **D-4's answer (A):** only the base branch, or a remote-tracking branch of the base, holds a `BRANCH_PREFIX`
+    branch. A `BRANCH_PREFIX` branch that only another `BRANCH_PREFIX` branch holds (a stacked stage) is listed
+    `kept: unmerged` and is never in the script. `BRANCH_PREFIX` branches still hold `worktree-*` branches.
+  - An unreadable repo is named, the other repos still list, and the exit is 1. Outside a kit root it refuses as
+    `kit-info repos` does (exit 2).
+
+**New health line**
+- `kit-info health` prints `WARN tidy <repo>: <n> merged worktrees idle 7+ days: kit-info tidy lists them, and
+  kit-info tidy --script prints their cleanup`, one line per repo that has any (R15). It counts the worktrees the
+  script would remove: idle 7 days or more, held (by the base, its remote-tracking branch, or a `BRANCH_PREFIX`
+  branch), clean, readable, with no populated submodule, unlocked, and not the checkout you are in. A WARN
+  never makes health exit 1, and with no such worktree health's output is unchanged. Health never calls the claude
+  CLI.
+
+**New rule**
+- `rules/CORE-RULES.md` gains `## Background work` after `## Status` (R16, D-2 A): wait for a notification instead of
+  polling, use Monitor only for what nothing notifies, stop what you started, and leave cleanup of worktrees,
+  branches and sessions to the user through `kit-info tidy --script`. It is four bullets (8 lines with its heading) and
+  carries R16's clauses: Monitor with a timeout sized to the job and never as a timer, name what you leave running and
+  why, and give the cleanup as an action script. No agent prompt or skill changed, so no render sum moved.
+
+**Docs**
+- `bin/kit-info`'s header lists `tidy`, and AGENTS.md's `kit-info` `--help` range matches (R17). AGENTS.md says
+  `kit-info tidy` is read-only and its script is the user's.
+
+**/overstreet (core-0-7-0-overstreet)**
+
+A minor release change: one adapter default changes, and `kit-info health` gains one warning. No new adapter key. A kit
+that sets its own `SKILL_SHIP` sees no change in what it installs.
+
+**Changed default**
+- `SKILL_SHIP` defaults to `overstreet` (was `ship`) (R1 to R4, R7). With no override, the pipeline skill installs as
+  `/overstreet`, its rendered `name:` and heading say `overstreet`, the decide and hawthorne skills say `/overstreet`,
+  and kit-status's next actions read `/overstreet <slug> ...`. Claude Code now ships its own `/ship`, which takes that
+  name in interactive sessions and commits, pushes and opens a PR, so the old default ran the wrong command.
+- An upgrade from a kit that installed `skills/ship/SKILL.md` places `skills/overstreet/SKILL.md` and prunes the old
+  file, or keeps it and lists it under Kept if you edited it (R8; the installer already did this).
+- Unchanged (R5, R6): the `skills/ship/` source folder, the `BRANCH_PREFIX` default `ship/`, Hawthorne's `--ship` flag
+  and `.ship` field, Moab's stage branch names and the `{{SHIP}}` template value. There is no `/ship` alias.
+
+**New health line**
+- `kit-info health` prints one `WARN skill-name <KEY>=<value>: Claude Code's own /<value> takes this name in
+  interactive sessions[, and it pushes]; set another name, or delete the override for the default (<default>)` per
+  `SKILL_*` key whose value is exactly `ship`, `ship-local` or `steward` (R9, R10, D-1 A). ", and it pushes" is added
+  for `ship` only. A WARN never makes health exit 1, values are compared whole (`mw-ship` doesn't match), and with no
+  such value health's output is unchanged.
+
+**Docs**
+- ADAPTER.md's `SKILL_*` row gives `overstreet`, and its `HANDOFF_TEMPLATE` and `SPECS_TRACKED` rows, with
+  `lib/adapter.sh`'s `HANDOFF_TEMPLATE` description, name the skill by its key. README.md says the pipeline skill
+  installs as `/overstreet` unless the kit's `SKILL_SHIP` says otherwise (R12).
+
+**The backlog (core-0-7-0-backlog)**
+
+A minor release addition: a backlog for work found but not done, with its `kit-status backlog` commands, a Filed for
+later section in the morning report and the check-in, one CORE-RULES section and new `--check` lines. No new adapter
+key.
+
+**New: the backlog and `kit-status backlog`**
+- Work found but not done lives in `<specs dir>/backlog.md`, one `### B-<n>: <title>` entry each, with a kind
+  (`follow-up`, `idea`, `kit-issue` or `limit`), a size (`S`, `M`, `L` or `?`), a target milestone, a status and a
+  source. The file is written only by `kit-status backlog`, never by hand.
+- `kit-status backlog add --kind <k> --title <text> (--text <text> | --text-file <f>) [--source <text>] [--target
+  <milestone>] [--size S|M|L|?] [--revisit <text>] [--by <who>]` appends the next B-id. A missing `--size` defaults to
+  `?`, the "not sized yet" value (D-6 A); an invalid one is refused.
+- `kit-status backlog set B-<n> open | specced <slug> | done <where> | merged B-<m> | dropped --reason <text>`, and
+  `set B-<n> target <milestone>|none`, change one entry. `dropped` needs a reason, `done` says where.
+- `kit-status backlog list [--kind <k>] [--target <m>] [--status open|all|specced|done|merged|dropped] [--json]` and
+  `kit-status backlog show B-<n>` read it, from any checkout.
+- Writers run in the main checkout only. In a linked worktree `add` and `set` refuse, and say to list the entry in the
+  final message so the lead files it. The `bin/kit-status` header lists the verbs, and AGENTS.md's `--help` range
+  matches it.
+
+**New: a kit-issue is redacted, and `backlog export`**
+- `add --kind kit-issue` runs its title and text through the kit's `IDENTIFIER_PATTERNS` redaction first, because a kit
+  issue may leave the repo. If the redaction can't be applied, or the title is empty after it, nothing is written.
+- `kit-status backlog export [--kind <k>] [--status open|all|...]` prints scrubbed markdown for a bug report: source
+  lines are dropped, and the output is scrubbed with the same patterns. If they can't be applied, nothing is printed
+  and it exits 2.
+
+**New: Filed for later**
+- The morning report gains `## Filed for later`: the backlog entries above the mark `hawthorne start` recorded as
+  `backlog_at_start` in the run file, one line each (`- B-<n> (<kind>): <title>`), then a pointer to
+  `kit-status backlog list`. It says "Nothing was filed for later." when there are none, and "Not recorded for this
+  run." for a run with no mark (including one started before this release). It never fails the report.
+- `moab checkin` prints the same section for the last finished stage's night, from that stage's run file, and stays
+  quiet on any failure.
+
+**New: CORE-RULES' Backlog section**
+- `rules/CORE-RULES.md` gains `## Backlog`: anything found but not done goes in the backlog, not in a decision brief
+  (a brief is only for a choice someone must make now); worktree agents list entries in their final message and the
+  lead files them; run leads may add, and adding never changes an approved spec or plan; a wrong kit tool, guard or
+  hook is filed as a `kit-issue`, worked around legitimately, and never patched in the installed kit or the vendored
+  core.
+
+**Changed: `kit-status --check`**
+- `--check` (with no slug) reads the backlog and prints one MISMATCH line per problem: a duplicate id, an id out of
+  order, a missing kind or status line, an unknown kind or status, and a `merged into B-<m>` whose target isn't in the
+  file. A file that can't be read is one MISMATCH line. With no backlog file, nothing is printed.
+
+**New: the seed**
+- `docs/specs/backlog.md` is seeded with B-1 to B-59 from `seed.tsv`: the 1.0 roadmap rows (each with its target and
+  size) and the follow-ups and ideas this spec, the overstreet spec and the campaign left (39 follow-ups and 20
+  ideas). `tests/test-backlog-seed.sh` checks each seeded entry against the roadmap.
+
+**Tests**
+- New test files, all mode 100755, shellcheck clean, with no twelve-digit run (the tidy, overstreet and backlog files
+  need no git history):
+  - status (core-0-7-0-status): `test-kit-info-0-7-0-keys.sh`, `test-config-edit-hint.sh`,
+    `test-status-tasksmd-column.sh` (with the R31 property: 2000 tables), `test-status-spec-shapes.sh`,
+    `test-status-ready-qualifier.sh`, `test-status-all.sh`, `test-status-workdays.sh` (with the R21 property: 5120
+    triples), `test-status-milestones-auto.sh`, `test-status-repo-log.sh`, `test-status-answer-unblocks.sh` (with the
+    R32 property: 1000 reasons a mock), `test-hawthorne-init-blocked.sh`, `test-kit-info-bug-report.sh` and
+    `test-kit-info-notify-test.sh`.
+  - tidy (core-0-7-0-tidy): `test-kit-info-tidy.sh` (the listing, holders, ages, verdicts, the summary line, `--days`
+    bounds, an unreadable repo and `--help`, on both mocks), `test-kit-info-tidy-sessions.sh` (sessions from a stub
+    claude, each "not checked" reason, `--no-sessions`, and no read of `~/.claude/`), `test-kit-info-tidy-script.sh`
+    (the script's exact shape, R11's forbidden set over 200 or more entries, R12's run in place over 20 or more repos,
+    a moved branch or a dirtied worktree stopping the script, and odd paths), `test-kit-info-tidy-readonly.sh` (R13: a
+    before and after snapshot of 20 or more repos per mock across four invocations),
+    `test-kit-info-tidy-health.sh`, `test-core-rules-background.sh`, `test-kit-info-tidy-review-fixes.sh`
+    (regression cases for the review's findings, on both mocks: a failing `git status` is
+    `kept: status unreadable`, a nameless session still ages, a CLI that ignores the first signal is killed, a
+    populated submodule is `kept: submodules`, and R16's four clauses), `test-kit-info-tidy-moved-head.sh` (D-6 A:
+    `rm_worktree` stops on a worktree that got a commit after the listing and keeps the commit, removes an unchanged
+    one, and calls one deleted after the listing "already gone") and `test-kit-info-tidy-gone-head.sh` (D-6 A, fix
+    round 2: a worktree whose directory is missing or unsearchable when the script runs is checked against the HEAD git
+    records for it: moved, the script stops and the commit stays recorded; unmoved, or with no record left, it is
+    "already gone").
+  - overstreet (core-0-7-0-overstreet): `test-skill-ship-default.sh`, `test-install-skill-rename.sh`,
+    `test-kit-info-skill-names.sh` and `test-kit-info-skill-names-exact.sh` (a value matches only when it equals a
+    listed name: `stew`, `hip`, `ship-loc` and the multi-word `ship ship-local` give no line), on both mocks.
+  - backlog (core-0-7-0-backlog): `test-backlog-seed.sh`, `test-core-rules-backlog.sh`,
+    `test-hawthorne-report-backlog.sh`, `test-moab-checkin-backlog.sh`, `test-status-backlog-check.sh`,
+    `test-status-backlog-export.sh`, `test-status-backlog-props.sh`, `test-status-backlog-r2-fixes.sh`,
+    `test-status-backlog-r3-fixes.sh`, `test-status-backlog-review-fixes.sh` and `test-status-backlog.sh`.
+- Locked test files the user edited, each at a check-in in its own commit naming the decision:
+  - status: `tests/fixtures/render-0.4.0.sha256`, the two `agents/planner.md` sums for the `tasks.md` column paragraph
+    (D-5 A) and the six `skills/status`, `skills/hawthorne` and `skills/decide` sums (campaign core-0-7-0 D-7 A), each
+    with its header line; and `tests/test-kit-info-bug-report.sh` line 273, whose corpus email became
+    `ops@example.invalid`, the domain `tests/test-clean.sh` allows, so the test's meaning is unchanged (D-7 A).
+  - tidy: D-5 A, `tests/test-kit-info-tidy.sh`, so `row_of br <name>` counts a branch row by its first field (the test
+    asked for a holder name in another row and a one-row count that no output could both give); and D-6 A (2026-12-08),
+    `tests/test-kit-info-tidy-script.sh` (its header, `fmt_check`'s function check, `remove_line`, the main-checkout
+    check and the "two removes come first" check) and `tests/test-kit-info-tidy-review-fixes.sh` (the readable
+    worktree's remove line), which now expect `rm_worktree <repo> <path> <HEAD sha>` where they expected
+    `git -C <repo> worktree remove <path>`.
+  - overstreet: `tests/fixtures/kit-info-defaults.tsv:17`, the `SKILL_SHIP` default `ship` became `overstreet` (T1,
+    2026-12-08), since the fixture records every key's default and the two could not land one without the other.
+    `tests/fixtures/keys-0.2.3.tsv` keeps `ship`: it records what 0.2.3 shipped.
+  - backlog: none.
+  Every other 0.6.2 test file passes unchanged.
+
+**Known limits** (accepted for 0.7.0)
+
+kit-status and kit-info:
+- design.md §9 writes an auto-done milestone's detail as `(by phase merged)`; the code and the locked test say
+  `(phase merged)` (D-6 A). The meaning is the same.
+- `kit-info bug-report`'s scrub is pattern-based, like the report's: a machine name or identifier that matches none of
+  its patterns and isn't the host, user, home or repo name passes through. A host, user or directory name under three
+  characters, and the host name `localhost`, are never replaced (replacing them would mangle ordinary text), so a
+  two-letter user name stays in the report. The closing line asks the user to read the file for that reason.
+- Piped output is read to its end, and only its last 256 KiB goes in the report, with a note giving the full size.
+- `kit-info notify-test` checks that the notifier accepts the line and exits 0, not that a message arrived.
+
+Tidy:
+- A branch that was squash-merged reads as unmerged: its commits are not in the base's history, so it is listed
+  `kept: unmerged` and is never in the script.
+- Sessions depend on the claude CLI's `agents --json`. If its shape changes, or the CLI is missing, slow or failing,
+  tidy prints `sessions: not checked: <why>`. In the sandbox the list may also come back short.
+- Sessions are listed for the kit root that `kit-info root` gives. Run from a linked worktree, that is the
+  worktree, so only that worktree's sessions show. Run it from the main checkout to see them all.
+- Dead locks are listed, not unlocked. A locked worktree is `kept: locked`, with its reason, and the script never
+  names it. Unlock it by hand if the lock is dead.
+- A session is never cleaned up by the script. It appears only as a `#` comment.
+- Health's count (`tidy_health_count` in `lib/tidy.sh`) repeats the age and holder logic of `tidy_scan` so it can check
+  the cheap facts first. A change to R2's holders or R3's age rule must touch both.
+- Ages come from the modification time of each linked worktree's `HEAD` and `index`, whichever is newer. A tool that
+  touches them (a plain `git status`) makes a worktree look fresh.
+- `rm_worktree` compares the worktree's HEAD when the script runs with the one listed. A commit made after the
+  listing and then left behind by moving HEAD back to the listed commit (`git checkout --detach <sha>`, `reset --hard`)
+  passes the check, and the commit goes with the worktree's reflog. Re-list right before running the script.
+- Ignored files in a removed worktree (such as notes under `.agent/`) are deleted with it, because they don't make a
+  worktree dirty and `git worktree remove` deletes them without `--force` (D-7, deferred by the user: this note is
+  its default). Keep anything you need out of a worktree's ignored paths before running the script.
+- The sessions timeout bounds the claude CLI's own process, not its children, under uutils `timeout` (as on Ubuntu's
+  default `/usr/bin/timeout`): a child that ignores the signal can keep `kit-info tidy` waiting past 20 s. GNU
+  `timeout` doesn't have this. `--no-sessions` skips the call (D-8 B).
+- A worktree whose `git status` fails is kept (`kept: status unreadable`), but its reasons also say `submodules`
+  even when it has none, because the submodule check can't read the index either. The verdict is right; the extra
+  reason is not (D-8 B).
+
+/overstreet:
+- Muscle memory: a user who types `/ship` in an interactive session runs Claude Code's built-in, as before. The
+  release notes and MIGRATION say so, and kit-status stops suggesting it.
+- The list of names in `KI_CC_SKILLS` (`ship ship-local steward`) goes stale as Claude Code adds bundled skills: health
+  under-warns, never over-warns. It only WARNs, so a stale list breaks nothing. If Claude Code later bundles a skill
+  named `overstreet` (none found at the triage), the list gains it in a patch.
+- Headless runs always loaded the kit's skill, so overnight Hawthorne runs were never affected; the clash was only in
+  attended sessions.
+
+The backlog:
+- R34's filings aren't enforced: that S3's own review files an unfixed confirmed finding, or a dropped out-of-scope
+  candidate, with `kit-status backlog add` instead of a decision brief is a rule for the lead, not something a script
+  checks.
+- A run lead can't yet file entries without a permission prompt: the overlay allow rule for `kit-status backlog add`
+  is itself a backlog entry (B-58), not shipped here.
+- A later roadmap row needs its own backlog entry. `tests/test-backlog-seed.sh` enforces it, so adding a row without
+  one fails that test.
+- `tests/test-backlog-seed.sh` pins each seeded entry's target and size against the roadmap. `kit-status backlog set
+  B-<n> target` on a seeded entry, or moving a roadmap row, needs a matching change on the other side, or that test
+  fails (B-63).
+- `--check` gives one line per problem except in one hand-edited shape: an entry with an empty kind and a missing or
+  empty status line gives only "no kind line", and "no status line" shows on the next `--check` (review-r3 R3-2,
+  D-8 B, B-67, for v0.8.0). `backlog add` never writes such an entry.
+
 ## 0.6.2 (2026-12-06)
 
 A patch release that fixes and tightens 0.6.1 (core-0-6-2). It adds no adapter key, no adapter.sh function, no command
