@@ -505,3 +505,27 @@ The Moab check-in's `## Filed for later` section (`mb_filed_later`, lib/moab/che
 - **Revisit when:** none
 
 The locked tests/test-backlog-seed.sh compares each seeded entry's target with backlog.md and with its roadmap heading, and each entry's size with docs/specs/roadmap-1-0/plan.md's Task index. So a legitimate `kit-status backlog set B-<n> target ...` on a seeded entry, or moving a roadmap row to another milestone or re-sizing it without the matching entry change, fails that test. A later change needs a new test file that supersedes those checks, or a locked edit at a check-in. Raised by T9's test-writer in S3.
+
+### B-64: bl_check passes the whole backlog as one jq argument and fails past 128 KiB
+- **Kind:** follow-up · **Size:** S · **Target:** v0.7.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review-r2 R2-1
+- **Revisit when:** none
+
+`kit-status --check`'s backlog check (`bl_check`, lib/status/backlog.sh:322) passes the whole parsed backlog to jq as one argument (`--argjson P "$P"`). Linux caps one argument at 128 KiB, so past about 480 ordinary entries (fewer with long sources) a clean backlog gives `jq: Argument list too long`, a false `MISMATCH backlog: docs/specs/backlog.md can't be read`, and exit 1. The S3 fix round for F3 brought it in; the code before read the file on stdin. Fix: feed the array on stdin (`jq -r '. as $P | ...' <<<"$P"`), with a new test file on a large clean backlog. Repro: .agent/review/repro-r2-check.sh Q2 (untracked, in the main checkout); review-r2.md R2-1.
+
+### B-65: bl_check hides a bad status behind an unknown kind in the same entry
+- **Kind:** follow-up · **Size:** S · **Target:** v0.7.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review-r2 R2-2
+- **Revisit when:** none
+
+`bl_check` (lib/status/backlog.sh:329-335) checks kind and status in one if/elif chain, so an entry with an unknown kind hides a bad status in the same entry: kind `bogus` with status `maybe` gives one MISMATCH line where R20 wants one per problem (the code before the S3 fix round gave two). Fix: check the status in its own `if`, skipped only when the kind line can't be read (`$en.kind == ""`), with a new test case in a new test file. Repro: .agent/review/repro-r2-check.sh Q1; review-r2.md R2-2.
+
+### B-66: report_scrub misses ~user home paths
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review-r2
+- **Revisit when:** none
+
+`report_scrub` recognises only `~/` home paths, so a `~user/...` path (for example `~alice/projects`) survives `kit-status backlog export`, `kit-status --report` and `kit-info bug-report`. It predates S3; the S3 re-review (review-r2.md, dropped) found it next to B-60. The fix belongs with B-60's, under the same locked-test constraint on tests/test-kit-info-bug-report.sh.

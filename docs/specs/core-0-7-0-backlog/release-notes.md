@@ -95,4 +95,7 @@ None. The backlog is read with `kit-status backlog list`, and the lead files new
   one fails that test.
 - `tests/test-backlog-seed.sh` pins each seeded entry's target and size against the roadmap. `kit-status backlog set
   B-<n> target` on a seeded entry, or moving a roadmap row, needs a matching change on the other side, or that test
-  fails.
+  fails (B-63).
+- Unless fixed before S4, from the fix round's re-review (review-r2.md): an entry with an unknown kind and a bad status
+  gives one `--check` line, not two (B-65); and past about 128 KiB of parsed backlog, `--check` reports a clean
+  backlog as unreadable (B-64).
