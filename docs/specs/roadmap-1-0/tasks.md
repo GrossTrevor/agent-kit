@@ -50,24 +50,24 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 
 ## v0.7.0
 
-- [ ] IB-7 `/ship` becomes `/overstreet` by default (SKILL_SHIP; a MIGRATION renamed-commands row); `ship/` prefix and `--ship` stay; supersedes web D-18 for /ship only
-- [ ] IB-5 tidy-check and background hygiene (INBOX-2 5 and 6): `kit-info tidy` lists stale worktrees, branches and sessions; the rule "stop what you started, don't poll what notifies you"
-- [ ] IB-12 backlog-ledger with /triage (INBOX-2 12, with 9's kit-issue kind and redacted export): typed entries; review follow-ups stop being decision briefs
-- [ ] IB-12.1 Move this roadmap's open rows and every follow-ups file into the backlog
-- [ ] C-26 Task index column mapping tasks to tasks.md items (0.4.0 plan C-26)
-- [ ] C-35 An answer unblocks the task it blocked; init parks hand-blocked tasks; questions lists tasks with no verify (C-35; only the listing exists)
-- [ ] C-36 The repo decision log in --check, the screen and the report (C-36; only `decision list repo` exists)
-- [ ] C-37 Spec shapes: bugfix.md counts as requirements; a spec with no status file shows its tasks.md progress (C-37)
-- [ ] C-38 The evidence qualifier on the status line and in the report (C-38)
-- [ ] C-45 FORECAST_WORKDAYS for pace and estimates (C-45)
-- [ ] C-46 Milestones done by phase or stage; hand-blocked work makes one at-risk (C-46)
-- [ ] C-47 `kit-status --all`, and "needs reviewers" for a spec in pr-open (C-47)
+- [x] IB-7 `/ship` becomes `/overstreet` by default (SKILL_SHIP; a MIGRATION renamed-commands row); `ship/` prefix and `--ship` stay; supersedes web D-18 for /ship only: core 0.7.0, core-0-7-0-overstreet
+- [x] IB-5 tidy-check and background hygiene (INBOX-2 5 and 6): `kit-info tidy` lists stale worktrees, branches and sessions; the rule "stop what you started, don't poll what notifies you": core 0.7.0, core-0-7-0-tidy
+- [x] IB-12 backlog-ledger with /triage (INBOX-2 12, with 9's kit-issue kind and redacted export): typed entries; review follow-ups stop being decision briefs: core 0.7.0, core-0-7-0-backlog; /triage is B-52 (D-5 B)
+- [x] IB-12.1 Move this roadmap's open rows and every follow-ups file into the backlog: core 0.7.0, core-0-7-0-backlog
+- [x] C-26 Task index column mapping tasks to tasks.md items (0.4.0 plan C-26): core 0.7.0, core-0-7-0-status
+- [x] C-35 An answer unblocks the task it blocked; init parks hand-blocked tasks; questions lists tasks with no verify (C-35; only the listing exists): core 0.7.0, core-0-7-0-status
+- [x] C-36 The repo decision log in --check, the screen and the report (C-36; only `decision list repo` exists): core 0.7.0, core-0-7-0-status
+- [x] C-37 Spec shapes: bugfix.md counts as requirements; a spec with no status file shows its tasks.md progress (C-37): core 0.7.0, core-0-7-0-status
+- [x] C-38 The evidence qualifier on the status line and in the report (C-38): core 0.7.0, core-0-7-0-status
+- [x] C-45 FORECAST_WORKDAYS for pace and estimates (C-45): core 0.7.0, core-0-7-0-status
+- [x] C-46 Milestones done by phase or stage; hand-blocked work makes one at-risk (C-46): core 0.7.0, core-0-7-0-status
+- [x] C-47 `kit-status --all`, and "needs reviewers" for a spec in pr-open (C-47): core 0.7.0, core-0-7-0-status
 - [ ] FB-6 Read the kit patches kept inside two project repos' `.agent/` and file what still applies into the backlog (INBOX-2, found along the way)
 - [ ] IA-3 Logs from the PC (INBOX.md 3): the tailnet file drop into `~/inbox` (your box setup) and one rule line
-- [ ] RD-4 `REPO_CONFIG_EDIT`: the file the core's hints send users to edit, and ADAPTER.md's "Approved config" line (repo D-4 A, moved to 0.7.0 by D-8 A)
-- [ ] RD-6 `kit-info bug-report [--cmd <failing command>]`: a scrubbed report under `.agent/bug-reports/` (repo D-6 A, moved to 0.7.0 by D-8 A)
-- [ ] RD-7.2 `kit-info notify-test`: sends one fixed test line and prints the exit code (repo D-7 A, moved to 0.7.0 by D-8 A)
-- [ ] REL-0.7.0 VERSION 0.7.0, CHANGELOG, MIGRATION, release-check, tarball
+- [x] RD-4 `REPO_CONFIG_EDIT`: the file the core's hints send users to edit, and ADAPTER.md's "Approved config" line (repo D-4 A, moved to 0.7.0 by D-8 A): core 0.7.0, core-0-7-0-status
+- [x] RD-6 `kit-info bug-report [--cmd <failing command>]`: a scrubbed report under `.agent/bug-reports/` (repo D-6 A, moved to 0.7.0 by D-8 A): core 0.7.0, core-0-7-0-status
+- [x] RD-7.2 `kit-info notify-test`: sends one fixed test line and prints the exit code (repo D-7 A, moved to 0.7.0 by D-8 A): core 0.7.0, core-0-7-0-status
+- [x] REL-0.7.0 VERSION 0.7.0, CHANGELOG, MIGRATION, release-check, tarball: core 0.7.0, release-0-7-0
 
 ## v0.8.0
 
