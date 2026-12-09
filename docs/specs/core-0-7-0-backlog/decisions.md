@@ -88,3 +88,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** B because it removes the night's only locked edit, and `/triage` loses nothing by waiting one release. Confidence: medium.
   What would change it: you want `/triage` in 0.7.0 itself. If it turns out wrong: it ships in v0.8.0, the next release.
 **Timeline impact:** A: about 30 to 45 minutes more at Wednesday's check-in. B: none, and IB-12's roadmap row is ticked without `/triage`, naming its B-id.
+
+### D-6: Does `kit-status backlog add` with no `--size` refuse (R6) or default to `?` (design §3)?            [blocks: T2]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-12-09 by hawthorne · **Decided:** 2026-12-09
+**Answer (Hawthorne, review in the morning):** Option A. design §3 spells out the defaults and `?` is already R5's explicit "not sized yet" value, so R6's "missing" reads as "invalid" for size.
+  To reverse: make `add` refuse a missing --size in lib/status/backlog.sh and add a new test file for it; entries filed with `?` keep it. (cost: a one-line code change and one new test file; no data migration.)
+**Unblocked:** T2
+**Why it matters now:** R6 and design §3 disagree, and T2's implementer must pick one. T2's tests don't decide it: they always pass `--size`, and refuse only an invalid one.
+**Context:**
+- requirements.md R6: "IF an add's kind, size or title is missing or invalid ... refuse with exit 2".
+- design.md §3: the synopsis shows `[--size S|M|L|?]`, and "Defaults: `--size ?`, `--target none`, ...".
+- T9's seed passes `--size` on every line (plan.md, T9), so the seed works either way.
+- `?` already means "size unknown" (R5), so a default of `?` loses nothing.
+**Options:**
+  A. Default to `?` (design §3): a quick add from a lead needs fewer flags. The list shows `?` until someone sizes it.
+  B. Refuse with no `--size` (R6 as written): every entry is sized on purpose, at the cost of one more flag.
+  (C. defer: A, the design's default, and R6 reads "invalid" for size.)
+**Recommendation:** A because `?` is already the explicit "not sized yet" value and design §3 spells out the defaults. Confidence: medium.
+  What would change it: you want every entry sized when it's filed. If it turns out wrong: a one-line change in `lib/status/backlog.sh` and a new test file; entries already filed keep `?`.
+**Timeline impact:** none for either option.
