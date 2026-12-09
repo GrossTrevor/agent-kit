@@ -62,3 +62,79 @@ so if 1.0 includes them, its date isn't ours to set.
   What would change it: wanting the JSON itself to say done for some other reader.
   If it turns out wrong: `kit-status set … task <id> done` later is quick and reversible with `reset`.
 **Timeline impact:** none for any option; C adds one S backlog entry, unscheduled.
+
+### D-4: Which of the seven extra v0.8.0 backlog entries (B-51, B-52, B-54, B-57, B-58, B-67, B-68) are in release 0.8.0?            [blocks: the v0.8.0 split, the first /spec]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by lead · **Decided:** 2026-12-09
+**Answer (user):** A: in 0.8.0: B-68 (an attended review before S1) and B-54 (in the lean spec's attended text pass). To v0.9.0: B-51, B-57, B-58, B-67. To v0.10.0: B-52, with ideation (IB-11). By the user.
+**Unblocked:** nothing else
+**Why it matters now:** the split into specs and stages, and the release's size, depend on it. The roadmap's 14 v0.8.0 rows come to 21 points, and the band is 15 to 23 per release (requirements.md, Milestones).
+**Context:**
+- Sizes (`kit-status backlog show`): B-51 M, B-52 L, B-54 M, B-57 S, B-58 S, B-67 S, B-68 S: 12 more points if all go in.
+- B-51 changes what the test guard lets a run edit (`tests/*` is locked, lib/kit-rules.sh:50): +1 review, merged before any stage that uses it.
+- B-54 edits agents/reviewer.md and three skills, all pinned in tests/fixtures/render-0.4.0.sha256; the review rows edit reviewer.md anyway.
+- B-58 edits the locked tests/fixtures/hawthorne-overlay-0.5.0.txt, as v0.9.0's overlay rows (C-31 to C-33) will.
+- B-68: an 18-line guard fix that shipped unreviewed (`git diff b793785..abef7af`).
+- B-67's fix is designed and tested (its entry); it fits whichever spec next touches lib/status/backlog.sh.
+**Options:**
+  A. In: B-68 (an attended review before S1) and B-54 (in the lean spec's attended text pass). To v0.9.0: B-51, B-57, B-58, B-67. To v0.10.0: B-52, with ideation (IB-11). 24 points.
+  B. As A, plus B-51 first, so nights can recompute pinned sums: 26 points and a guard review round before S1 merges.
+  C. All seven in: 33 points, about two more nights.
+  (D. defer: none in; the guard fix stays unreviewed.)
+**Recommendation:** A because it keeps 0.8.0 on its theme and near its band, pays the overdue guard review, and B-54 rides a text pass 0.8.0 needs anyway. Confidence: medium.
+  What would change it: wanting nights to edit pinned text unattended (then B).
+  If it turns out wrong: retarget an entry with `kit-status backlog set B-<n> target`.
+**Timeline impact:** A: none beyond the split's. B: about a night. C: about two nights.
+
+### D-5: How should v0.8.0 split into specs and one-night stages, and in what order?            [blocks: the first /spec, /moab plan core-0-8-0]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by lead · **Decided:** 2026-12-09
+**Answer (user):** A: six stages, one spec each: S1 core-0-8-0-verify, S2 core-0-8-0-install, S3 core-0-8-0-ratchet, S4 core-0-8-0-review, S5 core-0-8-0-lean, S6 release-0-8-0. Pinned text and its sums are applied attended at the check-ins before review and lean. By the user.
+**Unblocked:** /moab plan core-0-8-0
+**Why it matters now:** /spec writes the first stage's spec next, and /moab plan core-0-8-0 needs the stage list.
+**Context:**
+- Six specs: core-0-8-0-verify (C-21, C-23, C-24, C-40, C-41: 6 points), core-0-8-0-install (C-28, C-42: 2 points, +1 review each), core-0-8-0-ratchet (IA-5.1: 4 points; keeping agents off its baseline is a guard change, +1 review, which plan.md doesn't mark), core-0-8-0-review (C-27, IA-6.1, IA-11.1: 5 points, together as plan.md asks), core-0-8-0-lean (IA-8, C-43, B-54: 5 points), release-0-8-0.
+- The review and lean specs edit pinned sources (agents/*.md, skills/*/SKILL.md); 0.7.0 parked three runs on such edits (core-0-7-0 D-7).
+- A stage stacks on at most one unmerged dependency (lib/moab/stage.sh:70-79). 0.7.0 needed eight runs for four planned stages.
+**Options:**
+  A. Six stages, one spec each: verify, install, ratchet, review, lean, release. Pinned text and its sums are applied attended at the check-ins before review and lean. Earliest finish 2026-12-16.
+  B. Five: verify and install share night 1. Earliest 2026-12-15, with a heavier first night.
+  C. Four: B, plus review and lean in one night. Earliest 2026-12-14, with about 10 points and two text passes in one night.
+**Recommendation:** A because small stages spilled least in 0.7.0, install's extra review rounds run by day while later nights go on, and no night owns a pinned source. Confidence: medium.
+  What would change it: the 2026-12-14 date mattering more than spill risk (then B).
+  If it turns out wrong: a check-in folds two stages together, and nothing is lost.
+**Timeline impact:** A: v0.8.0 about 2026-12-16 against the 2026-12-14 estimate, and v0.9.0's 2026-12-19 likely moves about two days. B: a day earlier. C: two days earlier if nothing spills.
+
+### D-6: How do v0.8.0's roadmap rows get linked and ticked as their specs land?            [blocks: the first /spec's backlog update]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by lead · **Decided:** 2026-12-09
+**Answer (user):** A: each /spec sets its backlog entries `specced <slug>`; release-0-8-0's last task ticks every v0.8.0 row with "<slug>, 0.8.0" and sets each entry `done`; the user marks the milestone. The lead files a kit-issue so a roadmap row whose backlog entry is open or specced isn't offered to `/overstreet`. By the user.
+**Unblocked:** the first /spec's backlog update
+**Why it matters now:** the first /spec is next, and `kit-status roadmap-1-0 --line` already suggests `/overstreet roadmap-1-0` on v0.8.0's rows, which never run under that spec.
+**Context:**
+- requirements.md R7: the lead ticks a row in tasks.md, naming where it landed, and never runs `kit-status set … done`; roadmap D-3 C kept that.
+- lib/status/view.jq:209-213: a ticked box counts as done. lib/status/view.jq:167-170: any ready, unticked row makes the next action `/<ship> roadmap-1-0 (start …)`.
+- tasks.md's v0.8.0 rows end with their backlog ids (B-1 to B-14); `kit-status backlog set B-<n> specced <slug>` and `done <where>` exist (bin/kit-status header).
+**Options:**
+  A. Each /spec sets its entries `specced <slug>`; release-0-8-0's last task ticks every v0.8.0 row with "<slug>, 0.8.0" and sets each entry `done`; you mark the milestone. The lead files a kit-issue so a roadmap row whose backlog entry is open or specced isn't offered to `/overstreet`.
+  B. As A, but each spec's last task ticks its own rows, so the roadmap moves per stage.
+  C. A without the kit-issue: the wrong suggestion stays until 1.0.
+**Recommendation:** A because one tick commit at the release matches how 0.6.x and 0.7.0 were reconciled, and the kit-issue fixes the cause. Confidence: medium.
+  What would change it: wanting the roadmap's count to move nightly (then B).
+  If it turns out wrong: ticking rows earlier is a one-line edit each.
+**Timeline impact:** none for any option.
+
+### D-7: Does IA-6.1 (structured output) also cover Hawthorne's lead segments in 0.8.0, or only review and verify results?            [blocks: the core-0-8-0-review spec]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by lead · **Decided:** 2026-12-09
+**Answer (user):** A: IA-6.1 covers review and verify results only, as plan.md words it; the Hawthorne lead's `--json-schema` becomes a v0.9.0 backlog entry. By the user.
+**Unblocked:** nothing else
+**Why it matters now:** it decides whether the review spec touches the run launcher, which is +1 review (AGENTS.md, "Rules for changes").
+**Context:**
+- INBOX.md item 6a: `--json-schema` on Hawthorne lead segments, and `--output-schema` on the reviewer's and /decide's `codex exec` calls.
+- plan.md "### 0.8.0" and row IA-6.1 scope it as "one output schema for review and verify results".
+- The lead's stream is parsed in lib/hawthorne/session.sh. v0.9.0 is the runs release (C-31 to C-34, C-39, C-44), with several launcher and guard rows at +1 review.
+- `codex review` takes no prompt or schema (agents/reviewer.md:19-22), so structured review output needs `codex exec --output-schema` or a wrapper, while the locked tests/test-pipeline-agents.sh:280 pins the reviewer's `codex review --base <base>` text.
+**Options:**
+  A. Review and verify results only, as the plan words it; the lead's `--json-schema` becomes a v0.9.0 backlog entry.
+  B. All three in 0.8.0: the review stage also changes the launcher, +1 review, about one more night.
+**Recommendation:** A because it follows the approved plan, keeps launcher changes with the other run rows, and 0.8.0 is already at 24 points. Confidence: high.
+  What would change it: a run failure that the lead's structured output would have caught.
+  If it turns out wrong: the backlog entry is pulled into 0.8.0 at a check-in.
+**Timeline impact:** A: none. B: about one night.

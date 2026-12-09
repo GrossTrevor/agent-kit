@@ -4,7 +4,7 @@ Work found but not done. Managed by `kit-status backlog`: add with `kit-status b
 
 ### B-1: C-21: Module `attention` verb in the change report (C-21; only the internal AV_ATTENTION_HOOKS exists)
 - **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-21
 - **Revisit when:** none
 
@@ -12,7 +12,7 @@ C-21 Module `attention` verb in the change report (C-21; only the internal AV_AT
 
 ### B-2: C-23: Semgrep probe through `kit_probe_tool`, and a SCAN_EXCLUDES adapter key for untracked paths only (C-23; today's SC
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-23
 - **Revisit when:** none
 
@@ -20,7 +20,7 @@ C-23 Semgrep probe through `kit_probe_tool`, and a SCAN_EXCLUDES adapter key for
 
 ### B-3: C-24: `full` runs every scanner, then fails, listing each (C-24)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-24
 - **Revisit when:** none
 
@@ -28,7 +28,7 @@ C-24 `full` runs every scanner, then fails, listing each (C-24) Detail: docs/spe
 
 ### B-4: C-40: `kit_probe_tool` exit 4: "not applicable here" (C-40)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-40
 - **Revisit when:** none
 
@@ -36,7 +36,7 @@ C-40 `kit_probe_tool` exit 4: "not applicable here" (C-40) Detail: docs/specs/ro
 
 ### B-5: C-41: ok rows show the tool's version (C-41)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-41
 - **Revisit when:** none
 
@@ -403,7 +403,7 @@ IA-1.1 Stop hook blocks once per tree (web D-17, deferred with default B); optio
 The planner and `kit-status --check` flag a task whose owned files are a locked test or a source pinned in tests/fixtures/render-0.4.0.sha256 (every agents/*.md and skills/*/SKILL.md), so plans say so up front. From campaign core-0-7-0 D-7 A (S3 comment in docs/specs/core-0-7-0/campaign.md).
 
 ### B-51: A bounded locked edit for recomputed sum lines of named sources
-- **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
+- **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** campaign core-0-7-0 D-7 A
 - **Revisit when:** none
@@ -411,7 +411,7 @@ The planner and `kit-status --check` flag a task whose owned files are a locked 
 v0.8.0: a user-approved locked edit bounded to recomputed sum lines for named sources, so a run can finish a task that changes a pinned source (S1b parked T6 on locked render sums). From campaign core-0-7-0 D-7 A.
 
 ### B-52: /triage: research a batch of backlog entries and send the user's picks to /spec
-- **Kind:** idea · **Size:** L · **Target:** v0.8.0
+- **Kind:** idea · **Size:** L · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog D-5 B
 - **Revisit when:** none
@@ -451,7 +451,7 @@ Record kit issues automatically from `hawthorne halt verify-broken`, `task fail 
 Collect exports across repos into the core's docs/proposals/ (INBOX-2 item 9, step 4), and turn each fixed kit issue into a test case (step 5).
 
 ### B-57: moab close splits later-task lessons into the backlog
-- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog out of scope
 - **Revisit when:** none
@@ -459,7 +459,7 @@ Collect exports across repos into the core's docs/proposals/ (INBOX-2 item 9, st
 `moab close` splits "later task" lessons into the backlog instead of leaving them in the journal (INBOX-2 item 12, step 3).
 
 ### B-58: An overlay allow rule for kit-status backlog add
-- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog out of scope
 - **Revisit when:** none
@@ -531,7 +531,7 @@ The locked tests/test-backlog-seed.sh compares each seeded entry's target with b
 `report_scrub` recognises only `~/` home paths, so a `~user/...` path (for example `~alice/projects`) survives `kit-status backlog export`, `kit-status --report` and `kit-info bug-report`. It predates S3; the S3 re-review (review-r2.md, dropped) found it next to B-60. The fix belongs with B-60's, under the same locked-test constraint on tests/test-kit-info-bug-report.sh.
 
 ### B-67: bl_check hides a missing or empty status behind an empty kind
-- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog review-r3 R3-2
 - **Revisit when:** none
@@ -540,7 +540,7 @@ The locked tests/test-backlog-seed.sh compares each seeded entry's target with b
 
 ### B-68: Review core-0-6-2's round-8 fix to av_extra_fast_guard (3812ca7, abef7af)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-6-2 review r8; evidence Needs attention
 - **Revisit when:** none
 
@@ -592,3 +592,22 @@ Do: the overlay writer (lib/hawthorne/overlay.sh) adds `"onFailure": "block"` to
 roadmap-1-0 D-3 C. A roadmap spec ticks its rows by hand and never runs `kit-status set … done` (roadmap-1-0 requirements.md R7), so `kit-status --check` prints one "is ticked in tasks.md but 'pending' here: counted as done outside the pipeline" note per ticked row (lib/status/check.sh:89-90): 52 lines for roadmap-1-0 after the v0.6.1 and v0.6.2 reconciliation, growing with every release. The notes are expected and bury the ones that matter.
 
 Do: fold them into one note per spec ("roadmap-1-0: 52 rows ticked in tasks.md, done outside the pipeline: IA-1, …"), keeping each id in the line so nothing is lost; `--check`'s exit code and MISMATCH lines are unchanged. Test in a new file. Size S.
+
+### B-73: kit-status offers /overstreet on roadmap rows that live in the backlog
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Versions:** core 0.7.0, web-agent-kit 2026.11.25
+- **Source:** roadmap-1-0 D-6 A
+- **Revisit when:** none
+
+`kit-status roadmap-1-0 --line` offers `/overstreet roadmap-1-0 (start C-21, …)` for every ready, unticked roadmap row (lib/status/view.jq:167-170), though those rows moved to the backlog (IB-12.1) and are built under their own specs, never under roadmap-1-0. The wrong suggestion stays until the rows are ticked at each release (roadmap-1-0 R7, D-6 A).
+
+Do: when a task's row carries a backlog id (tasks.md's trailing "(B-<n>)") whose entry is open or specced, leave it out of the ready list for the next action, and say instead where it lives ("roadmap-1-0: N rows in the backlog; next: B-<n> specced in <slug>"). `--check` and the tick counts are unchanged. Test in a new file. Size S. From roadmap-1-0 D-6 A.
+
+### B-74: Hawthorne lead segments with --json-schema (IA-6.1's run half)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 D-7 A
+- **Revisit when:** none
+
+INBOX.md item 6a's other half: pass `--json-schema` to Hawthorne lead segments (`claude -p`, lib/hawthorne/session.sh), so the supervisor reads the lead's result as structured output rather than parsing free text. roadmap-1-0 D-7 A kept IA-6.1 in 0.8.0 to review and verify results and moved this to v0.9.0, the runs release, with the other launcher rows. It changes the run launcher: +1 review (AGENTS.md). From roadmap-1-0 D-7 A.
