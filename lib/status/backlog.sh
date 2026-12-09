@@ -313,28 +313,32 @@ bl_export() {
 }
 
 # bl_check: R20, one MISMATCH line per problem. Kind and status come from bl_parse, so --check accepts what list shows.
-# A kind bl_parse can't read is one problem and that entry's status isn't checked after it (one missing line, one problem).
+# A missing kind line is one problem and that entry's status isn't checked after it (one missing line, one problem); an
+# unknown kind is checked apart from the status, so each gives its own line. The parsed backlog goes to jq on stdin:
+# as an argument it would hit the 128 KiB limit on one argument (review r2, R2-1).
 # The caller sets CHECK_SLUG=backlog. No file: nothing printed.
 bl_check() {
   local f p P; f=$(bl_path)
   [[ -f "$f" ]] || return 0
   P=$(bl_parse "$f") || { mismatch "$(bl_rel) can't be read"; return 0; }
-  p=$(jq -rn --arg kinds "$BL_KINDS" --argjson P "$P" '
-    ($P | map(.id)) as $ids
+  p=$(jq -r --arg kinds "$BL_KINDS" '
+    . as $P
+    | ($P | map(.id)) as $ids
     | ($kinds | split(" ")) as $K
     | reduce range(0; $P | length) as $x ({seen: [], max: 0, out: []};
         $P[$x] as $en
         | (if (.seen | index($en.id)) then .out += ["\($en.id): duplicate id"]
            elif $en.num < .max then .out += ["\($en.id): id out of order (after B-\(.max))"] else . end)
         | (if $en.kind == "" then .out += ["\($en.id): no kind line (it must be the first line after the heading)"]
-           elif ($K | index($en.kind)) == null then .out += ["\($en.id): unknown kind \"\($en.kind)\""]
+           elif ($K | index($en.kind)) == null then .out += ["\($en.id): unknown kind \"\($en.kind)\""] else . end)
+        | (if $en.kind == "" then .
            elif $en.status == "" then .out += ["\($en.id): no status line (it must be the second line after the heading)"]
            elif ($en.status | test("^(open|specced .+|done .+|dropped: .+)$")) then .
            elif ($en.status | test("^merged into B-[0-9]+$")) then
              (if ($ids | index($en.status[12:])) then . else .out += ["\($en.id): merged into \($en.status[12:]), which isn'"'"'t in the file"] end)
            else .out += ["\($en.id): unknown status \"\($en.status)\""] end)
         | .seen += [$en.id] | .max = ([.max, $en.num] | max))
-    | .out[]') || { mismatch "$(bl_rel) can't be read"; return 0; }
+    | .out[]' <<<"$P") || { mismatch "$(bl_rel) can't be read"; return 0; }
   [[ -z "$p" ]] || while IFS= read -r line; do mismatch "$line"; done <<<"$p"
   return 0
 }
