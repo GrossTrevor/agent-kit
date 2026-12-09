@@ -313,8 +313,8 @@ bl_export() {
 }
 
 # bl_check: R20, one MISMATCH line per problem. Kind and status come from bl_parse, so --check accepts what list shows.
-# A missing kind line is one problem and that entry's status isn't checked after it (one missing line, one problem); an
-# unknown kind is checked apart from the status, so each gives its own line. The parsed backlog goes to jq on stdin:
+# A missing kind line, with no status read either, is one problem (one missing line, one problem). Otherwise kind and
+# status are checked apart, so an unknown or empty kind and a bad status each give their own line (review r3, R3-1). The parsed backlog goes to jq on stdin:
 # as an argument it would hit the 128 KiB limit on one argument (review r2, R2-1).
 # The caller sets CHECK_SLUG=backlog. No file: nothing printed.
 bl_check() {
@@ -331,7 +331,7 @@ bl_check() {
            elif $en.num < .max then .out += ["\($en.id): id out of order (after B-\(.max))"] else . end)
         | (if $en.kind == "" then .out += ["\($en.id): no kind line (it must be the first line after the heading)"]
            elif ($K | index($en.kind)) == null then .out += ["\($en.id): unknown kind \"\($en.kind)\""] else . end)
-        | (if $en.kind == "" then .
+        | (if $en.kind == "" and $en.status == "" then .
            elif $en.status == "" then .out += ["\($en.id): no status line (it must be the second line after the heading)"]
            elif ($en.status | test("^(open|specced .+|done .+|dropped: .+)$")) then .
            elif ($en.status | test("^merged into B-[0-9]+$")) then
