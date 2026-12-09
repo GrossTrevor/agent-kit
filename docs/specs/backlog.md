@@ -92,7 +92,7 @@ C-43 TASK_SIZE_NOTE in the planner and WORKFLOW-RULES (C-43) Detail: docs/specs/
 
 ### B-12: C-28: INSTALL_EXTRA_RULES: extra rules targets for the installer (C-28); +1 review
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-install · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-28
 - **Revisit when:** none
 
@@ -100,7 +100,7 @@ C-28 INSTALL_EXTRA_RULES: extra rules targets for the installer (C-28); +1 revie
 
 ### B-13: C-42: Pending copies of kept files, with a diff (C-42); +1 review
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-install · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-42
 - **Revisit when:** none
 
