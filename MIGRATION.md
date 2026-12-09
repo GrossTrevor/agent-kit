@@ -584,7 +584,8 @@ bash <the kit's checkout>/core/tools/kit-install.sh
 - Nothing to do for tidy or kit-status: `kit-info tidy`, `kit-info bug-report`, `kit-info notify-test`,
   `kit-status --all` and the new optional inputs (a `tasks.md` column, a `done when` column, `bugfix.md`) are used when
   you want them. With none of them, a kit sees 0.6.2's output, apart from the behaviour changes below. To clean up
-  stale worktrees, run `kit-info tidy --script`, read what it prints, and run it yourself:
+  stale worktrees, run `kit-info tidy --script` in each enabled repo (or a workspace's root), save what it prints to a
+  file, read it, and run it yourself with bash:
 ```bash
 kit-info tidy --script
 ```
@@ -610,6 +611,8 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - `SKILL_SHIP` defaults to `overstreet`: the pipeline skill installs as `/overstreet`, the skills and kit-status's next
   actions say `/overstreet <slug> ...`, and `kit-info health` WARNs on a `SKILL_*` value of `ship`, `ship-local` or
   `steward`.
+- A repo decision log that already exists (`<specs dir>/decisions.md`) now shows on every surface: its open entries on
+  the screen and `--line`, its problems in `--check`, and its entries in `--report`.
 - New: `kit-status backlog` and the Filed for later section of the morning report and `moab checkin`;
   `kit-status --check` reports problems in the backlog file; `kit-info tidy` and a `WARN tidy` health line for merged
   worktrees idle 7 days or more; `kit-info bug-report`, `kit-info notify-test` and `kit-status --all`.
