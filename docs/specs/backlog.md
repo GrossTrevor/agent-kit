@@ -1,0 +1,539 @@
+# Backlog
+
+Work found but not done. Managed by `kit-status backlog`: add with `kit-status backlog add`, never by hand.
+
+### B-1: C-21: Module `attention` verb in the change report (C-21; only the internal AV_ATTENTION_HOOKS exists)
+- **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-21
+- **Revisit when:** none
+
+C-21 Module `attention` verb in the change report (C-21; only the internal AV_ATTENTION_HOOKS exists) Detail: docs/specs/roadmap-1-0/plan.md, row C-21, and the row's source.
+
+### B-2: C-23: Semgrep probe through `kit_probe_tool`, and a SCAN_EXCLUDES adapter key for untracked paths only (C-23; today's SC
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-23
+- **Revisit when:** none
+
+C-23 Semgrep probe through `kit_probe_tool`, and a SCAN_EXCLUDES adapter key for untracked paths only (C-23; today's SCAN_EXCLUDES is a fixed array) Detail: docs/specs/roadmap-1-0/plan.md, row C-23, and the row's source.
+
+### B-3: C-24: `full` runs every scanner, then fails, listing each (C-24)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-24
+- **Revisit when:** none
+
+C-24 `full` runs every scanner, then fails, listing each (C-24) Detail: docs/specs/roadmap-1-0/plan.md, row C-24, and the row's source.
+
+### B-4: C-40: `kit_probe_tool` exit 4: "not applicable here" (C-40)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-40
+- **Revisit when:** none
+
+C-40 `kit_probe_tool` exit 4: "not applicable here" (C-40) Detail: docs/specs/roadmap-1-0/plan.md, row C-40, and the row's source.
+
+### B-5: C-41: ok rows show the tool's version (C-41)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-41
+- **Revisit when:** none
+
+C-41 ok rows show the tool's version (C-41) Detail: docs/specs/roadmap-1-0/plan.md, row C-41, and the row's source.
+
+### B-6: C-27: SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-27
+- **Revisit when:** none
+
+C-27 SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27) Detail: docs/specs/roadmap-1-0/plan.md, row C-27, and the row's source.
+
+### B-7: IA-6.1: Structured CLI output (INBOX.md 6a): one output schema for review and verify results
+- **Kind:** idea · **Size:** M · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-6.1
+- **Revisit when:** none
+
+IA-6.1 Structured CLI output (INBOX.md 6a): one output schema for review and verify results Detail: docs/specs/roadmap-1-0/plan.md, row IA-6.1, and the row's source.
+
+### B-8: IA-11.1: Reviewer-role dispatch (INBOX.md 11a): any model in any review role; Codex optional
+- **Kind:** idea · **Size:** M · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-11.1
+- **Revisit when:** none
+
+IA-11.1 Reviewer-role dispatch (INBOX.md 11a): any model in any review role; Codex optional Detail: docs/specs/roadmap-1-0/plan.md, row IA-11.1, and the row's source.
+
+### B-9: IA-8: Lean code (INBOX.md 8 and 9): reuse and bloat lines for agents, an advisory bloat finding, a code-comments rule
+- **Kind:** idea · **Size:** M · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-8
+- **Revisit when:** none
+
+IA-8 Lean code (INBOX.md 8 and 9): reuse and bloat lines for agents, an advisory bloat finding, a code-comments rule Detail: docs/specs/roadmap-1-0/plan.md, row IA-8, and the row's source.
+
+### B-10: IA-5.1: Lint ratchet (INBOX.md 5a): a baseline so existing code's lint debt can only shrink
+- **Kind:** idea · **Size:** L · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-5.1
+- **Revisit when:** none
+
+IA-5.1 Lint ratchet (INBOX.md 5a): a baseline so existing code's lint debt can only shrink Detail: docs/specs/roadmap-1-0/plan.md, row IA-5.1, and the row's source.
+
+### B-11: C-43: TASK_SIZE_NOTE in the planner and WORKFLOW-RULES (C-43)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-43
+- **Revisit when:** none
+
+C-43 TASK_SIZE_NOTE in the planner and WORKFLOW-RULES (C-43) Detail: docs/specs/roadmap-1-0/plan.md, row C-43, and the row's source.
+
+### B-12: C-28: INSTALL_EXTRA_RULES: extra rules targets for the installer (C-28); +1 review
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-28
+- **Revisit when:** none
+
+C-28 INSTALL_EXTRA_RULES: extra rules targets for the installer (C-28); +1 review Detail: docs/specs/roadmap-1-0/plan.md, row C-28, and the row's source.
+
+### B-13: C-42: Pending copies of kept files, with a diff (C-42); +1 review
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-42
+- **Revisit when:** none
+
+C-42 Pending copies of kept files, with a diff (C-42); +1 review Detail: docs/specs/roadmap-1-0/plan.md, row C-42, and the row's source.
+
+### B-14: REL-0.8.0: VERSION 0.8.0, CHANGELOG, MIGRATION, release-check, tarball
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 REL-0.8.0
+- **Revisit when:** none
+
+REL-0.8.0 VERSION 0.8.0, CHANGELOG, MIGRATION, release-check, tarball Detail: docs/specs/roadmap-1-0/plan.md, row REL-0.8.0, and the row's source.
+
+### B-15: C-31: Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-31
+- **Revisit when:** none
+
+C-31 Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review Detail: docs/specs/roadmap-1-0/plan.md, row C-31, and the row's source.
+
+### B-16: C-32: An approved overlay copy, and `hawthorne approve` is the user's (C-32); +1 review
+- **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-32
+- **Revisit when:** none
+
+C-32 An approved overlay copy, and `hawthorne approve` is the user's (C-32); +1 review Detail: docs/specs/roadmap-1-0/plan.md, row C-32, and the row's source.
+
+### B-17: C-33: Ask rules overnight: listed at prep, optional refusal (C-33); +1 review
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-33
+- **Revisit when:** none
+
+C-33 Ask rules overnight: listed at prep, optional refusal (C-33); +1 review Detail: docs/specs/roadmap-1-0/plan.md, row C-33, and the row's source.
+
+### B-18: C-34: Run notes, wip branches, action scripts in the morning report (C-34)
+- **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-34
+- **Revisit when:** none
+
+C-34 Run notes, wip branches, action scripts in the morning report (C-34) Detail: docs/specs/roadmap-1-0/plan.md, row C-34, and the row's source.
+
+### B-19: C-39: `hawthorne start --per-session N` checkpoints (C-39)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-39
+- **Revisit when:** none
+
+C-39 `hawthorne start --per-session N` checkpoints (C-39) Detail: docs/specs/roadmap-1-0/plan.md, row C-39, and the row's source.
+
+### B-20: C-44: GUARD_HOOK as a list (C-44); +1 review
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 C-44
+- **Revisit when:** none
+
+C-44 GUARD_HOOK as a list (C-44); +1 review Detail: docs/specs/roadmap-1-0/plan.md, row C-44, and the row's source.
+
+### B-21: IA-7: Metrics report (INBOX.md 7): `kit-metrics report`, transcript and token readers (log and show already exist)
+- **Kind:** idea · **Size:** M · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-7
+- **Revisit when:** none
+
+IA-7 Metrics report (INBOX.md 7): `kit-metrics report`, transcript and token readers (log and show already exist) Detail: docs/specs/roadmap-1-0/plan.md, row IA-7, and the row's source.
+
+### B-22: IB-10: Run estimate (INBOX-2 10): time, tokens and dollars per run mode, from IA-7's readers
+- **Kind:** idea · **Size:** M · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IB-10
+- **Revisit when:** none
+
+IB-10 Run estimate (INBOX-2 10): time, tokens and dollars per run mode, from IA-7's readers Detail: docs/specs/roadmap-1-0/plan.md, row IB-10, and the row's source.
+
+### B-23: K-11: Repo D-1 A: `- Stack:` bullets for `moab prep` (decided, not built)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 K-11
+- **Revisit when:** none
+
+K-11 Repo D-1 A: `- Stack:` bullets for `moab prep` (decided, not built) Detail: docs/specs/roadmap-1-0/plan.md, row K-11, and the row's source.
+
+### B-24: FB-5: Spec approval is yours: `approved` reserved like the human phases; the spec skill asks, then you set it
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 FB-5
+- **Revisit when:** none
+
+FB-5 Spec approval is yours: `approved` reserved like the human phases; the spec skill asks, then you set it Detail: docs/specs/roadmap-1-0/plan.md, row FB-5, and the row's source.
+
+### B-25: IB-8: Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an o
+- **Kind:** idea · **Size:** L · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IB-8
+- **Revisit when:** none
+
+IB-8 Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an owner record per spec Detail: docs/specs/roadmap-1-0/plan.md, row IB-8, and the row's source.
+
+### B-26: IB-2: Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan
+- **Kind:** idea · **Size:** M · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IB-2
+- **Revisit when:** none
+
+IB-2 Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan Detail: docs/specs/roadmap-1-0/plan.md, row IB-2, and the row's source.
+
+### B-27: IA-14: Action-notify (INBOX.md 14): push only when you have an action, with the action named (D-23, D-24)
+- **Kind:** idea · **Size:** M · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-14
+- **Revisit when:** none
+
+IA-14 Action-notify (INBOX.md 14): push only when you have an action, with the action named (D-23, D-24) Detail: docs/specs/roadmap-1-0/plan.md, row IA-14, and the row's source.
+
+### B-28: REL-0.9.0: VERSION 0.9.0, CHANGELOG, MIGRATION, release-check, tarball
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 REL-0.9.0
+- **Revisit when:** none
+
+REL-0.9.0 VERSION 0.9.0, CHANGELOG, MIGRATION, release-check, tarball Detail: docs/specs/roadmap-1-0/plan.md, row REL-0.9.0, and the row's source.
+
+### B-29: IA-2: Context diet (INBOX.md 2): smallest high-signal context for every agent, measured against IA-7's baseline
+- **Kind:** idea · **Size:** L · **Target:** v0.10.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-2
+- **Revisit when:** none
+
+IA-2 Context diet (INBOX.md 2): smallest high-signal context for every agent, measured against IA-7's baseline Detail: docs/specs/roadmap-1-0/plan.md, row IA-2, and the row's source.
+
+### B-30: IB-13: Agent briefs (INBOX-2 13): one brief structure from the multi-agent studies, with an eval harness
+- **Kind:** idea · **Size:** L · **Target:** v0.10.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IB-13
+- **Revisit when:** none
+
+IB-13 Agent briefs (INBOX-2 13): one brief structure from the multi-agent studies, with an eval harness Detail: docs/specs/roadmap-1-0/plan.md, row IB-13, and the row's source.
+
+### B-31: IB-1: Decision second opinion (INBOX-2 1): a judge that may only add refusals to overnight decisions
+- **Kind:** idea · **Size:** M · **Target:** v0.10.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IB-1
+- **Revisit when:** none
+
+IB-1 Decision second opinion (INBOX-2 1): a judge that may only add refusals to overnight decisions Detail: docs/specs/roadmap-1-0/plan.md, row IB-1, and the row's source.
+
+### B-32: IB-11: Ideation round (INBOX-2 11): a capped skill that files ideas into the backlog
+- **Kind:** idea · **Size:** M · **Target:** v0.10.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IB-11
+- **Revisit when:** none
+
+IB-11 Ideation round (INBOX-2 11): a capped skill that files ideas into the backlog Detail: docs/specs/roadmap-1-0/plan.md, row IB-11, and the row's source.
+
+### B-33: IA-5.2: Change spec type (INBOX.md 5b): a spec shape for changing existing code
+- **Kind:** idea · **Size:** M · **Target:** v0.10.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-5.2
+- **Revisit when:** none
+
+IA-5.2 Change spec type (INBOX.md 5b): a spec shape for changing existing code Detail: docs/specs/roadmap-1-0/plan.md, row IA-5.2, and the row's source.
+
+### B-34: IA-11.2: Codex host adapter (INBOX.md 11b), which also builds the plugin packages (INBOX.md 6b)
+- **Kind:** idea · **Size:** L · **Target:** v0.10.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-11.2
+- **Revisit when:** none
+
+IA-11.2 Codex host adapter (INBOX.md 11b), which also builds the plugin packages (INBOX.md 6b) Detail: docs/specs/roadmap-1-0/plan.md, row IA-11.2, and the row's source.
+
+### B-35: REL-0.10.0: VERSION 0.10.0, CHANGELOG, MIGRATION, release-check, tarball
+- **Kind:** follow-up · **Size:** S · **Target:** v0.10.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 REL-0.10.0
+- **Revisit when:** none
+
+REL-0.10.0 VERSION 0.10.0, CHANGELOG, MIGRATION, release-check, tarball Detail: docs/specs/roadmap-1-0/plan.md, row REL-0.10.0, and the row's source.
+
+### B-36: O-1: The official name: D-1, then the trademark and package-name check (INBOX.md 10, step 10)
+- **Kind:** follow-up · **Size:** S · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 O-1
+- **Revisit when:** none
+
+O-1 The official name: D-1, then the trademark and package-name check (INBOX.md 10, step 10) Detail: docs/specs/roadmap-1-0/plan.md, row O-1, and the row's source.
+
+### B-37: O-2: Layout (one repo or two) and history and authorship, decided as briefs (INBOX.md 10, steps 2 and 4)
+- **Kind:** follow-up · **Size:** S · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 O-2
+- **Revisit when:** none
+
+O-2 Layout (one repo or two) and history and authorship, decided as briefs (INBOX.md 10, steps 2 and 4) Detail: docs/specs/roadmap-1-0/plan.md, row O-2, and the row's source.
+
+### B-38: O-3: The rename: kit name, install paths, MIGRATION rows, old names kept for a compatibility period
+- **Kind:** follow-up · **Size:** M · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 O-3
+- **Revisit when:** none
+
+O-3 The rename: kit name, install paths, MIGRATION rows, old names kept for a compatibility period Detail: docs/specs/roadmap-1-0/plan.md, row O-3, and the row's source.
+
+### B-39: O-4: LICENSE, SECURITY.md, CONTRIBUTING.md and a quickstart README (INBOX.md 10, steps 3 and 9)
+- **Kind:** follow-up · **Size:** M · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 O-4
+- **Revisit when:** none
+
+O-4 LICENSE, SECURITY.md, CONTRIBUTING.md and a quickstart README (INBOX.md 10, steps 3 and 9) Detail: docs/specs/roadmap-1-0/plan.md, row O-4, and the row's source.
+
+### B-40: O-5: CI: `tests/run.sh` and shellcheck on every pull request (INBOX.md 10, step 8; INBOX-2 9's notes for CI)
+- **Kind:** follow-up · **Size:** M · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 O-5
+- **Revisit when:** none
+
+O-5 CI: `tests/run.sh` and shellcheck on every pull request (INBOX.md 10, step 8; INBOX-2 9's notes for CI) Detail: docs/specs/roadmap-1-0/plan.md, row O-5, and the row's source.
+
+### B-41: O-6: Personal-content scrub in the kit, plus a clean-check word list for it (INBOX.md 10, step 5)
+- **Kind:** follow-up · **Size:** M · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 O-6
+- **Revisit when:** none
+
+O-6 Personal-content scrub in the kit, plus a clean-check word list for it (INBOX.md 10, step 5) Detail: docs/specs/roadmap-1-0/plan.md, row O-6, and the row's source.
+
+### B-42: O-7: One-command install with a dry run, plugin install included (INBOX.md 10, step 6)
+- **Kind:** follow-up · **Size:** M · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 O-7
+- **Revisit when:** none
+
+O-7 One-command install with a dry run, plugin install included (INBOX.md 10, step 6) Detail: docs/specs/roadmap-1-0/plan.md, row O-7, and the row's source.
+
+### B-43: O-8: A security pass over every accepted known limit, including the fold's: each fixed, or listed in SECURITY.md
+- **Kind:** follow-up · **Size:** M · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 O-8
+- **Revisit when:** none
+
+O-8 A security pass over every accepted known limit, including the fold's: each fixed, or listed in SECURITY.md Detail: docs/specs/roadmap-1-0/plan.md, row O-8, and the row's source.
+
+### B-44: O-9: The adapter contract frozen: ADAPTER.md marked stable, deprecated keys removed, the semver policy written
+- **Kind:** follow-up · **Size:** S · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 O-9
+- **Revisit when:** none
+
+O-9 The adapter contract frozen: ADAPTER.md marked stable, deprecated keys removed, the semver policy written Detail: docs/specs/roadmap-1-0/plan.md, row O-9, and the row's source.
+
+### B-45: REL-1.0.0: VERSION 1.0.0 under the official name, CHANGELOG, MIGRATION, release-check, tarball
+- **Kind:** follow-up · **Size:** S · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 REL-1.0.0
+- **Revisit when:** none
+
+REL-1.0.0 VERSION 1.0.0 under the official name, CHANGELOG, MIGRATION, release-check, tarball Detail: docs/specs/roadmap-1-0/plan.md, row REL-1.0.0, and the row's source.
+
+### B-46: IA-4: Herdr desktop and mobile apps as a session backend (INBOX.md 4); trigger: herdr-core settles
+- **Kind:** idea · **Size:** M · **Target:** v1.x
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-4
+- **Revisit when:** none
+
+IA-4 Herdr desktop and mobile apps as a session backend (INBOX.md 4); trigger: herdr-core settles Detail: docs/specs/roadmap-1-0/plan.md, row IA-4, and the row's source.
+
+### B-47: IA-11.3: Kiro host adapter (INBOX.md 11c); trigger: a work repo to try it on
+- **Kind:** idea · **Size:** L · **Target:** v1.x
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-11.3
+- **Revisit when:** none
+
+IA-11.3 Kiro host adapter (INBOX.md 11c); trigger: a work repo to try it on Detail: docs/specs/roadmap-1-0/plan.md, row IA-11.3, and the row's source.
+
+### B-48: IB-3: A deferred Moab start you type yourself (INBOX-2 3); trigger: a personal project's first campaign
+- **Kind:** idea · **Size:** M · **Target:** v1.x
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IB-3
+- **Revisit when:** none
+
+IB-3 A deferred Moab start you type yourself (INBOX-2 3); trigger: a personal project's first campaign Detail: docs/specs/roadmap-1-0/plan.md, row IB-3, and the row's source.
+
+### B-49: IA-1.1: Stop hook blocks once per tree (web D-17, deferred with default B); optional
+- **Kind:** idea · **Size:** S · **Target:** v1.x
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 IA-1.1
+- **Revisit when:** none
+
+IA-1.1 Stop hook blocks once per tree (web D-17, deferred with default B); optional Detail: docs/specs/roadmap-1-0/plan.md, row IA-1.1, and the row's source.
+
+### B-50: Planner and --check flag a task that owns a locked test or pinned source
+- **Kind:** follow-up · **Size:** M · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** campaign core-0-7-0 D-7 A
+- **Revisit when:** none
+
+The planner and `kit-status --check` flag a task whose owned files are a locked test or a source pinned in tests/fixtures/render-0.4.0.sha256 (every agents/*.md and skills/*/SKILL.md), so plans say so up front. From campaign core-0-7-0 D-7 A (S3 comment in docs/specs/core-0-7-0/campaign.md).
+
+### B-51: A bounded locked edit for recomputed sum lines of named sources
+- **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** campaign core-0-7-0 D-7 A
+- **Revisit when:** none
+
+v0.8.0: a user-approved locked edit bounded to recomputed sum lines for named sources, so a run can finish a task that changes a pinned source (S1b parked T6 on locked render sums). From campaign core-0-7-0 D-7 A.
+
+### B-52: /triage: research a batch of backlog entries and send the user's picks to /spec
+- **Kind:** idea · **Size:** L · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog D-5 B
+- **Revisit when:** none
+
+/triage is a skill that reads the backlog, researches a batch of open entries and sends the user's picks to /spec (core-0-7-0-backlog D-5 B). Target v0.8.0; it reads `kit-status backlog list`.
+
+### B-53: Reconcile the 32 unticked v0.6.1 and v0.6.2 roadmap rows against CHANGELOG.md
+- **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog D-3 A
+- **Revisit when:** none
+
+Reconcile the 32 unticked v0.6.1 and v0.6.2 rows of docs/specs/roadmap-1-0/tasks.md against CHANGELOG.md: tick what shipped, and file what did not (core-0-7-0-backlog D-3 A).
+
+### B-54: Name the backlog in the pinned texts (reviewer step 8, Hawthorne, Moab, ship)
+- **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog out of scope
+- **Revisit when:** none
+
+Name the backlog in the pinned texts: the reviewer's step 8, Hawthorne's "anything else in a subagent's output", Moab's "Still open" and the ship skill's review step. Each needs its render sums, a locked edit (see the D-7 A entry).
+
+### B-55: Record kit issues automatically from halts, infra failures, gate.log and quirks
+- **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog out of scope
+- **Revisit when:** none
+
+Record kit issues automatically from `hawthorne halt verify-broken`, `task fail --infra`, gate.log and Moab quirk lines, with counts in the report and the check-in (INBOX-2 item 9, step 3).
+
+### B-56: Collect kit-issue exports across repos and turn fixed issues into tests
+- **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog out of scope
+- **Revisit when:** none
+
+Collect exports across repos into the core's docs/proposals/ (INBOX-2 item 9, step 4), and turn each fixed kit issue into a test case (step 5).
+
+### B-57: moab close splits later-task lessons into the backlog
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog out of scope
+- **Revisit when:** none
+
+`moab close` splits "later task" lessons into the backlog instead of leaving them in the journal (INBOX-2 item 12, step 3).
+
+### B-58: An overlay allow rule for kit-status backlog add
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog out of scope
+- **Revisit when:** none
+
+An overlay allow rule for `kit-status backlog add`, so a run files entries without a prompt. It changes the locked tests/fixtures/hawthorne-overlay-0.5.0.txt, so it needs the user's locked edit first.
+
+### B-59: kit-info health: set +f turns globbing on whatever it was
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-overstreet evidence
+- **Revisit when:** none
+
+`cmd_health` in `kit-info` runs `set +f`, which turns globbing on whatever the state was when it started; it should restore the prior state (S2b nit, docs/specs/core-0-7-0-overstreet/decisions.md).
+
+### B-60: report_scrub misses a path after = or : in --report and bug-report
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review
+- **Revisit when:** none
+
+`report_scrub` misses an absolute or home path that follows `=` or `:` (for example `HOME=/home/alice` or `cwd:/opt/acme`), so `kit-status --report` and `kit-info bug-report` can let one through. The S3 review (core-0-7-0-backlog review.md, dropped line 1) found it; the fix round closed it only for `kit-status backlog export` (F1, a path pass after `report_scrub` in `bl_export`). `report_scrub`'s output is pinned by the locked tests/test-kit-info-bug-report.sh, so the fix needs a new test file, and a locked edit at a check-in if the pinned output moves.
+
+### B-61: Filed for later says nothing was filed when the backlog cannot be read
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review
+- **Revisit when:** none
+
+The morning report's `## Filed for later` (`hw_section_later`, lib/hawthorne/report.sh) prints "Nothing was filed for later." when the run recorded `backlog_at_start` but the backlog can't be read at report time, which reads as "nothing was filed" rather than "couldn't read the backlog". The design names only the missing-mark case, so no requirement is broken. From the S3 review (core-0-7-0-backlog review.md, dropped line 3). The check-in's section (`mb_filed_later`) behaves the same way.
+
+### B-62: The check-in prints backlog titles without hw_clean
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review
+- **Revisit when:** none
+
+The Moab check-in's `## Filed for later` section (`mb_filed_later`, lib/moab/checkin.sh) prints backlog titles as they are, while the morning report passes them through `hw_clean`. The rest of the check-in prints run-file text raw too, and the review showed no harm. From the S3 review (core-0-7-0-backlog review.md, dropped line 4): decide whether the check-in should clean what it prints, as the report does.
+
+### B-63: test-backlog-seed.sh pins seeded targets and sizes to the roadmap
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog T9 test-writer
+- **Revisit when:** none
+
+The locked tests/test-backlog-seed.sh compares each seeded entry's target with backlog.md and with its roadmap heading, and each entry's size with docs/specs/roadmap-1-0/plan.md's Task index. So a legitimate `kit-status backlog set B-<n> target ...` on a seeded entry, or moving a roadmap row to another milestone or re-sizing it without the matching entry change, fails that test. A later change needs a new test file that supersedes those checks, or a locked edit at a check-in. Raised by T9's test-writer in S3.
+
+### B-64: bl_check passes the whole backlog as one jq argument and fails past 128 KiB
+- **Kind:** follow-up · **Size:** S · **Target:** v0.7.0
+- **Status:** done core-0-7-0-backlog, the R2 fix at the 2026-12-09 check-in (D-7 A), before S3 merged · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review-r2 R2-1
+- **Revisit when:** none
+
+`kit-status --check`'s backlog check (`bl_check`, lib/status/backlog.sh:322) passes the whole parsed backlog to jq as one argument (`--argjson P "$P"`). Linux caps one argument at 128 KiB, so past about 480 ordinary entries (fewer with long sources) a clean backlog gives `jq: Argument list too long`, a false `MISMATCH backlog: docs/specs/backlog.md can't be read`, and exit 1. The S3 fix round for F3 brought it in; the code before read the file on stdin. Fix: feed the array on stdin (`jq -r '. as $P | ...' <<<"$P"`), with a new test file on a large clean backlog. Repro: .agent/review/repro-r2-check.sh Q2 (untracked, in the main checkout); review-r2.md R2-1.
+
+### B-65: bl_check hides a bad status behind an unknown kind in the same entry
+- **Kind:** follow-up · **Size:** S · **Target:** v0.7.0
+- **Status:** done core-0-7-0-backlog, the R2 fix at the 2026-12-09 check-in (D-7 A), before S3 merged · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review-r2 R2-2
+- **Revisit when:** none
+
+`bl_check` (lib/status/backlog.sh:329-335) checks kind and status in one if/elif chain, so an entry with an unknown kind hides a bad status in the same entry: kind `bogus` with status `maybe` gives one MISMATCH line where R20 wants one per problem (the code before the S3 fix round gave two). Fix: check the status in its own `if`, skipped only when the kind line can't be read (`$en.kind == ""`), with a new test case in a new test file. Repro: .agent/review/repro-r2-check.sh Q1; review-r2.md R2-2.
+
+### B-66: report_scrub misses ~user home paths
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review-r2
+- **Revisit when:** none
+
+`report_scrub` recognises only `~/` home paths, so a `~user/...` path (for example `~alice/projects`) survives `kit-status backlog export`, `kit-status --report` and `kit-info bug-report`. It predates S3; the S3 re-review (review-r2.md, dropped) found it next to B-60. The fix belongs with B-60's, under the same locked-test constraint on tests/test-kit-info-bug-report.sh.
+
+### B-67: bl_check hides a missing or empty status behind an empty kind
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review-r3 R3-2
+- **Revisit when:** none
+
+`bl_check` (lib/status/backlog.sh:334) skips an entry's status check when both its kind and its status read as empty. `bl_parse` gives "" for a missing status line and for an empty one alike, so an entry with an empty kind and an empty or missing status line gives only "no kind line"; "no status line" shows on the next `--check`. Only a hand-edited entry can be shaped so. Tested fix: a private `ks` field in `bl_parse` (the status line sits where the kind line belongs), dropped in `bl_public`, and `if $en.kind == "" and $en.ks` at :334; an entry with both lines missing then gives two lines. Needs a new test file (H and I two lines, J and K one). Repro: .agent/review/repro-r3c.sh (untracked, in the main checkout); review-r3.md R3-2; D-8 B.

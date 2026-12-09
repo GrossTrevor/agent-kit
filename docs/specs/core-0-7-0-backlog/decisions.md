@@ -88,3 +88,58 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** B because it removes the night's only locked edit, and `/triage` loses nothing by waiting one release. Confidence: medium.
   What would change it: you want `/triage` in 0.7.0 itself. If it turns out wrong: it ships in v0.8.0, the next release.
 **Timeline impact:** A: about 30 to 45 minutes more at Wednesday's check-in. B: none, and IB-12's roadmap row is ticked without `/triage`, naming its B-id.
+
+### D-6: Does `kit-status backlog add` with no `--size` refuse (R6) or default to `?` (design §3)?            [blocks: T2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by hawthorne · **Decided:** 2026-12-09
+**Answer (user):** A, confirmed by the user at the 2026-12-09 check-in: --size defaults to ?, as Hawthorne decided.
+**Unblocked:** T2
+**Answer (Hawthorne, review in the morning):** Option A. design §3 spells out the defaults and `?` is already R5's explicit "not sized yet" value, so R6's "missing" reads as "invalid" for size.
+  To reverse: make `add` refuse a missing --size in lib/status/backlog.sh and add a new test file for it; entries filed with `?` keep it. (cost: a one-line code change and one new test file; no data migration.)
+**Why it matters now:** R6 and design §3 disagree, and T2's implementer must pick one. T2's tests don't decide it: they always pass `--size`, and refuse only an invalid one.
+**Context:**
+- requirements.md R6: "IF an add's kind, size or title is missing or invalid ... refuse with exit 2".
+- design.md §3: the synopsis shows `[--size S|M|L|?]`, and "Defaults: `--size ?`, `--target none`, ...".
+- T9's seed passes `--size` on every line (plan.md, T9), so the seed works either way.
+- `?` already means "size unknown" (R5), so a default of `?` loses nothing.
+**Options:**
+  A. Default to `?` (design §3): a quick add from a lead needs fewer flags. The list shows `?` until someone sizes it.
+  B. Refuse with no `--size` (R6 as written): every entry is sized on purpose, at the cost of one more flag.
+  (C. defer: A, the design's default, and R6 reads "invalid" for size.)
+**Recommendation:** A because `?` is already the explicit "not sized yet" value and design §3 spells out the defaults. Confidence: medium.
+  What would change it: you want every entry sized when it's filed. If it turns out wrong: a one-line change in `lib/status/backlog.sh` and a new test file; entries already filed keep `?`.
+**Timeline impact:** none for either option.
+
+### D-7: Fix R2-1 and R2-2 (bl_check regressions from the F1-F4 fix round) before S3 merges, or merge as it is?            [blocks: S3 merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by verifier · **Decided:** 2026-12-09
+**Answer (user):** A, by the user at the 2026-12-09 check-in: fix R2-1 (B-64) and R2-2 (B-65) on the S3 branch before it merges, attended, with a new test file and a re-review of the fix.
+**Unblocked:** S3 merge
+**Why it matters now:** review-r2.md reads `fix-needed` with both findings open. Merging ships two known `--check` bugs unless S4 fixes them before the tag.
+**Context:**
+- R2-1, medium (`lib/status/backlog.sh:322`): past 128 KiB of parsed backlog, a clean file reads as "can't be read", exit 1. This repo's 66 entries are about 17 KB as JSON.
+- R2-2, low (`:329-335`): an unknown kind hides a bad status in the same entry; release-notes.md's `--check` bullet is false until fixed.
+- Filed as B-64 and B-65 (target v0.7.0), and in Known limits. Each fix is a few lines plus a new test file; no locked test changes (review-r2.md).
+**Options:**
+  A. Fix both before the merge: one small task and a re-review of it.
+  B. Merge S3 now; S4 fixes B-64 and B-65 before the tag.
+  C. defer — the default is B, with Known limits as written.
+**Recommendation:** A because this branch introduced both, in a check every kit runs, and the fixes are small. Confidence: medium.
+  What would change it: S4's night is already full; then B.
+  If it turns out wrong: A only delays S3's merge. Under B, if S4 drops it, a kit with a large backlog gets a false MISMATCH and exit 1, fixed in a patch.
+**Timeline impact:** A moves M2 (2026-12-10) by an hour to a night (a guess). B: none for S3; S4 gains one S task.
+
+### D-8: Fix R3-2 (an empty kind hides a missing or empty status) before S3 merges, or file it and merge?            [blocks: S3 merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by moab-checkin · **Decided:** 2026-12-09
+**Answer (user):** B, by the user at the 2026-12-09 check-in: R3-2 is filed as a backlog follow-up for v0.8.0, with a Known-limits bullet in release-notes.md, and S3 merges.
+**Unblocked:** S3 merge
+**Why it matters now:** review-r3.md reads `fix-needed` on R3-2 alone, so S3's evidence stays NOT READY until this is answered. It is the third round in a row to find another malformed-entry shape.
+**Context:**
+- R3-2, low (`lib/status/backlog.sh:334`, review-r3.md): an entry with an empty kind and a missing or empty status line gives only "no kind line"; "no status line" shows on the next `--check`. Only hand-edited entries can be shaped so; `backlog add` never writes one.
+- Tested fix (`.agent/review/repro-r3c.sh`): a private `ks` field in `bl_parse`, dropped in `bl_public`; an entry with both lines missing then gives two lines, not one. Needs a new test file and a check of it.
+- R2-1, R2-2 and R3-1 are fixed with tests (D-7 A).
+**Options:**
+  A. Fix it now with the tested change, a new test file and a reviewer check: about 30 minutes, and a further round may find another shape.
+  B. File it as a backlog follow-up (target v0.8.0), add a Known-limits bullet naming the case, and merge S3.
+  C. defer: B.
+**Recommendation:** B because it's low, reachable only by hand-editing, reported on the next run anyway, and each round has found one more shape. Confidence: medium.
+  What would change it: you want `--check` complete for 0.7.0. If it turns out wrong: a hand-edited entry needs two `--check` runs; a patch fixes it.
+**Timeline impact:** A: S3's merge waits about 30 minutes. B: none.
