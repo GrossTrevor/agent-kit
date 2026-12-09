@@ -30,6 +30,14 @@
 #                                       (--answer-file <f> | --answer <text>) [--at <date>]
 #   kit-status decision list <log>|--all [--open] [--review] [--json]   earliest-blocking first
 #   kit-status decision show <log> D-<n>
+# Backlog: work found but not done, in <specs dir>/backlog.md (readers anywhere; writers in the main checkout only):
+#   kit-status backlog add --kind follow-up|idea|kit-issue|limit --title <text> (--text <text> | --text-file <f>)
+#                          [--source <text>] [--target <milestone>] [--size S|M|L|?] [--revisit <text>] [--by <who>]
+#   kit-status backlog set B-<n> open | specced <slug> | done <where> | merged B-<m> | dropped (--reason <t> | --reason-file <f>)
+#   kit-status backlog set B-<n> target <milestone>|none
+#   kit-status backlog list [--kind <k>] [--target <m>] [--status open|all|specced|done|merged|dropped] [--json]
+#   kit-status backlog show B-<n>
+#   kit-status backlog export [--kind <k>] [--status open|all|...]   scrubbed markdown, for a bug report
 # Pass any text naming a deploy command or env file through a file: the shell guard scans command lines.
 # State: .agent/status/<slug>.json in the main checkout, the same on every branch.
 # Exit: 0 fine, 1 --check found a mismatch, 2 refused or usage. KIT_STATUS_NOW fakes the clock in tests.
@@ -43,13 +51,13 @@ SLIB="$CORE_HOME/lib/status"
 . "$CORE_HOME/lib/common.sh"
 # shellcheck source-path=SCRIPTDIR source=../lib/steps.sh
 . "$CORE_HOME/lib/steps.sh"
-for m in store write decisions render check report campaign handoff; do
+for m in store write decisions backlog render check report campaign handoff; do
   # shellcheck source=/dev/null
   . "$SLIB/$m.sh"
 done
 
 case "${1:-}" in
-  -h|--help|help) sed -n '2,35p' "$0"; exit 0 ;;
+  -h|--help|help) sed -n '2,43p' "$0"; exit 0 ;;
 esac
 
 # The SessionStart line stays silent wherever the kit isn't on: outside git, or in a repo not enabled.
@@ -72,6 +80,7 @@ case "${1:-}" in
   set) shift; cmd_set "$@" ;;
   mark) shift; cmd_mark "$@" ;;
   decision) shift; cmd_decision "$@" ;;
+  backlog) shift; cmd_backlog "$@" ;;
   campaign) shift; cmd_campaign "$@" ;;
   handoff) shift; cmd_handoff "$@" ;;
   -*) die "unknown flag: $1 (see kit-status --help)" ;;

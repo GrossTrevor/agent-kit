@@ -14,7 +14,7 @@ What it holds:
   tonight. Preflight before every stage pulls the base and checks the budget, the Claude login and the kit's
   credentials, and a FAIL means the stage doesn't start. The `moab` launcher only wraps `hawthorne start`.
 - **kit-status** (`bin/kit-status`, `skills/status/`): where each spec stands, computed from files and git, with a
-  forecast labelled as an estimate; and the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks.
+  forecast labelled as an estimate; the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks; and the backlog of work found but not done, `kit-status backlog`.
 - **The pipeline** (`agents/`, `skills/{spec,ship,verify,onboard,formal-model}/`, `rules/WORKFLOW-RULES.md`): the five
   agents, the five skills (the pipeline skill is installed as `/overstreet`
   unless the kit's `SKILL_SHIP` says otherwise) and the workflow rules, as templates a kit renders with its adapter.
