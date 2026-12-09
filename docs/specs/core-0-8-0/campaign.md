@@ -54,7 +54,7 @@ Nights only, one stage a night from Thursday 2026-12-10 (S1) to Tuesday 2026-12-
 - Depends on: none
 - Exit criteria:
   - every core-0-8-0-verify task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
-  - `tests/test-verify-guard-keys-b68-0-8-0.sh` passes, refusing every spelling in `.agent/review/b68-core-0-6-2-r8-fix.md`, with its property case count at 200 or more
+  - `tests/test-verify-guard-keys-b68-0-8-0.sh` passes, refusing every spelling core-0-8-0-verify's R1 to R3 name, with its property case count at 200 or more
   - `SCAN_EXCLUDES_UNTRACKED` has a default, ADAPTER.md and MIGRATION.md rows, and a web-mock value, and `kit-info health` FAILs an invalid item
   - with the key unset, no module answering `attention` and at most one failing scanner, every locked test passes unchanged (R22)
   - no commit on the stage branch changes a locked test, a fixture, `tests/fixtures/render-0.4.0.sha256` or an `agents/*.md` or `skills/*/SKILL.md` source, apart from the user's two fixture lines
