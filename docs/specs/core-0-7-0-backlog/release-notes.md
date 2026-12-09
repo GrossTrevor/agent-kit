@@ -98,3 +98,6 @@ None. The backlog is read with `kit-status backlog list`, and the lead files new
 - `tests/test-backlog-seed.sh` pins each seeded entry's target and size against the roadmap. `kit-status backlog set
   B-<n> target` on a seeded entry, or moving a roadmap row, needs a matching change on the other side, or that test
   fails (B-63).
+- `--check` gives one line per problem except in one hand-edited shape: an entry with an empty kind and a missing or
+  empty status line gives only "no kind line", and "no status line" shows on the next `--check` (review-r3 R3-2,
+  D-8 B, B-67, for v0.8.0). `backlog add` never writes such an entry.

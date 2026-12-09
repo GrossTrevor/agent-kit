@@ -126,3 +126,20 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: S4's night is already full; then B.
   If it turns out wrong: A only delays S3's merge. Under B, if S4 drops it, a kit with a large backlog gets a false MISMATCH and exit 1, fixed in a patch.
 **Timeline impact:** A moves M2 (2026-12-10) by an hour to a night (a guess). B: none for S3; S4 gains one S task.
+
+### D-8: Fix R3-2 (an empty kind hides a missing or empty status) before S3 merges, or file it and merge?            [blocks: S3 merge]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by moab-checkin · **Decided:** 2026-12-09
+**Answer (user):** B, by the user at the 2026-12-09 check-in: R3-2 is filed as a backlog follow-up for v0.8.0, with a Known-limits bullet in release-notes.md, and S3 merges.
+**Unblocked:** S3 merge
+**Why it matters now:** review-r3.md reads `fix-needed` on R3-2 alone, so S3's evidence stays NOT READY until this is answered. It is the third round in a row to find another malformed-entry shape.
+**Context:**
+- R3-2, low (`lib/status/backlog.sh:334`, review-r3.md): an entry with an empty kind and a missing or empty status line gives only "no kind line"; "no status line" shows on the next `--check`. Only hand-edited entries can be shaped so; `backlog add` never writes one.
+- Tested fix (`.agent/review/repro-r3c.sh`): a private `ks` field in `bl_parse`, dropped in `bl_public`; an entry with both lines missing then gives two lines, not one. Needs a new test file and a check of it.
+- R2-1, R2-2 and R3-1 are fixed with tests (D-7 A).
+**Options:**
+  A. Fix it now with the tested change, a new test file and a reviewer check: about 30 minutes, and a further round may find another shape.
+  B. File it as a backlog follow-up (target v0.8.0), add a Known-limits bullet naming the case, and merge S3.
+  C. defer: B.
+**Recommendation:** B because it's low, reachable only by hand-editing, reported on the next run anyway, and each round has found one more shape. Confidence: medium.
+  What would change it: you want `--check` complete for 0.7.0. If it turns out wrong: a hand-edited entry needs two `--check` runs; a patch fixes it.
+**Timeline impact:** A: S3's merge waits about 30 minutes. B: none.

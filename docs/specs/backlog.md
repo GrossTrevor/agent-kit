@@ -529,3 +529,11 @@ The locked tests/test-backlog-seed.sh compares each seeded entry's target with b
 - **Revisit when:** none
 
 `report_scrub` recognises only `~/` home paths, so a `~user/...` path (for example `~alice/projects`) survives `kit-status backlog export`, `kit-status --report` and `kit-info bug-report`. It predates S3; the S3 re-review (review-r2.md, dropped) found it next to B-60. The fix belongs with B-60's, under the same locked-test constraint on tests/test-kit-info-bug-report.sh.
+
+### B-67: bl_check hides a missing or empty status behind an empty kind
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-7-0-backlog review-r3 R3-2
+- **Revisit when:** none
+
+`bl_check` (lib/status/backlog.sh:334) skips an entry's status check when both its kind and its status read as empty. `bl_parse` gives "" for a missing status line and for an empty one alike, so an entry with an empty kind and an empty or missing status line gives only "no kind line"; "no status line" shows on the next `--check`. Only a hand-edited entry can be shaped so. Tested fix: a private `ks` field in `bl_parse` (the status line sits where the kind line belongs), dropped in `bl_public`, and `if $en.kind == "" and $en.ks` at :334; an entry with both lines missing then gives two lines. Needs a new test file (H and I two lines, J and K one). Repro: .agent/review/repro-r3c.sh (untracked, in the main checkout); review-r3.md R3-2; D-8 B.
