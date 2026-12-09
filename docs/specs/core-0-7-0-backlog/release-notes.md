@@ -77,6 +77,7 @@ New, all mode 100755, shellcheck clean, with no twelve-digit run, none needing g
 - `tests/test-status-backlog-check.sh`
 - `tests/test-status-backlog-export.sh`
 - `tests/test-status-backlog-props.sh`
+- `tests/test-status-backlog-review-fixes.sh`
 - `tests/test-status-backlog.sh`
 
 ## The user's steps

@@ -11,8 +11,9 @@ BL_HEADER="Work found but not done. Managed by \`kit-status backlog\`: add with 
 bl_rel() { echo "$SPECS_DIR/backlog.md"; }
 bl_path() { echo "$MAIN/$(bl_rel)"; }
 bl_in() {  # bl_in <word> <list>: the word is one of the list's, exactly
-  local w
-  for w in $2; do [[ "$w" == "$1" ]] && return 0; done
+  local w ws
+  read -ra ws <<<"$2"  # read -a never globs, so the ? in BL_SIZES stays a ?
+  for w in "${ws[@]}"; do [[ "$w" == "$1" ]] && return 0; done
   return 1
 }
 bl_one_line() { [[ "$1" != *$'\n'* && "$1" != *$'\r'* ]]; }
@@ -108,6 +109,9 @@ bl_add() {
   bl_one_line "$target" && ! bl_blank "$target" || problems+=("target: needed, on one line (none when there isn't one)")
   bl_one_line "$revisit" && ! bl_blank "$revisit" || problems+=("revisit: needed, on one line (none when there isn't one)")
   bl_one_line "$by" || problems+=("by: must be one line")
+  for p in title source target revisit by; do  # the entry's own line separator would split a field
+    [[ "${!p}" != *' · **'* ]] || problems+=("$p: can't hold ' · **' (it separates the fields of a line)")
+  done
   local tf="$CTX/text.md"
   if [[ -n "$tfile" && $have_text == 1 ]]; then problems+=("text: give --text or --text-file, not both")
   elif [[ -n "$tfile" ]]; then
@@ -210,6 +214,10 @@ bl_set() {
       new=$1; k=1 ;;
     *) die "'$what' isn't a status (open, specced <slug>, done <where>, merged B-<m>, dropped --reason <text>) or target" ;;
   esac
+  if [[ "$new" == *' · **'* ]]; then
+    echo "kit-status: not set: ${what/dropped/reason}: can't hold ' · **' (it separates the fields of a line). Nothing was written." >&2
+    exit 2
+  fi
   require_writable
   local path; path=$(bl_path)
   bl_entries
@@ -299,44 +307,34 @@ bl_export() {
         END { while (m > 0 && l[m] == "") m--; for (k = 1; k <= m; k++) print l[k] }'
     done
   } > "$raw" || die "couldn't build the export"
-  report_scrub < "$raw" > "$out" || { echo "kit-status: no export was printed: IDENTIFIER_PATTERNS couldn't be applied. Check that value in $(kc_config_name)." >&2; exit 2; }
+  # report_scrub misses a path after = or : (its rules need a space or quote first); this pass takes them, pipefail keeps a scrub failure fatal.
+  report_scrub < "$raw" | sed -E 's#(^|[^A-Za-z0-9._-])(~?/)[A-Za-z0-9._-][A-Za-z0-9._/*-]*#\1[path]#g' > "$out" || { echo "kit-status: no export was printed: IDENTIFIER_PATTERNS couldn't be applied. Check that value in $(kc_config_name)." >&2; exit 2; }
   cat "$out"
 }
 
-# bl_check: R20, one MISMATCH line per problem, from the raw lines (not bl_parse's fields, so one missing line is one problem).
+# bl_check: R20, one MISMATCH line per problem. Kind and status come from bl_parse, so --check accepts what list shows.
+# A kind bl_parse can't read is one problem and that entry's status isn't checked after it (one missing line, one problem).
 # The caller sets CHECK_SLUG=backlog. No file: nothing printed.
 bl_check() {
-  local f p; f=$(bl_path)
+  local f p P; f=$(bl_path)
   [[ -f "$f" ]] || return 0
-  p=$(jq -Rrn --arg kinds "$BL_KINDS" '
-    [inputs] as $L
-    | [range(0; $L | length) | select($L[.] | test("^### B-[0-9]+: "))] as $h
-    | [ range(0; $h | length) as $k
-        | $h[$k] as $i
-        | ($h[$k + 1] // ($L | length)) as $e
-        | ($L[$i] | capture("^### B-(?<n>[0-9]+): ")) as $m
-        | ($L[$i + 1:$e] | map(. == "") | index(true)) as $z
-        | ($L[$i + 1:$e] | if $z == null then . else .[:$z] end) as $b
-        | {id: "B-\($m.n)", num: ($m.n | tonumber), b: $b} ] as $E
-    | ($E | map(.id)) as $ids
+  P=$(bl_parse "$f") || { mismatch "$(bl_rel) can't be read"; return 0; }
+  p=$(jq -rn --arg kinds "$BL_KINDS" --argjson P "$P" '
+    ($P | map(.id)) as $ids
     | ($kinds | split(" ")) as $K
-    | reduce range(0; $E | length) as $x ({seen: [], max: 0, out: []};
-        $E[$x] as $en
+    | reduce range(0; $P | length) as $x ({seen: [], max: 0, out: []};
+        $P[$x] as $en
         | (if (.seen | index($en.id)) then .out += ["\($en.id): duplicate id"]
            elif $en.num < .max then .out += ["\($en.id): id out of order (after B-\(.max))"] else . end)
-        | (([$en.b[] | select(startswith("- **Kind:** "))][0]) as $kl
-           | if $kl == null then .out += ["\($en.id): no kind line"]
-             else ($kl[12:] | sub(" · \\*\\*Size:.*$"; "")) as $kv
-               | if ($K | index($kv)) then . else .out += ["\($en.id): unknown kind \"\($kv)\""] end end)
-        | (([$en.b[] | select(startswith("- **Status:** "))][0]) as $sl
-           | if $sl == null then .out += ["\($en.id): no status line"]
-             else ($sl[14:] | sub(" · \\*\\*Filed:.*$"; "")) as $sv
-               | if ($sv | test("^(open|specced .+|done .+|dropped(: .*)?)$")) then .
-                 elif ($sv | test("^merged into B-[0-9]+$")) then
-                   (if ($ids | index($sv[12:])) then . else .out += ["\($en.id): merged into \($sv[12:]), which isn'"'"'t in the file"] end)
-                 else .out += ["\($en.id): unknown status \"\($sv)\""] end end)
+        | (if $en.kind == "" then .out += ["\($en.id): no kind line (it must be the first line after the heading)"]
+           elif ($K | index($en.kind)) == null then .out += ["\($en.id): unknown kind \"\($en.kind)\""]
+           elif $en.status == "" then .out += ["\($en.id): no status line (it must be the second line after the heading)"]
+           elif ($en.status | test("^(open|specced .+|done .+|dropped: .+)$")) then .
+           elif ($en.status | test("^merged into B-[0-9]+$")) then
+             (if ($ids | index($en.status[12:])) then . else .out += ["\($en.id): merged into \($en.status[12:]), which isn'"'"'t in the file"] end)
+           else .out += ["\($en.id): unknown status \"\($en.status)\""] end)
         | .seen += [$en.id] | .max = ([.max, $en.num] | max))
-    | .out[]' < "$f") || { mismatch "$(bl_rel) can't be read"; return 0; }
+    | .out[]') || { mismatch "$(bl_rel) can't be read"; return 0; }
   [[ -z "$p" ]] || while IFS= read -r line; do mismatch "$line"; done <<<"$p"
   return 0
 }
