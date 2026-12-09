@@ -10,7 +10,9 @@ its own `/ship`, which takes that name in interactive sessions and commits, push
 `kit-status --all`, `kit-status backlog` (`add`, `set`, `list`, `show`, `export`), `kit-info tidy`,
 `kit-info bug-report` and `kit-info notify-test`. [MIGRATION.md](MIGRATION.md) has the section `## 0.6.2 to 0.7.0`,
 with each key, the new default and the steps. With none of the new inputs present, every kit-status output is 0.6.2's
-except the six behaviour changes listed first under kit-status. These change behaviour:
+except the six behaviour changes listed first under kit-status, the next actions, which name `/overstreet` (the new
+`SKILL_SHIP` default, below), and a repo decision log that already exists at `<specs dir>/decisions.md`, whose entries
+now show on the screen, `--line`, `--check` and `--report` (R13 to R15). These change behaviour:
 
 **kit-status and kit-info (core-0-7-0-status)**
 
@@ -237,8 +239,9 @@ key.
     `test-status-tasksmd-column.sh` (with the R31 property: 2000 tables), `test-status-spec-shapes.sh`,
     `test-status-ready-qualifier.sh`, `test-status-all.sh`, `test-status-workdays.sh` (with the R21 property: 5120
     triples), `test-status-milestones-auto.sh`, `test-status-repo-log.sh`, `test-status-answer-unblocks.sh` (with the
-    R32 property: 1000 reasons a mock), `test-hawthorne-init-blocked.sh`, `test-kit-info-bug-report.sh` and
-    `test-kit-info-notify-test.sh`.
+    R32 property: 1000 reasons a mock), `test-hawthorne-init-blocked.sh`, `test-kit-info-bug-report.sh`,
+    `test-kit-info-notify-test.sh`, and the review round 1 cases `test-status-review-r1-0-7-0.sh`,
+    `test-kit-info-review-r1-0-7-0.sh` and `test-kit-info-bug-report-r28-0-7-0.sh`.
   - tidy (core-0-7-0-tidy): `test-kit-info-tidy.sh` (the listing, holders, ages, verdicts, the summary line, `--days`
     bounds, an unreadable repo and `--help`, on both mocks), `test-kit-info-tidy-sessions.sh` (sessions from a stub
     claude, each "not checked" reason, `--no-sessions`, and no read of `~/.claude/`), `test-kit-info-tidy-script.sh`
@@ -276,6 +279,9 @@ key.
     2026-12-08), since the fixture records every key's default and the two could not land one without the other.
     `tests/fixtures/keys-0.2.3.tsv` keeps `ship`: it records what 0.2.3 shipped.
   - backlog: none.
+  - status, decided by Hawthorne (D-4 A): the three new keys' rows appended to `tests/fixtures/kit-info-defaults.tsv`
+    and `tests/fixtures/kit-info-full.tsv`, which record every key. The web mock's `kit/adapter.conf` also gained the
+    three keys' values (an addition; mocks take additions only).
   Every other 0.6.2 test file passes unchanged.
 
 **Known limits** (accepted for 0.7.0)
