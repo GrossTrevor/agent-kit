@@ -62,7 +62,7 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 - [x] C-45 FORECAST_WORKDAYS for pace and estimates (C-45): core 0.7.0, core-0-7-0-status
 - [x] C-46 Milestones done by phase or stage; hand-blocked work makes one at-risk (C-46): core 0.7.0, core-0-7-0-status
 - [x] C-47 `kit-status --all`, and "needs reviewers" for a spec in pr-open (C-47): core 0.7.0, core-0-7-0-status
-- [ ] FB-6 Read the kit patches kept inside two project repos' `.agent/` and file what still applies into the backlog (INBOX-2, found along the way)
+- [x] FB-6 Read the kit patches kept inside two project repos' `.agent/` and file what still applies into the backlog (INBOX-2, found along the way): read 2026-12-09; 20 of 24 changes fixed or obsolete by core 0.7.0, filed B-75, B-76, B-77, and one for web-agent-kit
 - [x] IA-3 Logs from the PC (INBOX.md 3): the tailnet file drop into `~/inbox` (your box setup) and one rule line: the box setup (taildrop-inbox user units, 2026-12-09) and web-agent-kit (afe2e51); the first send from the PC is still to try
 - [x] RD-4 `REPO_CONFIG_EDIT`: the file the core's hints send users to edit, and ADAPTER.md's "Approved config" line (repo D-4 A, moved to 0.7.0 by D-8 A): core 0.7.0, core-0-7-0-status
 - [x] RD-6 `kit-info bug-report [--cmd <failing command>]`: a scrubbed report under `.agent/bug-reports/` (repo D-6 A, moved to 0.7.0 by D-8 A): core 0.7.0, core-0-7-0-status

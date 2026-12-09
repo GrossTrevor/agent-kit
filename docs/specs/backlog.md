@@ -611,3 +611,35 @@ Do: when a task's row carries a backlog id (tasks.md's trailing "(B-<n>)") whose
 - **Revisit when:** none
 
 INBOX.md item 6a's other half: pass `--json-schema` to Hawthorne lead segments (`claude -p`, lib/hawthorne/session.sh), so the supervisor reads the lead's result as structured output rather than parsing free text. roadmap-1-0 D-7 A kept IA-6.1 in 0.8.0 to review and verify results and moved this to v0.9.0, the runs release, with the other launcher rows. It changes the run launcher: +1 review (AGENTS.md). From roadmap-1-0 D-7 A.
+
+### B-75: ENV_FALLBACK_FROM skips template lines written KEY = value, and tests -f where R31 says readable
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 FB-6 (a project repo's kit patch)
+- **Revisit when:** none
+
+Found by FB-6 (a project repo's own kit patch read dotenv templates with spaces around `=`). `av_env_fallback` (lib/verify/config.sh:34) matches only `KEY=value`, so template lines such as `API_URL = http://x` or `export KEY =x` are skipped without a warning. dotenv reads such lines, so a test that needs the variable fails inside the sandbox with no hint why.
+
+Also check (a guess, not reproduced): R31 (docs/specs/core-verify/requirements.md:161) says the fallback applies when the real file is "not a regular readable file", but the code tests only `-f`, so a sandbox that blocks the read without masking the file gets no fallback.
+
+Fix: optional whitespace around `=`, one warning per template for lines that look like assignments but don't parse, and `-f && -r`; cases in a new test file.
+
+### B-76: Outside runs, nothing guards the repo's pre-commit hook or refuses a hook-skipping commit; +1 review
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 FB-6 (a project repo's kit patch)
+- **Revisit when:** none
+
+Found by FB-6 (a project repo added an Edit deny for its hooks directory). The pre-commit hook `kit-enable` writes into a repo (`ENABLE_PRECOMMIT=hookspath`) is protected only in unattended runs: `PROTECTED_PATHS` and the run policy's refusals of the hook-skipping commit flag and `core.hooksPath` (lib/hawthorne/policy.sh). In an interactive session the test guard doesn't cover the hook file, and nothing in the shell guard's built-in rules (lib/kit-rules.sh, hooks/kit-guard-bash.sh) or the installed settings refuses a commit that skips hooks. Under auto mode, an agent can weaken or bypass the repo's secret scan without a prompt.
+
+Options: the edit guard asks (not blocks) for the hook path and `PROTECTED_PATHS` outside runs; an Edit deny for the hook path in templates/settings.json; a shell-guard rule for the hook-skip flag outside runs (cases on both sides; commit messages that only mention it keep passing); or accept it and list it in the known limits. Guard change: +1 review.
+
+### B-77: Probe which cwd SubagentStop gets for a worktree-isolated agent; the gate trusts .cwd
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** roadmap-1-0 FB-6 (a project repo's kit patch)
+- **Revisit when:** none
+
+Found by FB-6 (a project repo's Stop gate read a subagent's working directory from the last `cwd` in `agent_transcript_path`). Today's gate reads only the payload's `.cwd` (hooks/kit-require-verify.sh:31), and every test feeds a made-up payload. Claude Code's docs don't say which cwd SubagentStop gets for an `isolation: worktree` agent. If it's the parent's, an implementer's unverified worktree changes aren't checked (the gate fails open), or the main checkout's state blocks the subagent for no reason.
+
+Do: probe it with one live worktree-isolated subagent. If the cwd is the parent's, fall back to the transcript's last `cwd`, read from its tail only, and refuse when it can't be read; cases in a new test file. If it's the worktree's, record that in a test comment and close this.
