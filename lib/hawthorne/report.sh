@@ -326,6 +326,19 @@ hw_section_next() {
   say "- **Then:** \`/decide\` for what's waiting, and \`/hawthorne prep $slugs\` if work is left."
   say ""
 }
+# R22: what the night filed for later: backlog entries above the mark cmd_start recorded. Never dies, always returns 0.
+hw_section_later() {
+  local mark bl lines
+  say "## Filed for later"; say ""
+  mark=$(st -r '.backlog_at_start | if type == "number" and . == floor and . >= 0 then tostring else empty end' 2>/dev/null) || mark=""
+  if [[ ! "$mark" =~ ^[0-9]+$ ]]; then say "Not recorded for this run."; say ""; return 0; fi
+  bl=$(hw_kit backlog list --status all --json 2>/dev/null) || bl=""
+  lines=$(jq -r --argjson m "$mark" '[.[]? | select(.num > $m)] | sort_by(.num) | .[] | "- B-\(.num) (\(.kind)): \(.title)"' <<<"$bl" 2>/dev/null) || lines=""
+  if [[ -z "$lines" ]]; then say "Nothing was filed for later."
+  else printf '%s\n' "$lines" | hw_clean; say 'Look at them with `kit-status backlog list`.'; fi
+  say ""
+  return 0
+}
 hw_write_report() {
   local out="$HW_DIR/report-$RUN.md" tmp slug state; tmp=$(mktemp "$HW_DIR/.tmp.XXXXXX") || die "can't write in $HW_DIR"
   state=$(st -r '.stop_reason // empty'); state=${state:-"still running"}
@@ -343,6 +356,7 @@ hw_write_report() {
     say ""
     hw_section_needs
     hw_section_decided
+    hw_section_later
     hw_section_actions
     hw_section_evidence
     hw_section_timeline
