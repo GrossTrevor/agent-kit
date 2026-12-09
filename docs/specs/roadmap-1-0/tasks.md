@@ -29,13 +29,13 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 
 ## v0.6.2
 
-- [x] G-1 Raw-rebase refusal covers the `HW_GIT` spellings and wrappers (0.6.0 known limit); +1 review: core 0.6.2, core-0-6-2 (7298091)
+- [x] G-1 Raw-rebase refusal covers the `HW_GIT` spellings and wrappers (0.6.0 known limit); +1 review: core 0.6.2, core-0-6-2 (7298091); left: B-70
 - [x] G-2 Record-hook rule: the 16 wrapper spellings, multi-line `$(`, `case`, empty expansion; `HW_C` before a push; the ancestor rule beyond `rm` (ADAPTER.md Known gaps); +1 review: core 0.6.2, core-0-6-2 (cf8aead, 7298091)
 - [x] G-3 The bash guard's length cap counts bytes, not characters (core-stamp-trust review s2d r2); +1 review: core 0.6.2, core-0-6-2 (cf8aead)
-- [x] G-4 The installer writes `onFailure: "block"` on guard hook entries (ADAPTER.md Known gaps); +1 review: core 0.6.2, core-0-6-2 (505a44d)
+- [x] G-4 The installer writes `onFailure: "block"` on guard hook entries (ADAPTER.md Known gaps); +1 review: core 0.6.2, core-0-6-2 (505a44d); left: B-71
 - [x] G-5 Every `user` verify mode joins a run's forbidden list and the shell guard (0.4.0 D-5 B); +1 review: core 0.6.2, core-0-6-2 (7298091, cf8aead)
-- [x] G-6 VENDORED_PATHS and IDENTIFIER_PATTERNS stop reaching steps; EXTRA_FAST_CMD can't set guard keys (0.4.0 known limits); +1 review: core 0.6.2, core-0-6-2 (ee3e919, abef7af)
-- [x] G-7 `kit_config_file` probe: an exported or kit-set `KA__OK` and the residual D2, D4, D5 shapes (0.4.0 known limits); +1 review: core 0.6.2, core-0-6-2 (5ec5797, eb3e1f2)
+- [x] G-6 VENDORED_PATHS and IDENTIFIER_PATTERNS stop reaching steps; EXTRA_FAST_CMD can't set guard keys (0.4.0 known limits); +1 review: core 0.6.2, core-0-6-2 (ee3e919, abef7af); left: B-68
+- [x] G-7 `kit_config_file` probe: an exported or kit-set `KA__OK` and the residual D2, D4, D5 shapes (0.4.0 known limits); +1 review: core 0.6.2, core-0-6-2 (5ec5797, eb3e1f2); left: B-69
 - [x] G-8 Guards refuse `systemd-run`, `at` and `crontab` wrapping the user's Hawthorne and Moab commands (INBOX-2, found along the way); +1 review: core 0.6.2, core-0-6-2 (7298091, cf8aead)
 - [x] G-9 The env-file rule stops refusing heredoc text that only names the file type (40 of 76 blocks); narrows a guard: brief first, +1 review: core 0.6.2, core-0-6-2 (eb27c88)
 - [x] G-10 Decide floor: deferral and confidence parsing, `[ask:]` lookalikes, the session line and /decide route `[ask:]`, USER_LABEL locale, 100 KB speed (0.5.0 known limits): core 0.6.2, core-0-6-2 (ac9c010)

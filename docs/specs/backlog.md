@@ -420,7 +420,7 @@ v0.8.0: a user-approved locked edit bounded to recomputed sum lines for named so
 
 ### B-53: Reconcile the 32 unticked v0.6.1 and v0.6.2 roadmap rows against CHANGELOG.md
 - **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done roadmap-1-0 tasks.md, 3fac0a5 (D-3 C) · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog D-3 A
 - **Revisit when:** none
 
@@ -537,3 +537,58 @@ The locked tests/test-backlog-seed.sh compares each seeded entry's target with b
 - **Revisit when:** none
 
 `bl_check` (lib/status/backlog.sh:334) skips an entry's status check when both its kind and its status read as empty. `bl_parse` gives "" for a missing status line and for an empty one alike, so an entry with an empty kind and an empty or missing status line gives only "no kind line"; "no status line" shows on the next `--check`. Only a hand-edited entry can be shaped so. Tested fix: a private `ks` field in `bl_parse` (the status line sits where the kind line belongs), dropped in `bl_public`, and `if $en.kind == "" and $en.ks` at :334; an entry with both lines missing then gives two lines. Needs a new test file (H and I two lines, J and K one). Repro: .agent/review/repro-r3c.sh (untracked, in the main checkout); review-r3.md R3-2; D-8 B.
+
+### B-68: Review core-0-6-2's round-8 fix to av_extra_fast_guard (3812ca7, abef7af)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** core-0-6-2 review r8; evidence Needs attention
+- **Revisit when:** none
+
+core-0-6-2's review round 8 found three fail-open shapes in `av_extra_fast_guard` (lib/verify/config.sh:62, R17, D-13 A): GNU make 4.4's `:::=`, bash arithmetic compound assignment (`((PROTECTED_TESTS|=1))` and the other compound operators), and `$'...'` or `$"..."` inside a guard key's name. The fix (3812ca7 tests, abef7af code) shipped in 0.6.2 without a review round of its own, which AGENTS.md asks for on a guard change ("A review's fix round gets its own review"). The evidence bundle's "Needs attention" says so (.agent/evidence/ship/core-0-6-2.md line 1).
+
+Do: one adversarial review of `git diff b793785..abef7af` (lib/verify/config.sh, ADAPTER.md's "Not read" lines, tests/test-verify-guard-keys-d13-r8-0-6-2.sh) with a Codex second opinion, re-running round 8's repros (.agent/review/ship/core-0-6-2-r8-repro/, untracked, main checkout) on the 0.7.0 tree. Any finding goes in a new test file; the r8 test file is locked.
+
+### B-69: Correct the two stale locked-test comments 0.6.2 promised for 0.6.3
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** CHANGELOG 0.6.2 Known limits; core-0-6-2 D-15 A
+- **Revisit when:** none
+
+CHANGELOG 0.6.2 Known limits (D-15 A; core-0-6-2 review round 7, findings 5 and 6) promised that "0.6.3 corrects them in new files"; 0.6.3 never shipped. Two comments in locked tests are stale, while every assertion is right:
+- the header of tests/test-verify-guard-keys-d13-0-6-2.sh says each row ran its step with the key set before the fix, but the plain-argument row never set it;
+- line 15 of tests/test-config-trusted-review-s2d.sh still lists S3 as residual, though D-12 A closed its row.
+
+Both files are locked (D-1, R45), so the correction is either a new test file whose header states the corrected facts and pins the same rows, or the user's locked edit at a check-in. Size S.
+
+### B-70: Guard spellings 0.6.2 named for 0.6.3 (bisect run, fd -x, find aliases, expansion-built git words, R14 per line)
+- **Kind:** limit · **Size:** M · **Target:** v1.0.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** CHANGELOG 0.6.2 Known limits; core-0-6-2 D-14
+- **Revisit when:** with O-8 (B-43), or when one turns up in real use
+
+CHANGELOG 0.6.2 Known limits name these guard gaps "for 0.6.3" (D-14's default), after six review rounds each found new shell spellings; 0.6.3 never shipped, and they're in no backlog entry:
+- run guard: `git bisect run git push`, `fd -x git push`, a repo alias that pushes behind find (`find -execdir git p`), a command word built by an expansion (`g${x}t -C <b> merge`, `$(echo git) push`), R4 not resolving a `cd` or `pushd` path with an expansion, and a merge or commit behind `find <dir> -execdir` (0.6.1's check reads the hook's cwd, not the matched entry's directory);
+- shell guard: R14 reads one line at a time (an alias or function defined on an earlier line), and a user mode's script name with a `$'...'` piece (`mode-approve-con$'f'ig.sh`).
+
+None of the guards is a boundary (the sandbox is), so these are limits to fix or list, not holes. Each fix narrows nothing, adds refusals, needs cases on both sides in a new test file, and +1 review. Natural home: v1.0.0's O-8 security pass over every accepted known limit (B-43), unless one turns up in real use first.
+
+### B-71: A run's overlay sets onFailure block on hawthorne-guard.sh; +1 review
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Source:** CHANGELOG 0.6.2 Known limits (G-4)
+- **Revisit when:** none
+
+G-4 (0.6.2) gave the kit's guard hook entries `"onFailure": "block"`, but a Hawthorne run's own overlay doesn't set it on `hawthorne-guard.sh` (CHANGELOG 0.6.2 Known limits). The guard's internal checks already refuse on a crash (R5/R6, "the run guard and the gate refuse a line when their own check crashes"), but if the hook process itself can't start, crashes or times out, the call goes through; the run's sandbox stays the boundary.
+
+Do: the overlay writer (lib/hawthorne/overlay.sh) adds `"onFailure": "block"` to the run guard's PreToolUse entry, and the overlay lint refuses an overlay without it, so every existing overlay needs `hawthorne overlay` and approving again (a MIGRATION line). Re-probe Claude Code first (AGENTS.md: don't change the gate or guard wiring without re-probing). Guard change: +1 review.
+
+### B-72: --check folds a roadmap's ticked-row notes into one line
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Versions:** core 0.7.0, web-agent-kit 2026.11.25
+- **Source:** roadmap-1-0 D-3 C
+- **Revisit when:** none
+
+roadmap-1-0 D-3 C. A roadmap spec ticks its rows by hand and never runs `kit-status set … done` (roadmap-1-0 requirements.md R7), so `kit-status --check` prints one "is ticked in tasks.md but 'pending' here: counted as done outside the pipeline" note per ticked row (lib/status/check.sh:89-90): 52 lines for roadmap-1-0 after the v0.6.1 and v0.6.2 reconciliation, growing with every release. The notes are expected and bury the ones that matter.
+
+Do: fold them into one note per spec ("roadmap-1-0: 52 rows ticked in tasks.md, done outside the pipeline: IA-1, …"), keeping each id in the line so nothing is lost; `--check`'s exit code and MISMATCH lines are unchanged. Test in a new file. Size S.
