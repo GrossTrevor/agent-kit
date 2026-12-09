@@ -225,3 +225,19 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Recommendation:** A, the user's call: every purpose of the default is met, and only the calendar wording isn't. Confidence: medium.
   What would change it: a usage limit too low for a second run today. If it turns out wrong: the run stops or parks, and Wednesday's check-in sees it, at the cost of a night's spend.
 **Timeline impact:** A: S3 lands a day early; S4 could run Wednesday night, so the finish is about 2026-12-10 with spare days. B: forecast 2026-12-10.
+
+### D-14: S4's spec (release-0-7-0) isn't written: write, plan and prep it today so S4 runs tonight, Wednesday 2026-12-09?            [blocks: S4, tonight's stage]  [reversible: yes]
+**Status:** open · **Raised:** 2026-12-09 by moab-checkin
+**Why it matters now:** S4 can't be prepared without an approved spec and plan.md (Hawthorne's preflight needs it). S3 ran a night early (D-13 A), so tonight is free; without a spec by this evening it runs nothing.
+**Context:**
+- `docs/specs/release-0-7-0/` doesn't exist (checked 2026-12-09). A campaign never approves its own specs (moab skill, plan step 3).
+- release-0-6-2's spec was about 230 lines and a 3-task plan (`docs/specs/release-0-6-2/`); S4's exit criteria are in campaign.md's S4 section.
+- S4 depends on S3, which is unmerged: merge it first, or stack S4 on it (`moab checkin`, Tonight). core-0-7-0-backlog D-7 decides whether S3 merges as it is, or after an R2-1/R2-2 fix; under its B, S4's spec gains a task for B-64 and B-65.
+- Progress 7/8 stages, day 3 of 7, $99.91 spent; forecast 2026-12-10 (`moab checkin`, Course check).
+**Options:**
+  A. Today: /spec release-0-7-0 right after this check-in records (about 45 to 60 minutes attended, a guess), then plan, prep and your overlay approval; S4 runs tonight.
+  B. Spec today, run S4 Thursday night: a calmer day, one spare night spent.
+  C. defer: B.
+**Recommendation:** A because a release spec is small and mostly fixed by the exit criteria, and it lands 0.7.0 on 2026-12-10 with three budget days to spare. Confidence: medium.
+  What would change it: no time today for the spec sitting. If it turns out wrong: the sitting spills past the evening and S4 moves to Thursday, as in B, at no extra cost.
+**Timeline impact:** A: 0.7.0 on 2026-12-10. B: 0.7.0 on 2026-12-11. Both inside the budget (2026-12-12).
