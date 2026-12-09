@@ -104,3 +104,12 @@ never report status from memory. `kit-status --check` lists where the status fil
   each one you leave running and why.
 - Cleanup of worktrees, branches and sessions is the user's: give `kit-info tidy --script`'s output as an action
   script (Copy-ready steps). Never remove another session's worktree or branch.
+
+## Backlog
+Anything found but not done goes in the backlog, not in a decision brief: a review finding left unfixed, a reviewer's
+out-of-scope `[dropped]` line, a known limit, a kit bug. A brief is only for a choice someone must make now.
+- File it: `kit-status backlog add --kind follow-up|idea|kit-issue|limit --title … --text-file <f>`. Worktree agents
+  list entries in their final message, and the lead files them.
+- Run leads may add. Adding never changes an approved spec or plan.
+- When a kit tool, guard or hook is wrong, file a `kit-issue`, use a legitimate workaround, and never patch the
+  installed kit or the vendored core.
