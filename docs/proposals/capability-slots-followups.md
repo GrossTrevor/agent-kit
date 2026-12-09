@@ -1,5 +1,7 @@
 # capability-slots: follow-ups for after the core-workflow campaign
 
+**Backlog:** 1. G-12; 2. fixed in core-0-6-2 T19 (`tests/test-slots-followups.sh`); 3. fixed in core-0-6-2 T19 (`tests/test-slots-followups.sh`); 4. fixed in core-0-6-2 T19 (`tests/test-verify-e2e-script-0-6-2.sh`); 5. fixed in core-0-6-2 T19 (`tests/test-slots-followups.sh`).
+
 Filed at the 2026-11-20 check-in (the user's choice: one brief, no decision asked now). None blocks a stage.
 None loosens a guard: hooks don't read `lib/slots.sh` or `lib/slots/` (R10, R38). When one is picked up, it gets a
 decision brief in `docs/specs/capability-slots/decisions.md` and a task with its own new test file (D-1).

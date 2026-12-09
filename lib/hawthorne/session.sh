@@ -137,6 +137,11 @@ cmd_start() {
   hw_check_probe
   local base_sha; base_sha=$(hw_base_shas) || die "base branch $BASE doesn't exist$(kc_multi && printf ' in every repo: %s' "$(grep ' missing$' <<<"$base_sha" | cut -d' ' -f1 | paste -sd' ')")"
   rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
+  # R21: the backlog's highest id now, so the report can tell what the night filed. Left out when it can't be read.
+  local bl hi
+  if bl=$(hw_kit backlog list --status all --json 2>/dev/null) && hi=$(jq -e '[.[].num] | (max // 0) | select(type == "number" and . == floor)' <<<"$bl" 2>/dev/null); then
+    st_update '.backlog_at_start = $n' --argjson n "$hi"
+  fi
   st_update '.base_sha = $b | .refs_sha = $r | .gate_lines_at_start = $g | note("started")' --arg b "$base_sha" --arg r "$(hw_refs_hash)" --argjson g "$( { wc -l < "$HW_DIR/gate.log"; } 2>/dev/null || echo 0)"
   printf '%s\n' "$RUN" > "$HW_DIR/current"
   hw_warn_notifier

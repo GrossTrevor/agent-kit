@@ -18,6 +18,17 @@ mb_open_questions() {  # mb_open_questions <stage>
   done < <(st -r --arg s "$1" '[.stages[] | select(.id == $s) | .covers[].slug] | unique | .[]')
   (( any )) || say "Nothing open."
 }
+# What a stage's night filed for later: backlog entries above the mark in its run file (R23). Quiet on any failure.
+mb_filed_later() {  # mb_filed_later <run json>
+  local mark bl lines
+  mark=$(jq -r '.backlog_at_start | if type == "number" and . == floor and . >= 0 then tostring else empty end' "$1" 2>/dev/null) || mark=""
+  if [[ ! "$mark" =~ ^[0-9]+$ ]]; then say "Not recorded for this run."; return 0; fi
+  bl=$( (cd "$MAIN" && "$CORE_HOME/bin/kit-status" backlog list --status all --json) 2>/dev/null) || bl=""
+  lines=$(jq -r --argjson m "$mark" '[.[]? | select(.num > $m)] | sort_by(.num) | .[] | "- B-\(.num) (\(.kind)): \(.title)"' <<<"$bl" 2>/dev/null) || lines=""
+  if [[ -z "$lines" ]]; then say "Nothing was filed for later."
+  else printf '%s\n' "$lines"; say 'Look at them with `kit-status backlog list`.'; fi
+  return 0
+}
 mb_last_finished() { st -r '[.stages[] | select(.finished_at != null)] | sort_by(.finished_at) | last | .id // empty'; }
 
 cmd_checkin() {
@@ -44,6 +55,9 @@ cmd_checkin() {
     say ""
     say "## Still open: questions in $last's specs (/decide, even when they block nothing)"; say ""
     mb_open_questions "$last"
+    say ""
+    say "## Filed for later: $last's night"; say ""
+    mb_filed_later "$rj"
     say ""
     say "## Exit criteria"; say ""
     st -r --arg s "$last" '.stages[] | select(.id == $s) | .exit[] | "- \(.n). \(.text): \(.result // "not checked")\(if .note then " (\(.note))" else "" end)"'

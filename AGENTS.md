@@ -29,7 +29,7 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently. A new `AGENT_*`
   or `SKILL_*` key also needs a row under MIGRATION.md's "Renamed commands" (marked when it isn't a rename):
   `tests/test-migration.sh` treats every such key as a renamed command.
-- Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,30`, `kit-status` `2,35`,
+- Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,30`, `kit-status` `2,43`,
   `kit-info` `3,37`, `kit-metrics` `3,13`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
 - **`kit-info tidy` (`lib/tidy.sh`) is read-only:** it writes nothing in any repo, and its `--script` output is the user's
   to read and run, never an agent's.
@@ -61,7 +61,7 @@ built-in rule lists and the matching.
 ## kit-status (`bin/kit-status` → `lib/status/`)
 
 `kit-status` dispatches; `store.sh` holds paths, the lock, and safe reads and writes; `write.sh` has `init`/`sync`/`set`/`mark`;
-`decisions.sh` the log; `render.sh`, `check.sh` and `report.sh` the outputs. The arithmetic is jq (`view.jq`: DAG,
+`decisions.sh` the log; `backlog.sh` the backlog (`kit-status backlog`, `docs/specs/backlog.md`: `bl_parse` is its one reader); `render.sh`, `check.sh` and `report.sh` the outputs. The arithmetic is jq (`view.jq`: DAG,
 critical path, forecast, next action; `render.jq`; `report.jq`), because it's date maths and graph walking. Every output
 starts from `view_json`, so screens, checks and reports can't disagree.
 - **State is `.agent/status/<slug>.json` in the main checkout, not next to the spec.** If it were tracked, it would dirty

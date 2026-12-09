@@ -1,5 +1,7 @@
 # core-0-4-0: follow-ups for 0.6.1, from the campaign's lessons
 
+**Backlog:** 1. K-1; 2. K-2; 3. K-3.
+
 Filed at the campaign's close (2026-11-30, the user's choice). Each bug below has a matching lesson in AGENTS.md or
 CLAUDE.local.md that tells agents how to work around it; when a fix lands, delete that lesson in the same change.
 None blocks anything today. Each one, when picked up, gets a spec or a task with its own new test file (D-1), and item 3
