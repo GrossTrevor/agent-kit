@@ -256,6 +256,9 @@ cmd_check() {
     done
     CHECK_SLUG=repo
     check_repo_log
+    CHECK_SLUG=backlog
+    bl_check
+    CHECK_SLUG=repo
     for s in $(untracked_specs); do
       if cwr_on && spec_has "$s" plan.md; then mismatch "$s has plan.md but no status file (kit-status init $s && kit-status sync $s)"
       else cnote "$s has a spec but no status file (kit-status init $s && kit-status sync $s)"; fi
