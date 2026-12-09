@@ -227,7 +227,9 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** A: S3 lands a day early; S4 could run Wednesday night, so the finish is about 2026-12-10 with spare days. B: forecast 2026-12-10.
 
 ### D-14: S4's spec (release-0-7-0) isn't written: write, plan and prep it today so S4 runs tonight, Wednesday 2026-12-09?            [blocks: S4, tonight's stage]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-09 by moab-checkin
+**Status:** decided · **Raised:** 2026-12-09 by moab-checkin · **Decided:** 2026-12-09
+**Answer (user):** A, by the user at the 2026-12-09 check-in: write release-0-7-0's spec with /spec today, then plan, prep and approve the overlay; S4 runs tonight, Wednesday 2026-12-09.
+**Unblocked:** S4, tonight's stage
 **Why it matters now:** S4 can't be prepared without an approved spec and plan.md (Hawthorne's preflight needs it). S3 ran a night early (D-13 A), so tonight is free; without a spec by this evening it runs nothing.
 **Context:**
 - `docs/specs/release-0-7-0/` doesn't exist (checked 2026-12-09). A campaign never approves its own specs (moab skill, plan step 3).
