@@ -537,3 +537,80 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - The heartbeat is one compact JSON line, each due heartbeat adds a run note, and the morning report counts the unsent
   ones with their reasons.
 - Known limits for 0.6.2 are listed at the end of the 0.6.2 CHANGELOG entry.
+
+## 0.6.2 to 0.7.0
+Sync the release the same way as step 1 above, with the new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.7.0.tar.gz --into <the kit's checkout>/core
+```
+A minor release: three new adapter keys, each defaulting to 0.6.2's behaviour, one changed default (`SKILL_SHIP`), no
+new adapter.sh function and several new commands. A kit's `adapter.conf` and `adapter.sh` keep working as they are,
+apart from a `SKILL_SHIP` override that sets `ship` (below).
+
+What a kit does after syncing:
+- Reinstall, so the pipeline skill is placed as `/overstreet` and the old `skills/ship/SKILL.md` is pruned (or kept
+  and listed under Kept, if you edited it):
+```bash
+bash <the kit's checkout>/core/tools/kit-install.sh
+```
+- Know the three new keys. Each is optional and has a `(0.7.0)` row under "New adapter keys":
+  - `REPO_CONFIG_EDIT`, default none (the first `REPO_CONFIG` entry). Set it, to one of the `REPO_CONFIG` entries, in a
+    kit that approves only some of its config files, so the "edit this file" hints name the right one.
+  - `REPO_DECISIONS_FILE`, default none (`<SPECS_DIR>/decisions.md`). A path relative to the main checkout, with no
+    `..` component, where the repo decision log lives.
+  - `FORECAST_WORKDAYS`, default none (every day counts). The days kit-status forecasts count, as day names, ranges
+    and commas (`mon-fri`, `sun-thu`; `fri-mon` wraps).
+  - An invalid value FAILs `kit-info health` `adapter`, naming the key, and commands that read it use the default.
+- `SKILL_SHIP` now defaults to `overstreet` (was `ship`). `/ship` is Claude Code's own command, and it pushes: since
+  Claude Code 2.1.332 its bundled `ship` skill takes precedence over a user skill of the same name in interactive
+  sessions, and it commits, pushes and opens a PR. What to do depends on the kit:
+  - A kit with no `SKILL_SHIP` override: nothing to edit. The reinstall above places `/overstreet`.
+  - A kit that sets `SKILL_SHIP=ship`: delete the override in `adapter.conf`, then reinstall. It keeps the clash until
+    you do, and `kit-info health` WARNs (`skill-name`). A kit that sets `ship-local` or `steward` gets the same WARN.
+  - A kit that sets `SKILL_SHIP=overstreet`: delete the override, then reinstall. Nothing changes if you keep it; the
+    override is only redundant now.
+  - A kit with its own project-level skill named `ship`: rename it. A project skill loses to Claude Code's `/ship` in
+    the same way.
+  - A kit whose decision log chose generic skill names for `/ship` (an earlier decision that this release changes):
+    file the supersession with `kit-status decision add <log> --file <brief> --supersedes D-<n>`, from a brief written
+    to a file, in that kit's log.
+  - Typing `/ship` from habit still runs Claude Code's built-in in an interactive session. The rename can't stop that;
+    kit-status no longer suggests it. Headless Hawthorne runs always loaded the kit's skill, so they were never
+    affected.
+- Nothing to do for the backlog: no key was added, and nothing in a kit's `adapter.conf` changes. The backlog file
+  (`<specs dir>/backlog.md`) is created by the first `kit-status backlog add` in the kit's main checkout. A kit with
+  no backlog file sees no change from `kit-status --check`. A Hawthorne run started before this release has no mark, so
+  its report says "Not recorded for this run." under Filed for later.
+- Nothing to do for tidy or kit-status: `kit-info tidy`, `kit-info bug-report`, `kit-info notify-test`,
+  `kit-status --all` and the new optional inputs (a `tasks.md` column, a `done when` column, `bugfix.md`) are used when
+  you want them. With none of them, a kit sees 0.6.2's output, apart from the behaviour changes below. To clean up
+  stale worktrees, run `kit-info tidy --script`, read what it prints, and run it yourself:
+```bash
+kit-info tidy --script
+```
+- A Hawthorne run prepared and approved under 0.6.2 stays approved after syncing. `hw_approval_hash` covers the overlay
+  file and the run's scope and limits (its tasks, budget, retries, spend cap, delegation, and a campaign stage's
+  branches), and `hawthorne start` and `resume` check it and lint the overlay. Between 0.6.2 and 0.7.0 the overlay
+  writer, `templates/` and the forbidden list are unchanged, and the run file fields the hash reads are written as
+  before. This was read from the code (`git diff` of those files is empty), not run against a scratch overlay. If
+  `hawthorne start` or `resume` refuses an overlay anyway, run `hawthorne dry-run` again, then `hawthorne overlay`, then
+  approve it again.
+- `rules/CORE-RULES.md` gained the sections `## Background work` and `## Backlog`, and the status, hawthorne and decide
+  skills and the planner agent have new text; the reinstall above renders them.
+
+What behaves differently, in brief (CHANGELOG.md has each in full):
+- Answering a decision (`decided`, `deferred-with-default`, `decided-by-hawthorne`) sets back the tasks blocked by hand
+  on exactly that decision and prints `Unblocked by the answer: <ids>`.
+- A Hawthorne run parks a task blocked by hand before it started (kind `hand`) instead of importing it as ready, and
+  `hawthorne questions` lists the tasks with no verify command and the tasks already blocked.
+- `kit-status <slug>` and `--line` for a spec with a directory and no status file print its tasks.md progress and the
+  next step, and exit 0, not 2; `--json` still exits 2.
+- A milestone with a target and a remaining task blocked by hand is `at-risk`; `kit-status --report` lists a spec in
+  `pr-open` as needing reviewers.
+- `SKILL_SHIP` defaults to `overstreet`: the pipeline skill installs as `/overstreet`, the skills and kit-status's next
+  actions say `/overstreet <slug> ...`, and `kit-info health` WARNs on a `SKILL_*` value of `ship`, `ship-local` or
+  `steward`.
+- New: `kit-status backlog` and the Filed for later section of the morning report and `moab checkin`;
+  `kit-status --check` reports problems in the backlog file; `kit-info tidy` and a `WARN tidy` health line for merged
+  worktrees idle 7 days or more; `kit-info bug-report`, `kit-info notify-test` and `kit-status --all`.
+- Known limits for 0.7.0 are listed at the end of the 0.7.0 CHANGELOG entry.
