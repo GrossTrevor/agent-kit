@@ -52,6 +52,10 @@ and no kept file, an install is as in 0.7.0.
   longer slip past the checks above. A target below a file the installer writes (`~/.claude/CLAUDE.md/x`,
   `~/.claude/settings.json/x`, below the Codex file) is refused as well.
 - A header whose last byte is NUL now gets the blank line (it was treated as ending in a newline).
+- An item whose target is the very file the installer writes `~/.claude/CLAUDE.md` or the Codex file through, when
+  that is a link (a trailing-slash link, or a chain of links): the path `readlink -f` gives is protected too.
+- Pending copies are private from the moment they're written: they are copied into a mode-0700 holder, made private,
+  and only then moved into place, so no group- or other-readable `pending.new.*` exists, even if a chmod fails.
 - `~/.config/<KIT_NAME>/pending` that exists and is not a plain directory (a file, or a symlink): `<path> isn't a plain
   directory: move it, then install again`.
 
@@ -75,6 +79,7 @@ HEAD -- tests/`, run when this was written, less the two fixture files below):
 - `tests/test-install-pending-0-8-0.sh`
 - `tests/test-install-review-0-8-0.sh`
 - `tests/test-install-review-r2-0-8-0.sh`
+- `tests/test-install-review-r3-0-8-0.sh`
 - `tests/test-kit-info-install-extra-rules-0-8-0.sh`
 
 ## The user's locked edits

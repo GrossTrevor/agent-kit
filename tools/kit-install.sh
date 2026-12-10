@@ -381,23 +381,25 @@ rm_plain() {  # rm_plain <path>: removes a path this installer made, never throu
 }
 PEND=$CFG/pending
 if [[ -d $SCRATCH/pending ]]; then
-  PNEW=$(mktemp -d "$CFG/pending.new.XXXXXX") || ki_die "step $step: can't make a directory next to $PEND"
+  PHOLD=$(mktemp -d "$CFG/pending.new.XXXXXX") || ki_die "step $step: can't make a directory next to $PEND"
+  PNEW=$PHOLD/p
   find "$SCRATCH/pending" -type d -exec chmod 700 -- {} + 2>/dev/null
   find "$SCRATCH/pending" -type f -exec chmod go-rwx -- {} + 2>/dev/null
-  cp -pR -- "$SCRATCH/pending/." "$PNEW/" || { rm_plain "$PNEW"; ki_die "step $step: can't write $PNEW"; }
+  cp -pR -- "$SCRATCH/pending" "$PNEW" || { rm_plain "$PHOLD"; ki_die "step $step: can't write $PNEW"; }
   if ! { chmod -R go-rwx -- "$PNEW" && chmod 700 -- "$PNEW"; } 2>/dev/null; then
-    rm_plain "$PNEW"; ki_die "step $step: can't make $PNEW private"
+    rm_plain "$PHOLD"; ki_die "step $step: can't make $PNEW private"
   fi
   if [[ -e $PEND || -L $PEND ]]; then
-    [[ -d $PEND && ! -L $PEND ]] || { rm_plain "$PNEW"; ki_die "step $step: $PEND isn't a plain directory"; }
-    POLD=$(mktemp -d "$CFG/pending.old.XXXXXX") || { rm_plain "$PNEW"; ki_die "step $step: can't make a directory next to $PEND"; }
+    [[ -d $PEND && ! -L $PEND ]] || { rm_plain "$PHOLD"; ki_die "step $step: $PEND isn't a plain directory"; }
+    POLD=$(mktemp -d "$CFG/pending.old.XXXXXX") || { rm_plain "$PHOLD"; ki_die "step $step: can't make a directory next to $PEND"; }
     rmdir -- "$POLD"
-    mv -- "$PEND" "$POLD" || { rm_plain "$PNEW"; ki_die "step $step: can't move $PEND aside"; }
-    if ! mv -- "$PNEW" "$PEND"; then mv -- "$POLD" "$PEND"; rm_plain "$PNEW"; ki_die "step $step: can't move $PNEW into place"; fi
+    mv -- "$PEND" "$POLD" || { rm_plain "$PHOLD"; ki_die "step $step: can't move $PEND aside"; }
+    if ! mv -- "$PNEW" "$PEND"; then mv -- "$POLD" "$PEND"; rm_plain "$PHOLD"; ki_die "step $step: can't move $PNEW into place"; fi
     rm_plain "$POLD"
   else
-    mv -- "$PNEW" "$PEND" || { rm_plain "$PNEW"; ki_die "step $step: can't move $PNEW into place"; }
+    mv -- "$PNEW" "$PEND" || { rm_plain "$PHOLD"; ki_die "step $step: can't move $PNEW into place"; }
   fi
+  rmdir -- "$PHOLD" || { rm_plain "$PHOLD"; ki_die "step $step: can't remove $PHOLD"; }
 elif [[ -e $PEND || -L $PEND ]]; then
   [[ -d $PEND && ! -L $PEND ]] || ki_die "step $step: $PEND isn't a plain directory"
   rm_plain "$PEND"
