@@ -11,11 +11,12 @@
 # write, so a refusal leaves the machine as it was: root, CLAUDECODE, REQUIRED_TOOLS on PATH, KIT_NAME's shape,
 # kit-info health's adapter lines, INSTALL_HOME and INSTALL_BIN, every link path, INSTALL_RULES, a dry render of the
 # core's rules, agents and skills (and their destinations), the hooks, the kit's settings layer and the user's
-# ~/.claude/settings.json. Then it replaces INSTALL_HOME with a copy of the kit directory, staged in a sibling and
+# ~/.claude/settings.json, and ~/.config/<KIT_NAME>/pending if it exists and isn't a plain directory. Then it replaces INSTALL_HOME with a copy of the kit directory, staged in a sibling and
 # swapped in, and creates ~/.config/<KIT_NAME>/ with its deny-commands and allow-commands when they're missing. It links
 # every core bin/* and each INSTALL_LINKS item into INSTALL_BIN, renders the core's rules into INSTALL_HOME/rules/ with
-# the installed copy's kit-info, places the agents and skills (an edited one is kept, one no longer installed is pruned
-# when unedited; ~/.config/<KIT_NAME>/installed.sha256 records them), backs up and writes ~/.claude/settings.json,
+# the installed copy's kit-info, places the agents and skills (an edited one is kept, with the kit's version and a diff
+# in ~/.config/<KIT_NAME>/pending/, which each install replaces whole; one no longer installed is pruned when unedited;
+# ~/.config/<KIT_NAME>/installed.sha256 records them), backs up and writes ~/.claude/settings.json,
 # writes the kit's block into ~/.claude/CLAUDE.md and INSTALL_CODEX_RULES, prints a summary (Installed, Kept, Pruned,
 # Skipped hooks, Warnings), then runs the installed copy's `kit-info tools` as a report.
 # Exit: 0 installed (or printed; the tools report never changes it), 1 refused or failed (the step named), 2 usage.
@@ -174,6 +175,10 @@ for f in "${!DEST[@]}"; do
   [[ ! -e $f ]] || { [[ -d ${DEST[$f]} && -d $f ]] || [[ ! -d ${DEST[$f]} && -f $f && -r $f ]]; } ||
     ki_die "$f is in the way (it isn't the kind of file ${DEST[$f]} is): move it, then install again"
 done
+[[ ( ! -e $CFG/pending && ! -L $CFG/pending ) || ( -d $CFG/pending && ! -L $CFG/pending ) ]] ||
+  ki_die "$CFG/pending isn't a plain directory: move it, then install again"
+HAVE_DIFF=1
+command -v diff >/dev/null 2>&1 || HAVE_DIFF=0
 CODEX=""
 ka_val CODEX INSTALL_CODEX_RULES
 [[ -z $CODEX ]] || CODEX=$(ki_expand "$CODEX")
@@ -259,11 +264,38 @@ OUT=$SCRATCH/out PLACED=$SCRATCH/placed MAN=$CFG/installed.sha256
 : > "$PLACED" || ki_die "step $step: can't write the scratch directory"
 place() {  # place <src> <dest>
   local r
+  OUT_SRC=$1
   r=$(ki_place "$MAN" "$PLACED" "$1" "$2") || ki_die "step $step: can't place $2"
   case $r in
     new\ * | updated\ *) S_INST+=("$(ki_tilde "${r#* }") (${r%% *})") ;;
-    kept\ *) S_KEPT+=("$(ki_tilde "${r#* }"): edited, so not overwritten") ;;
+    kept\ *) pend_keep "${r#* }" ;;
   esac
+}
+NO_DIFF_WARNED=0
+pend_keep() {  # pend_keep <dest>: the kit's version and a diff under $SCRATCH/pending, then the Kept item
+  local dest=$1 rel pc t='~' rc
+  rel=${dest#"$HOME"/}
+  pc=$SCRATCH/pending/$rel
+  mkdir -p -- "$(dirname -- "$pc")" || ki_die "step $step: can't write the scratch directory"
+  cp -p -- "$OUT_SRC" "$pc" || ki_die "step $step: can't copy the kit's version of $dest"
+  if [[ -f $dest ]]; then
+    if (( HAVE_DIFF )); then
+      diff -u --label "$t/$rel (yours)" --label "$t/$rel (the kit's)" -- "$dest" "$pc" > "$pc.diff"
+      rc=$?
+      if (( rc > 1 )); then
+        rm -f -- "$pc.diff"
+        ki_warn "diff failed on $(ki_tilde "$dest"): no diff for it, only the kit's version in $(ki_tilde "$CFG/pending/$rel")"
+      fi
+    elif (( ! NO_DIFF_WARNED )); then
+      NO_DIFF_WARNED=1
+      ki_warn "diff isn't on PATH: $(ki_tilde "$CFG/pending") holds the kit's versions of the kept files, with no diffs"
+    fi
+  fi
+  if [[ -f $pc.diff ]]; then
+    S_KEPT+=("$(ki_tilde "$dest"): edited, so not overwritten; the kit's version and a diff: $(ki_tilde "$CFG/pending/$rel").diff")
+  else
+    S_KEPT+=("$(ki_tilde "$dest"): edited, so not overwritten; the kit's version: $(ki_tilde "$CFG/pending/$rel")")
+  fi
 }
 for f in "$IH"/core/agents/*.md; do
   [[ -f $f ]] || continue
@@ -299,6 +331,31 @@ while IFS= read -r l; do
     bad\ *) ki_warn "$(ki_tilde "$MAN") has a line that isn't <sha256> <path>, kept as it is: ${l#* }" ;;
   esac
 done <<<"$pr"
+
+# The pending directory (R8): replaced whole, through a sibling and a swap; nothing kept, none left.
+rm_plain() {  # rm_plain <path>: removes a path this installer made, never through a symlink
+  [[ -e $1 && ! -L $1 ]] || return 0
+  rm -rf -- "$1" || ki_die "step $step: can't remove $1"
+}
+PEND=$CFG/pending
+if [[ -d $SCRATCH/pending ]]; then
+  PNEW=$(mktemp -d "$CFG/pending.new.XXXXXX") || ki_die "step $step: can't make a directory next to $PEND"
+  chmod 755 -- "$PNEW"
+  cp -pR -- "$SCRATCH/pending/." "$PNEW/" || { rm_plain "$PNEW"; ki_die "step $step: can't write $PNEW"; }
+  if [[ -e $PEND || -L $PEND ]]; then
+    [[ -d $PEND && ! -L $PEND ]] || { rm_plain "$PNEW"; ki_die "step $step: $PEND isn't a plain directory"; }
+    POLD=$(mktemp -d "$CFG/pending.old.XXXXXX") || { rm_plain "$PNEW"; ki_die "step $step: can't make a directory next to $PEND"; }
+    rmdir -- "$POLD"
+    mv -- "$PEND" "$POLD" || { rm_plain "$PNEW"; ki_die "step $step: can't move $PEND aside"; }
+    if ! mv -- "$PNEW" "$PEND"; then mv -- "$POLD" "$PEND"; rm_plain "$PNEW"; ki_die "step $step: can't move $PNEW into place"; fi
+    rm_plain "$POLD"
+  else
+    mv -- "$PNEW" "$PEND" || { rm_plain "$PNEW"; ki_die "step $step: can't move $PNEW into place"; }
+  fi
+elif [[ -e $PEND || -L $PEND ]]; then
+  [[ -d $PEND && ! -L $PEND ]] || ki_die "step $step: $PEND isn't a plain directory"
+  rm_plain "$PEND"
+fi
 
 # 6. The settings: a timestamped backup of the old file, then the new one through a temp file (R26).
 step=6
