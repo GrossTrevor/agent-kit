@@ -133,7 +133,7 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `REPO_CONFIG_EDIT` (0.7.0) | (none; the first `REPO_CONFIG` entry) | kit | optional: the `REPO_CONFIG` entry the core's hints tell users to edit, when it isn't the first (it must equal an entry, or health FAILs) |
 | `REPO_DECISIONS_FILE` (0.7.0) | (none; `<SPECS_DIR>/decisions.md`) | kit | optional: where the repo decision log lives, relative to the main checkout with no `..` component |
 | `FORECAST_WORKDAYS` (0.7.0) | (none; every day counts) | kit | optional: the days kit-status forecasts count, e.g. `mon-fri` (day names, ranges and commas; invalid values FAIL in health) |
-| `SCAN_EXCLUDES_UNTRACKED` (0.8.0) | (none) | kit | optional: untracked paths, relative to each repo's root, that semgrep and audit's working-tree gitleaks scan skip; a tracked path is still scanned. Adapter-only |
+| `SCAN_EXCLUDES_UNTRACKED` (0.8.0) | (none) | kit | optional: untracked paths, anchored at each repo's root, that semgrep and audit's working-tree gitleaks scan skip; a tracked or invalid item is warned about and still scanned, and `full`'s commit scan never skips anything. Adapter-only |
 | `PROJECT_NOTES_FILE` (0.6.0) | `AGENTS.md` | kit | optional: the file /onboard writes project facts into, such as `CLAUDE.local.md` |
 | `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`; health WARNs when the Stop-gate variable or the allow-test-edits file is missing from the lists (it doesn't check `AGENT_VERIFY_SKIP`, but list it anyway) |
 
