@@ -249,14 +249,14 @@ av_scan_code() {
   av_applied_modules
   if probe=$(av_semgrep_works); then
     av_collect_packs
-    step extra "rule packs exist" av_packs_exist
-    step extra "semgrep, new findings" av_semgrep_new
+    scan_step extra "rule packs exist" av_packs_exist && scan_step extra "semgrep, new findings" av_semgrep_new
     return 0
   fi
   av_scan_fallback
-  if (( ! AV_FB_RAN )); then step extra "code scanner works (semgrep, or a module's fallback)" av_scanner_missing "$probe"; return 0; fi
+  if (( ! AV_FB_RAN )); then scan_step extra "code scanner works (semgrep, or a module's fallback)" av_scanner_missing "$probe"; return 0; fi
   warn "semgrep isn't working ($probe): only the modules' fallback rules ran; semgrep's own rules did NOT run"
-  step extra "fallback code scan, new findings" av_fallback_report
+  scan_step extra "fallback code scan, new findings" av_fallback_report
+  return 0
 }
 
 av_gitleaks_ok() {  # step: gitleaks is installed and at least 8.19 (the `git` and `dir` commands)
@@ -479,8 +479,8 @@ av_values_new() {  # step: risky values in lines this branch adds
 av_scan() {
   av_scan_code
   if ! skipped gitleaks; then
-    step extra "gitleaks works" av_gitleaks_ok
-    step extra "secret scan, branch commits" av_secrets_branch
+    scan_step extra "gitleaks works" av_gitleaks_ok && scan_step extra "secret scan, branch commits" av_secrets_branch
   fi
-  skipped values || step extra "risky values in added lines" av_values_new
+  skipped values || scan_step extra "risky values in added lines" av_values_new
+  return 0   # a failed scanner is in the failures list; av_scan_fail_if_any ends the run (modes.sh)
 }
