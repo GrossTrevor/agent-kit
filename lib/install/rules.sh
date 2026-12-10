@@ -105,6 +105,7 @@ ki_extra_rules_check() {
     [[ -n $x ]] || continue
     prot+=("$x")
     if r=$(_ki_resolve_file "$x"); then prot+=("$r"); fi
+    if [[ -L $x ]] && r=$(readlink -f -- "$x"); then prot+=("$r"); fi
   done
   for x in "$ih" "$ib" "$home/.config/$name" "$home/.claude/agents" "$home/.claude/skills"; do
     [[ -n $x ]] || continue
