@@ -59,20 +59,87 @@ av_guard_env_init() {  # once a run, before the first av_load_config: which guar
   for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do [[ -z "${!k:-}" ]] || AV_GUARD_INHERITED+="$k "; done
 }
 
-av_extra_fast_guard() {  # R17, D-13 A: an EXTRA_FAST_CMD that holds NAME= for a guard key anywhere exits 2 naming it
+av_guard_m() {  # av_guard_m <text> <ERE>: 0 on a match, 1 on none; a pattern bash can't compile exits 2 (never "no match")
+  local r
+  [[ "$1" =~ $2 ]]; r=$?
+  (( r == 0 )) && return 0
+  (( r == 1 )) && return 1
+  echo "agent-verify: EXTRA_FAST_CMD guard could not read the line (internal error): refused" >&2
+  exit 2
+}
+
+av_guard_strip() {  # av_guard_strip <text> <key>: AV_U is <text> with every expansion directly after <key> removed, repeatedly
+  local rest=$1 k=$2 out="" o c ch i d len
+  local re_name='^\$[A-Za-z_][A-Za-z0-9_]*'
+  while [[ "$rest" == *"$k"* ]]; do
+    out+=${rest%%"$k"*}$k
+    rest=${rest#*"$k"}
+    while :; do
+      case $rest in
+        "\${"*|"\$("*)  # nested braces or parentheses counted; an unterminated one is left alone
+          if [[ "$rest" == "\${"* ]]; then o='{' c='}'; else o='(' c=')'; fi
+          len=${#rest} i=2 d=1
+          while (( i < len && d > 0 )); do
+            ch=${rest:i:1}
+            if [[ "$ch" == "$o" ]]; then d=$((d + 1)); elif [[ "$ch" == "$c" ]]; then d=$((d - 1)); fi
+            i=$((i + 1))
+          done
+          (( d == 0 )) || break
+          rest=${rest:i} ;;
+        '`'*)
+          ch=${rest:1}
+          [[ "$ch" == *'`'* ]] || break
+          rest=${ch#*'`'} ;;
+        '$'[A-Za-z_]*)
+          av_guard_m "$rest" "$re_name" || break
+          rest=${rest:${#BASH_REMATCH[0]}} ;;
+        '$'[0-9@*#?'$'!-]*) rest=${rest:2} ;;
+        *) break ;;
+      esac
+    done
+  done
+  AV_U=$out$rest
+}
+
+av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_CMD that sets a guard key exits 2 naming it
   # Anywhere, not only before the command: env, make, export, a second command after && and a wrapper all set a
   # variable for the step, and telling an argument from an assignment needs knowing the command (D-13). The line is
-  # also read with its quote marks, the `$` of `$'...'` and `$"..."`, and backslashes taken out
-  # (`env PROTECTED_'TESTS'=x`, `PROTECTED_TEST$'S'=x`, `PROTECTED_TEST\S=x`). Every operator that assigns counts:
-  # make's `:=`, `::=`, `:::=`, `?=` and `!=`, and bash's compound ones (`((PROTECTED_TESTS|=1))`). The name followed
-  # by a backslash on the raw line is refused too (`$'PROTECTED_TESTS\075x'`), so a line that reads a key in a
-  # backslash escape is (`grep 'KEY\s'`).
-  # A name built by an expansion or an ANSI-C escape inside it, one set without `=` (read, printf -v, a nameref), and
-  # make's spaced `NAME = x` aren't seen: ADAPTER.md names them.
-  local s=${EXTRA_FAST_CMD:-} t k op='([-+*/%&|^?!]|<<|>>|:{1,3})?='
+  # read three ways: raw (s); with its quote marks, the `$` of `$'...'` and `$"..."`, and backslashes taken out (t:
+  # `env PROTECTED_'TESTS'=x`, `PROTECTED_TEST\S=x`); and t with every expansion that directly follows a key name taken
+  # out, repeatedly (u: `env PROTECTED_TESTS${e}=x`, `$e`, `$(:)`, a backquote, `$1`, `$@`). A key is refused when, in
+  # any of them, it is followed by:
+  #  - an operator ending in `=` (make's `:=`, `::=`, `:::=`, `?=`, `!=`, bash's `+=`, `|=` and the like);
+  #  - blanks and then `=` or an assigning operator (`(( KEY = 1 ))`, `let "KEY += 1"`), never `==`, `!=`, `<=`, `>=`;
+  #  - `++` or `--` (`((KEY++))`, `KEY ++`), or has `++` or `--` before it (`((++KEY))`); `-- KEY` counts only on a
+  #    line with `((` or the word let, so `grep -- KEY f` and `grep KEY --count f` still run;
+  #  - a backslash, on the raw line only (`$'PROTECTED_TESTS\075x'`).
+  # A name character, `$` or `{` before the key means it isn't read as the key. So the guard also refuses lines that
+  # only read a key: one with the key before a backslash (`grep 'KEY\s' f`); one with the key, an expansion and `=` in a
+  # plain argument (`grep "PROTECTED_TESTS${s}=x" f`); and a spaced `KEY = x` or `KEY ++` argument, make's spaced form
+  # included. A step that takes such a word as an argument has to be written another way.
+  # Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key set without `=` (read,
+  # printf -v, a nameref): ADAPTER.md names them. Any internal error exits 2.
+  local s=${EXTRA_FAST_CMD:-} t u k v arith=0
+  local op='([-+*/%&|^?!]|<<|>>|:{1,3})?=' pre='(^|[^A-Za-z0-9_])' pre2="(^|[^A-Za-z0-9_\${])" post='([^A-Za-z0-9_]|$)'
   t=${s//\$[\'\"]/}; t=${t//[\'\"\\]/}
+  if av_guard_m "$s" '\(\(' || av_guard_m "$t" '\(\(' || av_guard_m "$t" "${pre}let$post"; then arith=1; fi
   for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do
-    if [[ "$s" =~ (^|[^A-Za-z0-9_])$k$op || "$t" =~ (^|[^A-Za-z0-9_])$k$op || "$s" =~ (^|[^A-Za-z0-9_])$k\\ ]]; then
+    [[ "$s" == *"$k"* || "$t" == *"$k"* ]] || continue
+    u=$t
+    if [[ "$t" == *"$k"* ]]; then av_guard_strip "$t" "$k"; u=$AV_U; fi
+    for v in "$s" "$t" "$u"; do
+      [[ "$v" == *"$k"* ]] || continue
+      if av_guard_m "$v" "$pre$k$op" \
+        || av_guard_m "$v" "${pre2}${k}[[:blank:]]+(<<|>>|[-+*/%&|^])?=([^=]|\$)" \
+        || av_guard_m "$v" "${pre}${k}[[:blank:]]*(\\+\\+|--)([^A-Za-z0-9_-]|\$)" \
+        || av_guard_m "$v" "(\\+\\+|--)$k$post" \
+        || av_guard_m "$v" "\\+\\+[[:blank:]]+$k$post" \
+        || { (( arith )) && av_guard_m "$v" "--[[:blank:]]+$k$post"; }; then
+        echo "agent-verify: EXTRA_FAST_CMD sets $k: a guard key is the repo's own config, not a step's to set"
+        exit 2
+      fi
+    done
+    if av_guard_m "$s" "$pre$k\\\\"; then
       echo "agent-verify: EXTRA_FAST_CMD sets $k: a guard key is the repo's own config, not a step's to set"
       exit 2
     fi
