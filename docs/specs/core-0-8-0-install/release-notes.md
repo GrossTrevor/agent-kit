@@ -19,7 +19,7 @@ and no kept file, an install is as in 0.7.0.
 - **Header item** (`@KIT@/...`, a readable file in the kit): the whole file is the header's bytes, one blank line, then
   the rules body. It is placed through the manifest with the agents and skills, so an edited copy is kept. A file
   dropped from the list is never deleted: it is listed under Kept as `<~ path>: no longer installed: remove it
-  yourself` (or `no longer installed, and edited: remove it yourself` when it was edited).
+  yourself`, edited or not. A header that doesn't end in a newline gets one, then the blank line.
 
 **New: `~/.config/<KIT_NAME>/pending/`**
 - An agent, skill or header file you edited is still kept, and the install now also writes the kit's version of it to
@@ -37,8 +37,14 @@ and no kept file, an install is as in 0.7.0.
   not an absolute or `~/` path, has an empty, `.` or `..` segment, cannot be resolved, or is not strictly under HOME;
   whose target is one the installer writes itself (`CLAUDE.md`, `settings.json`, the Codex file, `INSTALL_HOME`,
   `INSTALL_BIN`, `~/.config/<KIT_NAME>/`, `~/.claude/agents/`, `~/.claude/skills/`, or inside one); that names the same
-  target as another item; whose header is not a readable file inside the kit; or whose target exists and is not a
-  regular file, or is a symlink. The message names the item.
+  target as another item; whose header is not a readable file inside the kit; a header item whose target exists and
+  is not a regular file, or is a symlink; or a block item whose target, its link resolved, is not a readable regular
+  file (a dangling link with a missing parent directory included). The message names the item.
+- An item whose target is a directory above another item's target (in either order), or equal to or above
+  `~/.claude`, `~/.config/<KIT_NAME>`, `INSTALL_HOME`, `INSTALL_BIN` or the Codex file's directory. Paths are
+  compared by component, so `~/.loc` or `~/xs01` beside `~/xs01x/R.md` still install.
+- `pending/` is now mode 0700, and each pending copy and `.diff` has no group or other permission bits, so a diff
+  quoting a private edit isn't readable by others.
 - `~/.config/<KIT_NAME>/pending` that exists and is not a plain directory (a file, or a symlink): `<path> isn't a plain
   directory: move it, then install again`.
 
@@ -60,6 +66,7 @@ HEAD -- tests/`, run when this was written, less the two fixture files below):
   outside `~/.claude`.
 - `tests/test-install-extra-rules-0-8-0.sh`
 - `tests/test-install-pending-0-8-0.sh`
+- `tests/test-install-review-0-8-0.sh`
 - `tests/test-kit-info-install-extra-rules-0-8-0.sh`
 
 ## The user's locked edits
