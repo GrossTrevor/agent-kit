@@ -725,3 +725,27 @@ From core-0-8-0-install's r2 review of T2's part (Codex). When the installer's T
 - **Revisit when:** none
 
 core-0-8-0-verify T6 (S1): R13 lists an empty item and a newline inside an item as invalid SCAN_EXCLUDES_UNTRACKED shapes, but no adapter.conf spelling reaches the driver as such an item: `ka__fill` drops blank list lines and list items are one a line. So `tests/test-verify-scan-excludes-0-8-0.sh` and `tests/test-kit-info-scan-excludes-0-8-0.sh` assert no warning or health FAIL for those two shapes; they only pin that an empty value adds no empty `--exclude`. The driver's validation still rejects both if a future reader ever delivers them. Also: the excludes are passed to semgrep anchored (`--exclude /<item>`, gitignore syntax); the tests' stub models that syntax. If a real semgrep reads a leading `/` differently, the item simply isn't excluded in `audit` (the scan covers more, never less); `full` drops the files from its explicit list itself. Worth one real-semgrep check by day.
+
+### B-88: core-0-8-0-verify r2: guard cost on pathological input, and two undocumented false refusals
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-verify review r2 (docs/specs/core-0-8-0-verify/review-r2.md, findings 5 and 6), open after S1's one fix round.
+5 (LOW, lib/verify/config.sh:104-211, cost): the guard's raw-line scan grows roughly cubically on pathological input: echo plus 600 copies of PROTECTED_TESTS${ (10 KB) took 375 s, 5 KB 49 s against 17 s before r1. It fails safe (nothing let through) and ordinary 10 KB lines take under 2 s. Fix: refuse an EXTRA_FAST_CMD over a fixed length (say 4 KiB) before scanning, and/or LC_ALL=C and offsets instead of substring copies.
+6 (LOW, R5 docs): ADAPTER.md:220-245 and release-notes.md don't list two read-only lines the guard now refuses: (a) a quote-split key followed by an expansion is refused when the line has an = anywhere, even before the key (X=1 grep PROTECTED_"TESTS"${e} f; the function comment lists it, ADAPTER.md says only "an = later on the line"); (b) printf '%s\n' PROTECTED_TESTS"$x-tail"=value is refused because the whole quoted string is removed (finding 1's fix removes this one).
+Also: release-notes.md's Known limits should name the open r2 findings (this entry and the bypass entry filed with it) until they're fixed.
+
+### B-89: core-0-8-0-verify r2: four guard bypasses open after the r1 fix round (quoted string, $"…", nesting, elif)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-verify review r2 (docs/specs/core-0-8-0-verify/review-r2.md, findings 1-4), open after S1's one fix round. Each lets an EXTRA_FAST_CMD set a guard key for the step end to end (agent-verify fast --all, both mocks, PASS with the step seeing the key); each was also let through before r1, so none is a regression of r1.
+1 (HIGH, lib/verify/config.sh av_guard_strip_raw, the "$ branch): a double-quoted string starting with an expansion is removed whole, including an =x inside it: env PROTECTED_TESTS"${e:+'}'}=x", env PROTECTED_TESTS"$(: ')')=x", export PROTECTED_TESTS"$(: ')')=x". Fix: treat a " (or $") right after the key or after a stripped expansion as transparent.
+2 (MEDIUM): $"…" is scanned as a plain search for the next unescaped quote, so a nested $( ) or ${ } ends it early: env PROTECTED_TESTS$"$(: ")")"=x. Fix: read it with av_guard_dq, or fix 1.
+3 (MEDIUM, av_guard_end): a nested expansion of the other kind isn't entered: env PROTECTED_TESTS$(: ${x#)})=x, env PROTECTED_TESTS${e:+$(: })}=x. Fix: recurse when $ is followed by {, ( or ".
+4 (MEDIUM): the quote-spelled-key fallback is an elif that runs only when the raw line lacks the key's plain name (the AGENTS.md elif trap): : PROTECTED_TESTS; env PROTECTED_"TESTS"$(: ')')=x. Fix: make it independent.
+Regression tests go in a new file (review-r2 suggests tests/test-verify-guard-keys-b68-r10-0-8-0.sh). The fix round touches a guard, so it gets its own review (AGENTS.md). Must land before core-0-8-0-verify merges (M2).
