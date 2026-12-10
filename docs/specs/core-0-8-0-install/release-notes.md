@@ -93,3 +93,14 @@ One edit, made at the check-in before this stage (`test(T3)`): a line for `INSTA
 - No `kit-info health` or `kit-info tidy` line reports pending copies. They are listed only in the install summary.
 - No pending copies for the marked blocks (they are rewritten every install) or for `~/.claude/settings.json` (which
   has its backup).
+- Review findings left open, each in the backlog:
+  - B-79: a kept file named `X` and one named `X.diff` collide under `pending/`.
+  - B-80: a header item changed to a block item for the same target is still listed as "no longer installed".
+  - B-81: a target reached through a symlink under HOME gets its copy at `pending//<absolute path>`.
+  - B-82: under a HOME with a trailing slash, every `~/` `INSTALL_EXTRA_RULES` item is refused. A fix would loosen a
+    refusal, so it needs its own review.
+  - B-83: on a case-insensitive filesystem, R4 compares paths as strings; a signal during the swap can leave
+    `pending.new.*` or `pending.old.*` behind.
+  - B-84: the swap's failure paths have no tests yet. The link-destination protection covers `~/.claude/settings.json`
+    as well as CLAUDE.md and the Codex file.
+  - B-86: under a setgid TMPDIR, `pending/` is mode 2700 (still owner-only), so the mode-700 check fails there.
