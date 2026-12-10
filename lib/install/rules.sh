@@ -94,7 +94,8 @@ ki_block_body() {
 # a missing target's directories are resolved through the nearest existing parent and never created.
 ki_extra_rules_check() {
   (( $# >= 7 )) || { _ki_rules_refuse "ki_extra_rules_check: needs a core, a kit, a home, an install home, an install bin, a Codex file and a kit name"; return 1; }
-  local core=$1 kit=$2 home=$3 ih=$4 ib=$5 codex=$6 name=$7 item t hdr x r h msg real lr
+  local core=$1 kit=$2 home=$3 ih=$4 ib=$5 codex=$6 name=$7 item t hdr x r h msg real lr c
+  local -a cands
   shift 7
   local -a prot=() under=() dirs=() preal=() pitem=()
   local i
@@ -129,26 +130,40 @@ ki_extra_rules_check() {
       { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': can't resolve the target (a loop, a dangling directory link, or a file where a directory belongs)"; return 1; }
     [[ $real == "$h"/* ]] ||
       { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target (it is $real) isn't strictly under HOME"; return 1; }
-    for x in ${prot[@]+"${prot[@]}"}; do
-      [[ $t != "$x" && $real != "$x" ]] ||
-        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target is $x, which the installer writes itself"; return 1; }
+    [[ $real != */ && $real != */. && $real != */.. ]] ||
+      { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target (it is $real) ends in a slash, . or .."; return 1; }
+    cands=("$t" "$real")
+    if [[ -L $t ]]; then
+      lr=$(readlink -f -- "$t") ||
+        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': can't resolve the target's link"; return 1; }
+      [[ $lr == "$h"/* ]] ||
+        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target's link leads to $lr, which isn't strictly under HOME"; return 1; }
+      cands+=("$lr")
+    fi
+    for c in "${cands[@]}"; do
+      for x in ${prot[@]+"${prot[@]}"}; do
+        [[ $c != "$x" && $c != "$x"/* ]] ||
+          { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target is, or is below, $x, which the installer writes itself"; return 1; }
+      done
+      for x in ${under[@]+"${under[@]}"}; do
+        [[ $c != "$x" && $c != "$x"/* ]] ||
+          { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target is inside $x, which the installer writes"; return 1; }
+      done
+      [[ -z ${seen[$c]+set} ]] ||
+        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': another item names the same target (${seen[$c]})"; return 1; }
+      for x in ${dirs[@]+"${dirs[@]}"}; do
+        [[ $c != "$x" && $x != "$c"/* ]] ||
+          { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target is, or holds, $x, which the installer creates or writes"; return 1; }
+      done
+      for (( i = 0; i < ${#preal[@]}; i++ )); do
+        [[ ${preal[$i]} != "$c"/* && $c != "${preal[$i]}"/* ]] ||
+          { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item' and '${pitem[$i]}': one target is a directory above the other"; return 1; }
+      done
     done
-    for x in ${under[@]+"${under[@]}"}; do
-      [[ $t != "$x" && $t != "$x"/* && $real != "$x" && $real != "$x"/* ]] ||
-        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target is inside $x, which the installer writes"; return 1; }
+    for c in "${cands[@]}"; do
+      preal+=("$c") pitem+=("$item")
+      seen[$c]=$item
     done
-    [[ -z ${seen[$real]+set} ]] ||
-      { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': another item names the same target (${seen[$real]})"; return 1; }
-    for x in ${dirs[@]+"${dirs[@]}"}; do
-      [[ $t != "$x" && $x != "$t"/* && $real != "$x" && $x != "$real"/* ]] ||
-        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target is, or holds, $x, which the installer creates or writes"; return 1; }
-    done
-    for (( i = 0; i < ${#preal[@]}; i++ )); do
-      [[ ${preal[$i]} != "$real"/* && $real != "${preal[$i]}"/* ]] ||
-        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item' and '${pitem[$i]}': one target is a directory above the other"; return 1; }
-    done
-    preal+=("$real") pitem+=("$item")
-    seen[$real]=$item
     if [[ -n $hdr ]]; then
       msg=$(ki_rules_check "$core" "$kit" "$hdr" 2>&1 >/dev/null) ||
         { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the header: ${msg#INSTALL_RULES: }"; return 1; }
