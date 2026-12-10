@@ -36,3 +36,37 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: S3 to S6's specs all approved early, with no locked edits.
   If it turns out wrong: a night waits on a check-in that could have been skipped; a re-plan sets 2.
 **Timeline impact:** none for either option.
+
+### D-3: How should main get green again after D-4 A's backlog retargets broke tests/test-backlog-seed.sh?            [blocks: S2 prep, S1 prep, every stage's preflight]  [reversible: yes]
+**Status:** superseded · **Raised:** 2026-12-10 by lead · **Decided:** 2026-12-10 · **Superseded:** 2026-12-10 by D-4
+**Answer (user):** A: set the four targets in seed.tsv to match the backlog, one docs commit on main, and file a kit-issue. By the user.
+**Unblocked:** S2 prep, S1 prep, every stage's preflight
+**Why it matters now:** Hawthorne's preflight runs `agent-verify fast` on main, which fails 304 of 305, so no stage can be prepared until main passes.
+**Context:**
+- `.agent/logs/fast-01-extra-tests-run-sh.log`: only `tests/test-backlog-seed.sh` fails. B-51, B-57 and B-58 have target v0.9.0 and B-52 has v0.10.0 in `docs/specs/backlog.md`, but all four are v0.8.0 in `docs/specs/core-0-7-0-backlog/seed.tsv`.
+- The test's header, check 2: seed line k must match backlog entry B-k on kind, size, target, source and title. The retargets landed in 8158b81 (roadmap-1-0 D-4 A), so main has been red since then.
+- seed.tsv is under `docs/specs/`, not `tests/`, so the test guard doesn't lock it. The test is locked.
+**Options:**
+  A. Set those four targets in seed.tsv to match the backlog (one docs commit on main), and file a kit-issue: the test pins a field the backlog is meant to change.
+  B. Put the four entries back to v0.8.0 in backlog.md, with D-4 A as the only record of their real targets; `kit-status` then counts them in v0.8.0.
+  C. You edit the locked test to stop comparing targets, at this check-in.
+**Recommendation:** A because the backlog stays true, nothing locked changes, and the seed's other fields still guard the import. Confidence: medium.
+  What would change it: if seed.tsv has to stay a frozen record of the 0.7.0 import.
+  If it turns out wrong: revert the one commit and take B; the kit-issue stays either way.
+**Timeline impact:** A or B: none (S2 tonight). C: none if it's done tonight.
+
+### D-4: How do B-51 and B-52 get main green, now that the locked seed test pins their seed target to v0.8.0?            [blocks: S2 prep, S1 prep, every stage's preflight]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-10 by lead · **Supersedes:** D-3 · **Decided:** 2026-12-10
+**Answer (user):** A: B-51 and B-52 back to v0.8.0 in the seed and the backlog, their text noting D-4 A; a kit-issue; the locked edit at S6's check-in. By the user.
+**Unblocked:** S2 prep, S1 prep, every stage's preflight
+**Why it matters now:** D-3 A fixed B-57 and B-58, but `tests/test-backlog-seed.sh` still fails 2 of 50, so preflight still fails on main.
+**Context:**
+- Check 2 needs seed line k equal to backlog entry B-k, target included. Check 4 (`tests/test-backlog-seed.sh:247-256`) also needs the seed's D-7 A entry (B-51) and /triage entry (B-52) to have target v0.8.0. Both can hold only with B-51 and B-52 at v0.8.0 in `docs/specs/backlog.md`.
+- roadmap-1-0 D-4 A moved B-51 to v0.9.0 and B-52 to v0.10.0. The test is locked; only the user edits it, at a check-in.
+**Options:**
+  A. B-51 and B-52 go back to v0.8.0 in the seed and the backlog, each entry's text saying D-4 A moved it and why the field can't follow. Plus a kit-issue, and a locked edit to the two checks at S6's check-in, before the release counts v0.8.0's entries.
+  B. Now, you edit the locked test: drop the two target checks (lines 249-251 and 254-256), keeping the line counts and the triage name. The seed then matches the backlog fully.
+**Recommendation:** A because it needs no locked edit tonight and gets S2 prepped now; the edit waits for S6, where the release needs it. Confidence: medium.
+  What would change it: if you'd rather make the edit now and carry nothing forward.
+  If it turns out wrong: kit-status counts B-51 and B-52 under v0.8.0 until S6; harmless before the release.
+**Timeline impact:** none for either option.

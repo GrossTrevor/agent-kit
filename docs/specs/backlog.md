@@ -403,20 +403,20 @@ IA-1.1 Stop hook blocks once per tree (web D-17, deferred with default B); optio
 The planner and `kit-status --check` flag a task whose owned files are a locked test or a source pinned in tests/fixtures/render-0.4.0.sha256 (every agents/*.md and skills/*/SKILL.md), so plans say so up front. From campaign core-0-7-0 D-7 A (S3 comment in docs/specs/core-0-7-0/campaign.md).
 
 ### B-51: A bounded locked edit for recomputed sum lines of named sources
-- **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
+- **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** campaign core-0-7-0 D-7 A
 - **Revisit when:** none
 
-v0.8.0: a user-approved locked edit bounded to recomputed sum lines for named sources, so a run can finish a task that changes a pinned source (S1b parked T6 on locked render sums). From campaign core-0-7-0 D-7 A.
+v0.8.0: a user-approved locked edit bounded to recomputed sum lines for named sources, so a run can finish a task that changes a pinned source (S1b parked T6 on locked render sums). From campaign core-0-7-0 D-7 A. Planned for v0.9.0 by roadmap-1-0 D-4 A; the target field stays v0.8.0 because the locked `tests/test-backlog-seed.sh` pins it (campaign core-0-8-0 D-4 A), until the user's edit at S6's check-in.
 
 ### B-52: /triage: research a batch of backlog entries and send the user's picks to /spec
-- **Kind:** idea · **Size:** L · **Target:** v0.10.0
+- **Kind:** idea · **Size:** L · **Target:** v0.8.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog D-5 B
 - **Revisit when:** none
 
-/triage is a skill that reads the backlog, researches a batch of open entries and sends the user's picks to /spec (core-0-7-0-backlog D-5 B). Target v0.8.0; it reads `kit-status backlog list`.
+/triage is a skill that reads the backlog, researches a batch of open entries and sends the user's picks to /spec (core-0-7-0-backlog D-5 B). Target v0.8.0; it reads `kit-status backlog list`. Planned for v0.10.0 by roadmap-1-0 D-4 A; the target field stays v0.8.0 because the locked `tests/test-backlog-seed.sh` pins it (campaign core-0-8-0 D-4 A), until the user's edit at S6's check-in.
 
 ### B-53: Reconcile the 32 unticked v0.6.1 and v0.6.2 roadmap rows against CHANGELOG.md
 - **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
@@ -643,3 +643,12 @@ Options: the edit guard asks (not blocks) for the hook path and `PROTECTED_PATHS
 Found by FB-6 (a project repo's Stop gate read a subagent's working directory from the last `cwd` in `agent_transcript_path`). Today's gate reads only the payload's `.cwd` (hooks/kit-require-verify.sh:31), and every test feeds a made-up payload. Claude Code's docs don't say which cwd SubagentStop gets for an `isolation: worktree` agent. If it's the parent's, an implementer's unverified worktree changes aren't checked (the gate fails open), or the main checkout's state blocks the subagent for no reason.
 
 Do: probe it with one live worktree-isolated subagent. If the cwd is the parent's, fall back to the transcript's last `cwd`, read from its tail only, and refuse when it can't be read; cases in a new test file. If it's the worktree's, record that in a test comment and close this.
+
+### B-78: The backlog seed test pins targets the backlog is meant to change
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-10 by lead
+- **Versions:** core 0.7.0, web-agent-kit 2026.11.25
+- **Source:** campaign core-0-8-0 D-4 A
+- **Revisit when:** none
+
+tests/test-backlog-seed.sh pins targets the backlog is meant to change. Check 2 compares each seed line's target with backlog entry B-k, and check 4 (lines 247-256) pins the D-7 A and /triage entries' seed targets to v0.8.0. Retargeting a seeded entry (roadmap-1-0 D-4 A did four) turns main red, which blocks every Hawthorne preflight; it went unnoticed from 8158b81 to S2's prep. Campaign core-0-8-0 D-3 A and D-4 A: B-57 and B-58's seed targets follow the backlog; B-51 and B-52 stay v0.8.0 with a note. Fix: a user-approved locked edit at S6's check-in so the seed checks compare kind, size, source and title but not target (and drop check 4's two target pins), then set B-51 to v0.9.0 and B-52 to v0.10.0. Also worth a lesson: a backlog retarget needs `tests/test-backlog-seed.sh` run before committing.
