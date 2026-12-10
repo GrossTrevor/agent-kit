@@ -243,7 +243,7 @@ diff_slot_md() {  # the slot lines as a markdown list: the part before " — " i
 diff_ws_one() {
   local br
   diff_collect
-  (( n_files || n_risk )) || return 0
+  (( n_files || n_risk )) || [[ -n "$msec" ]] || return 0   # a module's section is shown even for a clean repo (R7)
   br=$(git symbolic-ref --short -q HEAD || echo detached)
   case "$level" in
     RISK) DW_LEVEL=RISK ;;

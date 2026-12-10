@@ -164,6 +164,7 @@ ki_tools_run() {
     fi
     if (( install )) && ki_install "$name" >/dev/null 2>&1 </dev/null; then
       why=$(ki_probe "$name"); rc=$?
+      if (( rc == 4 )); then _ki_row "$name" - "not applicable here: $why"; continue; fi
       if (( rc == 0 )); then _ki_row "$name" INSTALLED "$note"; continue; fi
     fi
     if [[ $need == optional ]]; then _ki_row "$name" - "$why${note:+ (optional: $note)}"; continue; fi
