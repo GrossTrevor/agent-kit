@@ -447,7 +447,10 @@ that weren't, and `kit-info health` prints one `notifier` line without sending a
 
 `tools/kit-install.sh` installs a kit into the user's home, `kit-info tools` probes the tools it needs, and
 `tools/kit-enable.sh` turns it on in a repo or workspace. None of these keys is read by a hook. `@KIT@` is the
-directory holding `kit/`, and a `~/` stays in the value until the installer expands it.
+directory holding `kit/`, and a `~/` stays in the value until the installer expands it. An agent, skill or header file
+the user has edited is kept, not overwritten: the installer writes the version it would have installed, and a `diff -u`
+of the kept file against it, under `~/.config/<KIT_NAME>/pending/` (the path under `$HOME`, `.diff` added), and
+replaces that directory whole on every install.
 
 | key | default | |
 |---|---|---|
@@ -460,7 +463,7 @@ directory holding `kit/`, and a `~/` stays in the value until the installer expa
 | `INSTALL_CLAUDE_DIR` | empty | a directory whose `agents/*.md` and `skills/*/` are installed as they are, after the core's rendered ones. Two sources for one destination stop the install |
 | `INSTALL_HOOKS` | empty | a hooks file of the kit's own, registered after the core's `hooks/kit-hooks.json` (below) |
 | `INSTALL_CODEX_RULES` | `~/.codex/AGENTS.md` | the Codex rules file the installer writes its block into. Set it empty (`INSTALL_CODEX_RULES=`) to leave Codex alone |
-| `INSTALL_EXTRA_RULES` | empty | list: `<target>\|<header>`, a rules file the installer also writes the shared rules into (the Codex block's body): with no header, the kit's marked block in that file; with a header file in the kit, the whole file, placed through the manifest |
+| `INSTALL_EXTRA_RULES` | empty | list: `<target>\|<header>`, another tool's rules file the installer writes the shared rules into (the Codex block's body, even when `INSTALL_CODEX_RULES` is empty). `<target>` is an absolute or `~/` path strictly under `$HOME`. With no header, the kit's marked block goes into the target in step 7, the user's own text around it kept. With a header (`@KIT@/…`, a readable file in the kit), the whole file is the header's bytes, one blank line, then the body, placed through the manifest: an edited copy is kept, with a pending copy and diff, and one dropped from the list is never deleted but listed under Kept until removed. A malformed item, or a target the installer writes anyway (`CLAUDE.md`, `settings.json`, the Codex file, `INSTALL_HOME`, `INSTALL_BIN`, `~/.config/<KIT_NAME>/`, `~/.claude/agents/`, `~/.claude/skills/`, another item), refuses the install before any write |
 | `CHECK_TOOLS` | `git required`, `jq required`, `claude required`, `bwrap required needed for Claude Code's sandbox (Linux only; skipped elsewhere)`, `gitleaks required secret scanning: agent-verify and the pre-commit hook`, `semgrep optional agent-verify's code scanner` | list the kit adds to: `<name> <required\|optional> [note]`, whitespace-separated. `kit-info tools` probes each by running it; a later item for a name replaces an earlier one |
 | `ENABLE_FILES` | `@CORE@/templates/repo/AGENTS.md AGENTS.md`, `@CORE@/templates/repo/CLAUDE.md CLAUDE.md` | list the kit adds to: `<template> <destination>`, the destination relative to the repo (or workspace) root. A kit's item for the same destination replaces the core's |
 | `ENABLE_EXCLUDES` | `.agent/`, `/.claude/worktrees/` | list the kit adds to: lines `kit-enable` adds to each repo's `info/exclude`, under a `# <KIT_NAME>` comment |
