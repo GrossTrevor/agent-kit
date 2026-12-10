@@ -692,3 +692,11 @@ core-0-8-0-install review F9. With HOME set with a trailing slash, every `~/` IN
 - **Revisit when:** none
 
 From core-0-8-0-install's review (S2), not demonstrated on this Linux host. (1) R4 in `ki_extra_rules_check` compares paths as strings, so on a case-insensitive filesystem (macOS by default) a different-case spelling of a protected target (e.g. `~/.Claude/CLAUDE.md`) may not be refused. (2) A signal during the pending/ swap in tools/kit-install.sh can leave `pending.new.*` or `pending.old.*` next to `~/.config/<KIT_NAME>/pending`; the next install doesn't clean them up. (3) The fix round's `chmod` calls on the pending scratch tree ignore failures (`2>/dev/null`); the 0700 `pending/` still keeps the files private.
+
+### B-84: Installer: tests for the pending swap failure paths; release notes name settings.json too (core-0-8-0-install r4)
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10 by hawthorne
+- **Source:** core-0-8-0-install review r4, S2
+- **Revisit when:** none
+
+From core-0-8-0-install's r4 review (S2, verdict approve). (1) No test covers the pending swap's failure paths in tools/kit-install.sh: the reviewer injected a failure at each of seven steps (holder mktemp, the copy, the privacy chmod, the pending.old mktemp, moving the old pending aside, moving the new one in with its restore, the holder rmdir) and each exited 1 with the old pending/ intact and nothing left behind; those cases belong in a new test file. Repro: `.agent/review/ship/core-0-8-0-s2-core-0-8-0-install-r4/swap-fail.sh`. (2) The release notes name CLAUDE.md and the Codex file for the link-destination protection in R4; settings.json gets it too. (3) B-83's third point (unchecked chmod on the pending tree) was fixed by the r2 and r3 rounds: the install now dies if pending/ can't be made private, and the copy sits in a 0700 holder until then.
