@@ -106,6 +106,7 @@ KA_KEYS=(
   "CHECK_TOOLS|a|git required|jq required|claude required|bwrap required needed for Claude Code's sandbox (Linux only; skipped elsewhere)|gitleaks required secret scanning: agent-verify and the pre-commit hook|semgrep optional agent-verify's code scanner|tools kit-info tools probes: a name, required or optional, then a note; a later line for a name replaces an earlier one"
   "ENABLE_FILES|a|@CORE@/templates/repo/AGENTS.md AGENTS.md|@CORE@/templates/repo/CLAUDE.md CLAUDE.md|files kit-enable writes: a template, then its destination relative to the root"
   "ENABLE_EXCLUDES|a|.agent/|/.claude/worktrees/|lines kit-enable adds to each repo's info/exclude"
+  "INSTALL_EXTRA_RULES|l||more rules files the installer writes the shared rules into: a target, a bar, then a header file in the kit or nothing (empty: none)"
   "ENABLE_CORE_FILES|s|on|off: kit-enable skips the core's AGENTS.md and CLAUDE.md"
   "ENABLE_PRECOMMIT|s|hookspath|gitdir: the pre-commit hook goes in the git directory, and git config isn't changed"
   "PROJECT_NOTES_FILE|s|AGENTS.md|the file /onboard writes project facts into, relative to the root"
