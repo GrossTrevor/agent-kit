@@ -45,6 +45,13 @@ and no kept file, an install is as in 0.7.0.
   compared by component, so `~/.loc` or `~/xs01` beside `~/xs01x/R.md` still install.
 - `pending/` is now mode 0700, and each pending copy and `.diff` has no group or other permission bits, so a diff
   quoting a private edit isn't readable by others.
+- Privacy of `pending/` is checked after the copy: if it can't be made private, the install dies naming the path
+  and leaves no readable `pending/`.
+- An item whose target is a symlink with a trailing slash in its text (`~/lnk` pointing at `~/.claude/settings.json/`),
+  or a resolved target ending in `/`, `/.` or `/..`: the link's resolved path is now compared too, so these no
+  longer slip past the checks above. A target below a file the installer writes (`~/.claude/CLAUDE.md/x`,
+  `~/.claude/settings.json/x`, below the Codex file) is refused as well.
+- A header whose last byte is NUL now gets the blank line (it was treated as ending in a newline).
 - `~/.config/<KIT_NAME>/pending` that exists and is not a plain directory (a file, or a symlink): `<path> isn't a plain
   directory: move it, then install again`.
 
@@ -67,6 +74,7 @@ HEAD -- tests/`, run when this was written, less the two fixture files below):
 - `tests/test-install-extra-rules-0-8-0.sh`
 - `tests/test-install-pending-0-8-0.sh`
 - `tests/test-install-review-0-8-0.sh`
+- `tests/test-install-review-r2-0-8-0.sh`
 - `tests/test-kit-info-install-extra-rules-0-8-0.sh`
 
 ## The user's locked edits
