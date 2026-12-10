@@ -47,6 +47,23 @@ mode_fast() {
   untested_account
   write_stamp
 }
+# After every scanner has run (core-0-8-0-verify R15-R17): any row in the failures list ends the run, with the list and
+# one FAIL line naming the first and the rest. A list that can't be read is a failure too, never a stamp.
+av_scan_fail_if_any() {
+  local rows row repo label log first="" rest="" n=0 shown
+  rows=$(cat "$AV_SCAN_TSV") || fail_now 'at "scan-failures list" (could not be read)'
+  [[ -n "$rows" ]] || return 0
+  printf 'scanners failed:\n'
+  while IFS= read -r row; do
+    # split by hand: read with a tab IFS would drop an empty first field (a single repo has no repo name)
+    repo=${row%%$'\t'*}; row=${row#*$'\t'}; label=${row%%$'\t'*}; log=${row#*$'\t'}
+    if [[ -n "$repo" ]]; then shown="$repo: $label"; printf '  %s (%s): %s\n' "$label" "$repo" "$log"
+    else shown=$label; printf '  %s: %s\n' "$label" "$log"; fi
+    n=$((n + 1))
+    if (( n == 1 )); then first=$shown; else rest+="${rest:+, }\"$shown\""; fi
+  done <<<"$rows"
+  fail_now "at \"$first\"${rest:+; also failed: $rest}"
+}
 mode_full() {
   av_ws_root_plan full
   av_slots_check
@@ -54,5 +71,6 @@ mode_full() {
   tests_check
   untested_account
   av_ws_each av_scan
+  av_scan_fail_if_any
   write_stamp
 }
