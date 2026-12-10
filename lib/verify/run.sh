@@ -31,6 +31,8 @@ finish() {
   fi
   # The attention seam: in full, each AV_ATTENTION_HOOKS function's lines come before the summary (diff.sh)
   if [[ "$MODE" == full ]] && declare -F diff_hooks >/dev/null; then diff_hooks; fi
+  # then each module's attention lines from this run (av_full_attention, diff.sh)
+  if [[ "$MODE" == full && -s "$AV_ATTN_FULL" ]]; then cat "$AV_ATTN_FULL"; fi
   (( pk > 0 )) && u="$pk packages"
   (( fl > 0 )) && u="${u:+$u, }$fl files"
   [[ -z "${AV_STAMP_FP:-}" ]] || printf 'fingerprint: %s\n' "$AV_STAMP_FP"
@@ -89,6 +91,11 @@ step() {  # step <kind> "<label>" cmd args... — output to a log; on failure sh
 AV_SCAN_TSV="$LOGDIR/scan-failures.tsv"
 if [[ "$MODE" == full ]]; then
   : > "$AV_SCAN_TSV" || fail_now 'at "scan-failures list"'
+fi
+# full's module attention lines (diff.sh's av_full_attention appends, finish prints); emptied here so a stale one never shows
+AV_ATTN_FULL="$LOGDIR/attention-full.txt"
+if [[ "$MODE" == full ]]; then
+  : > "$AV_ATTN_FULL" || fail_now 'at "attention list"'
 fi
 scan_step() {
   local kind=$1 bare=$2 sk label; shift 2

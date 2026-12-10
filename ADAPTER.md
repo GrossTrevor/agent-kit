@@ -118,6 +118,7 @@ a step naming the module and verb. Environment: the exported repo config, `CORE_
 | `AV_CHANGED` | a file: changed source under `AV_ROOT`, one path a line |
 | `AV_TARGETS` | a file: `<dir>\t<reason>`, this module's affected packages, for `plan` |
 | `AV_STATE` | `<root>/.agent/verify/<module name>/`, for the module's own state |
+| `AV_SECTION` | set on the `attention` call only: an absolute path the module may write a markdown section to (removed before the call; a non-empty file shows as `### <module>` and its first 200 lines in the change report's Needs attention) |
 
 | verb | prints | exit |
 |---|---|---|
@@ -127,6 +128,7 @@ a step naming the module and verb. Environment: the exported repo config, `CORE_
 | `plan <fast\|full\|e2e>` | plan lines | 0, 3 |
 | `plan-root <fast\|full>` | plan lines for the workspace root, run before any repo's (workspace only, cwd and `AV_ROOT` the root) | 0, 3 |
 | `deps-diff <merge-base>` | `<dir>\t<added\|removed\|changed\|new-package>\t<dep>\t<from>\t<to>` | 0, 3 |
+| `attention <merge-base>` | Needs attention lines, one a line (each counts as one item in the change report, and `full` prints them before its summary); called only when the repo has a merge-base | 0, 3 |
 | `rules` | semgrep config paths, one a line | 0, 3 |
 | `scan new` | findings in added lines, `path:line: <rule> <message>` | 0 none, 1 some, 3 |
 | `scan all <tsv>` | appends `<tool>\t<rule>\t<file>\t<line>` rows to `<tsv>` | 0, 3 |
