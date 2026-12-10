@@ -82,7 +82,7 @@ av_packs_exist() {  # step: every pack path exists
 av_semgrep_probe() {  # prints semgrep's own words; returns 0 when `semgrep --version` works
   local o
   if ! command -v semgrep >/dev/null 2>&1; then echo "not installed"; return 1; fi
-  if o=$(semgrep --version 2>&1 </dev/null); then return 0; fi
+  if o=$(semgrep --version 2>&1 </dev/null); then head -n1 <<<"$o"; return 0; fi
   o=${o//$'\n'/ }
   echo "${o:0:300}"; return 1
 }
@@ -168,7 +168,7 @@ av_gitleaks_ok() {  # step: gitleaks is installed and at least 8.19 (the `git` a
   if [[ "$v" =~ $re ]]; then maj=${BASH_REMATCH[1]}; min=${BASH_REMATCH[2]}
   else printf 'gitleaks: could not read its version from "%s"; %s.%s or later is needed\nfix: %s\n' \
     "$v" "$GITLEAKS_MIN_MAJOR" "$GITLEAKS_MIN_MINOR" "$(reinstall_hint gitleaks)"; return 1; fi
-  if (( maj > GITLEAKS_MIN_MAJOR || (maj == GITLEAKS_MIN_MAJOR && min >= GITLEAKS_MIN_MINOR) )); then return 0; fi
+  if (( maj > GITLEAKS_MIN_MAJOR || (maj == GITLEAKS_MIN_MAJOR && min >= GITLEAKS_MIN_MINOR) )); then printf '%s\n' "$v"; return 0; fi
   printf 'gitleaks: %s.%s is too old; %s.%s or later is needed (it adds the git and dir commands)\nfix: %s\n' \
     "$maj" "$min" "$GITLEAKS_MIN_MAJOR" "$GITLEAKS_MIN_MINOR" "$(reinstall_hint gitleaks)"
   return 1

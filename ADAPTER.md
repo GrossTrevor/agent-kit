@@ -532,7 +532,7 @@ non-executable script, an unknown event or a bad timeout stops the install. Each
 
 | function | |
 |---|---|
-| `kit_probe_tool <name>` | probes one `CHECK_TOOLS` tool: exit 0 means it works; exit 1 means it doesn't, and the one line printed says why; exit 3 means it isn't the kit's tool, so the core probes it |
+| `kit_probe_tool <name>` | probes one `CHECK_TOOLS` tool: exit 0 means it works; exit 1 means it doesn't, and the one line printed says why; exit 3 means it isn't the kit's tool, so the core probes it; exit 4 means not applicable here (the line printed says why): shown as `-`, never a failure; on exit 0 the first non-empty line printed is the version, shown at the end of the `ok` row |
 | `kit_install_tool <name>` | installs one tool for `kit-info tools --install`: exit 0 installed, 1 failed; exit 3 means it isn't the kit's tool, so the core's installer (if it has one) runs |
 | `kit_project_name` | prints the project's name, which `kit-enable` puts for `__PROJECT__` in its templates. Undefined: the root directory's name |
 
