@@ -6,7 +6,7 @@
 |---|---|---|
 | `lib/install/rules.sh` | `ki_extra_rules_check <core> <kit> <home> <install home> <codex file> <kit name> [<item>...]`: R4's checks, refusing with the item named | R4 |
 | `tools/kit-install.sh` | check phase: the items, `pending/`'s shape; step 5: header items placed, pending copies, `pending/` swapped in; step 7: block items; the summary's Kept wording; the header comment | R2-R9 |
-| `lib/adapter.sh` | `INSTALL_EXTRA_RULES\|l\|\|…`, right after `INSTALL_CODEX_RULES` | R1, R13 |
+| `lib/adapter.sh` | `INSTALL_EXTRA_RULES\|l\|\|…`, right after `ENABLE_EXCLUDES` (D-2 A) | R1, R13 |
 | ADAPTER.md | the key's row, after `INSTALL_CODEX_RULES`; the pending directory in the installer's paragraph | R1, R6 |
 | MIGRATION.md | one "New adapter keys" row, after `INSTALL_CODEX_RULES`'s | R13 |
 | `tests/mocks/web/kit/adapter.conf` | one added line: `INSTALL_EXTRA_RULES=~/.mock-web-rules/RULES.md\|` | R13 |
@@ -98,7 +98,7 @@ None: one process, run by hand. R10 and R11 are property tests.
 
 Recounted against every test file on main at e7f791b:
 - `tests/fixtures/kit-info-defaults.tsv` and `tests/fixtures/kit-info-full.tsv`: one line inserted in each, right after
-  line 89 (`INSTALL_CODEX_RULES	~/.codex/AGENTS.md`): `INSTALL_EXTRA_RULES` (an empty default; the full fixture's demo
+  line 92 (`ENABLE_EXCLUDES	…`; D-2 A: after line 89, `tests/test-install-keys.sh:80-83` fails): `INSTALL_EXTRA_RULES` (an empty default; the full fixture's demo
   kit doesn't set it). They fail `tests/test-kit-info.sh` until T4 lands, so they go on the stage branch as a `test(T3)`
   commit.
 - None else:

@@ -5,7 +5,8 @@ roadmap R4). Stage S2 of campaign core-0-8-0 (roadmap-1-0 D-5 A).
 
 **Status:** draft, 2026-12-09, for the user's approval.
 
-**Decisions** (this spec's `decisions.md`): **D-1 A**, decided by the user on 2026-12-09: M1 2026-12-10, M2 2026-12-13.
+**Decisions** (this spec's `decisions.md`): **D-1 A**, decided by the user on 2026-12-09: M1 2026-12-10, M2 2026-12-13. **D-2 A**, by
+the user on 2026-12-09: the key after `ENABLE_EXCLUDES`, registered at the check-in as `feat(T4)`.
 
 **Decided in this spec, no brief needed** (reversible, and inside the roadmap's limits):
 - An item with a header file is the kit's own file: written whole and placed through the manifest. An item without one
@@ -17,7 +18,8 @@ roadmap R4). Stage S2 of campaign core-0-8-0 (roadmap-1-0 D-5 A).
   takes exactly four arguments and prints exactly one line (`tests/test-install-place.sh`, header).
 - No `kit-info health` check for the new key: no `INSTALL_*` key has one; the installer's check phase refuses a bad
   value before any write, as it does for `INSTALL_LINKS` and `INSTALL_RULES`.
-- The key sits after `INSTALL_CODEX_RULES` in `lib/adapter.sh`, so its fixture lines don't depend on whether S1's key
+- The key sits after `ENABLE_EXCLUDES` in `lib/adapter.sh` (D-2 A: `tests/test-install-keys.sh:80-83` pins the twelve keys after
+  `REQUIRED_TOOLS`), so its fixture lines don't depend on whether S1's key
   (appended last) merges first.
 
 **Already decided:** roadmap-1-0 D-5 A (this is S2, one spec a night; no dependency on S1), D-6 A (this spec sets

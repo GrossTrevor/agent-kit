@@ -19,3 +19,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: S1 or S2 moving a night (then both dates move with it).
   If it turns out wrong: `kit-status` shows M2 at risk; edit the table's targets.
 **Timeline impact:** none for any option; the dates only describe the plan.
+
+### D-2: Where does INSTALL_EXTRA_RULES go in KA_KEYS, and how does it reach the stage branch so fast is green for T2?            [blocks: S2 prep, T2, T4]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-09 by planner · **Decided:** 2026-12-09
+**Answer (user):** A: the key after ENABLE_EXCLUDES (fixture line 92). The user's test(T3) adds the fixture lines there, then the lead commits feat(T4) registering the key with its ADAPTER.md and MIGRATION.md rows at the check-in. By the user.
+**Unblocked:** S2 prep, T2, T4
+**Why it matters now:** design.md puts the key after `INSTALL_CODEX_RULES` (fixture line 89), which a locked test pins, and the key lands with T4, the second task: T2 and T4 would both park on `fast`.
+**Context:**
+- `tests/test-install-keys.sh:82-83` pins the twelve keys after `REQUIRED_TOOLS`. Scratch copy of cd05bd5 with design.md's placement: 1 of 189 fails.
+- The fixture lines alone: `tests/test-kit-info.sh` fails 3 of 178.
+- The key after `ENABLE_EXCLUDES` (fixture line 92) with ADAPTER.md and MIGRATION.md rows: both pass, and so does the whole `tests/run.sh`, 305 of 305.
+- S1 appends its key last, so line 92 merges cleanly. Precedent: core-0-8-0-verify D-3 A.
+**Options:**
+  A. At the check-in the user's `test(T3)` adds the line after `ENABLE_EXCLUDES`; the lead's `feat(T4)` registers the key there, with both doc rows. T4 does the rest tonight, the web mock's line included.
+  B. design.md's placement, plus a user edit to the locked test-install-keys.sh (its key list and "twelve").
+  C. Defer: T2 parks on `fast`.
+**Recommendation:** A because it needs no locked edit beyond the two fixture lines and keeps tasks.md's order. Confidence: high.
+  What would change it: a ruling that no code lands outside a night task.
+  If it turns out wrong: revert the one commit; T4 adds the same lines tonight.
+**Timeline impact:** A: none. B: none, one more locked edit. C: S2 and M2 move a night.
