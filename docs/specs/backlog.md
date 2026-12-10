@@ -652,3 +652,43 @@ Do: probe it with one live worktree-isolated subagent. If the cwd is the parent'
 - **Revisit when:** none
 
 tests/test-backlog-seed.sh pins targets the backlog is meant to change. Check 2 compares each seed line's target with backlog entry B-k, and check 4 (lines 247-256) pins the D-7 A and /triage entries' seed targets to v0.8.0. Retargeting a seeded entry (roadmap-1-0 D-4 A did four) turns main red, which blocks every Hawthorne preflight; it went unnoticed from 8158b81 to S2's prep. Campaign core-0-8-0 D-3 A and D-4 A: B-57 and B-58's seed targets follow the backlog; B-51 and B-52 stay v0.8.0 with a note. Fix: a user-approved locked edit at S6's check-in so the seed checks compare kind, size, source and title but not target (and drop check 4's two target pins), then set B-51 to v0.9.0 and B-52 to v0.10.0. Also worth a lesson: a backlog retarget needs `tests/test-backlog-seed.sh` run before committing.
+
+### B-79: Installer: pending copy of X collides with X.diff (core-0-8-0-install review F3)
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10 by hawthorne
+- **Source:** core-0-8-0-install review, S2
+- **Revisit when:** none
+
+core-0-8-0-install review F3 (Codex P2), left unfixed in S2's fix round because it changes behaviour. Two kept files whose paths are `X` and `X.diff` (e.g. a header item `~/notes/R.md.diff` beside a kept `~/notes/R.md`) collide under `~/.config/<KIT_NAME>/pending/`: `X`'s diff is overwritten by `X.diff`'s pending copy, so R10 (one copy and one diff per kept file) fails for that pair. Repro: `.agent/review/ship/core-0-8-0-s2-core-0-8-0-install/repro.sh` F3. Fix options: in `pend_keep` (tools/kit-install.sh) skip the colliding diff with a warning, or refuse such a pair of header items in `ki_extra_rules_check`. Installer change, so +1 review.
+
+### B-80: Installer: a header item turned block item is listed as no longer installed (core-0-8-0-install review F7)
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10 by hawthorne
+- **Source:** core-0-8-0-install review, S2
+- **Revisit when:** none
+
+core-0-8-0-install review F7, left unfixed in S2's fix round because it changes the summary's wording. When a header item becomes a block item for the same target, its manifest line stays and every install lists it under Kept as "no longer installed: remove it yourself", while step 7 writes the kit's block into that same file. Repro: `.agent/review/ship/core-0-8-0-s2-core-0-8-0-install/repro.sh` F7. Suggested fix: keep the block items' targets in a set in tools/kit-install.sh step 5; for those, still append the manifest line to PLACED but add no Kept item (or drop the manifest line). Installer change, so +1 review.
+
+### B-81: Installer: pending path for a target reached through a HOME symlink (core-0-8-0-install review F8)
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10 by hawthorne
+- **Source:** core-0-8-0-install review, S2
+- **Revisit when:** none
+
+core-0-8-0-install review F8 (cosmetic). An INSTALL_EXTRA_RULES target written as an absolute path outside the literal `$HOME` that resolves into it (HOME reached through a symlink) gets its pending copy at `pending//<absolute path>` instead of the path under `$HOME` that R6 names. Nothing escapes `pending/`. Repro: `.agent/review/ship/core-0-8-0-s2-core-0-8-0-install/repro.sh` F8. Fix: in `pend_keep` (tools/kit-install.sh) take `rel` from the resolved path relative to the resolved HOME, or refuse such targets in R4.
+
+### B-82: Installer: INSTALL_EXTRA_RULES refused under a HOME with a trailing slash (core-0-8-0-install review F9)
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10 by hawthorne
+- **Source:** core-0-8-0-install review, S2
+- **Revisit when:** none
+
+core-0-8-0-install review F9. With HOME set with a trailing slash, every `~/` INSTALL_EXTRA_RULES item expands to `$HOME//x` and `ki_extra_rules_check` (lib/install/rules.sh, the segment check) refuses it as an empty segment, so the web mock (whose item is `~/.mock-web-rules/RULES.md|`) no longer installs under such a HOME, where 0.7.0's installer did (exit 0). Repro: `.agent/review/ship/core-0-8-0-s2-core-0-8-0-install/repro-home-slash.sh`. Suggested fix: run the segment check on the value as written, with `~/` removed. It loosens a refusal, so it is the user's call and needs its own +1 review; a known limit until then.
+
+### B-83: Installer: R4 case-sensitivity, leftover pending swap dirs, unchecked pending chmod (core-0-8-0-install review)
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10 by hawthorne
+- **Source:** core-0-8-0-install review, S2
+- **Revisit when:** none
+
+From core-0-8-0-install's review (S2), not demonstrated on this Linux host. (1) R4 in `ki_extra_rules_check` compares paths as strings, so on a case-insensitive filesystem (macOS by default) a different-case spelling of a protected target (e.g. `~/.Claude/CLAUDE.md`) may not be refused. (2) A signal during the pending/ swap in tools/kit-install.sh can leave `pending.new.*` or `pending.old.*` next to `~/.config/<KIT_NAME>/pending`; the next install doesn't clean them up. (3) The fix round's `chmod` calls on the pending scratch tree ignore failures (`2>/dev/null`); the 0700 `pending/` still keeps the files private.
