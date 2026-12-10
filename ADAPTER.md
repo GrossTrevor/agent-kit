@@ -219,23 +219,29 @@ repo a step works in. This isn't a boundary:
   agent-verify's own environment did.
 - A repo's own `EXTRA_FAST_CMD` that sets a guard key exits 2 naming the key (core-0-6-2 D-13, core-0-8-0 B-68). The
   guard reads the line raw, with quote marks, `$'`, `$"` and backslashes taken out, and with every expansion that
-  directly follows a key name taken out as well (`${e}`, `$(:)`, a backquote, `$e`, `$1`, `$@`, repeatedly). It
-  refuses a key followed by:
+  directly follows a key name taken out as well (`${e}`, `$(:)`, a backquote, `$e`, `$1`, `$@`, `$'..'`, `$".."`, a
+  `"$e"`, repeatedly), on the raw line too, where an expansion's end is found the way bash reads it: a quoted or
+  escaped `}`, `)`, `(` or backquote inside it (`${e:+'}'}`, `$(: ')')`, `$(: \))`, `${e//x/\}}`) doesn't end it. An
+  expansion right after a key whose end can't be found with confidence (unbalanced, or a `case` pattern's `)` inside
+  `$( )`) refuses the line when an `=`, `++` or `--` appears anywhere after it. It refuses a key followed by:
   - an operator ending in `=`: `NAME=x` before the command, after `env` or a wrapper, after `&&` or `;`, with `export`,
     as an argument (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}`
     default or a compound assignment (`((PROTECTED_TESTS|=1))`), with the name split by quote marks, `$'...'`, `$"..."`
     or a backslash, or with an expansion between the name and the `=` (`env PROTECTED_TESTS${e}=x`);
   - blanks and then `=` or an assigning operator (`(( PROTECTED_TESTS = 1 ))`, `let "PROTECTED_TESTS += 1"`), never
     `==`, `!=`, `<=` or `>=`;
-  - `++` or `--` (`((PROTECTED_TESTS++))`), or `++` or `--` before it (`((++PROTECTED_TESTS))`); `-- NAME` and
-    `++ NAME` with a blank between count only on a line with `((` or the word `let`, so `grep -- NAME f` and `grep NAME
-    --count f` still run;
+  - `++` or `--` directly after it, whatever follows (`((PROTECTED_TESTS++))`, `((PROTECTED_TESTS++1))`,
+    `((PROTECTED_TESTS--1))`), or `++` or `--` before it (`((++PROTECTED_TESTS))`), or `++ NAME` across blanks anywhere;
+    `NAME ++` (blanks, then not a name character or `-`) too; `-- NAME` with a blank between counts only on a line with
+    `((`, `$[`, `[[`, `:(` or the word `let`, so `grep -- NAME f` and `grep NAME --count f` still run;
+  - a brace group holding `,`, `..` or `=` (`export PROTECTED_TESTS{=x,}`, `env PROTECTED_TESTS{,}=x`);
   - a backslash, on the raw line (`$'PROTECTED_TESTS\075x'`).
 
   So the guard also refuses lines that only read a key: a key before a backslash (`grep 'PROTECTED_TESTS\s' f`); a key,
   an expansion and `=` in a plain argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `NAME = x` or `NAME ++`
-  argument, make's spaced form (`'PROTECTED_TESTS = x'`) included. A step that takes such a word as an argument has to
-  be written another way. Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key
+  argument, make's spaced form (`'PROTECTED_TESTS = x'`) included; `NAME++x`, `NAME--x` and `NAME{a,b}` as an
+  argument; a key, an expansion the scan can't read, and an `=` later on the line. A step that takes such a word as an
+  argument has to be written another way. Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key
   set without `=` (`read`, `printf -v`, a nameref: `declare -n r=PROTECTED_TESTS; export r=x`).
 - A kit mode's script gets no guard key.
 

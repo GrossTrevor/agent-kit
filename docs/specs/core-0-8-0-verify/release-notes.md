@@ -19,16 +19,24 @@ no module answering `attention`, no kit probe exiting 4 and at most one failing 
     (`env PROTECTED_TESTS${e}=x`, which 0.6.2's last round let through);
   - blanks and then `=` or an assigning operator (`(( PROTECTED_TESTS = 1 ))`, `let "PROTECTED_TESTS += 1"`), never `==`,
     `!=`, `<=` or `>=`;
-  - `++` or `--` (`((PROTECTED_TESTS++))`, also across blanks), or with `++` or `--` directly before it
-    (`((++PROTECTED_TESTS))`); `++ KEY` across blanks counts anywhere, `-- KEY` across blanks only on a line with `((`
-    or the word `let`, so `grep -- BASE_BRANCH f` and `grep BASE_BRANCH --count f` still run.
+  - `++` or `--` directly after it, whatever follows (`((PROTECTED_TESTS++))`, `((PROTECTED_TESTS++1))`,
+    `((PROTECTED_TESTS--1))`), or after blanks and then not a name character or `-`, or with `++` or `--` directly before
+    it (`((++PROTECTED_TESTS))`); `++ KEY` across blanks counts anywhere, `-- KEY` across blanks only on a line with
+    `((`, `$[`, `[[`, `:(` or the word `let`, so `grep -- BASE_BRANCH f` and `grep BASE_BRANCH --count f` still run;
+  - a brace group right after it holding `,`, `..` or `=` (`export PROTECTED_TESTS{=x,}`, `env PROTECTED_TESTS{,}=x`).
+- The expansions after a key are also read on the raw line, the way bash reads them: a quoted or escaped `}`, `)`, `(`
+  or backquote inside one doesn't end it (`env PROTECTED_TESTS${e:+'}'}=x`, `$(: ')')`, `$(: \))`, a backquote holding
+  `\``, `${e//x/\}}`), and `$'..'`, `$".."` and `"$e"` right after a key are expansions too (`env PROTECTED_TESTS$'\0'=x`).
+  When the end of an expansion right after a key can't be found with confidence (unbalanced, or a `case` pattern's `)`
+  inside `$( )`), the line is refused if an `=`, `++` or `--` appears anywhere after the key.
 - `let` is recognised: a line holding `((` or the word `let` is read as arithmetic.
 - The guard's comment and ADAPTER.md's `EXTRA_FAST_CMD` paragraph list what it recognises, what it refuses as a result
   and what it doesn't read, and no longer say "every operator that assigns".
 - Documented false refusals (lines that only read a key and are refused anyway, by design, as round 7 did for a key
   before a backslash): a key before a backslash (`grep 'PROTECTED_TESTS\s' f`); a key, an expansion and `=` in a plain
-  argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `KEY = x` or `KEY ++` argument, make's spaced form included. A
-  step that takes such a word as an argument has to be written another way.
+  argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `KEY = x` or `KEY ++` argument, make's spaced form included;
+  `KEY++x`, `KEY--x` or `KEY{a,b}` as an argument; a key, an expansion the scan can't read and an `=` later on the line.
+  A step that takes such a word as an argument has to be written another way.
 - An internal error in the guard (a pattern bash can't compile) exits 2 and refuses; it never reads as "no match".
 
 **New: a module's `attention <merge-base>` verb and `AV_SECTION` (C-21)**
@@ -36,7 +44,8 @@ no module answering `attention`, no kit probe exiting 4 and at most one failing 
   nothing; any other exit fails the run at a step naming the module and verb. It is called only when the repo has a
   merge-base, per repo in a workspace.
 - `agent-verify diff`: each non-empty line is a Needs attention item (`- **<module>**: <line>`), raising the count and
-  making the level RISK.
+  making the level RISK. In a workspace, a repo with no changed files and no attention lines still shows the section a
+  module wrote to `AV_SECTION`.
 - `AV_SECTION` is set on the `attention` call only: an absolute path the module may write markdown to. The driver
   removes it before the call; a non-empty file shows in the change report as `### <module>` and its first 200 lines,
   inside Needs attention.
@@ -83,7 +92,7 @@ no module answering `attention`, no kit probe exiting 4 and at most one failing 
 **Changed: `kit_probe_tool` exit 4 and versions in `kit-info tools` (C-40, C-41)**
 - `kit_probe_tool <name>` may exit 4, "not applicable here": the `kit-info tools` row's status is `-` and its note is
   `not applicable here: <the probe's first line>`, whatever the tool's need. It isn't in Needs attention and doesn't
-  change the exit. ADAPTER.md documents exit 4.
+  change the exit, also when the exit 4 comes from the probe after `--install`'s install. ADAPTER.md documents exit 4.
 - A probe that succeeds and prints output now ends its `ok` row with the first non-empty line, at most 60 characters,
   after the note. The core's own gitleaks and semgrep probes print the version line they read. `agent-verify paths`
   keeps its `<tool> ok` rows.
@@ -104,12 +113,15 @@ limits) must write that step another way; `agent-verify full` shows the refusal.
 ## Test files
 
 New or changed under `tests/` since the stage started (`git diff --name-only 85360f50434e16729c3349985494daa6667ae860
-HEAD -- tests/`, minus the two fixtures below), the seven new files mode 100755 and shellcheck clean:
+HEAD -- tests/`, minus the two fixtures below), the ten new files mode 100755 and shellcheck clean:
 - `tests/mocks/web/kit/adapter.conf` (one added line: a value for the key)
 - `tests/test-kit-info-scan-excludes-0-8-0.sh`
+- `tests/test-tools-na-install-0-8-0.sh` (review r1: exit 4 after `--install`'s install)
 - `tests/test-tools-na-version-0-8-0.sh`
 - `tests/test-verify-attention-0-8-0.sh`
+- `tests/test-verify-attention-ws-section-0-8-0.sh` (review r1: a clean workspace repo's section)
 - `tests/test-verify-guard-keys-b68-0-8-0.sh`
+- `tests/test-verify-guard-keys-b68-r9-0-8-0.sh` (review r1: quoted delimiters, `++N`/`--N`, brace groups, ANSI-C)
 - `tests/test-verify-scan-excludes-0-8-0.sh`
 - `tests/test-verify-scanners-all-0-8-0.sh`
 - `tests/test-verify-semgrep-probe-kit-0-8-0.sh`
@@ -130,9 +142,16 @@ None.
 
 The guard (B-68):
 - R5's false refusals above are by design: the guard is fail-closed.
-- Beyond R5's list, three more read-only spellings are refused: `grep KEY -- f` (a key, blanks, then a bare `--`);
-  `--KEY` or `++KEY` directly before a key, anywhere on the line; and `KEY =~ x` with a bare key (the `=` is read as an
-  assignment).
+- Beyond R5's list, more read-only spellings are refused: `grep KEY -- f` (a key, blanks, then a bare `--`);
+  `--KEY` or `++KEY` directly before a key, anywhere on the line; `KEY =~ x` with a bare key (the `=` is read as an
+  assignment); `KEY++x`, `KEY--x` (`++` or `--` directly after a key, whatever follows); `KEY{a,b}` (a brace group with
+  `,`, `..` or `=` right after a key); `-- KEY` with a blank on a line that also holds `[[`, `$[` or `:(`; and a key
+  followed by an expansion whose end the scan can't find (unbalanced, a `case` pattern) with an `=`, `++` or `--` later
+  on the line.
+- The scan of an expansion's end is bash's rules in a small scanner, not bash's parser: a form it misreads without
+  noticing (an exotic nesting of quotes inside a here-document or a `$(( ))` with a quoted `)`) can still let a line
+  through. The property test's generator covers quoted and escaped `}`, `)`, `(`, `{` and backquotes, `case`, nested
+  `$( )` and `$'..'`.
 - Not read, as before: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key set through
   `read`, `printf -v`, `mapfile`, a `for` loop or a nameref.
 
