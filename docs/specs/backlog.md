@@ -717,3 +717,11 @@ From core-0-8-0-install's r4 review (S2, verdict approve). (1) No test covers th
 - **Revisit when:** none
 
 From core-0-8-0-install's r2 review of T2's part (Codex). When the installer's TMPDIR, or the directory its scratch copy inherits from, is setgid, `~/.config/<KIT_NAME>/pending` ends up mode 2700 rather than 0700. It is still owner-only, so nothing is exposed, but the locked check in `tests/test-install-review-0-8-0.sh` (`mode_is … 700`) would fail in a test environment whose TMPDIR is setgid.
+
+### B-87: SCAN_EXCLUDES_UNTRACKED: empty and newline items untestable; anchored semgrep exclude unchecked against real semgrep
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-verify T6 (S1): R13 lists an empty item and a newline inside an item as invalid SCAN_EXCLUDES_UNTRACKED shapes, but no adapter.conf spelling reaches the driver as such an item: `ka__fill` drops blank list lines and list items are one a line. So `tests/test-verify-scan-excludes-0-8-0.sh` and `tests/test-kit-info-scan-excludes-0-8-0.sh` assert no warning or health FAIL for those two shapes; they only pin that an empty value adds no empty `--exclude`. The driver's validation still rejects both if a future reader ever delivers them. Also: the excludes are passed to semgrep anchored (`--exclude /<item>`, gitignore syntax); the tests' stub models that syntax. If a real semgrep reads a leading `/` differently, the item simply isn't excluded in `audit` (the scan covers more, never less); `full` drops the files from its explicit list itself. Worth one real-semgrep check by day.
