@@ -344,7 +344,9 @@ for item in ${EXTRA[@]+"${EXTRA[@]}"}; do
   [[ -n ${item#*'|'} ]] || continue
   n=$((n + 1))
   mkdir -p -- "$OUT/extra" || ki_die "step $step: can't write the scratch directory"
-  { cat -- "${item#*'|'}" && printf '\n' && cat -- "$SCRATCH/codex-body"; } > "$OUT/extra/$n" ||
+  hdr=${item#*'|'} nl=$'\n'
+  if [[ -s $hdr && -n $(tail -c 1 -- "$hdr") ]]; then nl=$'\n\n'; fi
+  { cat -- "$hdr" && printf '%s' "$nl" && cat -- "$SCRATCH/codex-body"; } > "$OUT/extra/$n" ||
     ki_die "step $step: can't build the file for ${item%%'|'*} from ${item#*'|'}"
   XT=$(ki_expand "${item%%'|'*}")
   XTARGETS[$XT]=1
@@ -380,7 +382,9 @@ rm_plain() {  # rm_plain <path>: removes a path this installer made, never throu
 PEND=$CFG/pending
 if [[ -d $SCRATCH/pending ]]; then
   PNEW=$(mktemp -d "$CFG/pending.new.XXXXXX") || ki_die "step $step: can't make a directory next to $PEND"
-  chmod 755 -- "$PNEW"
+  chmod 700 -- "$PNEW"
+  find "$SCRATCH/pending" -type d -exec chmod 700 -- {} + 2>/dev/null
+  find "$SCRATCH/pending" -type f -exec chmod go-rwx -- {} + 2>/dev/null
   cp -pR -- "$SCRATCH/pending/." "$PNEW/" || { rm_plain "$PNEW"; ki_die "step $step: can't write $PNEW"; }
   if [[ -e $PEND || -L $PEND ]]; then
     [[ -d $PEND && ! -L $PEND ]] || { rm_plain "$PNEW"; ki_die "step $step: $PEND isn't a plain directory"; }

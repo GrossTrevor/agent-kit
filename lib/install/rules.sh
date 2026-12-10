@@ -94,9 +94,10 @@ ki_block_body() {
 # a missing target's directories are resolved through the nearest existing parent and never created.
 ki_extra_rules_check() {
   (( $# >= 7 )) || { _ki_rules_refuse "ki_extra_rules_check: needs a core, a kit, a home, an install home, an install bin, a Codex file and a kit name"; return 1; }
-  local core=$1 kit=$2 home=$3 ih=$4 ib=$5 codex=$6 name=$7 item t hdr x r h msg real
+  local core=$1 kit=$2 home=$3 ih=$4 ib=$5 codex=$6 name=$7 item t hdr x r h msg real lr
   shift 7
-  local -a prot=() under=()
+  local -a prot=() under=() dirs=() preal=() pitem=()
+  local i
   local -A seen=()
   h=$(_ki_resolve "$home") || { _ki_rules_refuse "INSTALL_EXTRA_RULES: can't resolve HOME $home"; return 1; }
   for x in "$home/.claude/CLAUDE.md" "$home/.claude/settings.json" "$codex"; do
@@ -108,6 +109,11 @@ ki_extra_rules_check() {
     [[ -n $x ]] || continue
     under+=("$x")
     if r=$(_ki_resolve "$x"); then under+=("$r"); fi
+  done
+  for x in "$home/.claude" "$home/.config/$name" "$ih" "$ib" "${codex:+${codex%/*}}"; do
+    [[ -n $x ]] || continue
+    dirs+=("$x")
+    if r=$(_ki_resolve "$x"); then dirs+=("$r"); fi
   done
   for item in "$@"; do
     if [[ $item != *'|'* || ${item#*'|'} == *'|'* ]]; then
@@ -133,6 +139,15 @@ ki_extra_rules_check() {
     done
     [[ -z ${seen[$real]+set} ]] ||
       { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': another item names the same target (${seen[$real]})"; return 1; }
+    for x in ${dirs[@]+"${dirs[@]}"}; do
+      [[ $t != "$x" && $x != "$t"/* && $real != "$x" && $x != "$real"/* ]] ||
+        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target is, or holds, $x, which the installer creates or writes"; return 1; }
+    done
+    for (( i = 0; i < ${#preal[@]}; i++ )); do
+      [[ ${preal[$i]} != "$real"/* && $real != "${preal[$i]}"/* ]] ||
+        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item' and '${pitem[$i]}': one target is a directory above the other"; return 1; }
+    done
+    preal+=("$real") pitem+=("$item")
     seen[$real]=$item
     if [[ -n $hdr ]]; then
       msg=$(ki_rules_check "$core" "$kit" "$hdr" 2>&1 >/dev/null) ||
@@ -142,6 +157,14 @@ ki_extra_rules_check() {
         _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target exists and isn't a regular file, or is a symlink"; return 1
       fi
     else
+      if [[ -L $t ]]; then
+        lr=$(readlink -f -- "$t") ||
+          { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': can't resolve the target's link"; return 1; }
+        [[ ! -e ${lr%/*} || -d ${lr%/*} ]] ||
+          { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target's link leads into something that isn't a directory"; return 1; }
+        [[ ! -e $lr || ( -f $lr && -r $lr ) ]] ||
+          { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target isn't a readable regular file (once its link is resolved)"; return 1; }
+      fi
       [[ ! -e $real || ( -f $real && -r $real ) ]] ||
         { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target isn't a readable regular file (once its link is resolved)"; return 1; }
     fi
