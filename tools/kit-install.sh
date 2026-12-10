@@ -9,7 +9,8 @@
 #
 # The kit directory is the one holding core/ and kit/; $KIT_ADAPTER is ignored. Every check runs before the first
 # write, so a refusal leaves the machine as it was: root, CLAUDECODE, REQUIRED_TOOLS on PATH, KIT_NAME's shape,
-# kit-info health's adapter lines, INSTALL_HOME and INSTALL_BIN, every link path, INSTALL_RULES, a dry render of the
+# kit-info health's adapter lines, INSTALL_HOME and INSTALL_BIN, every link path, INSTALL_RULES, every
+# INSTALL_EXTRA_RULES item (a malformed one is named), a dry render of the
 # core's rules, agents and skills (and their destinations), the hooks, the kit's settings layer and the user's
 # ~/.claude/settings.json, and ~/.config/<KIT_NAME>/pending if it exists and isn't a plain directory. Then it replaces INSTALL_HOME with a copy of the kit directory, staged in a sibling and
 # swapped in, and creates ~/.config/<KIT_NAME>/ with its deny-commands and allow-commands when they're missing. It links
@@ -17,7 +18,8 @@
 # the installed copy's kit-info, places the agents and skills (an edited one is kept, with the kit's version and a diff
 # in ~/.config/<KIT_NAME>/pending/, which each install replaces whole; one no longer installed is pruned when unedited;
 # ~/.config/<KIT_NAME>/installed.sha256 records them), backs up and writes ~/.claude/settings.json,
-# writes the kit's block into ~/.claude/CLAUDE.md and INSTALL_CODEX_RULES, prints a summary (Installed, Kept, Pruned,
+# writes the kit's block into ~/.claude/CLAUDE.md, INSTALL_CODEX_RULES and each INSTALL_EXTRA_RULES item without a header
+# (an item with one is a whole file, placed with the agents and skills, and never deleted once dropped), prints a summary (Installed, Kept, Pruned,
 # Skipped hooks, Warnings), then runs the installed copy's `kit-info tools` as a report.
 # Exit: 0 installed (or printed; the tools report never changes it), 1 refused or failed (the step named), 2 usage.
 set -uo pipefail
@@ -105,6 +107,14 @@ done
 # INSTALL_RULES (R10).
 mapfile -t RULES < <(ka_get INSTALL_RULES)
 ki_rules_check "$SRC_CORE" "$SRC_KIT" ${RULES[@]+"${RULES[@]}"} || exit 1
+
+# INSTALL_EXTRA_RULES (core-0-8-0-install R4): a malformed item is refused before any write.
+EXTRA=()
+while IFS= read -r item; do [[ -z $item ]] || EXTRA+=("$item"); done < <(ka_get INSTALL_EXTRA_RULES)
+CODEX_CHECK=""
+ka_val CODEX_CHECK INSTALL_CODEX_RULES
+[[ -z $CODEX_CHECK ]] || CODEX_CHECK=$(ki_expand "$CODEX_CHECK")
+ki_extra_rules_check "$SRC_CORE" "$SRC_KIT" "$HOME" "$IH" "$IB" "$CODEX_CHECK" "$NAME" ${EXTRA[@]+"${EXTRA[@]}"} || exit 1
 
 # The dry render (R15, R17): every core rules file, agent and skill, into a scratch directory, and the destinations.
 SCRATCH=$(mktemp -d) || ki_die "can't make a scratch directory"
@@ -262,6 +272,11 @@ S_INST+=("$(ki_tilde "$IH") (the kit, its rules rendered into rules/)")
 step=5
 OUT=$SCRATCH/out PLACED=$SCRATCH/placed MAN=$CFG/installed.sha256
 : > "$PLACED" || ki_die "step $step: can't write the scratch directory"
+# The Codex block's body, built once: the Codex block (step 7), each block item and each header item hold the same
+# body, even when INSTALL_CODEX_RULES is empty. It is written only under $SCRATCH.
+ki_block_body codex "$IH/core" "$SRC_KIT" "$IH" ${RULES[@]+"${RULES[@]}"} > "$SCRATCH/codex-body" ||
+  ki_die "step $step: can't build the Codex block"
+declare -A XTARGETS=()
 place() {  # place <src> <dest>
   local r
   OUT_SRC=$1
@@ -322,6 +337,31 @@ if [[ -n $CDIR ]]; then
     d=${d%/}; [[ -d $d ]] || continue
     while IFS= read -r -d '' f; do place "$f" "$HOME/.claude/skills/${d##*/}/${f#"$d"/}"; done < <(find "$d" -type f -print0 | LC_ALL=C sort -z)
   done
+fi
+# The header items of INSTALL_EXTRA_RULES (R3): the header's bytes, one blank line, then the Codex block's body.
+n=0
+for item in ${EXTRA[@]+"${EXTRA[@]}"}; do
+  [[ -n ${item#*'|'} ]] || continue
+  n=$((n + 1))
+  mkdir -p -- "$OUT/extra" || ki_die "step $step: can't write the scratch directory"
+  { cat -- "${item#*'|'}" && printf '\n' && cat -- "$SCRATCH/codex-body"; } > "$OUT/extra/$n" ||
+    ki_die "step $step: can't build the file for ${item%%'|'*} from ${item#*'|'}"
+  XT=$(ki_expand "${item%%'|'*}")
+  XTARGETS[$XT]=1
+  place "$OUT/extra/$n" "$XT"
+done
+# A header item no longer listed is never deleted (R5): the manifest records what was placed, and a path in it that is
+# neither under ~/.claude/agents or ~/.claude/skills nor placed now was one. It stays in the manifest and under Kept.
+if [[ -f $MAN ]]; then
+  while IFS= read -r l || [[ -n $l ]]; do
+    [[ $l =~ ^[0-9a-f]{64}\ /. ]] || continue
+    p=${l#* }
+    case $p in "$HOME/.claude/agents/"* | "$HOME/.claude/skills/"*) continue ;; esac
+    [[ -z ${XTARGETS[$p]+set} ]] || continue
+    [[ -e $p || -L $p ]] || continue
+    printf '%s\n' "$l" >> "$PLACED" || ki_die "step $step: can't write the scratch directory"
+    S_KEPT+=("$(ki_tilde "$p"): no longer installed: remove it yourself")
+  done < "$MAN"
 fi
 pr=$(ki_prune "$MAN" "$PLACED") || ki_die "step $step: the prune or the manifest $MAN failed"
 while IFS= read -r l; do
@@ -387,11 +427,15 @@ CODEX=""
 ka_val CODEX INSTALL_CODEX_RULES
 if [[ -n $CODEX ]]; then
   CODEX=$(ki_expand "$CODEX")
-  ki_block_body codex "$IH/core" "$SRC_KIT" "$IH" ${RULES[@]+"${RULES[@]}"} > "$SCRATCH/codex-body" ||
-    ki_die "step $step: can't build the Codex block"
   ki_put_block "$CODEX" "$NAME" "$SCRATCH/codex-body" || ki_die "step $step: can't write $CODEX"
   S_INST+=("$(ki_tilde "$CODEX") (the $NAME block)")
 fi
+for item in ${EXTRA[@]+"${EXTRA[@]}"}; do
+  [[ -z ${item#*'|'} ]] || continue
+  XT=$(ki_expand "${item%%'|'*}")
+  ki_put_block "$XT" "$NAME" "$SCRATCH/codex-body" || ki_die "step $step: can't write $XT"
+  S_INST+=("$(ki_tilde "$XT") (the $NAME block)")
+done
 
 # 8. The summary (R5).
 step=8

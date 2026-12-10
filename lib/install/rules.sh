@@ -87,3 +87,63 @@ ki_block_body() {
   fi
   printf '%s' "$body"
 }
+
+# ki_extra_rules_check <core dir> <kit dir> <home> <install home> <install bin> <codex file> <kit name> [<item>...]:
+# 0 if every INSTALL_EXTRA_RULES item may be installed (core-0-8-0-install R4); else 1, the first bad item named on
+# stderr. <install home>, <install bin> and <codex file> are expanded paths (<codex file> may be empty). It reads only:
+# a missing target's directories are resolved through the nearest existing parent and never created.
+ki_extra_rules_check() {
+  (( $# >= 7 )) || { _ki_rules_refuse "ki_extra_rules_check: needs a core, a kit, a home, an install home, an install bin, a Codex file and a kit name"; return 1; }
+  local core=$1 kit=$2 home=$3 ih=$4 ib=$5 codex=$6 name=$7 item t hdr x r h msg real
+  shift 7
+  local -a prot=() under=()
+  local -A seen=()
+  h=$(_ki_resolve "$home") || { _ki_rules_refuse "INSTALL_EXTRA_RULES: can't resolve HOME $home"; return 1; }
+  for x in "$home/.claude/CLAUDE.md" "$home/.claude/settings.json" "$codex"; do
+    [[ -n $x ]] || continue
+    prot+=("$x")
+    if r=$(_ki_resolve_file "$x"); then prot+=("$r"); fi
+  done
+  for x in "$ih" "$ib" "$home/.config/$name" "$home/.claude/agents" "$home/.claude/skills"; do
+    [[ -n $x ]] || continue
+    under+=("$x")
+    if r=$(_ki_resolve "$x"); then under+=("$r"); fi
+  done
+  for item in "$@"; do
+    if [[ $item != *'|'* || ${item#*'|'} == *'|'* ]]; then
+      _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item' isn't a target, one bar, then a header or nothing"; return 1
+    fi
+    t=${item%%'|'*} hdr=${item#*'|'}
+    t=$(ki_expand "$t")
+    [[ $t == /* && $t != *$'\n'* ]] ||
+      { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target isn't an absolute or ~/ path"; return 1; }
+    [[ $t/ != *//* && $t/ != */./* && $t/ != */../* ]] ||
+      { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target has an empty, . or .. segment"; return 1; }
+    real=$(_ki_resolve_file "$t") ||
+      { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': can't resolve the target (a loop, a dangling directory link, or a file where a directory belongs)"; return 1; }
+    [[ $real == "$h"/* ]] ||
+      { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target (it is $real) isn't strictly under HOME"; return 1; }
+    for x in ${prot[@]+"${prot[@]}"}; do
+      [[ $t != "$x" && $real != "$x" ]] ||
+        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target is $x, which the installer writes itself"; return 1; }
+    done
+    for x in ${under[@]+"${under[@]}"}; do
+      [[ $t != "$x" && $t != "$x"/* && $real != "$x" && $real != "$x"/* ]] ||
+        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target is inside $x, which the installer writes"; return 1; }
+    done
+    [[ -z ${seen[$real]+set} ]] ||
+      { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': another item names the same target (${seen[$real]})"; return 1; }
+    seen[$real]=$item
+    if [[ -n $hdr ]]; then
+      msg=$(ki_rules_check "$core" "$kit" "$hdr" 2>&1 >/dev/null) ||
+        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the header: ${msg#INSTALL_RULES: }"; return 1; }
+      [[ -r $hdr ]] || { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the header $hdr isn't readable"; return 1; }
+      if [[ -e $t || -L $t ]] && [[ -L $t || ! -f $t ]]; then
+        _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target exists and isn't a regular file, or is a symlink"; return 1
+      fi
+    else
+      [[ ! -e $real || ( -f $real && -r $real ) ]] ||
+        { _ki_rules_refuse "INSTALL_EXTRA_RULES: '$item': the target isn't a readable regular file (once its link is resolved)"; return 1; }
+    fi
+  done
+}
