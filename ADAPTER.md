@@ -100,7 +100,7 @@ they weren't run.
 | `VALUE_RULES` | none | list: `<label>\|<ERE>`: risky values in added lines. A match prints the label, never the value |
 | `VALUE_ALLOW` | none | list: strings removed from a line before `VALUE_RULES` match (documented fake values) |
 | `VALUE_EXCLUDE` | none | list: path globs (bash patterns, relative to each repo's root) exempt from `VALUE_RULES` and `IDENTIFIER_PATTERNS` only; the `.env` and client-exposed name checks still apply. Adapter-only |
-| `SCAN_EXCLUDES_UNTRACKED` | none | list: untracked paths, relative to each repo's root, excluded from semgrep and `audit`'s working-tree gitleaks scan; an item git tracks is warned about and still scanned, and the commit scan never uses it. Adapter-only |
+| `SCAN_EXCLUDES_UNTRACKED` | none | list: untracked paths, anchored at each repo's root (`out` is `<root>/out`, never a `pkg/out` below it), excluded from semgrep and `audit`'s working-tree gitleaks scan. An item git tracks is warned about once a run and still scanned; an invalid one (absolute, empty, a `..` or `.` segment, a glob or quote character, a leading `-`, a control character) is warned about and scanned, and `kit-info health` FAILs it. `full`'s commit scan never uses the key. Adapter-only: a repo config or the environment is never read |
 | `AUDIT_VALUES` | `off` | `on`: `agent-verify audit` checks tracked files against `VALUE_RULES` and `IDENTIFIER_PATTERNS`, one `values` row a hit, never the value. Anything else is off |
 
 ### Stack modules and slots

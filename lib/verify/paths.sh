@@ -83,7 +83,7 @@ mode_paths() {
   printf 'vendored paths: %s\n' "$(cfg_get "$ROOT" VENDORED_PATHS)"
   denyn=$(av_paths_deny_count) || exit 1   # kit_config_file refused a deny-commands file: its reason is on stderr (R6)
   printf 'deny list: %s patterns\n' "$denyn"
-  if ! skipped semgrep && av_semgrep_probe >/dev/null; then sg=semgrep; else sg="none (semgrep isn't usable or is skipped)"; fi
+  if ! skipped semgrep && av_semgrep_works >/dev/null; then sg=semgrep; else sg="none (semgrep isn't usable or is skipped)"; fi
   printf 'code scanner: %s\n' "$sg"
   ka_val s VERIFY_STAMP
   if [[ -z "$s" ]]; then echo "verify stamp: none (the Stop gate is off: VERIFY_STAMP is empty)"

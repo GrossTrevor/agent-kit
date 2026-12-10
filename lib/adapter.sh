@@ -117,7 +117,7 @@ KA_KEYS=(
   "REPO_CONFIG_EDIT|s||the REPO_CONFIG file the core's hints tell users to edit; empty: the first entry"
   "REPO_DECISIONS_FILE|s||the repo decision log, relative to the main checkout; empty: <specs dir>/decisions.md"
   "FORECAST_WORKDAYS|s||the days kit-status forecasts count (mon-fri); empty: every day"
-  "SCAN_EXCLUDES_UNTRACKED|l||untracked paths excluded from semgrep and audit's working-tree gitleaks scan; adapter-only (empty: none)"
+  "SCAN_EXCLUDES_UNTRACKED|l||untracked paths, anchored at each repo's root, excluded from semgrep and audit's working-tree gitleaks scan, never full's commit scan; adapter-only (empty: none)"
 )
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint kit_probe_tool kit_install_tool kit_project_name)
 KA_FUNCTIONS+=(kit_config_file kit_test_globs)  # 0.4.0

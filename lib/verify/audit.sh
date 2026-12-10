@@ -40,7 +40,7 @@ av_audit_code() {
   local probe
   if skipped semgrep; then note "code audit skipped (semgrep is in SKIP): no fallback scanner runs either"; return 0; fi
   av_applied_modules
-  if probe=$(av_semgrep_probe); then
+  if probe=$(av_semgrep_works); then
     av_collect_packs
     step extra "rule packs exist" av_packs_exist
     step extra "audit semgrep" av_audit_semgrep
@@ -57,7 +57,7 @@ av_audit_code() {
 av_audit_gitleaks() {  # step: gitleaks dir over the files, redacted; appends rows to $AV_AUDIT_TSV
   local tmp cfg="$LOGDIR/audit-gitleaks.toml" rc=0
   tmp=$(av_audit_tmp) || return 1
-  av_gitleaks_config "$cfg"
+  av_gitleaks_config "$cfg" dir
   gitleaks dir --no-banner --redact --exit-code 0 --config "$cfg" --report-format json --report-path "$tmp" . || rc=$?
   if (( rc == 0 )) && [[ -s "$tmp" ]]; then
     jq -r --arg root "$ROOT/" \
