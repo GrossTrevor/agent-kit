@@ -700,3 +700,20 @@ From core-0-8-0-install's review (S2), not demonstrated on this Linux host. (1) 
 - **Revisit when:** none
 
 From core-0-8-0-install's r4 review (S2, verdict approve). (1) No test covers the pending swap's failure paths in tools/kit-install.sh: the reviewer injected a failure at each of seven steps (holder mktemp, the copy, the privacy chmod, the pending.old mktemp, moving the old pending aside, moving the new one in with its restore, the holder rmdir) and each exited 1 with the old pending/ intact and nothing left behind; those cases belong in a new test file. Repro: `.agent/review/ship/core-0-8-0-s2-core-0-8-0-install-r4/swap-fail.sh`. (2) The release notes name CLAUDE.md and the Codex file for the link-destination protection in R4; settings.json gets it too. (3) B-83's third point (unchecked chmod on the pending tree) was fixed by the r2 and r3 rounds: the install now dies if pending/ can't be made private, and the copy sits in a 0700 holder until then.
+
+### B-85: kit-status --check expects ship/<slug>, but Moab stage branches are ship/<campaign>-<stage>-<slug>
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10 by hawthorne
+- **Versions:** core 0.7.0, web-agent-kit 2026.11.25
+- **Source:** core-0-8-0 S2 verifier
+- **Revisit when:** none
+
+`kit-status --check <slug>` reports "MISMATCH: phase is verified, but ship/<slug> doesn't exist" for every Moab stage, because a stage's branch is named `ship/<campaign>-<stage>-<slug>` (here `ship/core-0-8-0-s2-core-0-8-0-install`) and the status file can't record another branch name. It also notes the evidence path differs from the `.agent/evidence/ship-<slug>.md` that overstreet and the README name. Seen at S2 of core-0-8-0 (2026-12-10) and, per the verifier, at 0.7.0's S4. A fix: let the status file record the ship branch (set by `moab`/`hawthorne init`), and have `--check` and the evidence path read it.
+
+### B-86: Installer: pending/ is 2700 under a setgid TMPDIR, failing the locked mode-700 check there
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10 by hawthorne
+- **Source:** core-0-8-0-install review r2-t2
+- **Revisit when:** none
+
+From core-0-8-0-install's r2 review of T2's part (Codex). When the installer's TMPDIR, or the directory its scratch copy inherits from, is setgid, `~/.config/<KIT_NAME>/pending` ends up mode 2700 rather than 0700. It is still owner-only, so nothing is exposed, but the locked check in `tests/test-install-review-0-8-0.sh` (`mode_is … 700`) would fail in a test environment whose TMPDIR is setgid.
