@@ -9,14 +9,17 @@
 #
 # The kit directory is the one holding core/ and kit/; $KIT_ADAPTER is ignored. Every check runs before the first
 # write, so a refusal leaves the machine as it was: root, CLAUDECODE, REQUIRED_TOOLS on PATH, KIT_NAME's shape,
-# kit-info health's adapter lines, INSTALL_HOME and INSTALL_BIN, every link path, INSTALL_RULES, a dry render of the
+# kit-info health's adapter lines, INSTALL_HOME and INSTALL_BIN, every link path, INSTALL_RULES, every
+# INSTALL_EXTRA_RULES item (a malformed one is named), a dry render of the
 # core's rules, agents and skills (and their destinations), the hooks, the kit's settings layer and the user's
-# ~/.claude/settings.json. Then it replaces INSTALL_HOME with a copy of the kit directory, staged in a sibling and
+# ~/.claude/settings.json, and ~/.config/<KIT_NAME>/pending if it exists and isn't a plain directory. Then it replaces INSTALL_HOME with a copy of the kit directory, staged in a sibling and
 # swapped in, and creates ~/.config/<KIT_NAME>/ with its deny-commands and allow-commands when they're missing. It links
 # every core bin/* and each INSTALL_LINKS item into INSTALL_BIN, renders the core's rules into INSTALL_HOME/rules/ with
-# the installed copy's kit-info, places the agents and skills (an edited one is kept, one no longer installed is pruned
-# when unedited; ~/.config/<KIT_NAME>/installed.sha256 records them), backs up and writes ~/.claude/settings.json,
-# writes the kit's block into ~/.claude/CLAUDE.md and INSTALL_CODEX_RULES, prints a summary (Installed, Kept, Pruned,
+# the installed copy's kit-info, places the agents and skills (an edited one is kept, with the kit's version and a diff
+# in ~/.config/<KIT_NAME>/pending/, which each install replaces whole; one no longer installed is pruned when unedited;
+# ~/.config/<KIT_NAME>/installed.sha256 records them), backs up and writes ~/.claude/settings.json,
+# writes the kit's block into ~/.claude/CLAUDE.md, INSTALL_CODEX_RULES and each INSTALL_EXTRA_RULES item without a header
+# (an item with one is a whole file, placed with the agents and skills, and never deleted once dropped), prints a summary (Installed, Kept, Pruned,
 # Skipped hooks, Warnings), then runs the installed copy's `kit-info tools` as a report.
 # Exit: 0 installed (or printed; the tools report never changes it), 1 refused or failed (the step named), 2 usage.
 set -uo pipefail
@@ -105,6 +108,14 @@ done
 mapfile -t RULES < <(ka_get INSTALL_RULES)
 ki_rules_check "$SRC_CORE" "$SRC_KIT" ${RULES[@]+"${RULES[@]}"} || exit 1
 
+# INSTALL_EXTRA_RULES (core-0-8-0-install R4): a malformed item is refused before any write.
+EXTRA=()
+while IFS= read -r item; do [[ -z $item ]] || EXTRA+=("$item"); done < <(ka_get INSTALL_EXTRA_RULES)
+CODEX_CHECK=""
+ka_val CODEX_CHECK INSTALL_CODEX_RULES
+[[ -z $CODEX_CHECK ]] || CODEX_CHECK=$(ki_expand "$CODEX_CHECK")
+ki_extra_rules_check "$SRC_CORE" "$SRC_KIT" "$HOME" "$IH" "$IB" "$CODEX_CHECK" "$NAME" ${EXTRA[@]+"${EXTRA[@]}"} || exit 1
+
 # The dry render (R15, R17): every core rules file, agent and skill, into a scratch directory, and the destinations.
 SCRATCH=$(mktemp -d) || ki_die "can't make a scratch directory"
 STAGE=""
@@ -174,6 +185,10 @@ for f in "${!DEST[@]}"; do
   [[ ! -e $f ]] || { [[ -d ${DEST[$f]} && -d $f ]] || [[ ! -d ${DEST[$f]} && -f $f && -r $f ]]; } ||
     ki_die "$f is in the way (it isn't the kind of file ${DEST[$f]} is): move it, then install again"
 done
+[[ ( ! -e $CFG/pending && ! -L $CFG/pending ) || ( -d $CFG/pending && ! -L $CFG/pending ) ]] ||
+  ki_die "$CFG/pending isn't a plain directory: move it, then install again"
+HAVE_DIFF=1
+command -v diff >/dev/null 2>&1 || HAVE_DIFF=0
 CODEX=""
 ka_val CODEX INSTALL_CODEX_RULES
 [[ -z $CODEX ]] || CODEX=$(ki_expand "$CODEX")
@@ -257,13 +272,45 @@ S_INST+=("$(ki_tilde "$IH") (the kit, its rules rendered into rules/)")
 step=5
 OUT=$SCRATCH/out PLACED=$SCRATCH/placed MAN=$CFG/installed.sha256
 : > "$PLACED" || ki_die "step $step: can't write the scratch directory"
+# The Codex block's body, built once: the Codex block (step 7), each block item and each header item hold the same
+# body, even when INSTALL_CODEX_RULES is empty. It is written only under $SCRATCH.
+ki_block_body codex "$IH/core" "$SRC_KIT" "$IH" ${RULES[@]+"${RULES[@]}"} > "$SCRATCH/codex-body" ||
+  ki_die "step $step: can't build the Codex block"
+declare -A XTARGETS=()
 place() {  # place <src> <dest>
   local r
+  OUT_SRC=$1
   r=$(ki_place "$MAN" "$PLACED" "$1" "$2") || ki_die "step $step: can't place $2"
   case $r in
     new\ * | updated\ *) S_INST+=("$(ki_tilde "${r#* }") (${r%% *})") ;;
-    kept\ *) S_KEPT+=("$(ki_tilde "${r#* }"): edited, so not overwritten") ;;
+    kept\ *) pend_keep "${r#* }" ;;
   esac
+}
+NO_DIFF_WARNED=0
+pend_keep() {  # pend_keep <dest>: the kit's version and a diff under $SCRATCH/pending, then the Kept item
+  local dest=$1 rel pc t='~' rc
+  rel=${dest#"$HOME"/}
+  pc=$SCRATCH/pending/$rel
+  mkdir -p -- "$(dirname -- "$pc")" || ki_die "step $step: can't write the scratch directory"
+  cp -p -- "$OUT_SRC" "$pc" || ki_die "step $step: can't copy the kit's version of $dest"
+  if [[ -f $dest ]]; then
+    if (( HAVE_DIFF )); then
+      diff -u --label "$t/$rel (yours)" --label "$t/$rel (the kit's)" -- "$dest" "$pc" > "$pc.diff"
+      rc=$?
+      if (( rc > 1 )); then
+        rm -f -- "$pc.diff"
+        ki_warn "diff failed on $(ki_tilde "$dest"): no diff for it, only the kit's version in $(ki_tilde "$CFG/pending/$rel")"
+      fi
+    elif (( ! NO_DIFF_WARNED )); then
+      NO_DIFF_WARNED=1
+      ki_warn "diff isn't on PATH: $(ki_tilde "$CFG/pending") holds the kit's versions of the kept files, with no diffs"
+    fi
+  fi
+  if [[ -f $pc.diff ]]; then
+    S_KEPT+=("$(ki_tilde "$dest"): edited, so not overwritten; the kit's version and a diff: $(ki_tilde "$CFG/pending/$rel").diff")
+  else
+    S_KEPT+=("$(ki_tilde "$dest"): edited, so not overwritten; the kit's version: $(ki_tilde "$CFG/pending/$rel")")
+  fi
 }
 for f in "$IH"/core/agents/*.md; do
   [[ -f $f ]] || continue
@@ -291,6 +338,33 @@ if [[ -n $CDIR ]]; then
     while IFS= read -r -d '' f; do place "$f" "$HOME/.claude/skills/${d##*/}/${f#"$d"/}"; done < <(find "$d" -type f -print0 | LC_ALL=C sort -z)
   done
 fi
+# The header items of INSTALL_EXTRA_RULES (R3): the header's bytes, one blank line, then the Codex block's body.
+n=0
+for item in ${EXTRA[@]+"${EXTRA[@]}"}; do
+  [[ -n ${item#*'|'} ]] || continue
+  n=$((n + 1))
+  mkdir -p -- "$OUT/extra" || ki_die "step $step: can't write the scratch directory"
+  hdr=${item#*'|'} nl=$'\n'
+  if [[ -s $hdr ]] && (( $(tail -c 1 -- "$hdr" | wc -l) == 0 )); then nl=$'\n\n'; fi
+  { cat -- "$hdr" && printf '%s' "$nl" && cat -- "$SCRATCH/codex-body"; } > "$OUT/extra/$n" ||
+    ki_die "step $step: can't build the file for ${item%%'|'*} from ${item#*'|'}"
+  XT=$(ki_expand "${item%%'|'*}")
+  XTARGETS[$XT]=1
+  place "$OUT/extra/$n" "$XT"
+done
+# A header item no longer listed is never deleted (R5): the manifest records what was placed, and a path in it that is
+# neither under ~/.claude/agents or ~/.claude/skills nor placed now was one. It stays in the manifest and under Kept.
+if [[ -f $MAN ]]; then
+  while IFS= read -r l || [[ -n $l ]]; do
+    [[ $l =~ ^[0-9a-f]{64}\ /. ]] || continue
+    p=${l#* }
+    case $p in "$HOME/.claude/agents/"* | "$HOME/.claude/skills/"*) continue ;; esac
+    [[ -z ${XTARGETS[$p]+set} ]] || continue
+    [[ -e $p || -L $p ]] || continue
+    printf '%s\n' "$l" >> "$PLACED" || ki_die "step $step: can't write the scratch directory"
+    S_KEPT+=("$(ki_tilde "$p"): no longer installed: remove it yourself")
+  done < "$MAN"
+fi
 pr=$(ki_prune "$MAN" "$PLACED") || ki_die "step $step: the prune or the manifest $MAN failed"
 while IFS= read -r l; do
   case $l in
@@ -299,6 +373,37 @@ while IFS= read -r l; do
     bad\ *) ki_warn "$(ki_tilde "$MAN") has a line that isn't <sha256> <path>, kept as it is: ${l#* }" ;;
   esac
 done <<<"$pr"
+
+# The pending directory (R8): replaced whole, through a sibling and a swap; nothing kept, none left.
+rm_plain() {  # rm_plain <path>: removes a path this installer made, never through a symlink
+  [[ -e $1 && ! -L $1 ]] || return 0
+  rm -rf -- "$1" || ki_die "step $step: can't remove $1"
+}
+PEND=$CFG/pending
+if [[ -d $SCRATCH/pending ]]; then
+  PHOLD=$(mktemp -d "$CFG/pending.new.XXXXXX") || ki_die "step $step: can't make a directory next to $PEND"
+  PNEW=$PHOLD/p
+  find "$SCRATCH/pending" -type d -exec chmod 700 -- {} + 2>/dev/null
+  find "$SCRATCH/pending" -type f -exec chmod go-rwx -- {} + 2>/dev/null
+  cp -pR -- "$SCRATCH/pending" "$PNEW" || { rm_plain "$PHOLD"; ki_die "step $step: can't write $PNEW"; }
+  if ! { chmod -R go-rwx -- "$PNEW" && chmod 700 -- "$PNEW"; } 2>/dev/null; then
+    rm_plain "$PHOLD"; ki_die "step $step: can't make $PNEW private"
+  fi
+  if [[ -e $PEND || -L $PEND ]]; then
+    [[ -d $PEND && ! -L $PEND ]] || { rm_plain "$PHOLD"; ki_die "step $step: $PEND isn't a plain directory"; }
+    POLD=$(mktemp -d "$CFG/pending.old.XXXXXX") || { rm_plain "$PHOLD"; ki_die "step $step: can't make a directory next to $PEND"; }
+    rmdir -- "$POLD"
+    mv -- "$PEND" "$POLD" || { rm_plain "$PHOLD"; ki_die "step $step: can't move $PEND aside"; }
+    if ! mv -- "$PNEW" "$PEND"; then mv -- "$POLD" "$PEND"; rm_plain "$PHOLD"; ki_die "step $step: can't move $PNEW into place"; fi
+    rm_plain "$POLD"
+  else
+    mv -- "$PNEW" "$PEND" || { rm_plain "$PHOLD"; ki_die "step $step: can't move $PNEW into place"; }
+  fi
+  rmdir -- "$PHOLD" || { rm_plain "$PHOLD"; ki_die "step $step: can't remove $PHOLD"; }
+elif [[ -e $PEND || -L $PEND ]]; then
+  [[ -d $PEND && ! -L $PEND ]] || ki_die "step $step: $PEND isn't a plain directory"
+  rm_plain "$PEND"
+fi
 
 # 6. The settings: a timestamped backup of the old file, then the new one through a temp file (R26).
 step=6
@@ -330,11 +435,15 @@ CODEX=""
 ka_val CODEX INSTALL_CODEX_RULES
 if [[ -n $CODEX ]]; then
   CODEX=$(ki_expand "$CODEX")
-  ki_block_body codex "$IH/core" "$SRC_KIT" "$IH" ${RULES[@]+"${RULES[@]}"} > "$SCRATCH/codex-body" ||
-    ki_die "step $step: can't build the Codex block"
   ki_put_block "$CODEX" "$NAME" "$SCRATCH/codex-body" || ki_die "step $step: can't write $CODEX"
   S_INST+=("$(ki_tilde "$CODEX") (the $NAME block)")
 fi
+for item in ${EXTRA[@]+"${EXTRA[@]}"}; do
+  [[ -z ${item#*'|'} ]] || continue
+  XT=$(ki_expand "${item%%'|'*}")
+  ki_put_block "$XT" "$NAME" "$SCRATCH/codex-body" || ki_die "step $step: can't write $XT"
+  S_INST+=("$(ki_tilde "$XT") (the $NAME block)")
+done
 
 # 8. The summary (R5).
 step=8

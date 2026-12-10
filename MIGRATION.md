@@ -86,6 +86,7 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `INSTALL_CLAUDE_DIR` | (none) | kit | a directory of `agents/` and `skills/` it still installs as they are |
 | `INSTALL_HOOKS` | (none) | kit | a kit-hooks.json of its own hooks |
 | `INSTALL_CODEX_RULES` | `~/.codex/AGENTS.md` | core | set it empty to leave Codex alone |
+| `INSTALL_EXTRA_RULES` (0.8.0) | (none) | kit | optional: one `<target>\|<header>` a line, for each other tool's rules file it used to copy the shared rules into by hand; no header is the kit's block in that file, a header (a file in the kit) makes the whole file |
 | `CHECK_TOOLS` | `git required\|jq required\|claude required\|bwrap required needed for Claude Code's sandbox (Linux only; skipped elsewhere)\|gitleaks required secret scanning: agent-verify and the pre-commit hook\|semgrep optional agent-verify's code scanner` | core; kits add | a line per tool of its own |
 | `ENABLE_FILES` | `@CORE@/templates/repo/AGENTS.md AGENTS.md\|@CORE@/templates/repo/CLAUDE.md CLAUDE.md` | core; kits add | its config and REVIEW.md templates |
 | `ENABLE_EXCLUDES` | `.agent/\|/.claude/worktrees/` | core; kits add | its own tool output directories |
