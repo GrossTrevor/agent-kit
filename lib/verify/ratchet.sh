@@ -129,7 +129,9 @@ av_ratchet_attention() {
   [[ -n "$root" ]] || return 0
   path=$(av_ratchet_path) || return 0
   if declare -F av_ws_active >/dev/null && av_ws_active; then
-    repos=$(kc_repos "$root") || return 0
+    # Read the list as av_ws_each does: kc_repos returns the status of its last glob test (1 when the last match isn't a
+    # repo), which isn't a failure (review r1). Each repo's own git calls still fail closed in av_ratchet_changed.
+    repos=$(kc_repos "$root") || true
     while IFS= read -r r; do
       [[ -n "$r" ]] || continue
       if av_ratchet_changed "$r" "$root"; then printf '%s: lint baseline: %s\n' "$(kc_repo_name "$r" "$root")" "$path"; fi
@@ -185,14 +187,13 @@ av_ratchet_module() {  # av_ratchet_module <entry>: counts every package of one 
       got=(); files=0; total=0; n=0
       while IFS= read -r line || [[ -n "$line" ]]; do
         f=${line%%$'\t'*}; c=${line#*$'\t'}
-        if [[ "$line" != *$'\t'* || -z "$f" || ! "$c" =~ ^[0-9]{1,9}$ || -n "${got["$f"]+x}" ]]; then n=1; break; fi
+        if [[ "$line" != *$'\t'* || -z "$f" || ! "$c" =~ ^[1-9][0-9]{0,8}$ || -n "${got["$f"]+x}" ]]; then n=1; break; fi
         got["$f"]=$c
       done < "$AV_OUT"
       if (( n )); then av_ratchet_fail "$name" "$kind" "$nd" "bad output"; continue; fi
       RAT_COUNTED["$ROOT"$'\t'"$key"]=1
       for f in "${!got[@]}"; do
         c=${got["$f"]}
-        (( c > 0 )) || continue
         files=$((files + 1)); total=$((total + c))
         RAT_ROWS+=("$key"$'\t'"$f"$'\t'"$c")
         RAT_REPO_ROWS["$ROOT"]+="$key"$'\t'"$f"$'\t'"$c"$'\n'

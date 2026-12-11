@@ -18,7 +18,7 @@ steps run as on 0.7.0.
 - Exits 1 when a count rose above the baseline (a file with no baseline row counts as above) or a `counts` call failed;
   a package a module can't count (exit 3) is listed under "Can't count" and doesn't fail the run on its own.
 - `--accept` writes each repo's baseline from the current counts (`lint-baseline.tsv`, sorted, not committed) and is the
-  user's to run: it refuses inside Claude Code, as `audit --accept` does. It writes nothing when a count failed, or when
+  user's to run: it refuses inside Claude Code, as a kit `user` mode does. It writes nothing when a count failed, or when
   the baseline's directory doesn't exist.
 - `ratchet` is now a core mode name in `kit-info health`.
 
@@ -78,7 +78,21 @@ Re-check this list against the diff after the review's fix round, whose new test
   `tests/fixtures/render-0.4.0.sha256`.
 - A first `REPO_CONFIG` entry under `.agent/` puts the baseline there, where `diff` never looks and git usually ignores
   it.
-- In js scripts, quoted arguments, backslashes or newlines make `counts` answer 3 (for example `eslint 'src/**'`).
+- In js scripts, quoted arguments, backslashes, newlines and the characters the shell rewrites (`$`, `~`, `{`, `!`, `#`)
+  make `counts` answer 3 (for example `eslint 'src/**'`, `eslint ${DIR:-src}`). `* ? [` patterns still count.
+- js `counts` answers 3 for a package with a `pre<script>` or `post<script>` for its lint script or its typecheck script,
+  because npm runs them and a count can't see them. Such a step fails as on 0.7.0.
+- js typecheck keys are root-relative with `..` resolved. A tsc path that still lies outside the root after that stays
+  an absolute, normalised path.
+- Follow-up: the driver doesn't refuse to hold a failed step whose counts total 0 (the review's backstop). The locked
+  R8 property in `tests/test-verify-ratchet-0-8-0.sh` expects a hold when every count is at or below its baseline, zero
+  findings included, so it needs a locked-test edit first.
+- Follow-up: a step killed by a signal (exit 128 or more) can still be held. Consider holding only on exit 1 or 2.
+- Follow-up: ADAPTER.md's `counts` row should say that a module answers 3 unless every way the step can fail shows up in
+  its count (ADAPTER.md was outside the fix round's files).
+- Follow-up: a run with a guard key from the environment (`BASE_BRANCH`) can still write a trusted stamp; this predates
+  the ratchet.
+- `ratchet --accept` across several repos isn't atomic: a failed write in a later repo leaves earlier repos written.
 - Several `VERIFY_STACKS` modules in one repo each reload the baseline, so a bad baseline warns once per module. The
   summary deduplicates it.
 - In a workspace, the root `current.tsv` has a sixth, leading column: the repo name.
