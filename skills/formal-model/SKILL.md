@@ -21,5 +21,6 @@ Goal: find bugs, not produce a proof. Counterexamples that reproduce against the
    counts. Fix the code, not the model.
 7. **Report:** invariants, state-space size, counterexamples, which reproduced, tests added.
 
-Ask Codex to audit the invariants: `codex exec "Read formal/<area>. For each invariant, say whether it
-captures the requirement it cites, and how it could be vacuous."`
+{{?SECOND_OPINION_ASK_CMD}}Ask {{SECOND_OPINION_NAME}} to audit the invariants: `{{SECOND_OPINION_ASK_CMD}}`, with `<prompt>` as
+{{?SECOND_OPINION_ASK_CMD}}`Read formal/<area>. For each invariant, say whether it captures the requirement it cites, and how it could be vacuous.`
+{{?SECOND_OPINION_ASK_CMD}}If it can't run, say `{{SECOND_OPINION_NAME}} second opinion: NOT RUN (<error>)`.

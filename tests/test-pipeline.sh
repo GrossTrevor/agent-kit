@@ -86,11 +86,12 @@ TABLE=(AGENT_PLANNER AGENT_TEST_WRITER AGENT_IMPLEMENTER AGENT_REVIEWER AGENT_VE
   CLIENT_EXPOSED_PREFIXES DENY_COMMANDS_FILE ALLOW_COMMANDS_FILE)
 ADDED_050=(AGENT_IN_WORKTREE AGENT_IN_PLACE AGENT_BY_PLACE SPECS_UNTRACKED HANDOFF_TEMPLATE)  # core-pipeline-places D-2 A: 0.5.0's names, forward check only
 ADDED_060=(PROJECT_NOTES_FILE NOTES_IN_AGENTS)  # core-enable-personal D-1 A: 0.6.0's names, forward check only
+ADDED_080=(SECOND_OPINION_NAME SECOND_OPINION_CMD SECOND_OPINION_ASK_CMD)  # core-0-8-0-review (S4 check-in): 0.8.0's names, forward check only
 eq "the pinned template-key table has design.md's 35 rows" "${#TABLE[@]}" 35
 table=$(printf '%s\n' "${TABLE[@]}" | LC_ALL=C sort -u)
 eq "the pinned table has no key twice" "$(grep -c . <<<"$table")" 35
 got=$(cd "$CORE" && grep -ohE '\{\{[?!]?[A-Z][A-Z0-9_]*\}\}' "${SRC[@]}" | sed -E 's/^\{\{[?!]?//; s/\}\}$//' | LC_ALL=C sort -u)
-extra=$(LC_ALL=C comm -23 <(printf '%s\n' "$got") <(printf '%s\n' "$table" "${ADDED_050[@]}" "${ADDED_060[@]}" | LC_ALL=C sort -u))
+extra=$(LC_ALL=C comm -23 <(printf '%s\n' "$got") <(printf '%s\n' "$table" "${ADDED_050[@]}" "${ADDED_060[@]}" "${ADDED_080[@]}" | LC_ALL=C sort -u))
 eq "every key the eleven sources name is in design.md's table (R5)" "$extra" ""
 unused=$(LC_ALL=C comm -13 <(printf '%s\n' "$got") <(printf '%s\n' "$table"))
 eq "every key in design.md's table is named by one of the eleven sources (R5)" "$unused" ""

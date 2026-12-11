@@ -33,11 +33,13 @@ Ask with the question tool. It takes at most 4 options, and adds "Other" for fre
 Go deeper, then ask the same question again:
 - Read the relevant code or docs now and show the actual snippet or section, with file:line.
 - If the concept is outside their usual area, explain it in plain words and say why it matters here.
-- When the options are close (confidence medium or low, or the user asks), get a Codex second opinion. Run it as the
-  whole command, with no `cd`, pipe, redirect or env prefix, or the sandbox exclusion won't apply:
-  `codex exec "Read D-<n> in <path to decisions.md> and the files it cites. Which option would you pick, and what would make you wrong? Cite files."`
-  Pointing it at the file also keeps deploy commands and env file names off the command line. If it can't run,
-  say `Codex second opinion: NOT RUN (<error>)`; never skip it silently.
+{{?SECOND_OPINION_ASK_CMD}}- When the options are close (confidence medium or low, or the user asks), get a {{SECOND_OPINION_NAME}} second opinion. Run it as the
+{{?SECOND_OPINION_ASK_CMD}}  whole command, with no `cd`, pipe, redirect or env prefix, or the sandbox exclusion won't apply:
+{{?SECOND_OPINION_ASK_CMD}}  `{{SECOND_OPINION_ASK_CMD}}`, with `<prompt>` as
+{{?SECOND_OPINION_ASK_CMD}}  `Read D-<n> in <path to decisions.md> and the files it cites. Which option would you pick, and what would make you wrong? Cite files.`
+{{?SECOND_OPINION_ASK_CMD}}  Pointing it at the file also keeps deploy commands and env file names off the command line. If it can't run,
+{{?SECOND_OPINION_ASK_CMD}}  say `{{SECOND_OPINION_NAME}} second opinion: NOT RUN (<error>)`; never skip it silently.
+{{!SECOND_OPINION_ASK_CMD}}- When the options are close, say that this kit configures no second opinion (`SECOND_OPINION_ASK_CMD` is empty).
 - Label anything inferred rather than read as a guess. If what you found changes the recommendation, say so.
 
 ## 4. Recording an answer, straight away

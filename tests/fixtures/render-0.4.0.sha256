@@ -11,13 +11,14 @@
 # core-0-6-1 T16 added the one-git-command-per-call line to the implementer and test-writer agents, so those four sums are updated.
 # core-0-7-0-status T6 added the tasks.md column paragraph to the planner agent, so those two sums are updated.
 # core-0-7-0-status T23 described 0.7.0's kit-status changes in the status, hawthorne and decide skills, so those six sums are updated.
+# core-0-8-0-review T1 put the second opinion's keys into the reviewer, decide and formal-model sources (C-27, IA-11.1), so those six sums are updated.
 4e49683f7940b67f9e8a49a6bd339060bb1b09d5781a72d780187d3ca0c65f7a  web/agents/implementer.md
 c287062f159aa39d9ba3d3a20c384b7e89aff40d1288dfe4895ffd735a34bbda  web/agents/planner.md
-6415c02e4c727d6e165f125295fe360e891ee1aef9dd552b006f7c4f64fe3ca6  web/agents/reviewer.md
+da22238426fbf2e30eb949e13ed9fb009ec882407a818d041ecd69d432a5bb63  web/agents/reviewer.md
 5e46e3556ab3cfa433275703263cae38cc737b5a57ab57aec555df9854038301  web/agents/test-writer.md
 fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/verifier.md
-a818aff6096cc83f063509d68171c4aae19d4a2275dca7bd59acf8ecc5fda180  web/skills/decide/SKILL.md
-8540e864b51f8d8a77d02c8213e406204b56ea9841406c1f3b7500bf1c85ccbe  web/skills/formal-model/SKILL.md
+7fa0f8b79fc7803ec4d000ae7616254d4b08c90fd307bd6a0981508c5c4b3546  web/skills/decide/SKILL.md
+37e30542bc6bdbae6d391bff061315f7885b6d0efeedd3a26a73f00d07a71cda  web/skills/formal-model/SKILL.md
 7dccf46b804384a2d7db60c4ad1cfc8ba9b5dcf19b06dec2a576abb2b386232e  web/skills/hawthorne/SKILL.md
 0bf8ffa8ff8fc1f5e969145c682de1d6855f3c92176b50604ae74c6fece6c36e  web/skills/moab/SKILL.md
 d5eeb704dc6d0ec85df8b8acac2684d66078851a425cd89fc21263e365072cfc  web/skills/onboard/SKILL.md
@@ -27,11 +28,11 @@ ceb0a3e9ef312586182505a49c4177d65cea2693266862a20a0926fba0bec91c  web/skills/sta
 29bed5d4e17395a6bd2cafdc73bd650a82549fcd6998fc983d26b60afed5bafc  web/skills/verify/SKILL.md
 5a38dca20c3732037a6c1b82ec9c25bf9a8de981a1c2b4979a266eb28eba3280  workspace/agents/implementer.md
 8922c35449bccb8d2df55b74e43e299e9b671c0935e57c5bd27310b662931536  workspace/agents/planner.md
-3ebec6fd9bb9bfd17fa2b70cf1da608152f49288f35c7cd93550f6b98630ac19  workspace/agents/reviewer.md
+055b94fcd5ebf067c5c52324ef734d876ac76296ad610bfb95edc18cb03a2412  workspace/agents/reviewer.md
 bd728640dfdca9f37f1d26938647ca0abe34d220694a40218350b8188a91ab26  workspace/agents/test-writer.md
 e3e0b1a1704d3539f8e899526ae86fbf8fb94719011573bfbcc6854ae6df602f  workspace/agents/verifier.md
-c36863a4b95191617057866801c995fa6f7afb7c5eb5c6b187ef551ce453e4ed  workspace/skills/decide/SKILL.md
-d19f1ae8803e87d8a097379a61860a642dd533f570c701e74970c2d3621cc066  workspace/skills/formal-model/SKILL.md
+359df50137b437ad52eec7c063c21bc67022e891166906c7789dc32970790147  workspace/skills/decide/SKILL.md
+9b18cf3d1ae509bf14a1112451bbdea40928c75a17d2f1196e3711eb8b44ced0  workspace/skills/formal-model/SKILL.md
 848d5000a807b366cd8c0a5795605db8061e4b91b306c0a0a6bf76b9bd8ee407  workspace/skills/hawthorne/SKILL.md
 7fc4173295decd634928cd18e1a4ff4f572bd65b35658415b4cbec64992e0ca9  workspace/skills/moab/SKILL.md
 085f560ee2420da08e1fbae2baaeac4bcfdeb7d1c7475c7ca072a67102378176  workspace/skills/onboard/SKILL.md
