@@ -634,6 +634,7 @@ cmd_health() {
   elif [[ -n "$a" ]]; then
     kc_workdays "$a" >/dev/null || hline FAIL adapter "FORECAST_WORKDAYS '$a' must name days, mon to sun, single or ranges (mon-fri), comma-separated: every day is counted"
   fi
+  health_second_opinion
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
     if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"
@@ -829,6 +830,37 @@ health_isolation() {
   ki_iso_ask "$root"
   if [[ -n "$KI_ISO" ]]; then hline PASS isolation "kit_isolation $root: $KI_ISO"
   else hline FAIL isolation "kit_isolation $root: exit $KI_ISO_RC ($KI_ISO_OUT): kit-info isolation runs every task in place until it's fixed"; fi
+}
+
+# health_second_opinion: the second opinion's three keys. Prints nothing when they are valid or unset.
+# CMD may use only <base> and <repo>; ASK_CMD only <prompt>, and must hold it when set; NAME is needed once a command is.
+health_second_opinion() {
+  local name cmd ask rest ph bad
+  ka_val name SECOND_OPINION_NAME
+  ka_val cmd SECOND_OPINION_CMD
+  ka_val ask SECOND_OPINION_ASK_CMD
+  bad=
+  rest=$cmd
+  while [[ "$rest" =~ \<[a-z][a-z-]*\> ]]; do
+    ph=${BASH_REMATCH[0]}
+    rest=${rest#*"$ph"}
+    [[ "$ph" == '<base>' || "$ph" == '<repo>' ]] || bad="$bad $ph"
+  done
+  [[ -z "$bad" ]] || hline FAIL adapter "SECOND_OPINION_CMD may use only <base> and <repo>, not${bad}"
+  bad=
+  rest=$ask
+  while [[ "$rest" =~ \<[a-z][a-z-]*\> ]]; do
+    ph=${BASH_REMATCH[0]}
+    rest=${rest#*"$ph"}
+    [[ "$ph" == '<prompt>' || "$ph" == '<base>' || "$ph" == '<repo>' ]] || bad="$bad $ph"
+  done
+  [[ -z "$bad" ]] || hline FAIL adapter "SECOND_OPINION_ASK_CMD may use only <prompt>, <base> and <repo>, not${bad}"
+  if [[ -z "$bad" && -n "$ask" && "$ask" != *'<prompt>'* ]]; then
+    hline FAIL adapter "SECOND_OPINION_ASK_CMD must contain <prompt>, where the question goes"
+  fi
+  if [[ -z "$name" && ( -n "$cmd" || -n "$ask" ) ]]; then
+    hline FAIL adapter "SECOND_OPINION_NAME must be non-empty while SECOND_OPINION_CMD or SECOND_OPINION_ASK_CMD is set"
+  fi
 }
 
 # ---- specs-ignored -----------------------------------------------------------------------------------
