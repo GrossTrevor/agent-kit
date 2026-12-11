@@ -318,6 +318,12 @@ A review or a verify run can leave a result as one JSON document, `agent-kit-res
   `detail`, which is required unless the status is `run`.
 - No other field is allowed at any level.
 
+A verify run leaves its result at `.agent/logs/<mode>-result.json` (`verdict` `pass` or `fail`, `summary` the printed
+`VERIFY <mode>:` line, `steps` in order, each `log` relative to the directory holding `.agent/logs`). It is written by
+runs that end in `VERIFY <mode>: PASS…` or `FAIL…`, and removed before the first step, so a stale file never outlives
+a run that didn't finish. Kit modes, `diff` and `paths` write none. If it can't be written, one
+`agent-verify: could not write <file>` line goes to stderr and the exit status is unchanged.
+
 Two `kit-info` commands:
 
 - `kit-info result-schema` prints the schema file as it is. Exit 0.
