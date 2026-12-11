@@ -82,11 +82,12 @@ New under `tests/` on this branch (`git diff --name-only main...HEAD -- tests/`)
 - `tests/test-pipeline-skills.sh`
 - `tests/test-pipeline.sh`
 - `tests/test-result-schema-0-8-0.sh`
+- `tests/test-review-fixes-0-8-0.sh`
 - `tests/test-review-keys-0-8-0.sh`
 - `tests/test-verify-result-0-8-0.sh`
 
 Of these, the fixtures and the three `tests/test-pipeline*.sh` files are the user's locked T1 edit, and the web mock's
-`adapter.conf` holds the T2 values. Re-check this list against the diff after the review's fix round, whose new tests
+`adapter.conf` holds the T2 values; `tests/test-review-fixes-0-8-0.sh` is the review's fix round. Re-check this list against the diff after the review's fix round, whose new tests
 are the ones missed.
 
 ## Known limits
@@ -109,6 +110,3 @@ are the ones missed.
   for the latest run. Removing it earlier needs `bin/agent-verify`. Follow-up.
 - The result writer renames its temp file with `mv -T`, which is GNU coreutils; a system without it writes no result
   and prints the one stderr line.
-- The summary's `pattern` (`\A[^\n]*\z`) uses jq's Oniguruma anchors. A strict ECMA-262 validator reads `\A` and `\z`
-  differently, so an outside validator may not accept the schema as `result-check` does.
-- A verify step label with a tab or a newline would break the steps TSV the writer reads back. No step has one today.
