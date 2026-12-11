@@ -8,6 +8,21 @@
 def known: ["$schema", "$id", "$defs", "$ref", "description", "type", "const", "enum", "required", "properties",
             "additionalProperties", "items", "minLength", "minimum", "pattern", "if", "then", "else", "allOf", "not"];
 
+# Every $ref in the schema's own structure that isn't a local #/$defs/<name> naming an object in $root: a reference the
+# checker can't follow would check nothing under it, so it stops the run like an unknown keyword (R12).
+def badrefs($root):
+  if type == "object" then
+    to_entries[]
+    | if .key == "$ref" then
+        (.value | . as $v | if type == "string" and startswith("#/$defs/")
+                     and (($root | getpath($v | ltrimstr("#/") | split("/")) | type) == "object") then empty
+                  else "$ref \(tojson)" end)
+      elif .key == "properties" or .key == "$defs" then (.value | to_entries[] | .value | badrefs($root))
+      elif (.key | IN("items", "if", "then", "else", "not")) then (.value | badrefs($root))
+      elif .key == "allOf" then (.value[] | badrefs($root))
+      else empty end
+  else empty end;
+
 # The first keyword the checker doesn't implement, walking the schema's own structure (data keywords' values are data).
 def unknowns:
   if type == "object" then
@@ -77,8 +92,11 @@ def errs($s; $p; $root):
 input as $schema
 | input as $doc
 | (first($schema | unknowns) // null) as $u
+| (first($schema | badrefs($schema)) // null) as $br
 | if $u != null then
     ("result-check: the schema uses \($u), which the checker doesn't implement\n" | halt_error(2))
+  elif $br != null then
+    ("result-check: the schema uses \($br), which the checker can't resolve\n" | halt_error(2))
   else
     [$doc | errs($schema; []; $schema) | "\(.[0] | fmt): \(.[1])"] | unique[]
   end
