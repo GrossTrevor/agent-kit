@@ -70,3 +70,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: if you'd rather make the edit now and carry nothing forward.
   If it turns out wrong: kit-status counts B-51 and B-52 under v0.8.0 until S6; harmless before the release.
 **Timeline impact:** none for either option.
+
+### D-5: How do S1's guard round and tonight's stage fit together, now that S1 can't merge yet?            [blocks: S1 merge, S3 prep]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-12-11 by lead · **Decided:** 2026-12-11
+**Answer (user):** A: the guard round (B-89, B-88) runs by day on the S1 branch with its own review and the Codex second opinion; S3's spec is written and approved today; S3 runs tonight from main, or stacked on S1 if it isn't merged by then. By the user at the 2026-12-11 check-in.
+**Unblocked:** S1 merge, S3 prep
+**Why it matters now:** S3 depends on S1, and S1 can't merge until the B-89 guard bypasses are fixed and that fix round has its own review (exit criteria 2 and 6 failed). Tonight's prep needs a choice this morning.
+**Context:** review r2 (`docs/specs/core-0-8-0-verify/review-r2.md` on the S1 branch) found one HIGH and three MEDIUM bypasses (B-89), and a cost and docs finding (B-88). The plan moves T2's extra review to the day (`core-0-8-0-verify/plan.md:55-58`). S3's spec (core-0-8-0-ratchet) doesn't exist yet, and it holds a guard task (+1 review, roadmap-1-0 D-5). Journal: budget 3+ rounds for a guard.
+**Options:**
+  A. Guard round by day: an implementer on the S1 branch now, then its own review with Codex. Write and approve S3's spec today. Tonight S3 starts from main, or stacks on S1 if it isn't merged yet. Costs your time today on the spec.
+  B. Make the guard round tonight's stage (S1b) and slip S3 to tomorrow. Uses one of the two spare days.
+  C. defer: B, by default, because S3 has no spec.
+**Recommendation:** A, because the plan already put this round in the day, and B uses a spare day the 3+ round guard stages may need. Confidence: medium.
+  What would change it: no time today to write and approve S3's spec. Then use B.
+  If it turns out wrong: r3 finds more bypasses tonight. S3 runs stacked, and S1 waits a day. That costs about one spare day.
+**Timeline impact:** A: none, finish still 2026-12-16. B: S3 to S6 each move a night, so the finish is 2026-12-17, with one spare day left.
