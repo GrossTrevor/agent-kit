@@ -219,11 +219,15 @@ repo a step works in. This isn't a boundary:
   agent-verify's own environment did.
 - A repo's own `EXTRA_FAST_CMD` that sets a guard key exits 2 naming the key (core-0-6-2 D-13, core-0-8-0 B-68). The
   guard reads the line raw, with quote marks, `$'`, `$"` and backslashes taken out, and with every expansion that
-  directly follows a key name taken out as well (`${e}`, `$(:)`, a backquote, `$e`, `$1`, `$@`, `$'..'`, `$".."`, a
-  `"$e"`, repeatedly), on the raw line too, where an expansion's end is found the way bash reads it: a quoted or
-  escaped `}`, `)`, `(` or backquote inside it (`${e:+'}'}`, `$(: ')')`, `$(: \))`, `${e//x/\}}`) doesn't end it. An
-  expansion right after a key whose end can't be found with confidence (unbalanced, or a `case` pattern's `)` inside
-  `$( )`) refuses the line when an `=`, `++` or `--` appears anywhere after it. It refuses a key followed by:
+  directly follows a key name taken out as well (`${e}`, `$(:)`, a backquote, `$e`, `$1`, `$@`, `$'..'`, repeatedly),
+  on the raw line too, where an expansion's end is found the way bash reads it: a quoted or escaped `}`, `)`, `(` or
+  backquote inside it (`${e:+'}'}`, `$(: ')')`, `$(: \))`, `${e//x/\}}`), or a `${ }` inside a `$( )` and the reverse
+  (`$(: ${x#)})`, `${e:+$(: })}`), doesn't end it. A `"` or `$"` right after a key or an expansion is dropped and what
+  is inside is read next, so `PROTECTED_TESTS"$e=x"` and `PROTECTED_TESTS$"$(: ")")"=x` are read like the unquoted
+  forms. An expansion right after a key whose end can't be found with confidence (unbalanced, or a `case` pattern's
+  `)` inside `$( )`), or a double-quoted string after a key that starts with an expansion and has no end, refuses the
+  line when an `=`, `++` or `--` appears anywhere after it. A line over 4096 bytes is refused before any of this is
+  read, so a long step belongs in a script file. It refuses a key followed by:
   - an operator ending in `=`: `NAME=x` before the command, after `env` or a wrapper, after `&&` or `;`, with `export`,
     as an argument (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}`
     default or a compound assignment (`((PROTECTED_TESTS|=1))`), with the name split by quote marks, `$'...'`, `$"..."`
@@ -241,7 +245,9 @@ repo a step works in. This isn't a boundary:
   an expansion and `=` in a plain argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `NAME = x` or `NAME ++`
   argument, make's spaced form (`'PROTECTED_TESTS = x'`) included; `NAME++x`, `NAME--x` and `NAME{a,b}` as an
   argument; a key, an expansion the scan can't read, and an `=` later on the line. A step that takes such a word as an
-  argument has to be written another way. Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key
+  argument has to be written another way. Also refused with no assignment: a key spelled with quote marks or a
+  backslash and then `${`, `$(` or a backquote (`X=1 grep PROTECTED_"TESTS"${e} f`) when the line holds an `=`
+  anywhere, before the key too. Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key
   set without `=` (`read`, `printf -v`, a nameref: `declare -n r=PROTECTED_TESTS; export r=x`).
 - A kit mode's script gets no guard key.
 
