@@ -114,7 +114,7 @@ limits) must write that step another way; `agent-verify full` shows the refusal.
 ## Test files
 
 New or changed under `tests/` since the stage started (`git diff --name-only 85360f50434e16729c3349985494daa6667ae860
-HEAD -- tests/`, minus the two fixtures below), the ten new files mode 100755 and shellcheck clean:
+HEAD -- tests/`, minus the two fixtures below), the eleven new files mode 100755 and shellcheck clean:
 - `tests/mocks/web/kit/adapter.conf` (one added line: a value for the key)
 - `tests/test-kit-info-scan-excludes-0-8-0.sh`
 - `tests/test-tools-na-install-0-8-0.sh` (review r1: exit 4 after `--install`'s install)
@@ -123,6 +123,7 @@ HEAD -- tests/`, minus the two fixtures below), the ten new files mode 100755 an
 - `tests/test-verify-attention-ws-section-0-8-0.sh` (review r1: a clean workspace repo's section)
 - `tests/test-verify-guard-keys-b68-0-8-0.sh`
 - `tests/test-verify-guard-keys-b68-r9-0-8-0.sh` (review r1: quoted delimiters, `++N`/`--N`, brace groups, ANSI-C)
+- `tests/test-verify-guard-keys-b68-r10-0-8-0.sh` (review r2: quoted expansions, `$"..."`, cross-nesting, split key, the cap)
 - `tests/test-verify-scan-excludes-0-8-0.sh`
 - `tests/test-verify-scanners-all-0-8-0.sh`
 - `tests/test-verify-semgrep-probe-kit-0-8-0.sh`
@@ -161,6 +162,13 @@ The guard (B-68):
   refused when the line holds an `=` anywhere, before the key too (`X=1 grep PROTECTED_"TESTS"${e} f`); an
   `EXTRA_FAST_CMD` over 4096 bytes (move it into a script file). A double-quoted string with text after an expansion
   (`PROTECTED_TESTS"$x-tail"=value`) is no longer refused: bash sets nothing there.
+- Review r3 (`review-r3.md`) found more lines the guard lets through, all let through by 0.7.0's guard too (backlog
+  B-96): a split key followed by a simple expansion (`$e`) before `${`, `$(` or a backquote; a bare `{` inside `${ }`;
+  a backquote inside a double-quoted string; and an `=` that comes from an expansion's value or sits inside the
+  operator (`KEY${e:-=x}`, `KEY+$e=x`, or a config value such as `SUFFIX==x` used as `KEY$SUFFIX`). About 2000 nested
+  `${` after a key, under the cap, crash the guard with exit 139 (the step still doesn't run), and lines just under the
+  cap take up to 30 s (B-90). A guard spec before the 0.8.0 release refuses any key followed directly by an expansion
+  (campaign core-0-8-0 D-6 A).
 - Not read, as before: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key set through
   `read`, `printf -v`, `mapfile`, a `for` loop or a nameref.
 

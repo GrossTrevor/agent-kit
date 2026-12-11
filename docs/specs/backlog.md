@@ -728,7 +728,7 @@ core-0-8-0-verify T6 (S1): R13 lists an empty item and a newline inside an item 
 
 ### B-88: core-0-8-0-verify r2: guard cost on pathological input, and two undocumented false refusals
 - **Kind:** follow-up · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-10
+- **Status:** done core-0-8-0-verify r2 fix round (58390be) · **Filed:** 2026-12-10
 - **Source:** none
 - **Revisit when:** none
 
@@ -739,7 +739,7 @@ Also: release-notes.md's Known limits should name the open r2 findings (this ent
 
 ### B-89: core-0-8-0-verify r2: four guard bypasses open after the r1 fix round (quoted string, $"…", nesting, elif)
 - **Kind:** follow-up · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-10
+- **Status:** done core-0-8-0-verify r2 fix round (58390be) · **Filed:** 2026-12-10
 - **Source:** none
 - **Revisit when:** none
 
@@ -749,3 +749,60 @@ core-0-8-0-verify review r2 (docs/specs/core-0-8-0-verify/review-r2.md, findings
 3 (MEDIUM, av_guard_end): a nested expansion of the other kind isn't entered: env PROTECTED_TESTS$(: ${x#)})=x, env PROTECTED_TESTS${e:+$(: })}=x. Fix: recurse when $ is followed by {, ( or ".
 4 (MEDIUM): the quote-spelled-key fallback is an elif that runs only when the raw line lacks the key's plain name (the AGENTS.md elif trap): : PROTECTED_TESTS; env PROTECTED_"TESTS"$(: ')')=x. Fix: make it independent.
 Regression tests go in a new file (review-r2 suggests tests/test-verify-guard-keys-b68-r10-0-8-0.sh). The fix round touches a guard, so it gets its own review (AGENTS.md). Must land before core-0-8-0-verify merges (M2).
+
+### B-90: core-0-8-0-verify r3: guard stack overflow under the cap, and cost just under it
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+Review r3 of core-0-8-0-verify: about 2000 nested ${ after a key (4014 bytes, under the 4096-byte cap) overflows bash's stack, and the guard and agent-verify fast exit 139 instead of 2 (fail-closed: the step doesn't run). Lines just under the cap take 15 to 30 s; a 1024-byte cap measured under 1 s. Campaign core-0-8-0 D-6 A: the guard spec before S6 adds a depth limit (deeper reads as unsure) and a 1 KiB cap.
+
+### B-91: verify skill: list agent-verify ratchet once its render sums can move
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+skills/verify/SKILL.md:17 lists agent-verify's modes but can't name `ratchet` until its render sums (tests/fixtures/render-0.4.0.sha256) move at a check-in. Found by the core-0-8-0-ratchet planner.
+
+### B-92: ratchet --accept has no guard or run-policy refusal (D-1 A)
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+`agent-verify ratchet --accept` is refused only by its own user check (the Claude Code environment variable, and a terminal): no shell-guard rule or run policy refuses it (lib/kit-rules.sh, lib/hawthorne/policy.sh). Chosen by core-0-8-0-ratchet D-1 A: the merge-base read is the boundary.
+
+### B-93: Lint baseline under .agent/ when REPO_CONFIG's first entry is there
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+A kit whose first REPO_CONFIG entry is under .agent/ puts lint-baseline.tsv somewhere untracked: diff never sees a change to it, and the merge-base read finds nothing. Found by the core-0-8-0-ratchet planner.
+
+### B-94: Ratchet counts for pyright and mypy
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+The ratchet's `counts` verb answers 3 for pyright and mypy, so their typecheck steps fail as on 0.7.0 in a repo with type debt. Add parsers (pyright's JSON output, mypy's file:line: error lines). Out of scope in core-0-8-0-ratchet.
+
+### B-95: reviewer: codex exec hangs on stdin when run as the template says
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Versions:** core 0.7.0, web-agent-kit 2026.11.25
+- **Source:** none
+- **Revisit when:** none
+
+agents/reviewer.md:19-25 has the reviewer run `codex exec "<prompt>"` as the whole command (no redirect, so the sandbox exclusion applies). Run as a background Bash task, its stdin stays open, and codex exec waits on "Reading additional input from stdin..." forever: core-0-8-0-verify's r3 review (2026-12-11) hung 4.5 h at 0% CPU until the lead killed it. Two reruns told to run in the foreground hung the same way within 3 minutes: the Bash tool's stdin is an open socket in the foreground too, so no form the template allows can run codex exec here. The template should say to run codex in the foreground (or give codex a way to skip stdin that keeps the exclusion), and to treat a run with no output after N minutes as NOT RUN.
+
+### B-96: core-0-8-0-verify r3: four guard bypasses left after the r2 round (split key, brace, quoted backquote, =)
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+Review r3 of core-0-8-0-verify (docs/specs/core-0-8-0-verify/review-r3.md) found four EXTRA_FAST_CMD guard bypasses after the r2 fix round. Main's guard lets them through too, so none is new in 0.8.0. (1) HIGH, a split key followed by a simple expansion before ${, $( or a backquote: env PROTECTED_"TESTS"$e$(: ')')=x <step>. (2) MEDIUM, a bare { inside ${ } is counted. (3) MEDIUM, av_guard_dq ignores a backquote inside double quotes. (4) MEDIUM, the = comes from an expansion's value or sits inside the operator (KEY${e:-=x}, KEY+$e=x, KEY$SUFFIX with SUFFIX==x in config). Campaign core-0-8-0 D-6 A: a small guard spec before S6 refuses any key followed directly by an expansion, with r3's lines as regression cases in a new test file.
