@@ -85,3 +85,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: no time today to write and approve S3's spec. Then use B.
   If it turns out wrong: r3 finds more bypasses tonight. S3 runs stacked, and S1 waits a day. That costs about one spare day.
 **Timeline impact:** A: none, finish still 2026-12-16. B: S3 to S6 each move a night, so the finish is 2026-12-17, with one spare day left.
+
+### D-6: After review r3 found more guard bypasses, does S1 merge now with them filed, or after another fix round?            [blocks: S1 merge, tonight's S3 prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-11 by lead · **Decided:** 2026-12-11
+**Answer (user):** A: merge the r2 fix round into S1 and S1 into main now, with r3's findings in the backlog and the release notes' Known limits; a small new guard spec (refuse any key followed directly by an expansion, a 1 KiB cap, a depth limit) gets its own review before S6; S3 runs tonight from main. By the user, 2026-12-11.
+**Unblocked:** S1 merge, tonight's S3 prep
+**Why it matters now:** S3 preps this afternoon, from main if S1 is merged and stacked on S1 if not. Each guard round has found new spellings (r1 6, r2 4, r3 4).
+**Context:** r3 (`docs/specs/core-0-8-0-verify/review-r3.md`, fix branch) found every r2 finding fixed and no loosening over 297,149 lines. It also found 1 HIGH and 3 MEDIUM bypasses, all of which get through main's guard too (checked: 24/24 lines exit 0). Codex: NOT RUN. Its fix: refuse any key followed directly by an expansion.
+**Options:**
+  A. Merge the fix round into S1 and merge S1 now, with r3's findings in the backlog and Known limits. A new small guard spec (the structural rule, a 1 KiB cap, a depth limit) runs today or tomorrow with its own review, before S6. S3 runs tonight from main.
+  B. Fix round r3 on S1 now, then review r4, then merge. S3 stacks on S1 tonight.
+  C. Merge as in A, and move the bypasses to v0.9.0.
+**Recommendation:** A, because S1 is strictly tighter than main, and the structural rule ends the chase over spellings. Confidence: medium.
+  What would change it: wanting exit criterion 2 met as written before any merge.
+  If it turns out wrong: the new spec's review finds the structural rule refuses too much. It's still fail-closed, and it costs one more round.
+**Timeline impact:** A: none, plus a day round before S6. B: S1 moves to 2026-12-12 at the earliest. C: none; 0.8.0 ships known bypasses.
