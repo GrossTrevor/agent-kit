@@ -34,6 +34,8 @@
 #                                    <n> days (default 7), with what holds them and a verdict (clean up, or kept: why), then
 #                                    a summary line. Reads only; --script prints the cleanup for you to read and run.
 #   kit-info notify-test             send the heartbeat's one line (zero counts) to the notifier: sent (exit 0), or not sent: why. Exit 0 only when sent
+#   kit-info result-schema           print the result schema (agent-kit-result/1) as it is
+#   kit-info result-check <file>     check a result file against it: silent (exit 0), or one `<path>: <reason>` line a problem (exit 1); exit 2 for a bad file or schema
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -1069,9 +1071,34 @@ cmd_tidy() {
   tidy_run "$main" "$tdays" "$sessions" "$script"; exit $?
 }
 
+# cmd_result_schema / cmd_result_check (R9, R10, R12): the result schema and its checker; they load nothing from lib/install/.
+cmd_result_schema() {
+  (( $# == 0 )) || die "usage: kit-info result-schema"
+  cat "$CORE_HOME/lib/result/schema.json" || exit 2
+}
+cmd_result_check() {
+  local f out rc
+  (( $# == 1 )) || die "usage: kit-info result-check <file>"
+  f=$1
+  [[ -f "$f" && -r "$f" ]] || die "result-check: can't read $f"
+  jq -e -s 'length == 1' "$f" > /dev/null 2>&1 || die "result-check: $f isn't one JSON document"
+  out=$(cat "$CORE_HOME/lib/result/schema.json" "$f" | jq -n -r -f "$CORE_HOME/lib/result/check.jq"; exit "${PIPESTATUS[1]}")
+  rc=$?
+  case $rc in
+    0) ;;
+    2) exit 2 ;;
+    *) die "result-check: jq failed (exit $rc)" ;;
+  esac
+  [[ -z "$out" ]] && exit 0
+  printf '%s\n' "$out"
+  exit 1
+}
+
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,37p' "$0" ;;
+  -h|--help|help) sed -n '3,39p' "$0" ;;
+  result-schema) shift; cmd_result_schema "$@" ;;
+  result-check) shift; cmd_result_check "$@" ;;
   notify-test) shift; cmd_notify_test "$@"; exit $? ;;
   tidy) shift; cmd_tidy "$@" ;;
   bug-report) shift; kc_trust_prime_here "$PWD" || die "$KC_TRUST_WHY"; cmd_bug_report "$@" ;;

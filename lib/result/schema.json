@@ -1,0 +1,107 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "agent-kit-result/1",
+  "description": "A review or verify result: one JSON document a tool or a person can check with kit-info result-check.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "kind", "verdict", "summary", "findings"],
+  "properties": {
+    "schema": { "const": "agent-kit-result/1" },
+    "kind": { "type": "string", "enum": ["review", "verify"] },
+    "verdict": { "type": "string" },
+    "summary": {
+      "type": "string",
+      "minLength": 1,
+      "pattern": "\\A[^\\n]*\\z",
+      "description": "One line."
+    },
+    "subject": { "$ref": "#/$defs/subject" },
+    "findings": { "type": "array", "items": { "$ref": "#/$defs/finding" } },
+    "steps": { "type": "array", "items": { "$ref": "#/$defs/step" } },
+    "second_opinion": { "$ref": "#/$defs/second_opinion" }
+  },
+  "allOf": [
+    {
+      "if": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "review" } } },
+      "then": {
+        "required": ["second_opinion"],
+        "not": { "required": ["steps"] },
+        "properties": { "verdict": { "enum": ["approve", "fix-needed", "spec-question"] } }
+      }
+    },
+    {
+      "if": { "type": "object", "required": ["kind"], "properties": { "kind": { "const": "verify" } } },
+      "then": {
+        "required": ["steps"],
+        "not": { "required": ["second_opinion"] },
+        "properties": { "verdict": { "enum": ["pass", "fail"] } }
+      }
+    }
+  ],
+  "$defs": {
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "slug": { "type": "string" },
+        "branch": { "type": "string" },
+        "base": { "type": "string" },
+        "mode": { "type": "string" },
+        "repo": { "type": "string" }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "title", "source"],
+      "properties": {
+        "status": { "type": "string", "enum": ["confirmed", "dropped"] },
+        "title": { "type": "string", "minLength": 1 },
+        "source": { "type": "string", "minLength": 1, "description": "claude, or the second opinion's name in lower case." },
+        "severity": { "type": "string", "enum": ["high", "medium", "low"] },
+        "file": { "type": "string" },
+        "line": { "type": "integer", "minimum": 1 },
+        "evidence": { "type": "string", "description": "The repro or failing test's path." },
+        "fix": { "type": "string" },
+        "why": { "type": "string" }
+      },
+      "allOf": [
+        {
+          "if": { "type": "object", "required": ["status"], "properties": { "status": { "const": "confirmed" } } },
+          "then": { "required": ["severity"] }
+        },
+        {
+          "if": { "type": "object", "required": ["status"], "properties": { "status": { "const": "dropped" } } },
+          "then": { "required": ["why"] }
+        }
+      ]
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["label", "kind", "status"],
+      "properties": {
+        "label": { "type": "string" },
+        "kind": { "type": "string" },
+        "status": { "type": "string", "enum": ["ok", "fail", "skipped"] },
+        "log": { "type": "string", "description": "A path relative to the repo root." }
+      }
+    },
+    "second_opinion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "status"],
+      "properties": {
+        "name": { "type": "string" },
+        "status": { "type": "string", "enum": ["run", "not-run", "none"] },
+        "detail": { "type": "string", "description": "The error, or \"not configured\"." }
+      },
+      "allOf": [
+        {
+          "if": { "type": "object", "required": ["status"], "properties": { "status": { "enum": ["not-run", "none"] } } },
+          "then": { "required": ["detail"] }
+        }
+      ]
+    }
+  }
+}
