@@ -82,9 +82,103 @@ av_packs_exist() {  # step: every pack path exists
 av_semgrep_probe() {  # prints semgrep's own words; returns 0 when `semgrep --version` works
   local o
   if ! command -v semgrep >/dev/null 2>&1; then echo "not installed"; return 1; fi
-  if o=$(semgrep --version 2>&1 </dev/null); then return 0; fi
+  if o=$(semgrep --version 2>&1 </dev/null); then head -n1 <<<"$o"; return 0; fi
   o=${o//$'\n'/ }
   echo "${o:0:300}"; return 1
+}
+
+av_semgrep_works() {  # prints semgrep's version line, or why it doesn't work; 0 works (R10: the kit's probe is asked first)
+  local t out rc first
+  if ka_has kit_probe_tool; then
+    # Run as `kit-info tools` runs it: a child bash under KI_TOOL_TIMEOUT (a whole number above 0, else 60).
+    if ! declare -F _ki_run >/dev/null; then
+      # shellcheck source=/dev/null  # lib/install/tools.sh, which sources this file back: not followed
+      . "${BASH_SOURCE[0]%/*}/../install/tools.sh" || { echo "kit_probe_tool couldn't be run"; return 1; }
+    fi
+    t=$(_ki_timeout)
+    out=$(_ki_run "$t" ka_call kit_probe_tool semgrep); rc=$?
+    first=$(grep -m1 -v '^[[:space:]]*$' <<<"$out" || true)
+    case $rc in
+      0) printf '%s\n' "$first"; return 0 ;;
+      1) printf '%s\n' "${first:-kit_probe_tool exited 1}"; return 1 ;;
+      3) ;;
+      4) printf 'not applicable here%s\n' "${first:+: $first}"; return 1 ;;
+      124) printf 'kit_probe_tool timed out after %ss\n' "$t"; return 1 ;;
+      129|13[0-9]|14[0-9]|15[0-9]) printf 'kit_probe_tool crashed (killed by a signal, exit %s)%s\n' "$rc" "${first:+: $first}"; return 1 ;;
+      *) printf 'kit_probe_tool exited %s%s\n' "$rc" "${first:+: $first}"; return 1 ;;
+    esac
+  fi
+  av_semgrep_probe
+}
+
+# SCAN_EXCLUDES_UNTRACKED (R11-R14, D-2 A): adapter-only (never a repo config or the environment). Each valid item that
+# git doesn't track in this repo leaves semgrep's scan and audit's working-tree gitleaks scan, anchored at the repo
+# root; full's commit scan never uses them. Every failure path scans MORE: an invalid shape, a tracked item and a git
+# failure each warn, and the item is not excluded.
+av_ux_why() {  # av_ux_why <item>: sets AV_UX_WHY to why the item is invalid, or to empty when its shape is fine
+  local i=$1 n seg
+  local -a segs
+  AV_UX_WHY=""
+  if [[ -z "$i" ]]; then AV_UX_WHY="it is empty"; return 0; fi
+  if [[ "$i" == /* ]]; then AV_UX_WHY="it is absolute; name a path relative to the repo root"; return 0; fi
+  if [[ "$i" == -* ]]; then AV_UX_WHY="it starts with -, which a scanner could read as an option"; return 0; fi
+  if [[ "$i" == *[[:cntrl:]]* ]]; then AV_UX_WHY="it holds a tab, newline or other control character"; return 0; fi
+  if [[ "$i" == *[\*\?\[\]\\\'\"]* ]]; then AV_UX_WHY="it holds a pattern or quote character (* ? [ ] \\ ' \"); name a plain path"; return 0; fi
+  if [[ "$i" == [[:space:]]* || "$i" == *[[:space:]] ]]; then AV_UX_WHY="it starts or ends with a space"; return 0; fi
+  n=$i; while [[ "$n" == */ ]]; do n=${n%/}; done
+  IFS=/ read -ra segs <<<"$n"
+  for seg in "${segs[@]}"; do
+    case $seg in
+      ..) AV_UX_WHY="it holds a .. segment"; return 0 ;;
+      .) AV_UX_WHY="it holds a . segment"; return 0 ;;
+      "") AV_UX_WHY="it holds an empty path segment"; return 0 ;;
+    esac
+  done
+  return 0
+}
+
+av_ux_show() {  # av_ux_show <item>: sets AV_UX_SHOWN, the item as written (as printf %q writes it when it holds a control character)
+  if [[ "$1" == *[[:cntrl:]]* ]]; then printf -v AV_UX_SHOWN '%q' "$1"; else AV_UX_SHOWN=$1; fi
+}
+
+av_untracked_excludes() {  # sets AV_UX: this repo's valid untracked items, without a trailing /; once a run per repo
+  local items it n listed rc repo
+  local -A seen=()
+  [[ "${AV_UX_ROOT:-}" != "$ROOT" ]] || return 0
+  AV_UX_ROOT=$ROOT; AV_UX=()
+  ka_val items SCAN_EXCLUDES_UNTRACKED
+  [[ -n "$items" ]] || return 0
+  repo=$(kc_repo_name "$ROOT" "$(av_cfg_root)")
+  while IFS= read -r it; do
+    [[ -n "$it" ]] || continue
+    av_ux_show "$it"
+    av_ux_why "$it"
+    if [[ -n "$AV_UX_WHY" ]]; then
+      warn "SCAN_EXCLUDES_UNTRACKED: '$AV_UX_SHOWN' is invalid ($AV_UX_WHY), so it is not excluded and is scanned ($repo)"
+      continue
+    fi
+    n=$it; while [[ "$n" == */ ]]; do n=${n%/}; done
+    [[ -z "${seen[$n]+x}" ]] || continue
+    seen[$n]=1
+    rc=0
+    listed=$(git -C "$ROOT" --literal-pathspecs ls-files -z -- "$n" 2>/dev/null) || rc=$?
+    if (( rc )); then
+      warn "SCAN_EXCLUDES_UNTRACKED: git couldn't tell whether '$AV_UX_SHOWN' is tracked in $repo, so it is not excluded and is scanned"
+    elif [[ -n "$listed" ]]; then
+      warn "SCAN_EXCLUDES_UNTRACKED: '$AV_UX_SHOWN' is tracked by git in $repo, so it is not excluded and is scanned (the key excludes untracked paths only)"
+    else
+      AV_UX+=("$n")
+    fi
+  done <<<"$items"
+  return 0
+}
+
+av_ux_covers() {  # av_ux_covers <rel>: 0 when the path is at or under a valid untracked item (av_untracked_excludes ran first)
+  local it
+  for it in ${AV_UX[@]+"${AV_UX[@]}"}; do
+    [[ "$1" == "$it" || "$1" == "$it"/* ]] && return 0
+  done
+  return 1
 }
 
 av_semgrep_args() {  # sets AV_SG_ARGS: the packs and the excludes, shared by `full` and `audit`
@@ -93,6 +187,9 @@ av_semgrep_args() {  # sets AV_SG_ARGS: the packs and the excludes, shared by `f
   for p in "${AV_PACKS[@]}"; do AV_SG_ARGS+=(--config "$p"); done
   for v in "${SCAN_EXCLUDES[@]}"; do AV_SG_ARGS+=(--exclude "$v"); done
   while IFS= read -r v; do [[ -z "$v" ]] || AV_SG_ARGS+=(--exclude "$v"); done < <(av_vendored_list)
+  av_untracked_excludes
+  # anchored at the repo root: a bare name would also hide a tracked pkg/<name>/ at any depth
+  for v in ${AV_UX[@]+"${AV_UX[@]}"}; do AV_SG_ARGS+=(--exclude "/$v"); done
 }
 
 av_semgrep_new() {  # step: findings new since the merge-base, plus every finding in new untracked files
@@ -110,6 +207,7 @@ av_semgrep_new() {  # step: findings new since the merge-base, plus every findin
     [[ -f "$f" ]] || continue
     [[ "$f" =~ $KIT_CACHE_EXCLUDE || "$f" =~ ^(\.agent|dist|build)/ ]] && continue
     kit_vendored "$ROOT" "$f" && continue
+    av_ux_covers "$f" && continue   # semgrep always scans a file named after --, so the excluded ones are dropped here
     untracked+=("$f")
   done < <(git -C "$ROOT" ls-files -o --exclude-standard)
   if (( ${#untracked[@]} )); then
@@ -149,16 +247,16 @@ av_scan_code() {
   local probe
   if skipped semgrep; then note "code scan skipped (semgrep is in SKIP): no fallback scanner runs either"; return 0; fi
   av_applied_modules
-  if probe=$(av_semgrep_probe); then
+  if probe=$(av_semgrep_works); then
     av_collect_packs
-    step extra "rule packs exist" av_packs_exist
-    step extra "semgrep, new findings" av_semgrep_new
+    scan_step extra "rule packs exist" av_packs_exist && scan_step extra "semgrep, new findings" av_semgrep_new
     return 0
   fi
   av_scan_fallback
-  if (( ! AV_FB_RAN )); then step extra "code scanner works (semgrep, or a module's fallback)" av_scanner_missing "$probe"; return 0; fi
+  if (( ! AV_FB_RAN )); then scan_step extra "code scanner works (semgrep, or a module's fallback)" av_scanner_missing "$probe"; return 0; fi
   warn "semgrep isn't working ($probe): only the modules' fallback rules ran; semgrep's own rules did NOT run"
-  step extra "fallback code scan, new findings" av_fallback_report
+  scan_step extra "fallback code scan, new findings" av_fallback_report
+  return 0
 }
 
 av_gitleaks_ok() {  # step: gitleaks is installed and at least 8.19 (the `git` and `dir` commands)
@@ -168,14 +266,31 @@ av_gitleaks_ok() {  # step: gitleaks is installed and at least 8.19 (the `git` a
   if [[ "$v" =~ $re ]]; then maj=${BASH_REMATCH[1]}; min=${BASH_REMATCH[2]}
   else printf 'gitleaks: could not read its version from "%s"; %s.%s or later is needed\nfix: %s\n' \
     "$v" "$GITLEAKS_MIN_MAJOR" "$GITLEAKS_MIN_MINOR" "$(reinstall_hint gitleaks)"; return 1; fi
-  if (( maj > GITLEAKS_MIN_MAJOR || (maj == GITLEAKS_MIN_MAJOR && min >= GITLEAKS_MIN_MINOR) )); then return 0; fi
+  if (( maj > GITLEAKS_MIN_MAJOR || (maj == GITLEAKS_MIN_MAJOR && min >= GITLEAKS_MIN_MINOR) )); then printf '%s\n' "$v"; return 0; fi
   printf 'gitleaks: %s.%s is too old; %s.%s or later is needed (it adds the git and dir commands)\nfix: %s\n' \
     "$maj" "$min" "$GITLEAKS_MIN_MAJOR" "$GITLEAKS_MIN_MINOR" "$(reinstall_hint gitleaks)"
   return 1
 }
 
-av_gitleaks_config() {  # av_gitleaks_config <out file>: the default rules, with the core's excludes allowlisted
-  local v
+av_ere_escape() {  # av_ere_escape <text>: sets AV_ESCAPED, each regex metacharacter backslash-escaped (Go's regexp reads it too)
+  local t=$1 i c o=""
+  for ((i = 0; i < ${#t}; i++)); do
+    c=${t:i:1}
+    [[ "$c" =~ [][\\.*^\$|{}()+?] ]] && o+=\\
+    o+=$c
+  done
+  AV_ESCAPED=$o
+}
+
+av_gitleaks_config() {  # av_gitleaks_config <out file> [dir|git]: the default rules, with the core's excludes allowlisted
+  local v mode=${2:-git}
+  local -a ux=()
+  # Only `dir` (audit's working-tree scan) also allowlists the untracked items; the commit scan never does (D-2 A).
+  # Computed here, outside the block below, so a warning can't end up in the config file.
+  if [[ "$mode" == dir ]]; then
+    av_untracked_excludes
+    for v in ${AV_UX[@]+"${AV_UX[@]}"}; do av_ere_escape "$v"; ux+=("$AV_ESCAPED"); done
+  fi
   {
     echo '[extend]'; echo 'useDefault = true'; echo
     echo '[allowlist]'; echo 'description = "agent-verify excludes"'
@@ -183,6 +298,7 @@ av_gitleaks_config() {  # av_gitleaks_config <out file>: the default rules, with
     for v in "${SCAN_EXCLUDES[@]}"; do printf "  '''(^|/)%s/''',\n" "${v//./\\.}"; done
     printf "  '''(^|/)\\\\.env\\\\.(example|sample|template)\$''',\n"
     while IFS= read -r v; do [[ -z "$v" ]] || printf "  '''(^|/)%s/''',\n" "${v//./\\.}"; done < <(av_vendored_list)
+    for v in ${ux[@]+"${ux[@]}"}; do printf "  '''^%s(/|\$)''',\n" "$v"; done
     if av_repo_vendored; then printf "  '''.*''',\n"; fi
     printf ']\n'
   } > "$1"
@@ -196,7 +312,7 @@ av_secrets_branch() {  # step: gitleaks over this branch's commits (uncommitted 
   if [[ -n "$base" ]]; then
     [[ "$(git -C "$ROOT" rev-list --count "$base..HEAD")" -gt 0 ]] || { echo "no branch commits"; return 0; }
   fi
-  av_gitleaks_config "$cfg"
+  av_gitleaks_config "$cfg" git
   if [[ -n "$base" ]]; then gitleaks git --no-banner --redact --config "$cfg" --log-opts="$base..HEAD" "$ROOT"
   else gitleaks git --no-banner --redact --config "$cfg" "$ROOT"; fi
 }
@@ -363,8 +479,8 @@ av_values_new() {  # step: risky values in lines this branch adds
 av_scan() {
   av_scan_code
   if ! skipped gitleaks; then
-    step extra "gitleaks works" av_gitleaks_ok
-    step extra "secret scan, branch commits" av_secrets_branch
+    scan_step extra "gitleaks works" av_gitleaks_ok && scan_step extra "secret scan, branch commits" av_secrets_branch
   fi
-  skipped values || step extra "risky values in added lines" av_values_new
+  skipped values || scan_step extra "risky values in added lines" av_values_new
+  return 0   # a failed scanner is in the failures list; av_scan_fail_if_any ends the run (modes.sh)
 }

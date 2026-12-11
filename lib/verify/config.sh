@@ -59,25 +59,252 @@ av_guard_env_init() {  # once a run, before the first av_load_config: which guar
   for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do [[ -z "${!k:-}" ]] || AV_GUARD_INHERITED+="$k "; done
 }
 
-av_extra_fast_guard() {  # R17, D-13 A: an EXTRA_FAST_CMD that holds NAME= for a guard key anywhere exits 2 naming it
+av_guard_m() {  # av_guard_m <text> <ERE>: 0 on a match, 1 on none; a pattern bash can't compile exits 2 (never "no match")
+  local r
+  [[ "$1" =~ $2 ]]; r=$?
+  (( r == 0 )) && return 0
+  (( r == 1 )) && return 1
+  echo "agent-verify: EXTRA_FAST_CMD guard could not read the line (internal error): refused" >&2
+  exit 2
+}
+
+av_guard_strip() {  # av_guard_strip <text> <key>: AV_U is <text> with every expansion directly after <key> removed, repeatedly
+  local rest=$1 k=$2 out="" o c ch i d len
+  local re_name='^\$[A-Za-z_][A-Za-z0-9_]*'
+  while [[ "$rest" == *"$k"* ]]; do
+    out+=${rest%%"$k"*}$k
+    rest=${rest#*"$k"}
+    while :; do
+      case $rest in
+        "\${"*|"\$("*)  # nested braces or parentheses counted; an unterminated one is left alone
+          if [[ "$rest" == "\${"* ]]; then o='{' c='}'; else o='(' c=')'; fi
+          len=${#rest} i=2 d=1
+          while (( i < len && d > 0 )); do
+            ch=${rest:i:1}
+            if [[ "$ch" == "$o" ]]; then d=$((d + 1)); elif [[ "$ch" == "$c" ]]; then d=$((d - 1)); fi
+            i=$((i + 1))
+          done
+          (( d == 0 )) || break
+          rest=${rest:i} ;;
+        '`'*)
+          ch=${rest:1}
+          [[ "$ch" == *'`'* ]] || break
+          rest=${ch#*'`'} ;;
+        '$'[A-Za-z_]*)
+          av_guard_m "$rest" "$re_name" || break
+          rest=${rest:${#BASH_REMATCH[0]}} ;;
+        '$'[0-9@*#?'$'!-]*) rest=${rest:2} ;;
+        *) break ;;
+      esac
+    done
+  done
+  AV_U=$out$rest
+}
+
+AV_GUARD_MAX=4096  # the longest EXTRA_FAST_CMD the guard reads; a longer one is refused unread
+
+av_guard_count() {  # av_guard_count <text> <key>: AV_N is how many times <key> occurs in <text>
+  local r=$1; AV_N=0
+  while [[ "$r" == *"$2"* ]]; do AV_N=$((AV_N + 1)); r=${r#*"$2"}; done
+}
+
+av_guard_dq() {  # av_guard_dq <text>: <text> starts with ": AV_END is the length of the double-quoted string (backslashes and
+  # nested ${ } and $( ) skipped); 1 when it has no end
+  local r=$1 ch nx len=${#1} j=1 bs=$'\\' sub
+  while (( j < len )); do
+    ch=${r:j:1}; nx=${r:j+1:1}
+    if [[ "$ch" == "$bs" ]]; then j=$((j + 2)); continue; fi
+    if [[ "$ch" == '"' ]]; then AV_END=$((j + 1)); return 0; fi
+    if [[ "$ch" == '$' && ( "$nx" == '{' || "$nx" == '(' ) ]]; then
+      sub=${r:j}
+      av_guard_end "$sub" || return 1
+      j=$((j + AV_END)); continue
+    fi
+    j=$((j + 1))
+  done
+  return 1
+}
+
+av_guard_end() {  # av_guard_end <text>: <text> starts with ${, $(, a backquote, $' or $": AV_END is the length of that expansion,
+  # found the way bash reads it (quotes, backslashes, nested expansions); 1 when the end isn't found with confidence
+  # (unbalanced, or a case pattern's ) inside $( ))
+  local r=$1 ch nx len=${#1} i=2 d=1 o="" c="" q="" j sub body bs=$'\\' sq="'" bq='`'
+  case $r in
+    "\${"*) o='{' c='}' ;;
+    "\$("*) o='(' c=')' ;;
+    "$bq"*) i=1 q=$bq ;;
+    "\$$sq"*) q=$sq ;;
+    "\$\""*)  # $"...": a double-quoted string, nested expansions and all
+      av_guard_dq "${r:1}" || return 1
+      AV_END=$((AV_END + 1)); return 0 ;;
+    *) return 1 ;;
+  esac
+  if [[ -n "$q" ]]; then  # backquote and $'...': the first unescaped closing mark
+    while (( i < len )); do
+      ch=${r:i:1}
+      if [[ "$ch" == "$bs" ]]; then i=$((i + 2)); continue; fi
+      if [[ "$ch" == "$q" ]]; then AV_END=$((i + 1)); return 0; fi
+      i=$((i + 1))
+    done
+    return 1
+  fi
+  while (( i < len )); do
+    ch=${r:i:1}; nx=${r:i+1:1}
+    case $ch in
+      "$bs") i=$((i + 2)); continue ;;
+      "$sq")  # no escapes inside
+        sub=${r:i+1}
+        [[ "$sub" == *"$sq"* ]] || return 1
+        sub=${sub%%"$sq"*}; i=$((i + ${#sub} + 2)); continue ;;
+      '"')  # escapes and nested expansions inside
+        sub=${r:i}
+        av_guard_dq "$sub" || return 1
+        i=$((i + AV_END)); continue ;;
+      "$bq")
+        j=$((i + 1))
+        while (( j < len )); do
+          ch=${r:j:1}
+          if [[ "$ch" == "$bs" ]]; then j=$((j + 2)); continue; fi
+          [[ "$ch" == "$bq" ]] && break
+          j=$((j + 1))
+        done
+        (( j < len )) || return 1
+        i=$((j + 1)); continue ;;
+      '$')
+        case $nx in
+          "$sq"|'{'|'(')  # $'...' (escapes count) and a nested ${ } or $( ): read whole, whatever delimiters it holds
+            sub=${r:i}
+            av_guard_end "$sub" || return 1
+            i=$((i + AV_END)); continue ;;
+          '"')  # $"...": a double-quoted string
+            sub=${r:i+1}
+            av_guard_dq "$sub" || return 1
+            i=$((i + AV_END + 1)); continue ;;
+        esac ;;
+    esac
+    if [[ "$ch" == "$o" ]]; then d=$((d + 1))
+    elif [[ "$ch" == "$c" ]]; then
+      d=$((d - 1))
+      if (( d == 0 )); then
+        AV_END=$((i + 1)); body=${r:0:AV_END}
+        [[ "$o" == '(' ]] && av_guard_m "$body" '(^|[^A-Za-z0-9_])case([^A-Za-z0-9_]|$)' && return 1
+        return 0
+      fi
+    fi
+    i=$((i + 1))
+  done
+  return 1
+}
+
+av_guard_strip_raw() {  # av_guard_strip_raw <text> <key>: AV_U2 is <text> with every expansion directly after <key> removed,
+  # read the way bash reads them (av_guard_end), repeatedly: ${ }, $( ), a backquote, $'..', $name, $1. A " or $" right
+  # after the key or an expansion is dropped, not its string (the text and any = inside stay next to the key); one that
+  # starts with an expansion or $" must have a confident end. AV_UNSURE=1 when an expansion or such a string has no
+  # confident end and an = or a ++ or -- follows on the line: the caller refuses (fail closed)
+  local rest=$1 k=$2 out="" re_name='^\$[A-Za-z_][A-Za-z0-9_]*' bq='`' sq="'" dq='"'
+  while [[ "$rest" == *"$k"* ]]; do
+    out+=${rest%%"$k"*}$k
+    rest=${rest#*"$k"}
+    while :; do
+      case $rest in
+        "\${"*|"\$("*|"$bq"*|"\$$sq"*)
+          av_guard_end "$rest" || {
+            [[ "$rest" == *=* || "$rest" == *"++"* || "$rest" == *--* ]] && AV_UNSURE=1
+            break
+          }
+          rest=${rest:AV_END} ;;
+        "\$$dq"*|"$dq\$"*)  # $"..." or a string that starts with an expansion: it must end with confidence, then only its
+          # opening quote is dropped, so an = inside stays next to the key and the text after an expansion stays text
+          if [[ "$rest" == "$dq"* ]]; then av_guard_dq "$rest"; else av_guard_dq "${rest:1}"; fi || {
+            [[ "$rest" == *=* || "$rest" == *"++"* || "$rest" == *--* ]] && AV_UNSURE=1
+            break
+          }
+          if [[ "$rest" == "$dq"* ]]; then rest=${rest:1}; else rest=${rest:2}; fi ;;
+        "$dq"*) rest=${rest:1} ;;  # a quote right after the key or an expansion is transparent
+        "$sq$sq"*) rest=${rest:2} ;;
+        '$'[A-Za-z_]*)
+          av_guard_m "$rest" "$re_name" || break
+          rest=${rest:${#BASH_REMATCH[0]}} ;;
+        '$'[0-9@*#?'$'!-]*) rest=${rest:2} ;;
+        *) break ;;
+      esac
+    done
+  done
+  AV_U2=$out$rest
+}
+
+av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_CMD that sets a guard key exits 2 naming it
   # Anywhere, not only before the command: env, make, export, a second command after && and a wrapper all set a
   # variable for the step, and telling an argument from an assignment needs knowing the command (D-13). The line is
-  # also read with its quote marks, the `$` of `$'...'` and `$"..."`, and backslashes taken out
-  # (`env PROTECTED_'TESTS'=x`, `PROTECTED_TEST$'S'=x`, `PROTECTED_TEST\S=x`). Every operator that assigns counts:
-  # make's `:=`, `::=`, `:::=`, `?=` and `!=`, and bash's compound ones (`((PROTECTED_TESTS|=1))`). The name followed
-  # by a backslash on the raw line is refused too (`$'PROTECTED_TESTS\075x'`), so a line that reads a key in a
-  # backslash escape is (`grep 'KEY\s'`).
-  # A name built by an expansion or an ANSI-C escape inside it, one set without `=` (read, printf -v, a nameref), and
-  # make's spaced `NAME = x` aren't seen: ADAPTER.md names them.
-  local s=${EXTRA_FAST_CMD:-} t k op='([-+*/%&|^?!]|<<|>>|:{1,3})?='
+  # read five ways: raw (s); with its quote marks, the `$` of `$'...'` and `$"..."`, and backslashes taken out (t:
+  # `env PROTECTED_'TESTS'=x`, `PROTECTED_TEST\S=x`); t with every expansion that directly follows a key name taken out,
+  # repeatedly (u: `env PROTECTED_TESTS${e}=x`, `$e`, `$(:)`, a backquote, `$1`, `$@`); s with the same expansions taken
+  # out, read the way bash reads them (u2, and u2 with its quotes gone, u2t: a quoted or escaped delimiter inside,
+  # `${e:+'}'}`, `$(: ')')`, `$(: \))`, a backquote holding \`, `${e//x/\}}`, and `$'..'` or `$".."` after a key). A key
+  # is refused when, in any of them, it is followed by:
+  #  - an operator ending in `=` (make's `:=`, `::=`, `:::=`, `?=`, `!=`, bash's `+=`, `|=` and the like);
+  #  - blanks and then `=` or an assigning operator (`(( KEY = 1 ))`, `let "KEY += 1"`), never `==`, `!=`, `<=`, `>=`;
+  #  - `++` or `--` directly, whatever follows (`((KEY++))`, `((KEY++1))`, `((KEY--1))`), or after blanks and then not a
+  #    name character or `-` (`KEY ++`); or has `++` or `--` before it (`((++KEY))`, `++ KEY`); `-- KEY` with a blank
+  #    counts only on a line with `((`, `$[`, `[[`, `:(` or the word let, so `grep -- KEY f` and `grep KEY --count f`
+  #    still run;
+  #  - a brace group holding `,`, `..` or `=` (`export KEY{=x,}`, `env KEY{,}=x`);
+  #  - a backslash, on the raw line only (`$'PROTECTED_TESTS\075x'`).
+  # When an expansion right after a key has no end the scan can find with confidence (unbalanced, or a `case` pattern's
+  # `)` inside `$( )`), the line is refused if an `=`, `++` or `--` appears anywhere after the key (fail closed). A key
+  # spelled with quote marks or a backslash and then an expansion (the quote-free line t holds the key more often than
+  # s does, whatever else s names) is refused when the line holds an `=` anywhere. A line over AV_GUARD_MAX bytes is
+  # refused before any scan (cost).
+  # A name character, `$` or `{` before the key means it isn't read as the key. So the guard also refuses lines that
+  # only read a key: one with the key before a backslash (`grep 'KEY\s' f`); one with the key, an expansion and `=` in a
+  # plain argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `KEY = x` or `KEY ++` argument, make's spaced form
+  # included; `KEY++x`, `KEY--x` or `KEY{a,b}` as an argument; and a line with an unreadable expansion after a key and
+  # an `=` later. A step that takes such a word as an argument has to be written another way.
+  # Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key set without `=` (read,
+  # printf -v, a nameref): ADAPTER.md names them. Any internal error exits 2.
+  local LC_ALL=C  # bytes, not characters: indexing a UTF-8 string is linear per character
+  local s=${EXTRA_FAST_CMD:-} t u u2 u2t k v arith=0 ns
+  local op='([-+*/%&|^?!]|<<|>>|:{1,3})?=' pre='(^|[^A-Za-z0-9_])' pre2="(^|[^A-Za-z0-9_\${])" post='([^A-Za-z0-9_]|$)'
+  if (( ${#s} > AV_GUARD_MAX )); then  # before any scan: the scan's cost grows with the line (review r2)
+    echo "agent-verify: EXTRA_FAST_CMD is over $AV_GUARD_MAX bytes (${#s}): refused; a step that long belongs in a script file"
+    exit 2
+  fi
   t=${s//\$[\'\"]/}; t=${t//[\'\"\\]/}
+  if av_guard_m "$s" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" "${pre}let$post"; then arith=1; fi
   for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do
-    if [[ "$s" =~ (^|[^A-Za-z0-9_])$k$op || "$t" =~ (^|[^A-Za-z0-9_])$k$op || "$s" =~ (^|[^A-Za-z0-9_])$k\\ ]]; then
-      echo "agent-verify: EXTRA_FAST_CMD sets $k: a guard key is the repo's own config, not a step's to set"
-      exit 2
+    [[ "$s" == *"$k"* || "$t" == *"$k"* ]] || continue
+    u=$t u2=$s u2t=$t AV_UNSURE=0
+    if [[ "$t" == *"$k"* ]]; then av_guard_strip "$t" "$k"; u=$AV_U; fi
+    if [[ "$s" == *"$k"* ]]; then
+      av_guard_strip_raw "$s" "$k"; u2=$AV_U2
+      u2t=${u2//\$[\'\"]/}; u2t=${u2t//[\'\"\\]/}
     fi
+    if [[ "$t" == *=* ]] && av_guard_m "$t" "$k"'(\$[{(]|`)'; then  # independent of s: the key may be named plainly elsewhere
+      av_guard_count "$s" "$k"; ns=$AV_N; av_guard_count "$t" "$k"
+      (( AV_N > ns )) && AV_UNSURE=1  # a key spelled with quote marks, then an expansion, then an = somewhere
+    fi
+    (( ! AV_UNSURE )) || av_guard_refuse "$k"
+    for v in "$s" "$t" "$u" "$u2" "$u2t"; do
+      [[ "$v" == *"$k"* ]] || continue
+      if av_guard_m "$v" "$pre$k$op" \
+        || av_guard_m "$v" "${pre2}${k}[[:blank:]]+(<<|>>|[-+*/%&|^])?=([^=]|\$)" \
+        || av_guard_m "$v" "${pre}${k}(\\+\\+|--)" \
+        || av_guard_m "$v" "${pre}${k}[[:blank:]]*(\\+\\+|--)([^A-Za-z0-9_-]|\$)" \
+        || av_guard_m "$v" "(\\+\\+|--)$k$post" \
+        || av_guard_m "$v" "\\+\\+[[:blank:]]+$k$post" \
+        || av_guard_m "$v" "${pre}${k}\\{[^}]*([,=]|\\.\\.)" \
+        || { (( arith )) && av_guard_m "$v" "--[[:blank:]]+$k$post"; }; then
+        av_guard_refuse "$k"
+      fi
+    done
+    if av_guard_m "$s" "$pre$k\\\\"; then av_guard_refuse "$k"; fi
   done
   return 0
+}
+
+av_guard_refuse() {  # av_guard_refuse <key>
+  echo "agent-verify: EXTRA_FAST_CMD sets $1: a guard key is the repo's own config, not a step's to set"
+  exit 2
 }
 
 av_load_config() {  # av_load_config <root>

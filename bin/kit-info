@@ -304,6 +304,21 @@ health_verify_keys() {
     else hline PASS adapter "VERIFY_KIT_MODES $n: $kp${kf:+ ($kf)}"; fi
   done <<<"$list"
 }
+# health_scan_excludes: SCAN_EXCLUDES_UNTRACKED (core-0-8-0-verify R13): one FAIL scan-excludes line for each invalid
+# item, by the same shape rules agent-verify applies (lib/verify/scan.sh). A valid item prints nothing, not even a PASS.
+health_scan_excludes() {
+  local list e shown
+  ka_val list SCAN_EXCLUDES_UNTRACKED
+  [[ -n "$list" ]] || return 0
+  if ! declare -F av_ux_why >/dev/null; then hline FAIL scan-excludes "lib/verify/scan.sh didn't load: SCAN_EXCLUDES_UNTRACKED can't be checked"; return 0; fi
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    av_ux_why "$e"
+    [[ -n "$AV_UX_WHY" ]] || continue
+    av_ux_show "$e"; shown=$AV_UX_SHOWN
+    hline FAIL scan-excludes "$shown: $AV_UX_WHY (agent-verify warns and scans it)"
+  done <<<"$list"
+}
 # health_slots: a FAIL slots line for a config that can't work. A malformed framework file (E6) and the adapter's own
 # custom or none (E7) are checked anywhere; a repo's invalid choice (E1-E5) only in a kit root. An unfilled slot and a
 # missing tool are never a WARN or FAIL.
@@ -636,6 +651,7 @@ cmd_health() {
     . "$CORE_HOME/lib/hawthorne/policy.sh"; for a in "${HW_FORBIDDEN_BAD[@]+"${HW_FORBIDDEN_BAD[@]}"}"; do echo "$a"; done )
   if ka_load_failed; then hline FAIL adapter "adapter.sh doesn't load ($KA_SH): the guards refuse wherever the kit defines kit_config_file or kit_test_globs, until it's fixed"; fi
   health_verify_keys
+  health_scan_excludes
   # The guards and hooks.
   health_guards
   health_slots

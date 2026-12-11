@@ -47,6 +47,8 @@ av_stack_fail() {  # av_stack_fail <label> <stderr file> [<detail>]: shows the m
   local label=$1 err=${2:-} detail=${3:-}
   [[ -z "$detail" ]] || printf '%s\n' "$detail"
   if [[ -n "$err" && -s "$err" ]]; then printf 'module stderr:\n'; sed 's/^/    /' "$err"; fi
+  # a scanner that already failed (full) stays listed beside this failure
+  if [[ "$MODE" == full ]] && declare -F av_scan_list >/dev/null; then av_scan_list; fi
   fail_now "at \"$label\""
 }
 
@@ -58,6 +60,8 @@ av_call() {  # av_call <module> <name> <verb> [args]: stdout to $AV_OUT, stderr 
       CORE_HOME="$CORE_HOME" KIT_DIR="$KIT_DIR"
     if [[ -n "${AV_CHANGED_FILE:-}" ]]; then export AV_CHANGED="$AV_CHANGED_FILE"; else unset AV_CHANGED; fi
     if [[ -n "${AV_TARGETS_FILE:-}" ]]; then export AV_TARGETS="$AV_TARGETS_FILE"; else unset AV_TARGETS; fi
+    # AV_SECTION: only the attention call sets AV_SECTION_FILE; every other verb sees it unset
+    if [[ -n "${AV_SECTION_FILE:-}" ]]; then export AV_SECTION="$AV_SECTION_FILE"; else unset AV_SECTION; fi
     exec "$mod" "$@" ) >"$AV_OUT" 2>"$AV_ERR" </dev/null
   AV_RC=$?
 }

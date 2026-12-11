@@ -717,3 +717,92 @@ From core-0-8-0-install's r4 review (S2, verdict approve). (1) No test covers th
 - **Revisit when:** none
 
 From core-0-8-0-install's r2 review of T2's part (Codex). When the installer's TMPDIR, or the directory its scratch copy inherits from, is setgid, `~/.config/<KIT_NAME>/pending` ends up mode 2700 rather than 0700. It is still owner-only, so nothing is exposed, but the locked check in `tests/test-install-review-0-8-0.sh` (`mode_is … 700`) would fail in a test environment whose TMPDIR is setgid.
+
+### B-87: SCAN_EXCLUDES_UNTRACKED: empty and newline items untestable; anchored semgrep exclude unchecked against real semgrep
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-10
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-verify T6 (S1): R13 lists an empty item and a newline inside an item as invalid SCAN_EXCLUDES_UNTRACKED shapes, but no adapter.conf spelling reaches the driver as such an item: `ka__fill` drops blank list lines and list items are one a line. So `tests/test-verify-scan-excludes-0-8-0.sh` and `tests/test-kit-info-scan-excludes-0-8-0.sh` assert no warning or health FAIL for those two shapes; they only pin that an empty value adds no empty `--exclude`. The driver's validation still rejects both if a future reader ever delivers them. Also: the excludes are passed to semgrep anchored (`--exclude /<item>`, gitignore syntax); the tests' stub models that syntax. If a real semgrep reads a leading `/` differently, the item simply isn't excluded in `audit` (the scan covers more, never less); `full` drops the files from its explicit list itself. Worth one real-semgrep check by day.
+
+### B-88: core-0-8-0-verify r2: guard cost on pathological input, and two undocumented false refusals
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** done core-0-8-0-verify r2 fix round (58390be) · **Filed:** 2026-12-10
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-verify review r2 (docs/specs/core-0-8-0-verify/review-r2.md, findings 5 and 6), open after S1's one fix round.
+5 (LOW, lib/verify/config.sh:104-211, cost): the guard's raw-line scan grows roughly cubically on pathological input: echo plus 600 copies of PROTECTED_TESTS${ (10 KB) took 375 s, 5 KB 49 s against 17 s before r1. It fails safe (nothing let through) and ordinary 10 KB lines take under 2 s. Fix: refuse an EXTRA_FAST_CMD over a fixed length (say 4 KiB) before scanning, and/or LC_ALL=C and offsets instead of substring copies.
+6 (LOW, R5 docs): ADAPTER.md:220-245 and release-notes.md don't list two read-only lines the guard now refuses: (a) a quote-split key followed by an expansion is refused when the line has an = anywhere, even before the key (X=1 grep PROTECTED_"TESTS"${e} f; the function comment lists it, ADAPTER.md says only "an = later on the line"); (b) printf '%s\n' PROTECTED_TESTS"$x-tail"=value is refused because the whole quoted string is removed (finding 1's fix removes this one).
+Also: release-notes.md's Known limits should name the open r2 findings (this entry and the bypass entry filed with it) until they're fixed.
+
+### B-89: core-0-8-0-verify r2: four guard bypasses open after the r1 fix round (quoted string, $"…", nesting, elif)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** done core-0-8-0-verify r2 fix round (58390be) · **Filed:** 2026-12-10
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-verify review r2 (docs/specs/core-0-8-0-verify/review-r2.md, findings 1-4), open after S1's one fix round. Each lets an EXTRA_FAST_CMD set a guard key for the step end to end (agent-verify fast --all, both mocks, PASS with the step seeing the key); each was also let through before r1, so none is a regression of r1.
+1 (HIGH, lib/verify/config.sh av_guard_strip_raw, the "$ branch): a double-quoted string starting with an expansion is removed whole, including an =x inside it: env PROTECTED_TESTS"${e:+'}'}=x", env PROTECTED_TESTS"$(: ')')=x", export PROTECTED_TESTS"$(: ')')=x". Fix: treat a " (or $") right after the key or after a stripped expansion as transparent.
+2 (MEDIUM): $"…" is scanned as a plain search for the next unescaped quote, so a nested $( ) or ${ } ends it early: env PROTECTED_TESTS$"$(: ")")"=x. Fix: read it with av_guard_dq, or fix 1.
+3 (MEDIUM, av_guard_end): a nested expansion of the other kind isn't entered: env PROTECTED_TESTS$(: ${x#)})=x, env PROTECTED_TESTS${e:+$(: })}=x. Fix: recurse when $ is followed by {, ( or ".
+4 (MEDIUM): the quote-spelled-key fallback is an elif that runs only when the raw line lacks the key's plain name (the AGENTS.md elif trap): : PROTECTED_TESTS; env PROTECTED_"TESTS"$(: ')')=x. Fix: make it independent.
+Regression tests go in a new file (review-r2 suggests tests/test-verify-guard-keys-b68-r10-0-8-0.sh). The fix round touches a guard, so it gets its own review (AGENTS.md). Must land before core-0-8-0-verify merges (M2).
+
+### B-90: core-0-8-0-verify r3: guard stack overflow under the cap, and cost just under it
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+Review r3 of core-0-8-0-verify: about 2000 nested ${ after a key (4014 bytes, under the 4096-byte cap) overflows bash's stack, and the guard and agent-verify fast exit 139 instead of 2 (fail-closed: the step doesn't run). Lines just under the cap take 15 to 30 s; a 1024-byte cap measured under 1 s. Campaign core-0-8-0 D-6 A: the guard spec before S6 adds a depth limit (deeper reads as unsure) and a 1 KiB cap.
+
+### B-91: verify skill: list agent-verify ratchet once its render sums can move
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+skills/verify/SKILL.md:17 lists agent-verify's modes but can't name `ratchet` until its render sums (tests/fixtures/render-0.4.0.sha256) move at a check-in. Found by the core-0-8-0-ratchet planner.
+
+### B-92: ratchet --accept has no guard or run-policy refusal (D-1 A)
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+`agent-verify ratchet --accept` is refused only by its own user check (the Claude Code environment variable, and a terminal): no shell-guard rule or run policy refuses it (lib/kit-rules.sh, lib/hawthorne/policy.sh). Chosen by core-0-8-0-ratchet D-1 A: the merge-base read is the boundary.
+
+### B-93: Lint baseline under .agent/ when REPO_CONFIG's first entry is there
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+A kit whose first REPO_CONFIG entry is under .agent/ puts lint-baseline.tsv somewhere untracked: diff never sees a change to it, and the merge-base read finds nothing. Found by the core-0-8-0-ratchet planner.
+
+### B-94: Ratchet counts for pyright and mypy
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+The ratchet's `counts` verb answers 3 for pyright and mypy, so their typecheck steps fail as on 0.7.0 in a repo with type debt. Add parsers (pyright's JSON output, mypy's file:line: error lines). Out of scope in core-0-8-0-ratchet.
+
+### B-95: reviewer: codex exec hangs on stdin when run as the template says
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Versions:** core 0.7.0, web-agent-kit 2026.11.25
+- **Source:** none
+- **Revisit when:** none
+
+agents/reviewer.md:19-25 has the reviewer run `codex exec "<prompt>"` as the whole command (no redirect, so the sandbox exclusion applies). Run as a background Bash task, its stdin stays open, and codex exec waits on "Reading additional input from stdin..." forever: core-0-8-0-verify's r3 review (2026-12-11) hung 4.5 h at 0% CPU until the lead killed it. Two reruns told to run in the foreground hung the same way within 3 minutes: the Bash tool's stdin is an open socket in the foreground too, so no form the template allows can run codex exec here. The template should say to run codex in the foreground (or give codex a way to skip stdin that keeps the exclusion), and to treat a run with no output after N minutes as NOT RUN.
+
+### B-96: core-0-8-0-verify r3: four guard bypasses left after the r2 round (split key, brace, quoted backquote, =)
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.8.0
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+Review r3 of core-0-8-0-verify (docs/specs/core-0-8-0-verify/review-r3.md) found four EXTRA_FAST_CMD guard bypasses after the r2 fix round. Main's guard lets them through too, so none is new in 0.8.0. (1) HIGH, a split key followed by a simple expansion before ${, $( or a backquote: env PROTECTED_"TESTS"$e$(: ')')=x <step>. (2) MEDIUM, a bare { inside ${ } is counted. (3) MEDIUM, av_guard_dq ignores a backquote inside double quotes. (4) MEDIUM, the = comes from an expansion's value or sits inside the operator (KEY${e:-=x}, KEY+$e=x, KEY$SUFFIX with SUFFIX==x in config). Campaign core-0-8-0 D-6 A: a small guard spec before S6 refuses any key followed directly by an expansion, with r3's lines as regression cases in a new test file.

@@ -79,12 +79,57 @@ diff_lines() {  # diff_lines <text>: the number of non-empty lines
   echo "$n"
 }
 
+# av_attention_call <module> <name> <merge-base> (design §3): the module's `attention` verb, with AV_SECTION a fresh
+# path under $LOGDIR for this call only. Sets AV_ATT_LINES (stdout, exit 0) and AV_ATT_SECT ("### <name>" and the first
+# 200 lines of a non-empty section file; the heading's "###" is added at render, in place of a leading \001); both empty on exit 3. Any other exit fails the run.
+av_attention_call() {
+  local mod=$1 name=$2 mb=$3 sec="$LOGDIR/attention-$2.md"
+  AV_ATT_LINES=""; AV_ATT_SECT=""
+  rm -f "$sec" || fail_now "at \"$name attention\""
+  AV_CHANGED_FILE=""; AV_TARGETS_FILE=""
+  AV_SECTION_FILE=$sec; av_call "$mod" "$name" attention "$mb"; AV_SECTION_FILE=""
+  av_exit_ok "$AV_RC" 0 3 || av_stack_fail "$name attention" "$AV_ERR" "$name attention exited $AV_RC"
+  [[ "$AV_RC" == 0 ]] || return 0
+  AV_ATT_LINES=$(cat "$AV_OUT")
+  if [[ -s "$sec" ]]; then AV_ATT_SECT=$(printf '\001%s\n' "$name"; head -n 200 "$sec"; echo); fi
+  return 0
+}
+
+# full: each applied module's attention lines for this repo (the checkout is ROOT), outside any step, appended to
+# $AV_ATTN_FULL (prefixed with the repo's name in a workspace); finish prints them (run.sh).
+av_full_attention() {
+  local e mod name stacks mb cfg=$ROOT l pre=""
+  if kit_scope "$ROOT"; then cfg=$KS_CFG; fi
+  mb=$(kit_merge_base "$ROOT" "$cfg" || true)
+  [[ -n "$mb" ]] || return 0
+  [[ -z "${AV_REPO_LABEL:-}" ]] || pre="$AV_REPO_LABEL: "
+  ka_val stacks VERIFY_STACKS
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    mod=$(av_module_path "$e") || fail_now "at \"stack module $e\""
+    name=${mod##*/}; name=${name%.sh}
+    [[ -f "$mod" && -x "$mod" ]] || continue   # the plan step already failed on a missing one
+    AV_STATE_DIR="$ROOT/.agent/verify/$name"
+    mkdir -p "$AV_STATE_DIR" "$LOGDIR" || fail_now "at \"stack module $name\""
+    AV_MAIN_DIR=$(main_root "$ROOT") || AV_MAIN_DIR=$ROOT
+    AV_CHANGED_FILE=""; AV_TARGETS_FILE=""
+    av_call "$mod" "$name" detect
+    [[ "$AV_RC" == 1 ]] && continue
+    av_exit_ok "$AV_RC" 0 || av_stack_fail "$name detect" "$AV_ERR" "$name detect exited $AV_RC"
+    av_attention_call "$mod" "$name" "$mb"
+    while IFS= read -r l; do
+      [[ -z "$l" ]] || printf '%s%s: %s\n' "$pre" "$name" "$l" >> "$AV_ATTN_FULL" || fail_now "at \"$name attention\""
+    done <<<"$AV_ATT_LINES"
+  done <<<"$stacks"
+  return 0
+}
+
 diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's locals; ROOT and the cwd are that checkout
   local f lab e mod name stacks cfg=$ROOT
   # a linked worktree, or a repo in a workspace, takes its base from the workspace root's config
   if kit_scope "$ROOT"; then cfg=$KS_CFG; fi
   base=$(base_ref "$ROOT" "$cfg"); mb=$(kit_merge_base "$ROOT" "$cfg" || true)
-  files=""; n_files=0; n_risk=0; attn=""; deps=""; removed=""; unt=""; hooks=""; pkgs=""; applied=0
+  files=""; n_files=0; n_risk=0; attn=""; deps=""; removed=""; unt=""; hooks=""; pkgs=""; applied=0; msec=""
   files=$( { git status --porcelain --untracked-files=all | awk '{print $NF}'
              [[ -n "$mb" ]] && git diff --name-only "$mb"...HEAD; } \
            | grep -v '^\.agent/' | { grep -Ev "$KIT_CACHE_EXCLUDE" || true; } | sort -u)
@@ -121,12 +166,17 @@ diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's 
     AV_CHANGED_FILE=""; AV_TARGETS_FILE=""
     av_call "$mod" "$name" deps-diff "$mb"
     av_exit_ok "$AV_RC" 0 3 || av_stack_fail "$name deps-diff" "$AV_ERR" "$name deps-diff exited $AV_RC"
-    [[ "$AV_RC" == 0 ]] || continue
-    deps+=$(awk -F'\t' '
+    [[ "$AV_RC" != 0 ]] || deps+=$(awk -F'\t' '
       $2=="added"   {printf "- `%s`: added **%s** %s\n", $1, $3, $5}
       $2=="removed" {printf "- `%s`: removed **%s** (was %s)\n", $1, $3, $4}
       $2=="changed" {printf "- `%s`: **%s** %s → %s\n", $1, $3, $4, $5}
       $2=="new-package" {printf "- `%s`: new workspace package **%s**\n", $1, $3}' "$AV_OUT")$'\n'
+    # the module's own Needs attention lines and section (design §3); exit 3: nothing
+    av_attention_call "$mod" "$name" "$mb"
+    while IFS= read -r f; do
+      [[ -z "$f" ]] || { attn+="- **$name**: $f"$'\n'; n_risk=$((n_risk + 1)); }
+    done <<<"$AV_ATT_LINES"
+    [[ -z "$AV_ATT_SECT" ]] || msec+="$AV_ATT_SECT"$'\n'
   done <<<"$stacks"
   deps=${deps%$'\n'}; [[ "$deps" != *[![:space:]]* ]] && deps=""
 
@@ -150,13 +200,14 @@ diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's 
 diff_render() {  # diff_render <extra heading depth, "" or "#">: the report body from "Compared with" on
   local p=$1
   echo "Compared with \`${base:-?}\` (merge-base ${mb:0:10}). $n_files changed files."; echo
-  if [[ -n "$attn$deps$removed$unt$hooks${slots:-}" ]]; then
+  if [[ -n "$attn$deps$removed$unt$hooks$msec${slots:-}" ]]; then
     echo "$p## Needs attention (put these first in the hand-off)"; echo
     [[ -n "$attn" ]] && printf '%s\n' "$attn"
     [[ -n "$deps" ]] && { echo "$p### Dependency changes"; echo "$deps"; echo; }
     [[ -n "$removed" ]] && { echo "$p### Test files deleted"; echo "$removed"; echo; }
     [[ -n "$unt" ]] && { printf '%s\n' "$unt"; echo; }
     [[ -n "$hooks" ]] && { printf '%s\n' "$hooks"; echo; }
+    [[ -n "$msec" ]] && printf '%s\n' "$msec" | sed "s/^$(printf '\001')/$p### /"
     [[ -z "${slots:-}" ]] || { echo "$p### Capability slots"; diff_slot_md; echo; }
   fi
   if (( applied )); then
@@ -192,7 +243,7 @@ diff_slot_md() {  # the slot lines as a markdown list: the part before " — " i
 diff_ws_one() {
   local br
   diff_collect
-  (( n_files || n_risk )) || return 0
+  (( n_files || n_risk )) || [[ -n "$msec" ]] || return 0   # a module's section is shown even for a clean repo (R7)
   br=$(git symbolic-ref --short -q HEAD || echo detached)
   case "$level" in
     RISK) DW_LEVEL=RISK ;;
@@ -204,7 +255,7 @@ diff_ws_one() {
 }
 
 mode_diff() {
-  local base mb files="" n_files=0 n_risk=0 attn="" deps="" removed="" unt="" hooks="" level pkgs="" applied=0 rep rel
+  local base mb files="" n_files=0 n_risk=0 attn="" deps="" removed="" unt="" hooks="" msec="" level pkgs="" applied=0 rep rel
   local slots="" all_slots n_bad
   local DW_BODY="$LOGDIR/diff-sections.md" DW_SUM="$LOGDIR/diff-summary.txt" DW_LEVEL=NONE DW_FILES=0 DW_RISK=0
   # kit_protected_test needs the rule lists

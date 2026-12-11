@@ -53,22 +53,24 @@ _ki_core_probe() {
   esac
 }
 
-# ki_probe <name>: 0 it works; 1 it doesn't (one line why; a timeout says so); 2 it isn't on PATH ("not installed").
+# ki_probe <name>: 0 it works (prints the probe's first non-empty line, the version, if any); 4 the kit says it's not
+# applicable here (prints the probe's first line); 1 it doesn't (one line why; a timeout says so); 2 it isn't on PATH ("not installed").
 ki_probe() {
   local name=$1 t out rc
   t=$(_ki_timeout)
   if ka_has kit_probe_tool; then
     out=$(_ki_run "$t" ka_call kit_probe_tool "$name"); rc=$?
     case $rc in
-      0) return 0 ;;
+      0) grep -m1 -v '^[[:space:]]*$' <<<"$out" || true; return 0 ;;
       3) ;;
+      4) head -n1 <<<"$out"; return 4 ;;
       124) echo "timed out after ${t}s"; return 1 ;;
       *) out=$(head -n1 <<<"$out"); echo "${out:-kit_probe_tool exited $rc}"; return 1 ;;
     esac
   fi
   command -v "$name" >/dev/null 2>&1 || { echo "not installed"; return 2; }
   out=$(_ki_run "$t" _ki_core_probe "$name"); rc=$?
-  (( rc == 0 )) && return 0
+  (( rc == 0 )) && { grep -m1 -v '^[[:space:]]*$' <<<"$out" || true; return 0; }
   (( rc == 124 )) && { echo "timed out after ${t}s"; return 1; }
   out=$(head -n1 <<<"$out"); echo "${out:-exit $rc}"; return 1
 }
@@ -155,9 +157,14 @@ ki_tools_run() {
   while IFS=$'\t' read -r name need note; do
     if [[ $name == bwrap ]] && ! _ki_linux </dev/null; then continue; fi
     why=$(ki_probe "$name"); rc=$?
-    if (( rc == 0 )); then _ki_row "$name" ok "$note"; continue; fi
+    if (( rc == 4 )); then _ki_row "$name" - "not applicable here: $why"; continue; fi
+    if (( rc == 0 )); then
+      [[ -n $why ]] && note="${note:+$note · }${why:0:60}"
+      _ki_row "$name" ok "$note"; continue
+    fi
     if (( install )) && ki_install "$name" >/dev/null 2>&1 </dev/null; then
       why=$(ki_probe "$name"); rc=$?
+      if (( rc == 4 )); then _ki_row "$name" - "not applicable here: $why"; continue; fi
       if (( rc == 0 )); then _ki_row "$name" INSTALLED "$note"; continue; fi
     fi
     if [[ $need == optional ]]; then _ki_row "$name" - "$why${note:+ (optional: $note)}"; continue; fi

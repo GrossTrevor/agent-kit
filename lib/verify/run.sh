@@ -31,6 +31,8 @@ finish() {
   fi
   # The attention seam: in full, each AV_ATTENTION_HOOKS function's lines come before the summary (diff.sh)
   if [[ "$MODE" == full ]] && declare -F diff_hooks >/dev/null; then diff_hooks; fi
+  # then each module's attention lines from this run (av_full_attention, diff.sh)
+  if [[ "$MODE" == full && -s "$AV_ATTN_FULL" ]]; then cat "$AV_ATTN_FULL"; fi
   (( pk > 0 )) && u="$pk packages"
   (( fl > 0 )) && u="${u:+$u, }$fl files"
   [[ -z "${AV_STAMP_FP:-}" ]] || printf 'fingerprint: %s\n' "$AV_STAMP_FP"
@@ -81,6 +83,50 @@ step() {  # step <kind> "<label>" cmd args... — output to a log; on failure sh
   (( VERBOSE )) || { printf ' %sFAIL%s\n' "$c_bad" "$c_off"; tail -n 40 "$log" | sed 's/^/    /'; }
   printf 'full log: %s\n' "$log"
   fail_now "at \"$label\""
+}
+# scan_step <kind> "<label>" cmd args... (core-0-8-0-verify R15-R18, design §5): runs exactly as step (log, tail, warning
+# count, skip list, repo prefix) but a failure doesn't stop the run: it appends <repo>\t<bare label>\t<log> to
+# $LOGDIR/scan-failures.tsv and returns 1. av_scan_fail_if_any (modes.sh) ends the run once every scanner has run. A failure
+# that can't be recorded is fatal at once, so none is ever lost. step is unchanged: a failing build or test still stops.
+AV_SCAN_TSV="$LOGDIR/scan-failures.tsv"
+if [[ "$MODE" == full ]]; then
+  : > "$AV_SCAN_TSV" || fail_now 'at "scan-failures list"'
+fi
+# full's module attention lines (diff.sh's av_full_attention appends, finish prints); emptied here so a stale one never shows
+AV_ATTN_FULL="$LOGDIR/attention-full.txt"
+if [[ "$MODE" == full ]]; then
+  : > "$AV_ATTN_FULL" || fail_now 'at "attention list"'
+fi
+scan_step() {
+  local kind=$1 bare=$2 sk label; shift 2
+  label=$bare; [[ -z "${AV_REPO_LABEL:-}" ]] || label="$AV_REPO_LABEL: $bare"
+  sk=$(step_skip_name "$kind")
+  if [[ -n "$sk" ]] && skipped "$sk"; then return 0; fi
+  STEPS=$((STEPS + 1))
+  local slug log rc t0=$SECONDS w0
+  slug=$(printf '%s' "$label" | tr -c 'A-Za-z0-9' '-' | tr -s '-' | cut -c1-48 | sed 's/^-//; s/-$//')
+  log=$(printf '%s/%s-%02d-%s.log' "$LOGDIR" "$MODE" "$STEPS" "$slug"); LAST_LOG=$log
+  printf '%s▶ %s%s' "$c_dim" "$label" "$c_off"
+  w0=$(wc -l < "$WARN_FILE"); IN_STEP=1
+  if (( VERBOSE )); then printf '\n'; "$@" 2>&1 </dev/null | tee "$log"; rc=${PIPESTATUS[0]}
+  else "$@" > "$log" 2>&1 </dev/null; rc=$?; fi
+  IN_STEP=0
+  if (( rc == 0 )); then
+    if (( VERBOSE )); then :
+    elif (( $(wc -l < "$WARN_FILE") > w0 )); then printf ' %sWARN%s %s\n' "$c_warn" "$c_off" "$((SECONDS - t0))s"
+    else printf ' %sok%s %s\n' "$c_ok" "$c_off" "$((SECONDS - t0))s"; fi
+    return 0
+  fi
+  if (( rc == 127 && AV_MAY_MISS == 1 )); then
+    (( VERBOSE )) || printf ' %sSKIPPED: not installed%s\n' "$c_warn" "$c_off"
+    AV_NOT_INSTALLED=$((AV_NOT_INSTALLED + 1))
+    warn "SKIPPED: not installed ($label)"
+    return 0
+  fi
+  (( VERBOSE )) || { printf ' %sFAIL%s\n' "$c_bad" "$c_off"; tail -n 40 "$log" | sed 's/^/    /'; }
+  printf 'full log: %s\n' "$log"
+  printf '%s\t%s\t%s\n' "${AV_REPO_LABEL:-}" "$bare" "$log" >> "$AV_SCAN_TSV" || fail_now "at \"$label\" (could not record the failure)"
+  return 1
 }
 # The guard keys (release-0-4-0 R3, D-1 A): the repo config keys a kit hook reads through cfg_get, where an environment
 # value wins. A command run_in starts doesn't inherit one the driver's own environment didn't bring (R4).
