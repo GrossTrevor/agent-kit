@@ -110,3 +110,7 @@ are the ones missed.
   for the latest run. Removing it earlier needs `bin/agent-verify`. Follow-up.
 - The result writer renames its temp file with `mv -T`, which is GNU coreutils; a system without it writes no result
   and prints the one stderr line.
+- In a workspace at the default keys, the reviewer is told to run the second opinion once per changed repo with that
+  repo's path as `<repo>`, but the default `SECOND_OPINION_CMD` (`codex review --base <base>`) has no `<repo>` and the
+  same step forbids `cd … &&`, so each per-repo run is the same command from the same directory (review r1 finding 2,
+  not fixed: it needs the user's edit to the pinned reviewer text and its render sums, or to the default). Follow-up.

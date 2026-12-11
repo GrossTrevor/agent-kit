@@ -1,0 +1,49 @@
+fix-needed
+
+# Review: ship/core-0-8-0-s4-core-0-8-0-review (core-0-8-0-review) against main
+
+Spec: docs/specs/core-0-8-0-review/ (requirements R1-R18, design §1-§11, plan.md, tasks.md, release-notes.md).
+Repros: `.agent/review/ship/core-0-8-0-s4-core-0-8-0-review-repro/r1..r6-*.sh` (each runs on its own:
+`bash <path>`; scratch dirs under $TMPDIR, removed at the end).
+
+## Change report (agent-verify diff)
+
+Needs attention: `ADAPTER.md` and `lib/adapter.sh` (adapter risk paths). Both are explained by the spec: R1/R17
+(three `s` keys in `KA_KEYS` after `SCAN_EXCLUDES_UNTRACKED`, ADAPTER.md rows and the "Results" section). No
+dependency changes, no deleted tests. The "untested: file" lines are the kit's coverage notes for shell/jq files; each
+changed product file has a new test file (test-review-keys, test-result-schema, test-verify-result,
+test-hawthorne-second-opinion). Locked edits (fixtures, render sums, the three `ADDED_080` lines, pinned sources) are
+T1's, as design §9 lists. Must-not-change files (hooks/, lib/kit-rules.sh, lib/kit-common.sh, policy.sh, the gate,
+the installer, templates/settings.json, rules files): untouched (diff --stat).
+
+Verify: the caller reports `VERIFY full: PASS (7 steps; untested: 17 files)` on HEAD; not re-run here (shared log dir).
+
+## Codex second opinion
+
+Ran `codex review --base main` (5 findings) and `codex exec "Review the diff against main per REVIEW.md. Report only
+bugs you can demonstrate."` (4 findings). A first `codex review --base main </dev/null` failed with "Read-only file
+system (os error 30)" (the redirect takes it out of the sandbox exclusion); re-run as the whole command, it worked.
+
+## Findings
+
+- [confirmed] medium — lib/result/check.jq:40-41 — a `$ref` that doesn't resolve (typo'd `#/$defs/<name>`) or isn't local (`https://…`) is accepted: `getpath` gives null, `null | has(k)` is false in jq, so `errs` checks nothing under it and result-check exits 0. R12: "never accept a file it couldn't check in full"; design §4 implements `$ref` "local `#/$defs/…` only". Repro: `repro/r6-checker-unresolved-ref.sh` (shipped schema refuses a broken step with 4 lines, exit 1; the same schema with `items.$ref` set to `#/$defs/stpe` or a remote URL: exit 0, silent). Fix: in the `unknowns` pass (before any checking), walk every `$ref` and stop with exit 2 (`result-check: the schema uses $ref <value>, which the checker can't resolve`) unless it starts with `#/$defs/` and `$root | getpath(...)` is an object. Source: claude.
+- [confirmed] medium — agents/reviewer.md:21-22 with lib/adapter.sh:122 (default `SECOND_OPINION_CMD`) — in a workspace at the defaults, the reviewer is told to run the second opinion "once per changed repo, with that repo's path as `<repo>`", but the default command `codex review --base <base>` holds no `<repo>`, and the same step forbids `cd … &&`. Every per-repo run is the same command from the same directory, so R5's per-repo second opinion (C-27) can't happen at the defaults. Repro: `repro/r5-workspace-repo-placeholder.sh` (workspace mock render: the per-repo line is present; the command given is `codex review --base <base>`; "`<repo>` in the command: no"). Fix: not a night fix (pinned source, locked render sums, and R1/R2 pin the default): backlog follow-up for the user, e.g. a workspace kit's default that names the repo, or reviewer text that runs each repo's second opinion from that repo's directory without a `cd` prefix. Source: codex.
+- [confirmed] low — lib/verify/run.sh:28-29 (`av_rec`) — when `.<mode>-steps.tsv` can't be appended to (here a directory; the top-level `rm -f` can't remove one), bash prints its own `…: Is a directory` error on stderr for every step, because the `>>` redirection fails before `2>/dev/null` applies; then `av_result` finds no TSV and publishes `verdict: pass` with `steps: []`. R15 allows one `agent-verify: could not write` line only, and R13 wants one entry per step. Repro: `repro/r2-step-record-unwritable.sh` (exit 0; 2 stderr lines `run.sh: line 29: …/.fast-steps.tsv: Is a directory`; result `{"verdict":"pass","steps":[]}`). Fix: `{ printf … >> "$AV_STEPS_TSV"; } 2>/dev/null || AV_REC_FAILED=1`, and in `av_result` treat `AV_REC_FAILED=1` as a write failure (remove any temp, no result file, the one warning line). Source: codex.
+- [confirmed] low — lib/verify/run.sh:28-29 and :37-42 — step records are raw TSV, so a label with a tab or newline splits the record. `EXTRA_FAST_CMD` is the repo's own text and becomes the label `extra: <cmd>` (lib/verify/modes.sh:32), and av_load_config keeps a literal tab. A tab gives a passing run a result file result-check refuses (`.steps[0].status: must be one of …`, kind `--`, status `extra`, log `ok`); a newline gives a passing run no result file and the `could not write` line. release-notes.md's Known limits says "No step has one today", which the repo-supplied label contradicts. Repro: `repro/r1-step-record-tsv.sh`. Fix: record each step as one JSON line (`jq -cn --arg l … '{label:$l,…}' >> tsv`, read back with `jq -s`), or escape tab/newline/backslash in `av_rec` and unescape in the reader; then drop the known-limit line. Source: codex.
+- [confirmed] low — lib/result/schema.json:15 — the summary pattern `\A[^\n]*\z` is Oniguruma syntax. JSON Schema 2020-12 patterns are ECMA-262: with the `u` flag it doesn't compile (`Invalid escape`), and without it `\A`/`\z` are the letters A and z, so `"VERIFY fast: PASS (2 steps)"` doesn't match. Listed in Known limits, but avoidable: `^[^\n]*$` means the same in jq (one line true, `"a\nb"` false) and in ECMA-262 with `u`. Repro: `repro/r4-schema-pattern-ecmascript.sh`. Fix: use `^[^\n]*$` and drop the known-limit line (test-result-schema-0-8-0.sh's two-line and empty-summary cases still hold; it doesn't pin the pattern text). Source: codex.
+- [confirmed] low — bin/kit-info:1084-1085 (`cmd_result_check`) — a valid file whose name starts with `-` passes the `-f`/`-r` test, then `jq … "$f"` and `cat … "$f"` read the name as an option: `kit-info result-check -review.json` exits 2 "isn't one JSON document" for the same bytes `review.json` passes with exit 0. Repro: `repro/r3-result-check-inputs.sh` (a). Fix: read the document by redirection (`jq -e -s 'length == 1' < "$f"`, and `{ cat "$schema"; cat < "$f"; } | jq …`), or prefix a relative path with `./`. Source: codex.
+- [confirmed] low — bin/kit-info:1084 (`cmd_result_check`) — jq accepts the non-JSON literals `Infinity` and `NaN`, so a file with `"line": Infinity` (not JSON; a strict parser refuses it) passes with exit 0. R10 asks exit 2 for a file it can't parse. Repro: `repro/r3-result-check-inputs.sh` (b). Fix: refuse bare `Infinity`/`NaN`/`-Infinity` tokens outside strings before checking (e.g. `jq -c . < "$f"` re-serialises them as `1.7976931348623157e+308`/`null`; compare against a strict parse, or scan the raw text with a tokenizer), or list it as a known limit. Source: codex.
+- [dropped] `mv -T` is GNU-only (lib/verify/run.sh:43): macOS/BSD isn't claimed or tested by the core (earlier reviews: "macOS isn't tested and isn't claimed"), and release-notes.md lists it as a known limit with its one-stderr-line effect. Out of scope; no evidence on a claimed platform.
+- [dropped] Two verify runs of the same mode in one checkout mix step records in the shared TSV (codex exec #1): two runs in one checkout already overwrite each other's step logs (CLAUDE.local.md); not a supported case, and the result follows the logs it names.
+- [dropped] A tab inside an adapter's `SECOND_OPINION_*` value could shift `dry-run.tsv` columns so `cmd_overlay`'s awk reads a `refused` row's text as `prompt`/`sandboxed` (lib/hawthorne/overlay.sh:281): the adapter is the kit author's, outside the repo, and a kit already proposes overlay rules (`kit_overlay_candidates`); `cmd_overlay` runs `lint-overlay` after writing. Not demonstrated as a loosening by an untrusted party.
+- [dropped] `type` given as an array (`["string","null"]`), a boolean subschema and an array-form `items` in a future schema: each fails closed (refuses the document, or jq errors and result-check exits 2), so nothing is accepted unchecked. No current schema uses them.
+- [dropped] Health's `\<[a-z][a-z-]*\>` regex (bin/kit-info health_second_opinion) relies on bash quoting `\<` as a literal `<`; correct on this host (the T3/T4 health cases pass) and no other platform is claimed.
+
+## Checked and fine
+
+- R15: every new top-level line in run.sh reads only `MODE`/`LOGDIR` and `${AV_REPO_LABEL:-}`; `av_result` prints nothing on stdout, warns once, keeps the exit status; the sourced `set -u` harness used in the repros runs clean.
+- R14: the `rm -f` is at run.sh's top level, after `LOGDIR` is made and before any step; it never uses `-r`, and a directory at the result path is left alone and reported as a write failure (covered by the test).
+- R8/R7: `hw_dry_run_second_opinion` prints nothing when nothing is refused; a refused row is written as `refused`, and `cmd_overlay` only turns `prompt`/`sandboxed` rows into rules. policy.sh, the guards and the gate are untouched.
+- `kit-info` help range `3,39` ends on the `# The adapter:` line, matching AGENTS.md; `result-schema`/`result-check` source nothing from lib/install/ (only `cmd_tools` does, bin/kit-info:1125). The schema and document go to jq on stdin, never `--argjson`.
+- Checker: unknown keywords are reported at every level it walks (`$defs`, `properties`, `items`, `if`/`then`/`else`, `not`, `allOf`, non-false `additionalProperties`); data keywords (`const`, `enum`) aren't walked; problem lines are sorted (`unique`).
+- New test files: 100755; no network, no git history beyond `$WORK`; the only wait is a bounded poll for a pid file (test-verify-result-0-8-0.sh:378). The control-copy comparisons (writer and dry-run loop shadowed) would catch an output regression.
