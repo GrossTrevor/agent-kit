@@ -142,4 +142,166 @@ av_ratchet_attention() {
   if av_ratchet_changed "$root" "$cfg"; then printf '%slint baseline: %s\n' "$pre" "$path"; fi
   return 0
 }
+av_ratchet_fail() {  # av_ratchet_fail <module> <kind> <dir> <why>: a call that failed (not exit 3): reported, never counted
+  local l="failed: $1 $2 $3, $4"
+  [[ -z "${AV_REPO_LABEL:-}" ]] || l="$AV_REPO_LABEL: $l"
+  RAT_FAILED+=("$l"); RAT_NOCOUNT=$((RAT_NOCOUNT + 1))
+}
+
+av_ratchet_module() {  # av_ratchet_module <entry>: counts every package of one applied module in the current repo
+  local entry=$1 mod name pk dir nd kind key line f c n files total k pre
+  local -a dirs=()
+  local -A got=() have=()
+  mod=$(av_module_path "$entry") || { av_ratchet_fail "$entry" detect . "exit 2"; return 0; }
+  name=${mod##*/}; name=${name%.sh}
+  if [[ ! -f "$mod" || ! -x "$mod" ]]; then av_ratchet_fail "$name" detect . "exit 126"; return 0; fi
+  AV_STATE_DIR="$ROOT/.agent/verify/$name"
+  mkdir -p "$AV_STATE_DIR" "$LOGDIR" || { av_ratchet_fail "$name" detect . "exit 2"; return 0; }
+  AV_MAIN_DIR=$(main_root "$ROOT") || AV_MAIN_DIR=$ROOT
+  AV_CHANGED_FILE=""; AV_TARGETS_FILE=""
+  av_call "$mod" "$name" detect
+  [[ "$AV_RC" != 1 ]] || return 0
+  if [[ "$AV_RC" != 0 ]]; then av_ratchet_fail "$name" detect . "exit $AV_RC"; return 0; fi
+  av_call "$mod" "$name" packages
+  case $AV_RC in 0) ;; 3) return 0 ;; *) av_ratchet_fail "$name" packages . "exit $AV_RC"; return 0 ;; esac
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    pk=${line%%$'\t'*}
+    [[ -n "$pk" ]] || continue
+    nd=$(av_ratchet_dir "$pk")
+    [[ -z "${have["$nd"]+x}" ]] || continue
+    have["$nd"]=1; dirs+=("$pk")
+  done < "$AV_OUT"
+  pre=""; [[ -z "${AV_REPO_LABEL:-}" ]] || pre="$AV_REPO_LABEL: "
+  for dir in "${dirs[@]}"; do
+    nd=$(av_ratchet_dir "$dir")
+    for kind in lint typecheck; do
+      av_call "$mod" "$name" counts "$kind" "$dir"
+      case $AV_RC in
+        0) ;;
+        3) RAT_CANT+=("$pre$name $kind $nd: can't count"); RAT_NOCOUNT=$((RAT_NOCOUNT + 1)); continue ;;
+        *) av_ratchet_fail "$name" "$kind" "$nd" "exit $AV_RC"; continue ;;
+      esac
+      key="$name"$'\t'"$kind"$'\t'"$nd"
+      got=(); files=0; total=0; n=0
+      while IFS= read -r line || [[ -n "$line" ]]; do
+        f=${line%%$'\t'*}; c=${line#*$'\t'}
+        if [[ "$line" != *$'\t'* || -z "$f" || ! "$c" =~ ^[0-9]{1,9}$ || -n "${got["$f"]+x}" ]]; then n=1; break; fi
+        got["$f"]=$c
+      done < "$AV_OUT"
+      if (( n )); then av_ratchet_fail "$name" "$kind" "$nd" "bad output"; continue; fi
+      RAT_COUNTED["$ROOT"$'\t'"$key"]=1
+      for f in "${!got[@]}"; do
+        c=${got["$f"]}
+        (( c > 0 )) || continue
+        files=$((files + 1)); total=$((total + c))
+        RAT_ROWS+=("$key"$'\t'"$f"$'\t'"$c")
+        RAT_REPO_ROWS["$ROOT"]+="$key"$'\t'"$f"$'\t'"$c"$'\n'
+        RAT_HAVE["$ROOT"$'\t'"$key"$'\t'"$f"]=1
+        k=${AV_RAT_ROWS["$key"$'\t'"$f"]:-}
+        if [[ -z "$k" ]]; then RAT_NEW+=("$pre$f: new, no baseline row, now $c"); RAT_ABOVE_N=$((RAT_ABOVE_N + 1))
+        elif (( c > k )); then RAT_ABOVE+=("$pre$f: baseline $k, now $c ($name $kind)"); RAT_ABOVE_N=$((RAT_ABOVE_N + 1))
+        elif (( c < k )); then RAT_BELOW+=("$pre$f: baseline $k, now $c ($name $kind)"); RAT_BELOW_N=$((RAT_BELOW_N + 1)); fi
+      done
+      RAT_PKGS+=("$pre$name $kind $nd: $total findings in $files files")
+    done
+  done
+  # baseline rows of a package counted now that have no current row: down to 0
+  local bk bp
+  for bk in "${!AV_RAT_ROWS[@]}"; do
+    bp=${bk%$'\t'*}; f=${bk##*$'\t'}
+    [[ -n "${RAT_COUNTED["$ROOT"$'\t'"$bp"]+x}" && "${bp%%$'\t'*}" == "$name" ]] || continue
+    [[ -z "${RAT_HAVE["$ROOT"$'\t'"$bk"]+x}" ]] || continue
+    RAT_BELOW+=("$pre$f: baseline ${AV_RAT_ROWS["$bk"]}, now 0 (${bp//$'\t'/ })"); RAT_BELOW_N=$((RAT_BELOW_N + 1))
+  done
+  return 0
+}
+
+av_ratchet_repo() {  # the per-repo body of mode_ratchet, run by av_ws_each with ROOT the repo
+  local e stacks
+  RAT_REPOS+=("$ROOT"); RAT_REPO_ROWS["$ROOT"]=""
+  av_ratchet_load "$ROOT"
+  ka_val stacks VERIFY_STACKS
+  while IFS= read -r e; do
+    [[ -n "$e" ]] || continue
+    av_ratchet_module "$e"
+  done <<<"$stacks"
+}
+
+av_ratchet_sorted() {  # av_ratchet_sorted <item>...: the items, one a line, in byte order
+  (( $# )) || return 0
+  printf '%s\n' "$@" | LC_ALL=C sort
+}
+
+av_ratchet_accept() {  # av_ratchet_accept: writes each repo's baseline; 0 when all were written
+  local path dir r body f tmp wrote=0
+  path=$(av_ratchet_path) || return 1
+  if (( RAT_NOCOUNT > ${RAT_CANT_N:-0} )); then
+    printf 'not accepted: a count failed (see the failed lines in %s), so no baseline was written\n' "$RAT_REPORT_REL"
+    return 1
+  fi
+  dir=""; [[ "$path" != */* ]] || dir=${path%/*}
+  for r in "${RAT_REPOS[@]}"; do
+    if [[ -n "$dir" && ! -d "$r/$dir" ]]; then
+      printf 'not accepted: %s has no directory %s for %s; create it, then run agent-verify ratchet --accept again\n' "$r" "$dir" "${path##*/}"
+      return 1
+    fi
+  done
+  for r in "${RAT_REPOS[@]}"; do
+    f="$r/$path"; tmp="$f.new.$$"
+    body=${RAT_REPO_ROWS["$r"]%$'\n'}
+    {
+      printf '# lint baseline: written by agent-verify ratchet --accept; review it and commit it, it takes effect once merged\n'
+      printf '# <module>\t<lint|typecheck>\t<dir>\t<file>\t<count>\n'
+      if [[ -n "$body" ]]; then printf '%s\n' "$body" | LC_ALL=C sort; fi
+    } > "$tmp"
+    if ! mv -f "$tmp" "$f"; then rm -f "$tmp"; printf 'not accepted: could not write %s\n' "$f"; return 1; fi
+    printf 'wrote %s: not committed, commit it with your change\n' "$f"
+    wrote=$((wrote + 1))
+  done
+  printf 'The baseline is %s in each repo (%d written). Review it, then commit it.\n' "$path" "$wrote"
+  return 0
+}
+
+mode_ratchet() {  # the lint ratchet's counts: per repo, per applied module, per package; ALL=1, whatever changed
+  local rc=0 outdir sum n a b c r
+  ALL=1
+  RAT_ROWS=(); RAT_ABOVE=(); RAT_BELOW=(); RAT_NEW=(); RAT_CANT=(); RAT_FAILED=(); RAT_PKGS=(); RAT_REPOS=()
+  RAT_ABOVE_N=0; RAT_BELOW_N=0; RAT_NOCOUNT=0
+  declare -gA RAT_COUNTED=() RAT_REPO_ROWS=() RAT_HAVE=()
+  av_ws_each av_ratchet_repo
+  RAT_CANT_N=${#RAT_CANT[@]}
+  outdir="$ROOT/.agent/ratchet"
+  mkdir -p "$outdir" || { echo "agent-verify: can't make $outdir"; return 2; }
+  RAT_REPORT_REL=.agent/ratchet/report.md
+  local -a rows=()
+  if declare -F av_ws_active >/dev/null && av_ws_active; then
+    rows=()
+    for r in "${RAT_REPOS[@]}"; do
+      while IFS= read -r n; do
+        [[ -n "$n" ]] || continue
+        rows+=("$(kc_repo_name "$r" "$ROOT")"$'\t'"$n")
+      done <<<"${RAT_REPO_ROWS["$r"]}"
+    done
+  else
+    rows=("${RAT_ROWS[@]}")
+  fi
+  { av_ratchet_sorted "${rows[@]}"; } > "$outdir/current.tsv"
+  n=${#RAT_ROWS[@]}; a=$RAT_ABOVE_N; b=$RAT_BELOW_N; c=$RAT_NOCOUNT
+  {
+    printf '# Lint ratchet report\n\n%s rows, %s above the baseline, %s below, %s packages not counted.\n' "$n" "$a" "$b" "$c"
+    printf '\n## Above the baseline\n\n'; av_ratchet_sorted "${RAT_ABOVE[@]}"
+    printf '\n## New: no baseline row\n\n'; av_ratchet_sorted "${RAT_NEW[@]}"
+    printf '\n## Below the baseline\n\n'; av_ratchet_sorted "${RAT_BELOW[@]}"
+    printf "\n## Can't count\n\n"; av_ratchet_sorted "${RAT_CANT[@]}"
+    printf '\n## Failed calls\n\n'; av_ratchet_sorted "${RAT_FAILED[@]}"
+    printf '\n## Packages counted\n\n'; av_ratchet_sorted "${RAT_PKGS[@]}"
+  } > "$outdir/report.md"
+  printf 'RATCHET: %s rows, %s above the baseline, %s below, %s packages not counted. Report: %s\n' "$n" "$a" "$b" "$c" "$RAT_REPORT_REL"
+  if (( ${ACCEPT:-0} )); then
+    av_ratchet_accept || rc=1
+    return "$rc"
+  fi
+  if (( a > 0 || ${#RAT_FAILED[@]} > 0 )); then rc=1; fi
+  return "$rc"
+}
 AV_ATTENTION_HOOKS+=(av_ratchet_attention)

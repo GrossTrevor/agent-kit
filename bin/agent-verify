@@ -8,9 +8,9 @@
 #                                    what this branch adds
 #   agent-verify e2e [filter]        dev services + the end-to-end tests
 #   agent-verify formal [model]      model checking; each mutant config must FAIL
-#   agent-verify diff                change report: affected packages, risk paths, dependency changes,
-#                                    deleted tests
+#   agent-verify diff                change report: affected packages, risk paths, dependency changes, deleted tests
 #   agent-verify audit [--accept]    read-only scan of EXISTING code; --accept makes it the baseline
+#   agent-verify ratchet [--accept]  count lint and typecheck findings per package; --accept (user) sets the baseline
 #   agent-verify paths               what agent-verify thinks this repo is (packages, tools, config)
 #
 #   --all   check every package, not just affected ones
@@ -47,11 +47,11 @@ km_parse() {
   return 0
 }
 AV_KM=0; AV_KM_ARGS=(); AV_KM_BEFORE=0
-# Reserved names (D-3 A): the core's seven, `help`, and the kit's own VERIFY_FAST_MODE and VERIFY_FULL_MODE values never
+# Reserved names (D-3 A): the core's eight, `help`, and the kit's own VERIFY_FAST_MODE and VERIFY_FULL_MODE values never
 # dispatch a kit mode: the core's handling runs (a kit mode named like its fast mode could record a trusted stamp).
 ka_val km_fast VERIFY_FAST_MODE; ka_val km_full VERIFY_FULL_MODE
 # Any whitespace in those values (tab, VT, FF, CR too) separates words, and each word is reserved (R15).
-km_res=" fast full e2e formal diff audit paths help ${km_fast//[[:space:]]/ } ${km_full//[[:space:]]/ } "
+km_res=" fast full e2e formal diff audit paths ratchet help ${km_fast//[[:space:]]/ } ${km_full//[[:space:]]/ } "
 if (( $# )) && [[ "$1" != -* && "$km_res" != *" $1 "* ]]; then
   ka_val km_list VERIFY_KIT_MODES
   km_hits=0 km_p="" km_f="" km_err=""
@@ -101,13 +101,17 @@ for a in "$@"; do
        else MODE=$a; mode_set=1; fi ;;
   esac
 done
-(( AV_KM )) || case "$MODE" in fast|full|e2e|formal|diff|audit|paths) ;; *) echo "unknown mode: $MODE (see agent-verify --help)"; exit 2 ;; esac
+(( AV_KM )) || case "$MODE" in fast|full|e2e|formal|diff|audit|paths|ratchet) ;; *) echo "unknown mode: $MODE (see agent-verify --help)"; exit 2 ;; esac
 if [[ -n "$ARG" ]]; then
   case "$MODE" in
     e2e) E2E_FILTER=$ARG ;;
     formal) FORMAL_MODEL=$ARG ;;
     *) echo "$MODE takes no argument"; exit 2 ;;
   esac
+fi
+# ratchet --accept is the user's, as a kit `user` mode is: refused before the config, a log directory or any count
+if (( ! AV_KM )) && [[ "$MODE" == ratchet ]] && (( ACCEPT )) && { [[ -n "${CLAUDECODE+set}" ]] || [[ ! -t 0 ]] || [[ ! -t 1 ]]; }; then
+  echo "agent-verify: ratchet --accept is the user's: the user runs it from their own shell, not an agent or a script"; exit 2
 fi
 
 # shellcheck source=../lib/common.sh
@@ -162,6 +166,7 @@ declare -F "mode_$MODE" >/dev/null || { echo "agent-verify: mode $MODE needs $AV
 
 case "$MODE" in
   paths) mode_paths; exit 0 ;;
+  ratchet) mode_ratchet; exit $? ;;
   audit) mode_audit; finish ;;
 esac
 if (( ! ENABLED )); then
