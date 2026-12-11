@@ -249,13 +249,20 @@ js_format() {
 # step can't be counted (any script that isn't exactly the command the parser knows, so nothing runs).
 js_counts_words() {  # js_counts_words <script body>: sets WORDS; fails on shell operators, quotes or an empty body
   WORDS=()
-  [[ -n "$1" && "$1" != *[\;\&\|\<\>\`\"\'\\]* && "$1" != *\$\(* && "$1" != *$'\n'* ]] || return 1
+  # Refuse what the shell rewrites before the tool sees a word: operators, quotes, escapes, every $ (expansion), ~ (home),
+  # { (brace expansion), ! (history, negation) and # (comment). * ? [ stay: the tool expands those patterns itself.
+  [[ -n "$1" && "$1" != *[\;\&\|\<\>\`\"\'\\\$\~\{\!\#]* && "$1" != *$'\n'* ]] || return 1
   read -ra WORDS <<<"$1"
   (( ${#WORDS[@]} ))
 }
 
+js_counts_hooks() {  # js_counts_hooks <dir> <script>: 0 when npm also runs pre<script> or post<script>, which a count can't see
+  pkg_has "$1" "pre$2" || pkg_has "$1" "post$2"
+}
+
 js_counts_lint() {  # js_counts_lint <dir>
   local d=$1 w out rc=0 phys; local -a args=()
+  ! js_counts_hooks "$d" lint || return 3
   js_counts_words "$(pkg_script_body "$d" lint)" || return 3
   [[ "${WORDS[0]}" == eslint ]] || return 3
   for w in "${WORDS[@]:1}"; do
@@ -271,9 +278,24 @@ js_counts_lint() {  # js_counts_lint <dir>
     | group_by(.f)[] | "\(.[0].f)\t\(map(.n) | add)"' <<<"$out"
 }
 
+js_root_rel() {  # js_root_rel <package dir> <path tsc printed> <physical root>: the path relative to the root, `..` resolved
+  # A relative path is relative to the package. A path that still lies outside the root after resolving stays absolute.
+  local p=$2 n
+  [[ "$p" == /* ]] || p="$ROOT/$1/$p"
+  n=$(realpath -m -- "$p" 2>/dev/null) || n=$p
+  if [[ "$n" == "$3/"* ]]; then n=${n#"$3"/}
+  else
+    n=$(realpath -ms -- "$p" 2>/dev/null) || n=$p
+    if [[ "$n" == "$ROOT/"* ]]; then n=${n#"$ROOT"/}; fi
+  fi
+  printf '%s\n' "$n"
+}
+
 js_counts_typecheck() {  # js_counts_typecheck <dir>
-  local d=$1 s body w proj="" noemit=0 out rc=0 pre parsed lines phys; local -a cmd=()
-  if s=$(first_script "$d" typecheck type-check check-types tsc); then body=$(pkg_script_body "$d" "$s")
+  local d=$1 s body w proj="" noemit=0 out rc=0 paths p parsed lines phys; local -a cmd=()
+  if s=$(first_script "$d" typecheck type-check check-types tsc); then
+    ! js_counts_hooks "$d" "$s" || return 3
+    body=$(pkg_script_body "$d" "$s")
   elif [[ -f "$ROOT/$d/tsconfig.json" ]]; then body="tsc --noEmit -p ."
   else return 3; fi
   js_counts_words "$body" || return 3
@@ -291,9 +313,12 @@ js_counts_typecheck() {  # js_counts_typecheck <dir>
   phys=$(cd -P "$ROOT" && pwd)
   read -ra cmd <<<"$(pm_exec_cmd tsc)"
   out=$(cd "$ROOT/$d" && "${cmd[@]}" --noEmit ${proj:+-p "$proj"} --pretty false 2>/dev/null </dev/null) || rc=$?
-  [[ "$d" == . ]] && pre="" || pre="$d/"
-  parsed=$(sed -nE 's/^(.+)\([0-9]+,[0-9]+\): error TS.*/\1/p' <<<"$out" | sed -e "s|^$ROOT/||" -e "s|^$phys/||" -e "s|^|$pre|" | sort | uniq -c \
-    | awk '{ c = $1; sub(/^ *[0-9]+ /, ""); printf "%s\t%s\n", $0, c }')
+  paths=$(sed -nE 's/^(.+)\([0-9]+,[0-9]+\): error TS.*/\1/p' <<<"$out")
+  parsed=""
+  if [[ -n "$paths" ]]; then
+    parsed=$(while IFS= read -r p; do js_root_rel "$d" "$p" "$phys"; done <<<"$paths" | sort | uniq -c \
+      | awk '{ c = $1; sub(/^ *[0-9]+ /, ""); printf "%s\t%s\n", $0, c }')
+  fi
   lines=$(grep -c '^error TS' <<<"$out" || true)
   (( lines )) && parsed+=${parsed:+$'\n'}$(printf -- '-\t%s' "$lines")
   case $rc in
