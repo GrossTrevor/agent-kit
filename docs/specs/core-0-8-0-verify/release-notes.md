@@ -26,7 +26,8 @@ no module answering `attention`, no kit probe exiting 4 and at most one failing 
   - a brace group right after it holding `,`, `..` or `=` (`export PROTECTED_TESTS{=x,}`, `env PROTECTED_TESTS{,}=x`).
 - The expansions after a key are also read on the raw line, the way bash reads them: a quoted or escaped `}`, `)`, `(`
   or backquote inside one doesn't end it (`env PROTECTED_TESTS${e:+'}'}=x`, `$(: ')')`, `$(: \))`, a backquote holding
-  `\``, `${e//x/\}}`), and `$'..'`, `$".."` and `"$e"` right after a key are expansions too (`env PROTECTED_TESTS$'\0'=x`).
+  `\``, `${e//x/\}}`), and `$'..'` right after a key is one too (`env PROTECTED_TESTS$'\0'=x`); a `"` or `$"` right after a key or an
+  expansion is dropped and what is inside is read next (`PROTECTED_TESTS"$e=x"`).
   When the end of an expansion right after a key can't be found with confidence (unbalanced, or a `case` pattern's `)`
   inside `$( )`), the line is refused if an `=`, `++` or `--` appears anywhere after the key.
 - `let` is recognised: a line holding `((` or the word `let` is read as arithmetic.
@@ -151,7 +152,15 @@ The guard (B-68):
 - The scan of an expansion's end is bash's rules in a small scanner, not bash's parser: a form it misreads without
   noticing (an exotic nesting of quotes inside a here-document or a `$(( ))` with a quoted `)`) can still let a line
   through. The property test's generator covers quoted and escaped `}`, `)`, `(`, `{` and backquotes, `case`, nested
-  `$( )` and `$'..'`.
+  `$( )`, `${ }` inside `$( )` and the reverse, and double-quoted and `$"..."` forms.
+- Review r2 fixes: a double-quoted string after a key that starts with an expansion is no longer removed whole (only its
+  quote marks are dropped, so an `=` inside it counts); `$"..."` is read as a double-quoted string; `${ }` inside
+  `$( )` and the reverse is read whole; the split-key check no longer depends on the raw line not naming the key; a
+  line over 4096 bytes is refused before any scan (the scan's cost grew about cubically with a long line).
+- More false refusals by design: a key spelled with quote marks or a backslash, then `${`, `$(` or a backquote, is
+  refused when the line holds an `=` anywhere, before the key too (`X=1 grep PROTECTED_"TESTS"${e} f`); an
+  `EXTRA_FAST_CMD` over 4096 bytes (move it into a script file). A double-quoted string with text after an expansion
+  (`PROTECTED_TESTS"$x-tail"=value`) is no longer refused: bash sets nothing there.
 - Not read, as before: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key set through
   `read`, `printf -v`, `mapfile`, a `for` loop or a nameref.
 
