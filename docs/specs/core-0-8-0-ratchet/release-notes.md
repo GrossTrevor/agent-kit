@@ -62,6 +62,7 @@ tests/`):
 - `tests/test-verify-ratchet-0-8-0.sh`
 - `tests/test-verify-ratchet-counts-0-8-0.sh`
 - `tests/test-verify-ratchet-mode-0-8-0.sh`
+- `tests/test-verify-ratchet-review-r1-0-8-0.sh`
 
 Re-check this list against the diff after the review's fix round, whose new tests are the ones missed.
 
