@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The js stack module: JS/TS package manager, dependency install, workspace graph, per-package checks.
 # Called as `js.sh <verb> [args]` by the driver (ADAPTER.md "Stack modules and slots"); this file serves the verbs
-# detect, packages, affected, plan fast|full|e2e, deps-diff, rules, paths, tools and format. Exit 3 for any other verb.
+# detect, packages, affected, plan fast|full|e2e, deps-diff, rules, paths, tools, format and counts. Exit 3 for any other verb.
 # The choices are a kit's original JS flow, kept exactly. State is in $AV_STATE (the deps stamp).
 set -uo pipefail
 
@@ -244,6 +244,78 @@ js_format() {
   return 1
 }
 
+# ---- counts <lint|typecheck> <dir>: per-file finding counts for the ratchet ------------------------------------------
+# Prints <file>\t<count> (root-relative, - for findings with no file) and exits 0; 2 when the tool failed; 3 when the
+# step can't be counted (any script that isn't exactly the command the parser knows, so nothing runs).
+js_counts_words() {  # js_counts_words <script body>: sets WORDS; fails on shell operators, quotes or an empty body
+  WORDS=()
+  [[ -n "$1" && "$1" != *[\;\&\|\<\>\`\"\'\\]* && "$1" != *\$\(* && "$1" != *$'\n'* ]] || return 1
+  read -ra WORDS <<<"$1"
+  (( ${#WORDS[@]} ))
+}
+
+js_counts_lint() {  # js_counts_lint <dir>
+  local d=$1 w out rc=0 phys; local -a args=()
+  js_counts_words "$(pkg_script_body "$d" lint)" || return 3
+  [[ "${WORDS[0]}" == eslint ]] || return 3
+  for w in "${WORDS[@]:1}"; do
+    case $w in -f*|-o*|--format*|--output-file*) return 3 ;; esac
+    args+=("$w")
+  done
+  phys=$(cd -P "$ROOT" && pwd)
+  out=$(cd "$ROOT/$d" && read -ra cmd <<<"$(pm_exec_cmd eslint)" && "${cmd[@]}" ${args[@]+"${args[@]}"} --format json 2>/dev/null </dev/null) || rc=$?
+  (( rc == 0 || rc == 1 )) || return 2
+  jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || return 2
+  jq -r --arg root "$ROOT/" --arg proot "$phys/" '
+    [.[] | {f: (.filePath | ltrimstr($root) | ltrimstr($proot)), n: (.messages | length)} | select(.n > 0)]
+    | group_by(.f)[] | "\(.[0].f)\t\(map(.n) | add)"' <<<"$out"
+}
+
+js_counts_typecheck() {  # js_counts_typecheck <dir>
+  local d=$1 s body w proj="" noemit=0 out rc=0 pre parsed lines phys; local -a cmd=()
+  if s=$(first_script "$d" typecheck type-check check-types tsc); then body=$(pkg_script_body "$d" "$s")
+  elif [[ -f "$ROOT/$d/tsconfig.json" ]]; then body="tsc --noEmit -p ."
+  else return 3; fi
+  js_counts_words "$body" || return 3
+  [[ "${WORDS[0]}" == tsc ]] || return 3
+  set -- "${WORDS[@]:1}"
+  while (( $# )); do
+    case $1 in
+      --noEmit) noemit=1 ;;
+      -p|--project) [[ -n "${2:-}" && -z "$proj" && "$2" != -* ]] || return 3; proj=$2; shift ;;
+      *) return 3 ;;
+    esac
+    shift
+  done
+  (( noemit )) || return 3
+  phys=$(cd -P "$ROOT" && pwd)
+  read -ra cmd <<<"$(pm_exec_cmd tsc)"
+  out=$(cd "$ROOT/$d" && "${cmd[@]}" --noEmit ${proj:+-p "$proj"} --pretty false 2>/dev/null </dev/null) || rc=$?
+  [[ "$d" == . ]] && pre="" || pre="$d/"
+  parsed=$(sed -nE 's/^(.+)\([0-9]+,[0-9]+\): error TS.*/\1/p' <<<"$out" | sed -e "s|^$ROOT/||" -e "s|^$phys/||" -e "s|^|$pre|" | sort | uniq -c \
+    | awk '{ c = $1; sub(/^ *[0-9]+ /, ""); printf "%s\t%s\n", $0, c }')
+  lines=$(grep -c '^error TS' <<<"$out" || true)
+  (( lines )) && parsed+=${parsed:+$'\n'}$(printf -- '-\t%s' "$lines")
+  case $rc in
+    0) ;;
+    1|2) [[ -n "$parsed" ]] || return 2 ;;
+    *) return 2 ;;
+  esac
+  [[ -z "$parsed" ]] || printf '%s\n' "$parsed"
+  return 0
+}
+
+js_counts() {  # js_counts <lint|typecheck> <dir>
+  local kind=${1:-} d=${2:-}
+  [[ -n "$d" && -f "$ROOT/$d/package.json" ]] || return 3
+  detect_pm
+  case $kind in
+    lint) js_counts_lint "$d" ;;
+    typecheck) js_counts_typecheck "$d" ;;
+    *) return 3 ;;
+  esac
+}
+
 verb=${1:-}
 [[ $# -eq 0 ]] || shift
 case $verb in
@@ -266,5 +338,6 @@ case $verb in
   paths) detect_pm; js_paths ;;
   tools) detect_pm; printf 'node %s\n' "${PM:-npm}" ;;
   format) [[ -n "${1:-}" ]] || exit 3; js_format "$1"; exit $? ;;
+  counts) js_counts "${1:-}" "${2:-}"; exit $? ;;
   *) exit 3 ;;
 esac

@@ -134,6 +134,7 @@ a step naming the module and verb. Environment: the exported repo config, `CORE_
 | `scan all <tsv>` | appends `<tool>\t<rule>\t<file>\t<line>` rows to `<tsv>` | 0, 3 |
 | `paths`, `tools` | lines for `agent-verify paths`; tool names to probe | 0, 3 |
 | `format <file>` | problems left after fixing | 0 clean, 1 problems, 3 not my file |
+| `counts <lint\|typecheck> <dir>` | `<file>\t<count>` per file with findings, root-relative, `-` for a finding with no file (the core's js and py modules count lint, js also typecheck) | 0 counted, 2 the tool failed, 3 can't count |
 
 Plan lines are tab-separated, and the driver checks them all before running any:
 
