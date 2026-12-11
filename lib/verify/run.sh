@@ -12,7 +12,7 @@ AV_STAMP_FP=""; export -n AV_STAMP_FP  # reserved (AV_*): cleared here so nothin
 AV_MAY_MISS=0; AV_NOT_INSTALLED=0; export -n AV_MAY_MISS AV_NOT_INSTALLED  # R14: only a module's plan sets them
 WARN_FILE="$LOGDIR/$MODE-warnings.txt"; : > "$WARN_FILE"
 # R14 (core-0-8-0-review): a result file from an earlier run is gone before the first step; never -r, never a directory
-AV_STEPS_TSV="$LOGDIR/.$MODE-steps.tsv"; AV_RESULT_FILE="$LOGDIR/$MODE-result.json"; AV_RESULT_WARNED=0
+AV_STEPS_TSV="$LOGDIR/.$MODE-steps.tsv"; AV_RESULT_FILE="$LOGDIR/$MODE-result.json"; AV_RESULT_WARNED=0; AV_REC_FAILED=0
 rm -f "$AV_RESULT_FILE" "$AV_STEPS_TSV" 2>/dev/null
 
 note() { printf '%s· %s%s\n' "$c_dim" "$*" "$c_off"; }
@@ -25,21 +25,29 @@ flush_warnings() {
   printf '%swarnings:%s\n' "$c_warn" "$c_off"
   awk '!seen[$0]++' "$WARN_FILE" | while IFS= read -r w; do printf '%s  ! %s%s\n' "$c_warn" "$w" "$c_off"; done
 }
-av_rec() {  # av_rec <label> <kind> <ok|fail|skipped> [<log>]: one step record for the result file
-  printf '%s\t%s\t%s\t%s\n' "$1" "$2" "$3" "${4:-}" >> "$AV_STEPS_TSV" 2>/dev/null || true
+av_json() {  # av_json <text>: the text as the inside of a JSON string, in AV_JSON (no subshell, no jq; other control characters stay, and jq then refuses the file: a write failure)
+  local t=$1
+  t=${t//\\/\\\\}; t=${t//\"/\\\"}; t=${t//$'\t'/\\t}; t=${t//$'\n'/\\n}; t=${t//$'\r'/\\r}
+  AV_JSON=$t
+}
+av_rec() {  # av_rec <label> <kind> <ok|fail|skipped> [<log>]: one JSON line a step for the result file
+  local l k s g
+  av_json "$1"; l=$AV_JSON; av_json "$2"; k=$AV_JSON; av_json "$3"; s=$AV_JSON; av_json "${4:-}"; g=$AV_JSON
+  { printf '{"label":"%s","kind":"%s","status":"%s","log":"%s"}\n' "$l" "$k" "$s" "$g" >> "$AV_STEPS_TSV"; } 2>/dev/null ||
+    AV_REC_FAILED=1
 }
 av_result() {  # av_result pass|fail "<line>": the verify result file (design §5); never changes output or exit status
   local verdict=$1 line=$2 root tmp="" esc=$'\033'
   [[ "$MODE" == diff || "$MODE" == paths ]] && return 0
   line=$(printf '%s' "$line" | sed "s/$esc\[[0-9;]*m//g"); line=${line%%  logs: *}
   root=${LOGDIR%/.agent/logs}
-  if [[ ! -d "$AV_RESULT_FILE" ]] && tmp=$(mktemp "$LOGDIR/.$MODE-result.XXXXXX" 2>/dev/null) &&
-    { if [[ -f "$AV_STEPS_TSV" ]]; then cat "$AV_STEPS_TSV"; fi; } | jq -n -R --arg v "$verdict" --arg s "$line" \
+  if (( AV_REC_FAILED == 0 )) && [[ ! -d "$AV_RESULT_FILE" ]] && tmp=$(mktemp "$LOGDIR/.$MODE-result.XXXXXX" 2>/dev/null) &&
+    { if [[ -f "$AV_STEPS_TSV" ]]; then cat "$AV_STEPS_TSV"; fi; } | jq -n --arg v "$verdict" --arg s "$line" \
       --arg m "$MODE" --arg r "${AV_REPO_LABEL:-}" --arg root "$root" '
       {schema: "agent-kit-result/1", kind: "verify", verdict: $v, summary: $s,
        subject: ({mode: $m} + (if $r == "" then {} else {repo: $r} end)), findings: [],
-       steps: [inputs | split("\t") | {label: .[0], kind: .[1], status: .[2]}
-         + (if .[3] == "" then {} else {log: (.[3] | ltrimstr($root + "/"))} end)]}' > "$tmp" 2>/dev/null &&
+       steps: [inputs | {label, kind, status}
+         + (if .log == "" then {} else {log: (.log | ltrimstr($root + "/"))} end)]}' > "$tmp" 2>/dev/null &&
     mv -T "$tmp" "$AV_RESULT_FILE" 2>/dev/null; then return 0; fi
   [[ -z "$tmp" ]] || rm -f "$tmp" 2>/dev/null
   if (( AV_RESULT_WARNED == 0 )); then AV_RESULT_WARNED=1; echo "agent-verify: could not write $AV_RESULT_FILE" >&2; fi

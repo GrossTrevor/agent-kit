@@ -1081,8 +1081,12 @@ cmd_result_check() {
   (( $# == 1 )) || die "usage: kit-info result-check <file>"
   f=$1
   [[ -f "$f" && -r "$f" ]] || die "result-check: can't read $f"
-  jq -e -s 'length == 1' "$f" > /dev/null 2>&1 || die "result-check: $f isn't one JSON document"
-  out=$(cat "$CORE_HOME/lib/result/schema.json" "$f" | jq -n -r -f "$CORE_HOME/lib/result/check.jq"; exit "${PIPESTATUS[1]}")
+  jq -e -s 'length == 1' < "$f" > /dev/null 2>&1 || die "result-check: $f isn't one JSON document"
+  # jq accepts the literals Infinity and NaN, which aren't JSON: with the strings blanked, any word but true/false/null is one
+  jq -R -s -e '[gsub("\"(\\\\.|[^\"\\\\])*\""; "\"\"") | match("[A-Za-z]{2,}"; "g").string
+    | select(IN("true", "false", "null") | not)] | length == 0' < "$f" > /dev/null 2>&1 ||
+    die "result-check: $f isn't one JSON document (it holds a bare word that isn't true, false or null)"
+  out=$({ cat "$CORE_HOME/lib/result/schema.json"; cat < "$f"; } | jq -n -r -f "$CORE_HOME/lib/result/check.jq"; exit "${PIPESTATUS[1]}")
   rc=$?
   case $rc in
     0) ;;
