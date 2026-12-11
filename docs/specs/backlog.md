@@ -44,7 +44,7 @@ C-41 ok rows show the tool's version (C-41) Detail: docs/specs/roadmap-1-0/plan.
 
 ### B-6: C-27: SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-review · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-27
 - **Revisit when:** none
 
@@ -52,7 +52,7 @@ C-27 SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27)
 
 ### B-7: IA-6.1: Structured CLI output (INBOX.md 6a): one output schema for review and verify results
 - **Kind:** idea · **Size:** M · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-review · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-6.1
 - **Revisit when:** none
 
@@ -60,7 +60,7 @@ IA-6.1 Structured CLI output (INBOX.md 6a): one output schema for review and ver
 
 ### B-8: IA-11.1: Reviewer-role dispatch (INBOX.md 11a): any model in any review role; Codex optional
 - **Kind:** idea · **Size:** M · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-review · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-11.1
 - **Revisit when:** none
 
