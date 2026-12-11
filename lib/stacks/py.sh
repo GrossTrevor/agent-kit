@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The py stack module: Python projects (every pyproject.toml directory), their checks, and unmanaged Python code.
 # Called as `py.sh <verb> [args]` by the driver (ADAPTER.md "Stack modules and slots"); this file serves the verbs
-# detect, packages, affected, plan fast|full, rules, scan new|all, paths, tools and format. Exit 3 for any other
+# detect, packages, affected, plan fast|full, rules, scan new|all, paths, tools, format and counts. Exit 3 for any other
 # verb (plan e2e too: there is no Python e2e).
 # The choices are a kit's original Python flow, kept exactly.
 set -uo pipefail
@@ -197,6 +197,21 @@ py_format() {  # py_format <file>: ruff format, then ruff check --fix, then what
   return 1
 }
 
+# ---- counts <lint|typecheck> <dir>: per-file finding counts for the ratchet ------------------------------------------
+# Prints <file>\t<count> (root-relative) and exits 0; 2 when ruff failed; 3 when it can't count (typecheck: pyright and
+# mypy output isn't parsed here).
+py_counts() {  # py_counts <lint|typecheck> <dir>
+  local kind=${1:-} d=${2:-} pre out rc=0 phys
+  [[ -n "$d" && -f "$ROOT/$d/pyproject.toml" && "$kind" == lint ]] || return 3
+  pre=""; py_uses_uv "$d" && pre="uv run --quiet "
+  phys=$(cd -P "$ROOT" && pwd)
+  # shellcheck disable=SC2086  # $pre is "uv run --quiet " or empty: words on purpose
+  out=$(cd "$ROOT/$d" && ${pre}ruff check --output-format json . 2>/dev/null </dev/null) || rc=$?
+  (( rc == 0 || rc == 1 )) || return 2
+  jq -e 'type == "array"' >/dev/null 2>&1 <<<"$out" || return 2
+  jq -r --arg root "$ROOT/" --arg proot "$phys/" "[.[] | {f: $PY_REL}] | group_by(.f)[] | \"\\(.[0].f)\\t\\(length)\"" <<<"$out"
+}
+
 verb=${1:-}
 [[ $# -eq 0 ]] || shift
 case $verb in
@@ -237,5 +252,6 @@ case $verb in
   paths) py_paths ;;
   tools) echo "uv ruff" ;;
   format) [[ -n "${1:-}" ]] || exit 3; py_format "$1"; exit $? ;;
+  counts) py_counts "${1:-}" "${2:-}"; exit $? ;;
   *) exit 3 ;;
 esac

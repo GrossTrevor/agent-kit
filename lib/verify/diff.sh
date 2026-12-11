@@ -38,6 +38,8 @@ risk_label() {
     else lab="project risk path"; re=$r; fi
     grep -Eq -- "$re" <<<"$f" && { echo "$lab"; return 0; }
   done
+  # the lint baseline (ratchet.sh): its path from the first REPO_CONFIG entry, computed now; RISK_PATHS above still wins
+  if re=$(av_ratchet_path 2>/dev/null) && [[ -n "$re" && "$f" == "$re" ]]; then echo "lint baseline"; return 0; fi
   for r in "${AV_RISK_DEFAULT[@]}"; do
     lab=${r%%|*}; re=${r#*|}
     [[ "$f" =~ $re ]] || continue

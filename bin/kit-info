@@ -288,7 +288,7 @@ health_verify_keys() {
     if [[ "$rest" == *"|"* ]]; then kp=${rest%%|*}; kf=${rest#*|}; else kp=$rest; fi
     err=""
     if [[ ! "$n" =~ ^[a-z][a-z0-9-]*$ ]]; then err="the mode name must match ^[a-z][a-z0-9-]*\$"
-    elif [[ " fast full e2e formal diff audit paths " == *" $n "* ]]; then err="is a core mode's name: agent-verify $n runs the core's mode, never the kit's script"
+    elif [[ " fast full e2e formal diff audit paths ratchet " == *" $n "* ]]; then err="is a core mode's name: agent-verify $n runs the core's mode, never the kit's script"
     elif [[ "$n" == help || "$km_res" == *" $n "* ]]; then err="is reserved (help, or the kit's VERIFY_FAST_MODE or VERIFY_FULL_MODE): agent-verify $n never runs the kit's script"
     elif (( ${km_count[$n]} > 1 )); then err="is listed more than once: agent-verify refuses it"
     elif [[ -z "$kp" ]]; then err="has no path"
