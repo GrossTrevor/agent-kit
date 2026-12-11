@@ -44,7 +44,7 @@ C-41 ok rows show the tool's version (C-41) Detail: docs/specs/roadmap-1-0/plan.
 
 ### B-6: C-27: SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-review · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-27
 - **Revisit when:** none
 
@@ -52,7 +52,7 @@ C-27 SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27)
 
 ### B-7: IA-6.1: Structured CLI output (INBOX.md 6a): one output schema for review and verify results
 - **Kind:** idea · **Size:** M · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-review · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-6.1
 - **Revisit when:** none
 
@@ -60,7 +60,7 @@ IA-6.1 Structured CLI output (INBOX.md 6a): one output schema for review and ver
 
 ### B-8: IA-11.1: Reviewer-role dispatch (INBOX.md 11a): any model in any review role; Codex optional
 - **Kind:** idea · **Size:** M · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-review · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-11.1
 - **Revisit when:** none
 
@@ -806,3 +806,60 @@ agents/reviewer.md:19-25 has the reviewer run `codex exec "<prompt>"` as the who
 - **Revisit when:** none
 
 Review r3 of core-0-8-0-verify (docs/specs/core-0-8-0-verify/review-r3.md) found four EXTRA_FAST_CMD guard bypasses after the r2 fix round. Main's guard lets them through too, so none is new in 0.8.0. (1) HIGH, a split key followed by a simple expansion before ${, $( or a backquote: env PROTECTED_"TESTS"$e$(: ')')=x <step>. (2) MEDIUM, a bare { inside ${ } is counted. (3) MEDIUM, av_guard_dq ignores a backquote inside double quotes. (4) MEDIUM, the = comes from an expansion's value or sits inside the operator (KEY${e:-=x}, KEY+$e=x, KEY$SUFFIX with SUFFIX==x in config). Campaign core-0-8-0 D-6 A: a small guard spec before S6 refuses any key followed directly by an expansion, with r3's lines as regression cases in a new test file.
+
+### B-97: Ratchet: never hold a failed step whose counts total 0 (needs a locked R8 edit)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-ratchet review r1, finding 1 (HIGH, fixed in js.sh): the reviewer also proposed a driver backstop in
+lib/verify/ratchet.sh: never hold a failed lint or typecheck step whose counts total 0 (a failure the count can't see,
+such as an npm pre/post script). Not done in the night: the locked tests/test-verify-ratchet-0-8-0.sh R8 property
+expects a hold whenever every count is at or below its baseline, zero findings included, so the backstop needs a
+locked-test edit by the user at a check-in first. Until then, js.sh answers 3 for pre/post scripts, and a kit module
+must answer 3 whenever its count can't see every way the step fails.
+
+### B-98: Ratchet: hold only exit 1 or 2, not a step killed by a signal
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-ratchet review r1 [dropped]: av_ratchet_step holds any failed status other than 127, so a lint or
+typecheck step killed by a signal (exit 128 or more) or a timeout is counted and can be held. Consider holding only
+statuses 1 and 2 (the tools' "findings" exits). Same class as review r1 finding 1; not reproduced separately.
+
+### B-99: ADAPTER.md counts row: answer 3 unless the count sees every way the step fails
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-ratchet review r1 fix round: ADAPTER.md's `counts` verb row should say that a module answers 3 unless
+every way its lint or typecheck step can fail shows up in the count (the rule js.sh now follows for npm pre/post
+scripts and shell expansion). The fix round couldn't touch ADAPTER.md; a kit module author reading the row today
+could write a counts verb that holds a step failing for another reason.
+
+### B-100: BASE_BRANCH from the environment moves the merge-base and still writes a trusted stamp
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-ratchet review r1 [dropped], pre-existing: BASE_BRANCH set in the environment moves the merge-base, so
+the ratchet would read the branch's own baseline (and the same variable already narrows what fast checks). Decide
+whether a run with a guard key inherited from the environment (AV_GUARD_INHERITED) should still write a trusted stamp.
+
+### B-101: Ratchet: --accept not atomic across repos; GNU-only realpath -m in js counts
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-11
+- **Source:** none
+- **Revisit when:** none
+
+core-0-8-0-ratchet known limits found in the night (also in its release-notes.md):
+- `agent-verify ratchet --accept` across several workspace repos isn't atomic: a failed mv partway leaves earlier repos
+  written (not reproduced).
+- js counts makes tsc paths root-relative with GNU `realpath -m` / `-ms`; where those options are missing (older macOS
+  realpath) it falls back to the unnormalised path, so keys can differ between systems. That fails safe: an unmatched
+  row counts as above and fails the step, it never holds one.

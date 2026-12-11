@@ -138,7 +138,9 @@ Nothing reads the twin in 0.8.0. The markdown stays the source for `kit-status -
 
 `cmd_dry_run` (`lib/hawthorne/overlay.sh`) gets one loop after `hw_needed_unique`'s rows. It reads
 `SECOND_OPINION_CMD` and `SECOND_OPINION_ASK_CMD` from the adapter and skips an empty one. For each other, it fills
-`<base>` with the run's base, `<repo>` with `.` and `<prompt>` with `x`, and asks `hw_rule_problem` about the result.
+`<base>` with the run's base, `<repo>` with `.` and `<prompt>` with `x`, and asks `hw_forbidden` (`policy.sh`) about
+the result. (Corrected at planning: the draft said `hw_rule_problem`, which refuses any `"` as shell syntax in a
+rule, so the default `codex exec "x"` would have shown as REFUSED on every kit; plan.md Needs attention 2.)
 
 Only when that answers does it print the row:
 
