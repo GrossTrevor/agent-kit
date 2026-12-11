@@ -146,6 +146,22 @@ Plan lines are tab-separated, and the driver checks them all before running any:
 | `untested\t<package>\t<why>` | a warning, and one untested package |
 | `note\t<text>` / `warn\t<text>` | a note / a warning |
 
+**Lint ratchet.** A repo can hold a lint or typecheck step at its accepted count instead of failing it. The baseline is
+`lint-baseline.tsv` in the directory of the first `REPO_CONFIG` entry (the repo root when that entry has no directory),
+so `.kit/lint-baseline.tsv` for a kit whose first entry is `.kit/mock.conf`. Each non-comment line is five tab-separated
+fields, `<module>\t<lint|typecheck>\t<dir>\t<file>\t<count>`: the module is its file name without `.sh`, the dir is the
+package's (a leading `./` and a trailing `/` don't matter), the file is root-relative (`-` for findings with no file), and
+the count is a positive integer. `#` starts a comment line. The file is read only from the merge-base with the base
+branch, never from the working tree or the branch's own commits, so a branch can't raise its own limit. A malformed or
+duplicate row, or a key listed twice, discards the whole baseline with one warning naming the line, and every step runs as
+without one; no merge-base or no file is silent. When a `lint` or `typecheck` step fails and the baseline has rows for its
+module, kind and dir, the driver calls the module's `counts` verb: if no file's count is above its row (a missing row is
+0), the step passes with a WARN (`held by the ratchet, <n> findings, baseline <m>`) and its log keeps the tool's output;
+otherwise it fails, listing `ratchet: <file> <old> → <new>` for each file that rose. A `counts` exit of 3, an exit of 2 or
+any other status, or an output line that isn't `<file>\t<positive count>` fails the step too, naming the module. A step
+that passes is never counted, and a plan-root step is never held. A change to the baseline file is a `lint baseline` line
+in `diff`'s Needs attention and before `full`'s summary; a `RISK_PATHS` label for the same path wins in `diff`.
+
 Slots are plain keys with core defaults: the affected-package graph (`VERIFY_GRAPHS`), the formatter (`FORMATTERS`),
 code-scanner rule packs (`SCAN_RULE_PACKS`), stack steps (`VERIFY_STACKS`), client-exposed prefixes
 (`CLIENT_EXPOSED_PREFIXES`) and value rules (`VALUE_RULES`, `VALUE_ALLOW`). Each is empty by default.
