@@ -113,7 +113,7 @@ a step naming the module and verb. Environment: the exported repo config, `CORE_
 |---|---|
 | `AV_ROOT` | the repo the module works on |
 | `AV_MAIN` | its main checkout |
-| `AV_MODE` | `fast`, `full`, `e2e`, `diff`, `audit` or `paths` |
+| `AV_MODE` | `fast`, `full`, `e2e`, `diff`, `audit`, `paths` or `ratchet` |
 | `AV_ALL` | `1` with `--all` |
 | `AV_CHANGED` | a file: changed source under `AV_ROOT`, one path a line |
 | `AV_TARGETS` | a file: `<dir>\t<reason>`, this module's affected packages, for `plan` |
@@ -161,6 +161,13 @@ otherwise it fails, listing `ratchet: <file> <old> → <new>` for each file that
 any other status, or an output line that isn't `<file>\t<positive count>` fails the step too, naming the module. A step
 that passes is never counted, and a plan-root step is never held. A change to the baseline file is a `lint baseline` line
 in `diff`'s Needs attention and before `full`'s summary; a `RISK_PATHS` label for the same path wins in `diff`.
+`agent-verify ratchet` counts every package of every applied module in every repo (`counts lint` and `counts typecheck`,
+with `AV_MODE=ratchet`), compares each row with the merge-base's baseline, writes `.agent/ratchet/current.tsv` and
+`report.md`, prints one `RATCHET:` line and exits 1 when a row is above its baseline or a `counts` call failed (a module
+that can't count, exit 3, is only reported). `agent-verify ratchet --accept` is for the user's own terminal (it exits 2
+with the agent's environment variable set, or stdin or stdout not a terminal). It writes each repo's `lint-baseline.tsv`
+from those counts under a header comment, only when no call failed and only into a directory that exists; the user then
+commits it.
 
 Slots are plain keys with core defaults: the affected-package graph (`VERIFY_GRAPHS`), the formatter (`FORMATTERS`),
 code-scanner rule packs (`SCAN_RULE_PACKS`), stack steps (`VERIFY_STACKS`), client-exposed prefixes
@@ -174,7 +181,7 @@ arguments unchanged, after repo config is approved and loaded, unless the item s
 `$CORE_HOME/lib/verify/run.sh` for `step` and `finish`. A `user` mode is meant for the user: with `CLAUDECODE` set, or
 stdin or stdout not a terminal, `agent-verify <mode>` exits 2 before anything runs. That stops mistakes; it is
 not a boundary against an agent that drops `CLAUDECODE` under a pty, or runs the kit's script by path, so a kit must
-keep a `user` mode's effect (an approval, say) where an agent can't write it. No kit mode writes a stamp. A core mode's name,
+keep a `user` mode's effect (an approval, say) where an agent can't write it. No kit mode writes a stamp. A core mode's name (`fast`, `full`, `e2e`, `formal`, `diff`, `audit`, `paths` or `ratchet`),
 `help`, the kit's own `VERIFY_FAST_MODE` or `VERIFY_FULL_MODE` value, a missing or non-executable script, a relative
 path, a duplicate name, an empty name or a bad flag fails `kit-info health`; `agent-verify` never runs the kit's script
 for a reserved name.
