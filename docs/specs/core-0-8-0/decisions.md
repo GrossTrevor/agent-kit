@@ -100,3 +100,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: wanting exit criterion 2 met as written before any merge.
   If it turns out wrong: the new spec's review finds the structural rule refuses too much. It's still fail-closed, and it costs one more round.
 **Timeline impact:** A: none, plus a day round before S6. B: S1 moves to 2026-12-12 at the earliest. C: none; 0.8.0 ships known bypasses.
+
+### D-7: Does S4 (core-0-8-0-review) run tonight, with its spec written, approved and its pinned text applied today?            [blocks: S4 prep, tonight's stage]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-11 by lead · **Decided:** 2026-12-11
+**Answer (user):** A: S4 runs tonight. Its spec (core-0-8-0-review) is written with /spec and approved today, the user applies its pinned agents/skills text and render sums at today's check-in, then it is planned and prepared with moab prep. By the user at the 2026-12-11 check-in.
+**Unblocked:** S4 prep, tonight's stage
+**Why it matters now:** S4 is the only stage that can run tonight: S5 depends on S4, and S6 depends on every stage. S4's spec `docs/specs/core-0-8-0-review/` doesn't exist yet, and a stage without an approved, planned spec doesn't start.
+**Context:** S4 covers C-27, IA-6.1 and IA-11.1 (`docs/specs/roadmap-1-0/plan.md:162-164`). Its exit criterion 3 says no night commit may change an `agents/*.md` or `skills/*/SKILL.md` source or its render sums, so the spec must quote that text and you apply it, with its sums, at a check-in before the night (campaign.md Scope limits; roadmap-1-0 D-5 A). Two known spec questions: `tests/test-pipeline-agents.sh:280` pins the `codex review` text, and Claude as the reviewer inside a run hits the run guard's nested-session refusal (campaign.md Risks). S3's spec went from nothing to approved in one day (D-5 A). Moab forecasts 2026-12-14 (an estimate, from 3 stages at 0.5 days each).
+**Options:**
+  A. Today: write S4's spec with /spec, you approve it, you apply its pinned text and sums, it's planned, then moab prep. S4 runs tonight. This takes more of your time than S3's spec did.
+  B. Write and approve the spec today, apply the pinned text tomorrow morning, and run S4 tomorrow night. No stage tonight. Uses one of the two spare days.
+  C. defer: B, by default, because no spec exists.
+**Recommendation:** A, because the spare days are better kept for guard rounds and spill-over, and S3 showed a spec can be done in a day. Confidence: medium.
+  What would change it: you don't have time today for the spec plus the pinned-text edit. Then take B.
+  If it turns out wrong: prep isn't ready by evening and S4 moves a night anyway, the same as B.
+**Timeline impact:** A: none. B and C: S4 to S6 each move a night, so the forecast moves a day and one spare day is left.
