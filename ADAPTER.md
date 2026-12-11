@@ -300,6 +300,36 @@ repo a step works in. This isn't a boundary:
 
 The `kit-status mark` lines that follow are the core's.
 
+### Results
+
+A review or a verify run can leave a result as one JSON document, `agent-kit-result/1`, described by
+`lib/result/schema.json` (JSON Schema 2020-12). Fields:
+
+- `schema` (the constant `agent-kit-result/1`), `kind` (`review` or `verify`), `verdict`, `summary` (non-empty, one
+  line) and `findings` (an array, possibly empty) are required. `subject` is optional: `slug`, `branch`, `base`, `mode`
+  and `repo`, all strings.
+- `verdict` is `approve`, `fix-needed` or `spec-question` for a review, and `pass` or `fail` for a verify.
+- A finding has `status` (`confirmed` or `dropped`), `title` and `source`, and optionally `file`, `line` (an integer of 1
+  or more), `evidence`, `fix`, `severity` (`high`, `medium`, `low`; required when confirmed) and `why` (required when
+  dropped).
+- `steps` is required on a verify and refused on a review. A step has `label`, `kind`, `status` (`ok`, `fail`,
+  `skipped`) and an optional `log`, a path relative to the repo root.
+- `second_opinion` is required on a review and refused on a verify: `name`, `status` (`run`, `not-run`, `none`) and
+  `detail`, which is required unless the status is `run`.
+- No other field is allowed at any level.
+
+Two `kit-info` commands:
+
+- `kit-info result-schema` prints the schema file as it is. Exit 0.
+- `kit-info result-check <file>` checks a document against it. Exit 0 and no output when it's valid; exit 1 and one
+  `<path>: <reason>` line per problem (jq-style paths, `.` for the document itself, sorted); exit 2 for a missing,
+  unreadable or non-JSON file, a directory, a usage error, or a schema that uses a keyword the checker doesn't
+  implement (`result-check: the schema uses <keyword>, which the checker doesn't implement`).
+
+The reviewer writes the review file as before, then its JSON twin beside it (the review file's path with `.json` in
+place of its extension) and runs `result-check` on it until it passes. Nothing reads the results in 0.8.0: the
+markdown stays the source for `kit-status --check` and `kit-metrics`.
+
 ### Pipeline templates
 
 | key | default | |
