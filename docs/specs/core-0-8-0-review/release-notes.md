@@ -98,6 +98,10 @@ are the ones missed.
   and the summary line.
 - WORKFLOW-RULES' "review with a Codex second opinion" and the ship skill's "Claude + Codex review" description still
   say Codex whatever the keys hold; tests pin the former. Backlog.
+- In a multi-repo workspace at the default `SECOND_OPINION_CMD`, the reviewer's "once per changed repo" second opinion
+  has no `<repo>` to fill, so each run is the same command from the same directory (review r1 finding 2, B-102). A
+  workspace kit can set `codex -C <repo> review --base <base>`; core-0-8-0-lean adds that guidance and a health
+  warning (D-1).
 - `kit-info tools` doesn't check the second-opinion tool. A kit that changes it lists the tool in its own
   `CHECK_TOOLS`.
 - The dry run checks only what a run never does (`hw_forbidden`). A second opinion that only the kit's guard blocks, or
