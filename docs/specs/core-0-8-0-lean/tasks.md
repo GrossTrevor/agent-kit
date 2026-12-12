@@ -18,9 +18,10 @@ tests the task's files touch, unchanged (R16).
 
 - [ ] T1: The user's locked edits (design §8), by `.agent/actions/11-s5-t1-locked.sh`, which applies
   `.agent/actions/11-s5/t1-locked.patch` and commits it as `test(T1)`: the six pinned sources (pinned-text.md),
-  `ADDED_080`, the two kit-info fixture lines and 11 render sums. Verify: `bash tests/test-pipeline-agents.sh && bash
+  `ADDED_080`, the two kit-info fixture lines, 11 render sums, and (D-1 A) `rules/WORKFLOW-RULES.md:34` with
+  `TASK_SIZE_NOTE` in `tests/test-pipeline-rules.sh`'s key list. Verify: `bash tests/test-pipeline-agents.sh && bash
   tests/test-pipeline-skills.sh && bash tests/test-pipeline.sh && bash tests/test-pipeline-isolation.sh && bash
-  tests/test-kit-info.sh`.
+  tests/test-kit-info.sh && bash tests/test-review-keys-0-8-0.sh && bash tests/test-pipeline-rules.sh`.
 - [ ] T2: Register `TASK_SIZE_NOTE` (R5): `KA_KEYS` default, the ADAPTER.md row, the MIGRATION.md row and the web
   mock's line (design §1). By the lead, today, before T1. Files: `lib/adapter.sh`, `ADAPTER.md`, `MIGRATION.md`,
   `tests/mocks/web/kit/adapter.conf` (additions). Verify: `bash tests/test-migration.sh && bash
@@ -31,13 +32,12 @@ tests the task's files touch, unchanged (R16).
 - [ ] T4: The schema's `advisory` status and ADAPTER.md's sentence on it (design §2). Files: `lib/result/schema.json`,
   `ADAPTER.md`. Verify: `bash tests/test-result-advisory-0-8-0.sh && bash tests/test-result-schema-0-8-0.sh &&
   agent-verify fast`.
-- [ ] T5: Tests for the key and the workspace warning (R5-R7, R13, R14): the planner and WORKFLOW-RULES renders at the
+- [ ] T5: Tests for the key (R5-R7, R14; R13's warning deferred, D-2 B): the planner and WORKFLOW-RULES renders at the
   default, at the web mock's value and over a 200-case property; health FAILs an empty value, `{{` and a backtick,
-  one line each; health's WARN for a workspace command without `<repo>` and none for a single repo, an empty command,
-  or a command with `<repo>`, with the exit status unchanged; both mocks as committed print no line for either key.
+  one line each; both mocks as committed print no line for the key; R12's ADAPTER.md and MIGRATION.md sentences.
   The pinned text's presence: R1, R2, R8-R11's sentences in the renders. File: `tests/test-lean-keys-0-8-0.sh` (new).
-- [ ] T6: Health for `TASK_SIZE_NOTE` and the workspace warning, WORKFLOW-RULES' line, and the ADAPTER.md and
-  MIGRATION.md guidance (design §1, §4). Files: `bin/kit-info`, `rules/WORKFLOW-RULES.md`, `ADAPTER.md`,
+- [ ] T6: Health for `TASK_SIZE_NOTE`, and the ADAPTER.md and MIGRATION.md guidance (design §1, §4; WORKFLOW-RULES'
+  line moved to T1 by D-1 A, the warning deferred by D-2 B). Files: `bin/kit-info`, `ADAPTER.md`,
   `MIGRATION.md`. Verify: `bash tests/test-lean-keys-0-8-0.sh && bash tests/test-kit-info.sh && bash
   tests/test-pipeline-rules.sh && agent-verify fast`.
 - [ ] T7: Tests for CORE-RULES' Code comments (R4): one section, its place, at most 10 lines, the sentences R4 names,

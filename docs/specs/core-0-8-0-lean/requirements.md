@@ -7,7 +7,7 @@ core-0-8-0 (roadmap-1-0 D-5 A), the fifth of six.
 
 **Status:** approved by the user, 2026-12-12.
 
-**Open decisions:** none. The user confirmed the milestones below at approval (M1 2026-12-12, M2 2026-12-14).
+**Open decisions:** none. The user confirmed the milestones below at approval (M1 2026-12-12, M2 2026-12-14). Decided at planning (decisions.md): D-1 A (WORKFLOW-RULES' line in T1), D-2 B (R13 deferred, B-105).
 
 **Decided in this spec, no brief needed** (reversible, and inside the roadmap's limits):
 - **No knip, vulture or other dead-code tool.** INBOX.md 8 proposed knip in `agent-verify diff`, but IA-8's row is
@@ -112,7 +112,8 @@ backlog add`.
 R12. ADAPTER.md's `SECOND_OPINION_CMD` row and MIGRATION.md's 0.8.0 notes SHALL tell a multi-repo workspace kit to
 set a command that names `<repo>`, with `codex -C <repo> review --base <base>` as the example.
 
-R13. WHILE `WORKSPACE_MODE` is `multi-repo-workspace`, IF `SECOND_OPINION_CMD` is non-empty and holds no `<repo>`,
+R13. **Deferred (D-2 B, backlog B-105):** S5 ships R12 only; this WARN needs locked-test edits at a later check-in.
+WHILE `WORKSPACE_MODE` is `multi-repo-workspace`, IF `SECOND_OPINION_CMD` is non-empty and holds no `<repo>`,
 THEN `kit-info health` SHALL print exactly one `WARN adapter SECOND_OPINION_CMD …` line naming `<repo>` and `-C`, and
 its exit status SHALL be what it would be without that line. It SHALL print no such line for a single repo, an empty
 command or a command holding `<repo>`.
