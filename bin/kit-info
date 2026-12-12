@@ -869,12 +869,15 @@ health_second_opinion() {
 # health_task_size: TASK_SIZE_NOTE is a sentence fragment in the planner and WORKFLOW-RULES. One FAIL line when it is
 # empty, holds {{ (a template key) or a backtick; nothing when valid.
 health_task_size() {
-  local v
-  ka_val v TASK_SIZE_NOTE
-  if [[ -z "$v" || "$v" == '""' || "$v" == "''" ]]; then
-    hline FAIL adapter "TASK_SIZE_NOTE is empty: the planner and the workflow rules would state no task size; unset it for the default or give a size"
-  elif [[ "$v" == *'{{'* ]]; then
+  local v raw
+  # ka_val expands {{KEY}} first, and fails (naming the key on stderr) on an unknown or self-referring one, so a {{ is
+  # looked for in the raw value and the failure is silenced here: this line is the report.
+  ka_val v TASK_SIZE_NOTE 2>/dev/null || v=""
+  if [[ -n "${KA_FROM[TASK_SIZE_NOTE]:-}" ]]; then raw=${KA[TASK_SIZE_NOTE]-}; else raw=$v; fi
+  if [[ "$raw" == *'{{'* ]]; then
     hline FAIL adapter "TASK_SIZE_NOTE holds {{: a template key would be left in the planner and the workflow rules"
+  elif [[ -z "$v" || "$v" == '""' || "$v" == "''" ]]; then
+    hline FAIL adapter "TASK_SIZE_NOTE is empty: the planner and the workflow rules would state no task size; unset it for the default or give a size"
   elif [[ "$v" == *'`'* ]]; then
     hline FAIL adapter "TASK_SIZE_NOTE holds a backtick: it would break the Markdown around it in the planner and the workflow rules"
   fi
