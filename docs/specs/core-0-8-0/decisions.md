@@ -115,3 +115,18 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: you don't have time today for the spec plus the pinned-text edit. Then take B.
   If it turns out wrong: prep isn't ready by evening and S4 moves a night anyway, the same as B.
 **Timeline impact:** A: none. B and C: S4 to S6 each move a night, so the forecast moves a day and one spare day is left.
+
+### D-8: How does the guard spec D-6 A promised before S6 fit in, now that neither it nor release-0-8-0's spec exists?            [blocks: tonight's prep, S6]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-12-12 by check-in · **Decided:** 2026-12-12
+**Answer (user):** A: a guard stage tonight from main (depends on S1) with its +1 review; release-0-8-0 moves to S7 tomorrow night with its spec and B-78's locked edit at that check-in. By the user, 2026-12-12.
+**Unblocked:** tonight's prep, S6
+**Why it matters now:** S6 can't start without an approved, planned spec, and D-6 A puts a guard spec with its own review before it. Releasing tonight would ship 0.8.0 without either.
+**Context:** D-6 A (decisions.md, core-0-8-0): "a small new guard spec (refuse any key followed directly by an expansion, a 1 KiB cap, a depth limit) gets its own review before S6". B-90 and B-96 (target v0.8.0) are still open, and main's guard lets B-96's lines through too. `docs/specs/release-0-8-0` doesn't exist. The campaign is on day 3 of 8, with 5 of 6 stages done. B-78's locked seed-test edit is due at S6's check-in.
+**Options:**
+  A. Add a stage for the guard spec tonight (from main, depending on S1), with its +1 review. The release moves to S7 tomorrow night. Today: write and approve the guard spec. Tomorrow: the release spec and B-78's edit.
+  B. Do the guard spec attended today, then release tonight. That's two specs, a guard round and its review all in one day.
+  C. Supersede D-6 A: move B-90 and B-96 to v0.9.0 as Known limits, and write the release spec today for tonight.
+**Recommendation:** A, because a guard round deserves a night and its own review, and the budget holds two more nights. Confidence: high.
+  What would change it: needing 0.8.0 out by 2026-12-13.
+  If it turns out wrong: the guard stage spills over, which we'd see at tomorrow's check-in. The release still has three spare days.
+**Timeline impact:** A: the finish moves from 2026-12-13 to 2026-12-14. B: none, if the day holds. C: none, but 0.8.0 ships the known bypasses.

@@ -914,3 +914,35 @@ core-0-8-0-lean R17: av_json escapes control characters below 0x20 in a step lab
 - **Revisit when:** none
 
 hw_spec_cat (lib/hawthorne/run.sh:154-160) reads a spec's files from refs/heads/$PREFIX<slug> (ship/<slug>), then the working tree, then the base. A Moab stage branch is ship/<campaign>-<stage>-<slug> (B-85), and the stage's prep passes it to hawthorne init as --ship, but hw_spec_cat ignores --ship. So a plan.md committed only on the stage branch is unseen: hawthorne init read core-0-8-0-lean's plan from nowhere (main had no plan.md), every task's verify was null, and the overlay had no verify-command allow rules. Seen at core-0-8-0 S5's prep, 2026-12-12; worked around by cherry-picking the plan and decisions commits onto main (where S4's plan already was). A fix: hw_spec_cat reads the run's --ship branch first, and hawthorne init warns when a task has no verify line.
+
+### B-108: kit-info health aborts on any adapter value naming an unknown key (SECOND_OPINION_NAME too)
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-12 by check-in
+- **Source:** core-0-8-0-lean review r1
+- **Revisit when:** none
+
+An adapter value naming a key that doesn't exist aborts `kit-info health` with an unbound variable instead of a FAIL line. S5's review r1 fixed it for `TASK_SIZE_NOTE` only. `SECOND_OPINION_NAME={{NOT_A_KEY}}` still aborts at `bin/kit-info` `health_second_opinion` (`name: unbound variable`), on main since S4. Fix: check `ka_val`'s status in every health function, or add one health check for references to unknown keys. Source: core-0-8-0-lean review r1 (Backlog section).
+
+### B-109: result-check: string-blanking gsub is roughly quadratic (18.6 s at 2500 steps)
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-12 by check-in
+- **Source:** core-0-8-0-lean review r1
+- **Revisit when:** none
+
+`kit-info result-check`'s string-blanking `gsub` is roughly quadratic: 18.6 s on a 2500-step verify document (338 KB), more than 5 minutes at 10000 steps. It is unchanged since S4, so S5 is no slower than main. A single `match(...; "g")` pass that skips string tokens took 3.6 s on the same document and refused all six non-JSON number forms in a spot check. Design §5 of core-0-8-0-lean expected 2.4 s. Source: core-0-8-0-lean review r1, `.agent/review/core-0-8-0-lean-probe-cost.sh`.
+
+### B-110: result-check refkey: refuse ~ escapes other than ~0 and ~1 (RFC 6901)
+- **Kind:** idea · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-12 by check-in
+- **Source:** core-0-8-0-lean review r1
+- **Revisit when:** none
+
+`refkey` in result-check accepts JSON Pointer escapes other than `~0` and `~1`: `#/$defs/a~2b` resolves to a `$defs` key named `a~2b`. RFC 6901 allows only `~0` and `~1`. R19 is met, because only the core's own schema is read and a reference can't resolve to a definition that doesn't exist. Refusing `~` followed by anything else would make only valid pointers resolve. Source: core-0-8-0-lean review r1 (both Codex runs; dropped as a finding).
+
+### B-111: Result step labels: invalid UTF-8 comes back as U+FFFD
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-12 by check-in
+- **Source:** core-0-8-0-lean review r1
+- **Revisit when:** none
+
+A verify step label holding invalid UTF-8 comes back from the result file with U+FFFD in place of the bad bytes, because jq replaces them. This predates core-0-8-0-lean and is outside R17. Source: core-0-8-0-lean review r1, `.agent/review/core-0-8-0-lean-probe-av-json.sh`.
