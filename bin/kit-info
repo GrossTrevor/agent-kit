@@ -34,6 +34,8 @@
 #                                    <n> days (default 7), with what holds them and a verdict (clean up, or kept: why), then
 #                                    a summary line. Reads only; --script prints the cleanup for you to read and run.
 #   kit-info notify-test             send the heartbeat's one line (zero counts) to the notifier: sent (exit 0), or not sent: why. Exit 0 only when sent
+#   kit-info result-schema           print the result schema (agent-kit-result/1) as it is
+#   kit-info result-check <file>     check a result file against it: silent (exit 0), or one `<path>: <reason>` line a problem (exit 1); exit 2 for a bad file or schema
 # The adapter: $KIT_ADAPTER, else <core>/../kit/adapter.conf (ADAPTER.md). Exit: 0 fine, 1 a FAIL, 2 usage.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
@@ -634,6 +636,7 @@ cmd_health() {
   elif [[ -n "$a" ]]; then
     kc_workdays "$a" >/dev/null || hline FAIL adapter "FORECAST_WORKDAYS '$a' must name days, mon to sun, single or ranges (mon-fri), comma-separated: every day is counted"
   fi
+  health_second_opinion
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
     if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"
@@ -829,6 +832,37 @@ health_isolation() {
   ki_iso_ask "$root"
   if [[ -n "$KI_ISO" ]]; then hline PASS isolation "kit_isolation $root: $KI_ISO"
   else hline FAIL isolation "kit_isolation $root: exit $KI_ISO_RC ($KI_ISO_OUT): kit-info isolation runs every task in place until it's fixed"; fi
+}
+
+# health_second_opinion: the second opinion's three keys. Prints nothing when they are valid or unset.
+# CMD may use only <base> and <repo>; ASK_CMD only <prompt>, and must hold it when set; NAME is needed once a command is.
+health_second_opinion() {
+  local name cmd ask rest ph bad
+  ka_val name SECOND_OPINION_NAME
+  ka_val cmd SECOND_OPINION_CMD
+  ka_val ask SECOND_OPINION_ASK_CMD
+  bad=
+  rest=$cmd
+  while [[ "$rest" =~ \<[a-z][a-z-]*\> ]]; do
+    ph=${BASH_REMATCH[0]}
+    rest=${rest#*"$ph"}
+    [[ "$ph" == '<base>' || "$ph" == '<repo>' ]] || bad="$bad $ph"
+  done
+  [[ -z "$bad" ]] || hline FAIL adapter "SECOND_OPINION_CMD may use only <base> and <repo>, not${bad}"
+  bad=
+  rest=$ask
+  while [[ "$rest" =~ \<[a-z][a-z-]*\> ]]; do
+    ph=${BASH_REMATCH[0]}
+    rest=${rest#*"$ph"}
+    [[ "$ph" == '<prompt>' || "$ph" == '<base>' || "$ph" == '<repo>' ]] || bad="$bad $ph"
+  done
+  [[ -z "$bad" ]] || hline FAIL adapter "SECOND_OPINION_ASK_CMD may use only <prompt>, <base> and <repo>, not${bad}"
+  if [[ -z "$bad" && -n "$ask" && "$ask" != *'<prompt>'* ]]; then
+    hline FAIL adapter "SECOND_OPINION_ASK_CMD must contain <prompt>, where the question goes"
+  fi
+  if [[ -z "$name" && ( -n "$cmd" || -n "$ask" ) ]]; then
+    hline FAIL adapter "SECOND_OPINION_NAME must be non-empty while SECOND_OPINION_CMD or SECOND_OPINION_ASK_CMD is set"
+  fi
 }
 
 # ---- specs-ignored -----------------------------------------------------------------------------------
@@ -1037,9 +1071,38 @@ cmd_tidy() {
   tidy_run "$main" "$tdays" "$sessions" "$script"; exit $?
 }
 
+# cmd_result_schema / cmd_result_check (R9, R10, R12): the result schema and its checker; they load nothing from lib/install/.
+cmd_result_schema() {
+  (( $# == 0 )) || die "usage: kit-info result-schema"
+  cat "$CORE_HOME/lib/result/schema.json" || exit 2
+}
+cmd_result_check() {
+  local f out rc
+  (( $# == 1 )) || die "usage: kit-info result-check <file>"
+  f=$1
+  [[ -f "$f" && -r "$f" ]] || die "result-check: can't read $f"
+  jq -e -s 'length == 1' < "$f" > /dev/null 2>&1 || die "result-check: $f isn't one JSON document"
+  # jq accepts the literals Infinity and NaN, which aren't JSON: with the strings blanked, any word but true/false/null is one
+  jq -R -s -e '[gsub("\"(\\\\.|[^\"\\\\])*\""; "\"\"") | match("[A-Za-z]{2,}"; "g").string
+    | select(IN("true", "false", "null") | not)] | length == 0' < "$f" > /dev/null 2>&1 ||
+    die "result-check: $f isn't one JSON document (it holds a bare word that isn't true, false or null)"
+  out=$({ cat "$CORE_HOME/lib/result/schema.json"; cat < "$f"; } | jq -n -r -f "$CORE_HOME/lib/result/check.jq"; exit "${PIPESTATUS[1]}")
+  rc=$?
+  case $rc in
+    0) ;;
+    2) exit 2 ;;
+    *) die "result-check: jq failed (exit $rc)" ;;
+  esac
+  [[ -z "$out" ]] && exit 0
+  printf '%s\n' "$out"
+  exit 1
+}
+
 case "${1:-}" in
   ""|show) cmd_show ;;
-  -h|--help|help) sed -n '3,37p' "$0" ;;
+  -h|--help|help) sed -n '3,39p' "$0" ;;
+  result-schema) shift; cmd_result_schema "$@" ;;
+  result-check) shift; cmd_result_check "$@" ;;
   notify-test) shift; cmd_notify_test "$@"; exit $? ;;
   tidy) shift; cmd_tidy "$@" ;;
   bug-report) shift; kc_trust_prime_here "$PWD" || die "$KC_TRUST_WHY"; cmd_bug_report "$@" ;;

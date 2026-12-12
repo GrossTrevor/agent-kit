@@ -11,6 +11,9 @@ STEPS=0; IN_STEP=0; LAST_LOG=""; UNTESTED_PACKAGES=0; UNTESTED_FILES=0
 AV_STAMP_FP=""; export -n AV_STAMP_FP  # reserved (AV_*): cleared here so nothing inherited or set by a tree file prints
 AV_MAY_MISS=0; AV_NOT_INSTALLED=0; export -n AV_MAY_MISS AV_NOT_INSTALLED  # R14: only a module's plan sets them
 WARN_FILE="$LOGDIR/$MODE-warnings.txt"; : > "$WARN_FILE"
+# R14 (core-0-8-0-review): a result file from an earlier run is gone before the first step; never -r, never a directory
+AV_STEPS_TSV="$LOGDIR/.$MODE-steps.tsv"; AV_RESULT_FILE="$LOGDIR/$MODE-result.json"; AV_RESULT_WARNED=0; AV_REC_FAILED=0
+rm -f "$AV_RESULT_FILE" "$AV_STEPS_TSV" 2>/dev/null
 
 note() { printf '%s· %s%s\n' "$c_dim" "$*" "$c_off"; }
 warn() {  # inside a step, warnings are collected and repeated in the summary
@@ -22,7 +25,35 @@ flush_warnings() {
   printf '%swarnings:%s\n' "$c_warn" "$c_off"
   awk '!seen[$0]++' "$WARN_FILE" | while IFS= read -r w; do printf '%s  ! %s%s\n' "$c_warn" "$w" "$c_off"; done
 }
-fail_now() { flush_warnings; printf '%sVERIFY %s: FAIL — %s%s\n' "$c_bad" "$MODE" "$*" "$c_off"; exit 1; }
+av_json() {  # av_json <text>: the text as the inside of a JSON string, in AV_JSON (no subshell, no jq; other control characters stay, and jq then refuses the file: a write failure)
+  local t=$1
+  t=${t//\\/\\\\}; t=${t//\"/\\\"}; t=${t//$'\t'/\\t}; t=${t//$'\n'/\\n}; t=${t//$'\r'/\\r}
+  AV_JSON=$t
+}
+av_rec() {  # av_rec <label> <kind> <ok|fail|skipped> [<log>]: one JSON line a step for the result file
+  local l k s g
+  av_json "$1"; l=$AV_JSON; av_json "$2"; k=$AV_JSON; av_json "$3"; s=$AV_JSON; av_json "${4:-}"; g=$AV_JSON
+  { printf '{"label":"%s","kind":"%s","status":"%s","log":"%s"}\n' "$l" "$k" "$s" "$g" >> "$AV_STEPS_TSV"; } 2>/dev/null ||
+    AV_REC_FAILED=1
+}
+av_result() {  # av_result pass|fail "<line>": the verify result file (design §5); never changes output or exit status
+  local verdict=$1 line=$2 root tmp="" esc=$'\033'
+  [[ "$MODE" == diff || "$MODE" == paths ]] && return 0
+  line=$(printf '%s' "$line" | sed "s/$esc\[[0-9;]*m//g"); line=${line%%  logs: *}
+  root=${LOGDIR%/.agent/logs}
+  if (( AV_REC_FAILED == 0 )) && [[ ! -d "$AV_RESULT_FILE" ]] && tmp=$(mktemp "$LOGDIR/.$MODE-result.XXXXXX" 2>/dev/null) &&
+    { if [[ -f "$AV_STEPS_TSV" ]]; then cat "$AV_STEPS_TSV"; fi; } | jq -n --arg v "$verdict" --arg s "$line" \
+      --arg m "$MODE" --arg r "${AV_REPO_LABEL:-}" --arg root "$root" '
+      {schema: "agent-kit-result/1", kind: "verify", verdict: $v, summary: $s,
+       subject: ({mode: $m} + (if $r == "" then {} else {repo: $r} end)), findings: [],
+       steps: [inputs | {label, kind, status}
+         + (if .log == "" then {} else {log: (.log | ltrimstr($root + "/"))} end)]}' > "$tmp" 2>/dev/null &&
+    mv -T "$tmp" "$AV_RESULT_FILE" 2>/dev/null; then return 0; fi
+  [[ -z "$tmp" ]] || rm -f "$tmp" 2>/dev/null
+  if (( AV_RESULT_WARNED == 0 )); then AV_RESULT_WARNED=1; echo "agent-verify: could not write $AV_RESULT_FILE" >&2; fi
+  return 0
+}
+fail_now() { flush_warnings; av_result fail "VERIFY $MODE: FAIL — $*"; printf '%sVERIFY %s: FAIL — %s%s\n' "$c_bad" "$MODE" "$*" "$c_off"; exit 1; }
 finish() {
   local pk=${UNTESTED_PACKAGES:-0} fl=${UNTESTED_FILES:-0} u="" clause=""
   flush_warnings
@@ -37,10 +68,12 @@ finish() {
   (( fl > 0 )) && u="${u:+$u, }$fl files"
   [[ -z "${AV_STAMP_FP:-}" ]] || printf 'fingerprint: %s\n' "$AV_STAMP_FP"
   if (( STEPS == 0 )) && [[ -z "$u" ]]; then
+    av_result pass "VERIFY $MODE: PASS (nothing to check)"
     printf '%sVERIFY %s: PASS (nothing to check)%s\n' "$c_ok" "$MODE" "$c_off"; exit 0
   fi
   [[ -z "$u" ]] || clause="; untested: $u"
   (( AV_NOT_INSTALLED > 0 )) && clause+="; $AV_NOT_INSTALLED step(s) skipped: not installed"
+  av_result pass "VERIFY $MODE: PASS ($STEPS steps$clause)"
   printf '%sVERIFY %s: PASS (%d steps%s)%s  logs: %s\n' "$c_ok" "$MODE" "$STEPS" "$clause" "$c_off" "$LOGDIR"
   exit 0
 }
@@ -58,7 +91,7 @@ step_skip_name() {  # step_skip_name <kind>: the name a kind answers to, or noth
 step() {  # step <kind> "<label>" cmd args... — output to a log; on failure show the tail and stop
   local kind=$1 label=$2 sk; shift 2
   sk=$(step_skip_name "$kind")
-  if [[ -n "$sk" ]] && skipped "$sk"; then return 0; fi
+  if [[ -n "$sk" ]] && skipped "$sk"; then av_rec "$label" "$kind" skipped; return 0; fi
   STEPS=$((STEPS + 1))
   local slug log rc t0=$SECONDS w0
   slug=$(printf '%s' "$label" | tr -c 'A-Za-z0-9' '-' | tr -s '-' | cut -c1-48 | sed 's/^-//; s/-$//')
@@ -72,16 +105,19 @@ step() {  # step <kind> "<label>" cmd args... — output to a log; on failure sh
     if (( VERBOSE )); then :
     elif (( $(wc -l < "$WARN_FILE") > w0 )); then printf ' %sWARN%s %s\n' "$c_warn" "$c_off" "$((SECONDS - t0))s"
     else printf ' %sok%s %s\n' "$c_ok" "$c_off" "$((SECONDS - t0))s"; fi
+    av_rec "$label" "$kind" ok "$log"
     return 0
   fi
   if (( rc == 127 && AV_MAY_MISS == 1 )); then   # R13: a may-be-missing lint step whose tool isn't installed
     (( VERBOSE )) || printf ' %sSKIPPED: not installed%s\n' "$c_warn" "$c_off"
     AV_NOT_INSTALLED=$((AV_NOT_INSTALLED + 1))
     warn "SKIPPED: not installed ($label)"
+    av_rec "$label" "$kind" skipped "$log"
     return 0
   fi
   (( VERBOSE )) || { printf ' %sFAIL%s\n' "$c_bad" "$c_off"; tail -n 40 "$log" | sed 's/^/    /'; }
   printf 'full log: %s\n' "$log"
+  av_rec "$label" "$kind" fail "$log"
   fail_now "at \"$label\""
 }
 # scan_step <kind> "<label>" cmd args... (core-0-8-0-verify R15-R18, design §5): runs exactly as step (log, tail, warning
@@ -101,7 +137,7 @@ scan_step() {
   local kind=$1 bare=$2 sk label; shift 2
   label=$bare; [[ -z "${AV_REPO_LABEL:-}" ]] || label="$AV_REPO_LABEL: $bare"
   sk=$(step_skip_name "$kind")
-  if [[ -n "$sk" ]] && skipped "$sk"; then return 0; fi
+  if [[ -n "$sk" ]] && skipped "$sk"; then av_rec "$label" "$kind" skipped; return 0; fi
   STEPS=$((STEPS + 1))
   local slug log rc t0=$SECONDS w0
   slug=$(printf '%s' "$label" | tr -c 'A-Za-z0-9' '-' | tr -s '-' | cut -c1-48 | sed 's/^-//; s/-$//')
@@ -115,16 +151,19 @@ scan_step() {
     if (( VERBOSE )); then :
     elif (( $(wc -l < "$WARN_FILE") > w0 )); then printf ' %sWARN%s %s\n' "$c_warn" "$c_off" "$((SECONDS - t0))s"
     else printf ' %sok%s %s\n' "$c_ok" "$c_off" "$((SECONDS - t0))s"; fi
+    av_rec "$label" "$kind" ok "$log"
     return 0
   fi
   if (( rc == 127 && AV_MAY_MISS == 1 )); then
     (( VERBOSE )) || printf ' %sSKIPPED: not installed%s\n' "$c_warn" "$c_off"
     AV_NOT_INSTALLED=$((AV_NOT_INSTALLED + 1))
     warn "SKIPPED: not installed ($label)"
+    av_rec "$label" "$kind" skipped "$log"
     return 0
   fi
   (( VERBOSE )) || { printf ' %sFAIL%s\n' "$c_bad" "$c_off"; tail -n 40 "$log" | sed 's/^/    /'; }
   printf 'full log: %s\n' "$log"
+  av_rec "$label" "$kind" fail "$log"
   printf '%s\t%s\t%s\n' "${AV_REPO_LABEL:-}" "$bare" "$log" >> "$AV_SCAN_TSV" || fail_now "at \"$label\" (could not record the failure)"
   return 1
 }

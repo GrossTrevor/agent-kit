@@ -300,6 +300,42 @@ repo a step works in. This isn't a boundary:
 
 The `kit-status mark` lines that follow are the core's.
 
+### Results
+
+A review or a verify run can leave a result as one JSON document, `agent-kit-result/1`, described by
+`lib/result/schema.json` (JSON Schema 2020-12). Fields:
+
+- `schema` (the constant `agent-kit-result/1`), `kind` (`review` or `verify`), `verdict`, `summary` (non-empty, one
+  line) and `findings` (an array, possibly empty) are required. `subject` is optional: `slug`, `branch`, `base`, `mode`
+  and `repo`, all strings.
+- `verdict` is `approve`, `fix-needed` or `spec-question` for a review, and `pass` or `fail` for a verify.
+- A finding has `status` (`confirmed` or `dropped`), `title` and `source`, and optionally `file`, `line` (an integer of 1
+  or more), `evidence`, `fix`, `severity` (`high`, `medium`, `low`; required when confirmed) and `why` (required when
+  dropped).
+- `steps` is required on a verify and refused on a review. A step has `label`, `kind`, `status` (`ok`, `fail`,
+  `skipped`) and an optional `log`, a path relative to the repo root.
+- `second_opinion` is required on a review and refused on a verify: `name`, `status` (`run`, `not-run`, `none`) and
+  `detail`, which is required unless the status is `run`.
+- No other field is allowed at any level.
+
+A verify run leaves its result at `.agent/logs/<mode>-result.json` (`verdict` `pass` or `fail`, `summary` the printed
+`VERIFY <mode>:` line, `steps` in order, each `log` relative to the directory holding `.agent/logs`). It is written by
+runs that end in `VERIFY <mode>: PASS…` or `FAIL…`, and removed before the first step, so a stale file never outlives
+a run that didn't finish. Kit modes, `diff` and `paths` write none. If it can't be written, one
+`agent-verify: could not write <file>` line goes to stderr and the exit status is unchanged.
+
+Two `kit-info` commands:
+
+- `kit-info result-schema` prints the schema file as it is. Exit 0.
+- `kit-info result-check <file>` checks a document against it. Exit 0 and no output when it's valid; exit 1 and one
+  `<path>: <reason>` line per problem (jq-style paths, `.` for the document itself, sorted); exit 2 for a missing,
+  unreadable or non-JSON file, a directory, a usage error, or a schema that uses a keyword the checker doesn't
+  implement (`result-check: the schema uses <keyword>, which the checker doesn't implement`).
+
+The reviewer writes the review file as before, then its JSON twin beside it (the review file's path with `.json` in
+place of its extension) and runs `result-check` on it until it passes. Nothing reads the results in 0.8.0: the
+markdown stays the source for `kit-status --check` and `kit-metrics`.
+
 ### Pipeline templates
 
 | key | default | |
@@ -307,6 +343,9 @@ The `kit-status mark` lines that follow are the core's.
 | `TEST_STACK_HINTS` | empty | the test frameworks and property tools the test-writer's brief names; a kit sets its own wording |
 | `WORKTREE_DEPS_NOTE` | empty | a note in the implementer's brief about dependencies in a worktree |
 | `REVIEW_CHECKS` | `authorization gaps (client and server side)`, `data loss in migrations`, `injection`, `secrets in output or logs`, `cross-package breakage`, `races`, `tests that assert implementation details` | list the kit adds to: what the reviewer checks for |
+| `SECOND_OPINION_NAME` | `Codex` | what the reviewer, /decide and /formal-model call the second opinion, as in `<name> second opinion: NOT RUN (<error>)`. `kit-info health` FAILs it empty while either command below is set |
+| `SECOND_OPINION_CMD` | `codex review --base <base>` | the reviewer's second opinion on committed work, run as the whole command. The agent fills in `<base>` (the base branch) and `<repo>` (the repo's path; in a multi-repo workspace it runs once per changed repo). Empty: the kit has no second opinion, and the reviewer writes `Second opinion: NONE (not configured)`. Adapter-only. The kit's settings must allow the command, and list it in `sandbox.excludedCommands` when it needs a login the sandbox hides (the web kit does both for `codex review *` and `codex exec *`). In a Hawthorne run, a command that starts another Claude session is refused, and the dry run shows it as REFUSED. `kit-info health` FAILs any other `<placeholder>` |
+| `SECOND_OPINION_ASK_CMD` | `codex exec "<prompt>"` | a second opinion that takes a prompt: the reviewer's REVIEW.md run and uncommitted changes, /decide's close calls and /formal-model's invariant audit. Placeholders `<prompt>` (required), `<base>` and `<repo>`; settings as for `SECOND_OPINION_CMD`. Empty: none of the three asks for one |
 | `ONBOARD_STEPS_FILE` | empty | a file of onboarding steps the onboard template includes (`{{?…}}` lines) |
 | `TOOLS_CHECK_CMD` | empty | the command the onboard template runs to check the kit's tools (`{{?…}}` and `{{!…}}` lines) |
 | `AGENT_ISOLATION` | `worktree` | where the test-writer and implementer run: `worktree` (each task in its own git worktree), `none` (in place, in the main checkout of each repo, one task at a time) or `caller` (the skills run `kit-info isolation <dir>` before each spawn, which asks `kit_isolation`) |

@@ -863,3 +863,13 @@ core-0-8-0-ratchet known limits found in the night (also in its release-notes.md
 - js counts makes tsc paths root-relative with GNU `realpath -m` / `-ms`; where those options are missing (older macOS
   realpath) it falls back to the unnormalised path, so keys can differ between systems. That fails safe: an unmatched
   row counts as above and fails the step, it never holds one.
+
+### B-102: Workspace per-repo second opinion has no <repo> at the default command (core-0-8-0-review r1 finding 2)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-12
+- **Source:** none
+- **Revisit when:** none
+
+S4 review r1 finding 2 (medium, source Codex), from core-0-8-0-review. In a multi-repo workspace at the default `SECOND_OPINION_CMD` (`codex review --base <base>`), the rendered reviewer says to run the second opinion "once per changed repo, with that repo's path as `<repo>`", but the command holds no `<repo>` and step 5 forbids `cd … &&`, so each per-repo run is the same command from the same directory (agents/reviewer.md:19-27, lib/adapter.sh:122). R5's purpose (C-27) isn't met at the defaults. Repro: `.agent/review/ship/core-0-8-0-s4-core-0-8-0-review-repro/r5-workspace-repo-placeholder.sh`.
+
+Decided (core-0-8-0-review D-1, B): a 0.8.0 known limit in core-0-8-0-review's release notes, and S5's spec (core-0-8-0-lean) takes the fix with no locked edit: ADAPTER.md and MIGRATION.md tell a workspace kit to set `codex -C <repo> review --base <base>` (codex has a top-level `-C, --cd <DIR>`), and `kit-info health` WARNs a workspace whose `SECOND_OPINION_CMD` has no `<repo>`. To check in the spec: the kit's sandbox exclusion still matches with `-C` before `review`.
