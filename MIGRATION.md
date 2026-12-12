@@ -137,6 +137,7 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `SECOND_OPINION_NAME` (0.8.0) | `Codex` | kit | optional: the second opinion's name, when the kit uses another reviewer than Codex |
 | `SECOND_OPINION_CMD` (0.8.0) | `codex review --base <base>` | kit | optional: the reviewer's second opinion on committed work (`<base>`, `<repo>`); empty for none. A kit that carried its own reviewer copy for this deletes it, and allows and sandbox-excludes the command in its settings |
 | `SECOND_OPINION_ASK_CMD` (0.8.0) | `codex exec "<prompt>"` | kit | optional: the second opinion that takes a prompt (`<prompt>`, `<base>`, `<repo>`), for the reviewer, /decide and /formal-model; empty for none |
+| `TASK_SIZE_NOTE` (0.8.0) | `~200 changed lines per task` | kit | optional: the planner's and WORKFLOW-RULES' task-size rule, for a kit whose own rule is stricter. At the default the planner reads as in 0.7.0, and WORKFLOW-RULES' "Small tasks (~200 lines)" reads "Small tasks (~200 changed lines per task)" |
 | `PROJECT_NOTES_FILE` (0.6.0) | `AGENTS.md` | kit | optional: the file /onboard writes project facts into, such as `CLAUDE.local.md` |
 | `WEAKENED_ENV`, `WEAKENED_FILES` (existing) | (as before) | kit | list `AGENT_SKIP_VERIFY_GATE`, `AGENT_VERIFY_SKIP` and `.agent/allow-test-edits`; health WARNs when the Stop-gate variable or the allow-test-edits file is missing from the lists (it doesn't check `AGENT_VERIFY_SKIP`, but list it anyway) |
 
