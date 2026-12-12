@@ -889,3 +889,19 @@ INBOX.md 8 proposed knip (unused files, exports and dependencies) in agent-verif
 - **Revisit when:** none
 
 core-0-8-0-review r2 (docs/specs/core-0-8-0-review/review-r2.md) confirmed four low findings in the fix round: control characters in a failing step's label (lib/verify/run.sh av_json), a failing-step summary that can span lines (run.sh av_result), a non-definition $ref accepted (lib/result/check.jq badrefs), and number forms 01, +1, 1. accepted (bin/kit-info cmd_result_check). D-3 C: merged as known limits, fixed in core-0-8-0-lean T10/T11 (R17-R20).
+
+### B-105: Workspace health WARN for a SECOND_OPINION_CMD without <repo> (core-0-8-0-lean R13, D-2 B)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-12 by lead
+- **Source:** core-0-8-0-lean D-2
+- **Revisit when:** none
+
+core-0-8-0-lean R13 (D-2 B): kit-info health should WARN when WORKSPACE_MODE is multi-repo-workspace and SECOND_OPINION_CMD is non-empty with no <repo>. Deferred: the workspace mock is exactly that case, so the WARN changes health output that tests/test-review-keys-0-8-0.sh:338-356 (7 checks) and tests/test-kit-health-precommit.sh:1013-1018 (2 checks) compare whole. Needs the user's locked edit to both (drop that WARN line before comparing), at the check-in before the night that adds it. S5 ships R12's ADAPTER.md and MIGRATION.md guidance.
+
+### B-106: Result step labels: NUL can't be tested (core-0-8-0-lean R17)
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-12 by lead
+- **Source:** core-0-8-0-lean plan
+- **Revisit when:** none
+
+core-0-8-0-lean R17: av_json escapes control characters below 0x20 in a step label, but a bash string can't hold NUL (0x00), so labels are tested on 0x01-0x1f only. A label can't carry NUL in the first place, so no run is affected.

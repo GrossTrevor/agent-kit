@@ -12,8 +12,8 @@ stricter rule, C-43's motivating case). The workspace mock leaves it unset, so i
 stay as they are (R6).
 
 Templates: `agents/planner.md:35` becomes `- {{TASK_SIZE_NOTE}}.` (T1, pinned). `rules/WORKFLOW-RULES.md:34`'s
-"Small tasks (~200 lines)" becomes "Small tasks ({{TASK_SIZE_NOTE}})" (a night task; WORKFLOW-RULES isn't pinned by
-a sum, and no test pins "~200 lines": `grep -rn '200 lines' tests/` is empty). Rendered at the default, the rules
+"Small tasks (~200 lines)" becomes "Small tasks ({{TASK_SIZE_NOTE}})" (in T1, D-1 A: `tests/test-pipeline-rules.sh:176-178`
+pins WORKFLOW-RULES' key set, so T1 adds the key there too; no test pins "~200 lines": `grep -rn '200 lines' tests/` is empty). Rendered at the default, the rules
 line changes from "~200 lines" to "~200 changed lines per task"; release-notes say so.
 
 Health: `bin/kit-info`'s adapter checks gain one function in the style of S4's `health_second_opinion`: an empty
@@ -64,7 +64,7 @@ doesn't change.
   `--cd`). The kit's allow rule and `sandbox.excludedCommands` entry must match the new shape: ADAPTER.md's own
   example, `codex review *`, doesn't match `codex -C … review`, so the sentence names `codex -C * review *` (never
   `codex -C *`, which would allow every subcommand).
-- `kit-info health`: when `WORKSPACE_MODE` is `multi-repo-workspace` and `SECOND_OPINION_CMD` is non-empty with no
+- **Deferred (D-2 B, B-105):** `kit-info health`: when `WORKSPACE_MODE` is `multi-repo-workspace` and `SECOND_OPINION_CMD` is non-empty with no
   `<repo>`, one `WARN adapter SECOND_OPINION_CMD …` line. A WARN never changes health's exit status (R13).
 - The workspace mock keeps the default (no existing mock line changes, and a test can't add one), so tests set the
   value on scratch adapter copies.
@@ -89,7 +89,7 @@ These touch files S4 owned; no other behaviour changes, and no guard, hook or in
 - A planner render that changes at the default would move the locked render sums: R6 and `test-pipeline-isolation.sh`
   catch it.
 - A schema change that narrows what S4 accepted: R3's last sentence and the locked `test-result-schema-0-8-0.sh`.
-- A health check that FAILs a valid adapter blocks a kit at `kit-info health`: R7 and R13 test both mocks as
+- A health check that FAILs a valid adapter blocks a kit at `kit-info health`: R7 tests both mocks as
   committed print no line for the key.
 - Pinned text that a later night edits: exit criterion 3, checked by `git log` over `agents/` and `skills/`.
 
