@@ -14,6 +14,8 @@ and four fixes from review r2.
 - One phrase, used by the planner's `- <note>.` line and by WORKFLOW-RULES' "Small tasks (<note>)". A kit with a
   stricter rule states it there.
 - `kit-info health` FAILs it when it is empty, holds `{{` or holds a backtick (one line each, nothing printed when valid).
+  The `{{` check reads the raw value, so a value naming any template key (`{{KIT_NAME}}`, an unknown key, itself) gets
+  its one line and never aborts health (review r1).
 
 **Changed: WORKFLOW-RULES' rendered line**
 - At the default, "Small tasks (~200 lines)" now reads "Small tasks (~200 changed lines per task)" (D-1 A). The
@@ -29,8 +31,9 @@ and four fixes from review r2.
   `## Backlog` at the end of the review file.
 - The result schema (`agent-kit-result/1`) accepts finding `status` `advisory`, which needs only `status`, `title` and
   `source`. ADAPTER.md's Results section says so.
-- The ship, hawthorne and moab skills send advisory lines to the implementer when the fix is small, and file backlog
-  entries with `kit-status backlog add` (listing them under Known limits when a run can't).
+- The ship skill sends advisory lines to the implementer when the fix is small and inside the task's files; the ship,
+  hawthorne and moab skills file backlog entries with `kit-status backlog add` (listing them under Known limits when a
+  run can't).
 
 **New: guidance for a multi-repo workspace's second opinion (B-102)**
 - ADAPTER.md and MIGRATION.md say to set `SECOND_OPINION_CMD` to `codex -C <repo> review --base <base>` and to allow
@@ -67,14 +70,15 @@ New under `tests/` on this branch (`git diff --name-only main...HEAD -- tests/`)
 - `tests/mocks/web/kit/adapter.conf`
 - `tests/test-core-rules-comments-0-8-0.sh`
 - `tests/test-lean-keys-0-8-0.sh`
+- `tests/test-lean-keys-r1-0-8-0.sh`
 - `tests/test-pipeline-agents.sh`
 - `tests/test-pipeline-rules.sh`
 - `tests/test-pipeline.sh`
 - `tests/test-result-advisory-0-8-0.sh`
 - `tests/test-result-r2-fixes-0-8-0.sh`
 
-Of these, four are new test files: `test-result-advisory-0-8-0.sh` (T4), `test-lean-keys-0-8-0.sh` (T6),
-`test-core-rules-comments-0-8-0.sh` (T8) and `test-result-r2-fixes-0-8-0.sh` (T11). The three `tests/test-pipeline*.sh`
+Of these, five are new test files: `test-result-advisory-0-8-0.sh` (T4), `test-lean-keys-0-8-0.sh` (T6),
+`test-core-rules-comments-0-8-0.sh` (T8), `test-result-r2-fixes-0-8-0.sh` (T11) and `test-lean-keys-r1-0-8-0.sh` (review r1). The three `tests/test-pipeline*.sh`
 files and the three fixtures are the user's locked T1 edit, and the web mock's `adapter.conf` is T2's `TASK_SIZE_NOTE`
 value. Re-check this list against the diff after any fix round.
 
