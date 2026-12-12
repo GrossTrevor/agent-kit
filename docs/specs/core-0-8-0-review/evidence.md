@@ -1,5 +1,14 @@
 NOT READY: review finding 2 (confirmed, medium) is open: in a workspace at the default `SECOND_OPINION_CMD`, the per-repo second opinion has no `<repo>` to fill, and fixing it needs the user's locked edit or the user's acceptance as a known limit. Review line 1 is still `fix-needed`, and the fix round was not re-reviewed.
 
+## Check-in, 2026-12-12 (the lead)
+
+- Finding 2: the user accepted it as a 0.8.0 known limit (D-1 B, backlog B-102); core-0-8-0-lean adds the workspace
+  guidance and a health warning. release-notes.md lists it.
+- The fix round was re-reviewed (D-2 B): `review-r2.md`, `fix-needed`, four low findings, one a regression from the
+  fix round. The user chose to merge now and fix them in core-0-8-0-lean before 0.8.0 ships (D-3 C); release-notes.md
+  lists them as known limits.
+- So the NOT READY line below is answered by the user's decisions, not by a fix on this branch.
+
 # Evidence: core-0-8-0-review (campaign core-0-8-0, stage S4)
 
 Branch `ship/core-0-8-0-s4-core-0-8-0-review`, HEAD 928aa53, base `main` (merge-base 3c2f562). Spec

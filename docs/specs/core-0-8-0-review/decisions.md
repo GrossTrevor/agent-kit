@@ -40,3 +40,26 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: the user wanting today's attention on S5 only; then A is safe enough, since every fix has tests.
   If it turns out wrong: a run.sh regression would show as an extra stderr line or a changed VERIFY line after kits sync 0.8.0; revert the T8 and r1 commits in run.sh.
 **Timeline impact:** none for either; B needs S4's merge to wait for its verdict.
+
+### D-3: What happens to review r2's four low findings on S4's fix round?            [blocks: S4's merge, S5's night tasks]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-12 by lead · **Decided:** 2026-12-12
+**Answer (user):** C: known limits in release-notes.md now and S4 merges today; core-0-8-0-lean adds two night tasks (tests, then the four fixes) and lifts its "must not change" for `lib/verify/run.sh`, `lib/result/check.jq` and `bin/kit-info`'s result-check for them. By the user at the 2026-12-12 check-in.
+**Unblocked:** S4's merge, S5's night tasks
+**Why it matters now:** S4 can't merge cleanly with review line 1 at `fix-needed` and nothing recorded, and S5's plan is made today.
+**Context:**
+- Review r2 (`.claude/worktrees/agent-aa4845ea68a0f3c1e/.agent/review/ship/core-0-8-0-s4-core-0-8-0-review-r2.md`, with Codex): R14 and R15 hold; four low findings, each with a repro:
+  1. `lib/verify/run.sh:28-31` `av_json`: a step label with a form feed, ESC or ^A gets no result file (a regression from the fix round).
+  2. `lib/verify/run.sh:42`: a failing step's label with a newline puts the newline in `.summary`; result-check refuses it.
+  3. `lib/result/check.jq:17-18`: a `$ref` to a non-definition object checks nothing; `~1` isn't decoded.
+  4. `bin/kit-info:1084-1088`: number forms `01`, `+1`, `1.` pass result-check.
+- Labels come from the repo's own `EXTRA_*_CMD` text; nothing reads the result files in 0.8.0 (S4 release notes).
+- S5's spec says it must not change `lib/verify/` or `lib/result/check.jq` (requirements.md).
+**Options:**
+  A. A second fix round now, by day, on S4's branch, before the merge: about an hour, and S4's merge waits.
+  B. Known limits and backlog follow-ups; merge S4 now; fixed in a later release.
+  C. Known limits now and merge S4; S5's spec adds two night tasks (tests, then the four fixes), lifting its "must not change" for those files.
+  (D. defer: same as B.)
+**Recommendation:** C because S4 merges today, the regression is fixed before 0.8.0 ships, and it costs night time, not day time. Confidence: medium.
+  What would change it: S5's night looking too full (9 tasks against S4's 5), which would make it B.
+  If it turns out wrong: S5's night runs long or parks the fix; the findings stay as known limits.
+**Timeline impact:** A delays tonight's start by about an hour; B none; C about 1 h on S5's night.

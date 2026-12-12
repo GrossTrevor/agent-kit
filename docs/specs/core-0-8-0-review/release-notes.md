@@ -102,6 +102,9 @@ are the ones missed.
   has no `<repo>` to fill, so each run is the same command from the same directory (review r1 finding 2, B-102). A
   workspace kit can set `codex -C <repo> review --base <base>`; core-0-8-0-lean adds that guidance and a health
   warning (D-1).
+- Review r2 (`review-r2.md`, D-3 C), fixed in core-0-8-0-lean: a step label holding a control character other than
+  tab, LF or CR leaves no result file; a failing step's label with a newline gives a summary result-check refuses; a
+  `$ref` to a non-definition object checks nothing; and result-check accepts the number forms `01`, `+1` and `1.`.
 - `kit-info tools` doesn't check the second-opinion tool. A kit that changes it lists the tool in its own
   `CHECK_TOOLS`.
 - The dry run checks only what a run never does (`hw_forbidden`). A second opinion that only the kit's guard blocks, or
