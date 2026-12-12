@@ -905,3 +905,12 @@ core-0-8-0-lean R13 (D-2 B): kit-info health should WARN when WORKSPACE_MODE is 
 - **Revisit when:** none
 
 core-0-8-0-lean R17: av_json escapes control characters below 0x20 in a step label, but a bash string can't hold NUL (0x00), so labels are tested on 0x01-0x1f only. A label can't carry NUL in the first place, so no run is affected.
+
+### B-107: Hawthorne reads plan.md from ship/<slug>, not a Moab stage's --ship branch (verify lines lost)
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-12 by lead
+- **Versions:** core 0.7.0, web-agent-kit 2026.11.25
+- **Source:** core-0-8-0 S5 prep
+- **Revisit when:** none
+
+hw_spec_cat (lib/hawthorne/run.sh:154-160) reads a spec's files from refs/heads/$PREFIX<slug> (ship/<slug>), then the working tree, then the base. A Moab stage branch is ship/<campaign>-<stage>-<slug> (B-85), and the stage's prep passes it to hawthorne init as --ship, but hw_spec_cat ignores --ship. So a plan.md committed only on the stage branch is unseen: hawthorne init read core-0-8-0-lean's plan from nowhere (main had no plan.md), every task's verify was null, and the overlay had no verify-command allow rules. Seen at core-0-8-0 S5's prep, 2026-12-12; worked around by cherry-picking the plan and decisions commits onto main (where S4's plan already was). A fix: hw_spec_cat reads the run's --ship branch first, and hawthorne init warns when a task has no verify line.
