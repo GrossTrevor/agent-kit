@@ -65,6 +65,8 @@ Every morning, about ten minutes. `moab checkin <campaign>` prints everything in
    worktrees and branches to clean up, `kit-status mark` lines. The user does these. Ask which reviews they have
    merged. Moab sees a merge into the base in git by itself; a squash or rebase merge needs `--merged` at step 7.
    Also go through **Still open**: questions filed in the night that block nothing, such as review follow-ups.
+   Then the backlog: **Filed for later** shows what the night filed. File what it listed but couldn't (a review's
+   `## Backlog`, release-notes.md's Known limits, an exit criterion's note) with `kit-status backlog add`.
 4. **Journal.** Read what the stage recorded since the last check-in (`moab journal <campaign>`). A lesson or dead end
    that changes a later stage is a re-plan: propose the edit to campaign.md, and make it only with the user's yes. The
    user then runs this step, because the approval is of campaign.md as it is now.
