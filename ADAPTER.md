@@ -309,9 +309,9 @@ A review or a verify run can leave a result as one JSON document, `agent-kit-res
   line) and `findings` (an array, possibly empty) are required. `subject` is optional: `slug`, `branch`, `base`, `mode`
   and `repo`, all strings.
 - `verdict` is `approve`, `fix-needed` or `spec-question` for a review, and `pass` or `fail` for a verify.
-- A finding has `status` (`confirmed` or `dropped`), `title` and `source`, and optionally `file`, `line` (an integer of 1
-  or more), `evidence`, `fix`, `severity` (`high`, `medium`, `low`; required when confirmed) and `why` (required when
-  dropped).
+- A finding has `status` (`confirmed`, `dropped` or `advisory`), `title` and `source`, and optionally `file`, `line` (an
+  integer of 1 or more), `evidence`, `fix`, `severity` (`high`, `medium`, `low`; required when confirmed) and `why`
+  (required when dropped). An `advisory` needs only `status`, `title` and `source`.
 - `steps` is required on a verify and refused on a review. A step has `label`, `kind`, `status` (`ok`, `fail`,
   `skipped`) and an optional `log`, a path relative to the repo root.
 - `second_opinion` is required on a review and refused on a verify: `name`, `status` (`run`, `not-run`, `none`) and
