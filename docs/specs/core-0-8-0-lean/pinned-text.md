@@ -46,8 +46,8 @@ with the 11 render sums it moves. No night commit changes these sources or their
     (metrics count `- [confirmed]` lines; keep the prefix exact)
     Then write the same review as JSON beside it: the review file's path with its extension replaced by `.json`,
 -   in the schema `kit-info result-schema` prints (`kind` `review`). Run `kit-info result-check <that file>` and fix
-+   in the schema `kit-info result-schema` prints (`kind` `review`; an `[advisory]` line is a finding with `status`
-+   `advisory`). Run `kit-info result-check <that file>` and fix
++   in the schema `kit-info result-schema` prints (`kind` `review`). An `[advisory]` line is a finding with `status`
++   `advisory`. Run `kit-info result-check <that file>` and fix
     the file until it exits 0.
  8. On `spec-question`: check `kit-status decision list <slug>` first, then make each question a decision brief
     (CORE-RULES.md). From the main checkout, Write it to `.agent/tmp/` and run `kit-status decision add <slug>
