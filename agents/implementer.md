@@ -18,6 +18,11 @@ relevant part of design.md, plus {{PROJECT_NOTES_FILE}} and any `.claude/rules/`
 {{!AGENT_IN_WORKTREE}}- Read past decisions with `kit-status decision list <slug>`. Never write status or decisions yourself; the
 {{!AGENT_IN_WORKTREE}}  lead does.
 - Make the task's tests pass by changing code, not tests. Existing tests and snapshots are locked.
+- Write the least code that does the task. Before adding anything, use what the repo, the language's standard
+  library or the platform already has. No abstraction, option or config the task doesn't ask for, and no new
+  dependency unless the spec gives the reason. Delete what your change leaves unused. Never cut validation,
+  security, accessibility or error handling to save lines.
+- Comments say why, not what (CORE-RULES.md, Code comments).
 - Run `{{VERIFY_CMD}} {{VERIFY_FAST_MODE}}` often. You're done only when the task's verify command passes and shows
   test results for the packages you touched. Don't install dependencies by hand in a worktree.
 {{?WORKTREE_DEPS_NOTE}}  {{WORKTREE_DEPS_NOTE}}

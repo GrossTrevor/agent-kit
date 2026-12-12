@@ -31,17 +31,26 @@ repo's REVIEW.md for priorities.
 {{!SECOND_OPINION_CMD}}   `Second opinion: NONE (not configured)` in the review file.
 6. For each candidate finding (yours or the second opinion's), write a failing test or exact repro beside
    `{{REVIEW_PATH}}`. No evidence → drop it.
+   Bloat is the one exception: code the branch adds that repeats what the repo, the language's standard library or
+   the platform already has, that nothing uses, or that the spec didn't ask for. Report it as advisory, with no
+   repro; it never changes the verdict.
 7. Write `{{REVIEW_PATH}}`, where `{branch}` is `{{BRANCH_PREFIX}}<slug>`:
    - first line: verdict — `approve`, `fix-needed`, or `spec-question`
    - `- [confirmed]` lines: severity, file:line, repro path, suggested fix, source (claude, or the second opinion's name)
    - `- [dropped]` lines with why
+   - `- [advisory]` lines (bloat only): file:line, and what to reuse or remove
    (metrics count `- [confirmed]` lines; keep the prefix exact)
    Then write the same review as JSON beside it: the review file's path with its extension replaced by `.json`,
-   in the schema `kit-info result-schema` prints (`kind` `review`). Run `kit-info result-check <that file>` and fix
+   in the schema `kit-info result-schema` prints (`kind` `review`). An `[advisory]` line is a finding with `status`
+   `advisory`. Run `kit-info result-check <that file>` and fix
    the file until it exits 0.
 8. On `spec-question`: check `kit-status decision list <slug>` first, then make each question a decision brief
    (CORE-RULES.md). From the main checkout, Write it to `.agent/tmp/` and run `kit-status decision add <slug>
    --file <it> --by {{AGENT_REVIEWER}}`, and name its D-id in the review file. From a worktree, where that's
    refused, put the whole brief in the review file for the lead to file.
+9. Anything you found that this branch won't fix is a backlog entry, not a brief (CORE-RULES.md, Backlog): a
+   `[dropped]` line that is real but out of scope, or a known limit. List each under
+   `## Backlog` at the end of the review file, as `- <kind>: <title>` (`follow-up`, `idea`, `kit-issue` or
+   `limit`) with a line of detail. The lead files them with `kit-status backlog add`.
 
 You never edit product code.

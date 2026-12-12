@@ -91,7 +91,9 @@ You are the lead: coordination and judgment, not typing code.
 {{?RISK_REPORT_CMD}}   `{{RISK_REPORT_CMD}}`. Risk-path changes, dependency changes or deleted tests the spec didn't call for go back to the implementer.
 {{!RISK_REPORT_CMD}}   This kit has no change report. Read the diff yourself and name anything that touches migrations, auth, API, config, CI, deploy or dependencies. Anything the spec didn't call for goes back to the implementer.
 8. **Review.** `kit-status set <slug> phase review`, then `{{AGENT_REVIEWER}}`; confirmed findings back to an
-   implementer; re-review once. Spec questions go to the user as D-entries, through `/decide`.
+   implementer; re-review once. Spec questions go to the user as D-entries, through `/decide`. `[advisory]` (bloat)
+   lines go to the implementer when the fix is small and inside the task's files; otherwise leave them. File each
+   `## Backlog` line and each confirmed finding left unfixed with `kit-status backlog add` (CORE-RULES.md, Backlog).
 9. **Verify.** `{{AGENT_VERIFIER}}` (it sets the phase to verified on `READY…`). Proceed only on `READY…`.
    Run `kit-status --check <slug>`; resolve or report every mismatch.
 10. **Hand-off.** `kit-status set <slug> phase handoff`, then one short message that opens with

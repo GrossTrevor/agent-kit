@@ -10,12 +10,15 @@ def known: ["$schema", "$id", "$defs", "$ref", "description", "type", "const", "
 
 # Every $ref in the schema's own structure that isn't a local #/$defs/<name> naming an object in $root: a reference the
 # checker can't follow would check nothing under it, so it stops the run like an unknown keyword (R12).
+# A local ref's key: exactly one segment after #/$defs/, decoded ~1 then ~0 (RFC 6901); null when it isn't one.
+def refkey: if type == "string" and startswith("#/$defs/") then ltrimstr("#/$defs/") | if contains("/") then null else gsub("~1"; "/") | gsub("~0"; "~") end else null end;
+
 def badrefs($root):
   if type == "object" then
     to_entries[]
     | if .key == "$ref" then
-        (.value | . as $v | if type == "string" and startswith("#/$defs/")
-                     and (($root | getpath($v | ltrimstr("#/") | split("/")) | type) == "object") then empty
+        (.value | . as $v | (refkey) as $k | if $k != null
+                     and ((($root | .["$defs"]) // {}) | .[$k] | type) == "object" then empty
                   else "$ref \(tojson)" end)
       elif .key == "properties" or .key == "$defs" then (.value | to_entries[] | .value | badrefs($root))
       elif (.key | IN("items", "if", "then", "else", "not")) then (.value | badrefs($root))
@@ -53,7 +56,7 @@ def errs($s; $p; $root):
   . as $d
   | ($d | type) as $ty
   | (if ($s | has("$ref")) then
-       ($root | getpath($s["$ref"] | ltrimstr("#/") | split("/"))) as $r | ($d | errs($r; $p; $root))
+       ($root | .["$defs"][$s["$ref"] | refkey]) as $r | ($d | errs($r; $p; $root))
      else empty end),
     (if ($s | has("type")) and ($d | typeok($s.type) | not) then [$p, "must be \($s.type)"] else empty end),
     (if ($s | has("const")) and $d != $s.const then [$p, "must be \($s.const | tojson)"] else empty end),

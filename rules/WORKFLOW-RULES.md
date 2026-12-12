@@ -31,4 +31,4 @@ Paste the final summary line before claiming completion; a Stop hook enforces it
 - A change that spans apps lands as one branch, with the shared change and every consumer updated together.
 
 ## How work flows
-spec (`{{SPECS_DIR}}/<slug>`, /{{SKILL_SPEC}}) → plan ({{AGENT_PLANNER}}) → tests first ({{AGENT_TEST_WRITER}}) → implement in worktrees ({{AGENT_IMPLEMENTER}}) → review with a Codex second opinion ({{AGENT_REVIEWER}}) → verify and evidence bundle ({{AGENT_VERIFIER}}) → the user opens the {{REVIEW_UNIT}}. Small tasks (~200 lines), each linked to its spec. The user answers open decisions with /decide and asks where things stand with /{{SKILL_STATUS}}.
+spec (`{{SPECS_DIR}}/<slug>`, /{{SKILL_SPEC}}) → plan ({{AGENT_PLANNER}}) → tests first ({{AGENT_TEST_WRITER}}) → implement in worktrees ({{AGENT_IMPLEMENTER}}) → review with a Codex second opinion ({{AGENT_REVIEWER}}) → verify and evidence bundle ({{AGENT_VERIFIER}}) → the user opens the {{REVIEW_UNIT}}. Small tasks ({{TASK_SIZE_NOTE}}), each linked to its spec. The user answers open decisions with /decide and asks where things stand with /{{SKILL_STATUS}}.
