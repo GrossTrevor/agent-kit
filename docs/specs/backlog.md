@@ -68,7 +68,7 @@ IA-11.1 Reviewer-role dispatch (INBOX.md 11a): any model in any review role; Cod
 
 ### B-9: IA-8: Lean code (INBOX.md 8 and 9): reuse and bloat lines for agents, an advisory bloat finding, a code-comments rule
 - **Kind:** idea · **Size:** M · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-lean · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-8
 - **Revisit when:** none
 
@@ -84,7 +84,7 @@ IA-5.1 Lint ratchet (INBOX.md 5a): a baseline so existing code's lint debt can o
 
 ### B-11: C-43: TASK_SIZE_NOTE in the planner and WORKFLOW-RULES (C-43)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-lean · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-43
 - **Revisit when:** none
 
@@ -428,7 +428,7 @@ Reconcile the 32 unticked v0.6.1 and v0.6.2 rows of docs/specs/roadmap-1-0/tasks
 
 ### B-54: Name the backlog in the pinned texts (reviewer step 8, Hawthorne, Moab, ship)
 - **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** specced core-0-8-0-lean · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog out of scope
 - **Revisit when:** none
 
@@ -865,11 +865,27 @@ core-0-8-0-ratchet known limits found in the night (also in its release-notes.md
   row counts as above and fails the step, it never holds one.
 
 ### B-102: Workspace per-repo second opinion has no <repo> at the default command (core-0-8-0-review r1 finding 2)
-- **Kind:** follow-up · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-12
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.8.0
+- **Status:** specced core-0-8-0-lean · **Filed:** 2026-12-12
 - **Source:** none
 - **Revisit when:** none
 
 S4 review r1 finding 2 (medium, source Codex), from core-0-8-0-review. In a multi-repo workspace at the default `SECOND_OPINION_CMD` (`codex review --base <base>`), the rendered reviewer says to run the second opinion "once per changed repo, with that repo's path as `<repo>`", but the command holds no `<repo>` and step 5 forbids `cd … &&`, so each per-repo run is the same command from the same directory (agents/reviewer.md:19-27, lib/adapter.sh:122). R5's purpose (C-27) isn't met at the defaults. Repro: `.agent/review/ship/core-0-8-0-s4-core-0-8-0-review-repro/r5-workspace-repo-placeholder.sh`.
 
 Decided (core-0-8-0-review D-1, B): a 0.8.0 known limit in core-0-8-0-review's release notes, and S5's spec (core-0-8-0-lean) takes the fix with no locked edit: ADAPTER.md and MIGRATION.md tell a workspace kit to set `codex -C <repo> review --base <base>` (codex has a top-level `-C, --cd <DIR>`), and `kit-info health` WARNs a workspace whose `SECOND_OPINION_CMD` has no `<repo>`. To check in the spec: the kit's sandbox exclusion still matches with `-C` before `review`.
+
+### B-103: Dead-code scan (knip, vulture) in agent-verify diff (INBOX.md 8)
+- **Kind:** idea · **Size:** M · **Target:** none
+- **Status:** open · **Filed:** 2026-12-12 by lead
+- **Source:** core-0-8-0-lean requirements
+- **Revisit when:** none
+
+INBOX.md 8 proposed knip (unused files, exports and dependencies) in agent-verify diff. core-0-8-0-lean left it out: IA-8 is agent lines, an advisory finding and a rule, and knip is a new tool for one stack (JS/TS). A dead-code scan would be a stack module step (vulture for Python, jscpd for duplication), reported in diff's Needs attention, never a fail.
+
+### B-104: core-0-8-0-review r2: four low findings in the result schema fix round
+- **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
+- **Status:** specced core-0-8-0-lean · **Filed:** 2026-12-12 by lead
+- **Source:** core-0-8-0-review review-r2.md, D-3
+- **Revisit when:** none
+
+core-0-8-0-review r2 (docs/specs/core-0-8-0-review/review-r2.md) confirmed four low findings in the fix round: control characters in a failing step's label (lib/verify/run.sh av_json), a failing-step summary that can span lines (run.sh av_result), a non-definition $ref accepted (lib/result/check.jq badrefs), and number forms 01, +1, 1. accepted (bin/kit-info cmd_result_check). D-3 C: merged as known limits, fixed in core-0-8-0-lean T10/T11 (R17-R20).
