@@ -752,7 +752,7 @@ Regression tests go in a new file (review-r2 suggests tests/test-verify-guard-ke
 
 ### B-90: core-0-8-0-verify r3: guard stack overflow under the cap, and cost just under it
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-11
+- **Status:** specced core-0-8-0-guard · **Filed:** 2026-12-11
 - **Source:** none
 - **Revisit when:** none
 
@@ -801,7 +801,7 @@ agents/reviewer.md:19-25 has the reviewer run `codex exec "<prompt>"` as the who
 
 ### B-96: core-0-8-0-verify r3: four guard bypasses left after the r2 round (split key, brace, quoted backquote, =)
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-11
+- **Status:** specced core-0-8-0-guard · **Filed:** 2026-12-11
 - **Source:** none
 - **Revisit when:** none
 
