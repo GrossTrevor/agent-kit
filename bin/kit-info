@@ -637,6 +637,7 @@ cmd_health() {
     kc_workdays "$a" >/dev/null || hline FAIL adapter "FORECAST_WORKDAYS '$a' must name days, mon to sun, single or ranges (mon-fri), comma-separated: every day is counted"
   fi
   health_second_opinion
+  health_task_size
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
     if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"
@@ -862,6 +863,20 @@ health_second_opinion() {
   fi
   if [[ -z "$name" && ( -n "$cmd" || -n "$ask" ) ]]; then
     hline FAIL adapter "SECOND_OPINION_NAME must be non-empty while SECOND_OPINION_CMD or SECOND_OPINION_ASK_CMD is set"
+  fi
+}
+
+# health_task_size: TASK_SIZE_NOTE is a sentence fragment in the planner and WORKFLOW-RULES. One FAIL line when it is
+# empty, holds {{ (a template key) or a backtick; nothing when valid.
+health_task_size() {
+  local v
+  ka_val v TASK_SIZE_NOTE
+  if [[ -z "$v" || "$v" == '""' || "$v" == "''" ]]; then
+    hline FAIL adapter "TASK_SIZE_NOTE is empty: the planner and the workflow rules would state no task size; unset it for the default or give a size"
+  elif [[ "$v" == *'{{'* ]]; then
+    hline FAIL adapter "TASK_SIZE_NOTE holds {{: a template key would be left in the planner and the workflow rules"
+  elif [[ "$v" == *'`'* ]]; then
+    hline FAIL adapter "TASK_SIZE_NOTE holds a backtick: it would break the Markdown around it in the planner and the workflow rules"
   fi
 }
 
