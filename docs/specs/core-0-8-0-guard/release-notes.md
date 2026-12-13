@@ -9,8 +9,9 @@ bullet. Backlog B-90 and B-96 (review r3 of core-0-8-0-verify) are fixed here; S
 ## CHANGELOG lines
 
 A guard tightening for `EXTRA_FAST_CMD`: one structural rule instead of a chase over spellings, a smaller cap and a
-depth limit. Nothing the old guard refused runs now (R7), including past the depth limit: after a key, a
-brace expansion (`{a,b}`, `{1..3}`) behind an expansion with no confident end is refused as before.
+depth limit. Nothing the old guard refused runs now (R7), with one exception left open by review r2 (N1, under
+Known limits): past the depth limit, a brace expansion spelled `$${a,b}` or with quoted or escaped dots (`{1.\.3}`)
+runs where the old guard refused it. No guard key is set by those lines.
 
 **Changed: the structural rule (R1)**
 - A guard key (`AV_GUARD_KEYS`, `AV_STEP_HIDDEN_KEYS`) not preceded by a name character, `$` or `{` and followed
@@ -105,3 +106,16 @@ What the guard still doesn't read. The scanners and the repo's other checks are 
 - The four false refusals above, and any line over 1,024 bytes, are refused even when harmless; a script file is the way
   out.
 - The hook guards (`hooks/kit-guard-*.sh`) and Hawthorne's guard are unchanged.
+
+### Open after review r2 (the fix round's own review; not fixed at night, plan.md Needs attention 2)
+
+Review r2 (`review-r2.md`) read the r1 fix round alone and confirmed three findings. They are for the check-in, and
+this section changes with them.
+- N2 (medium): r1's F2 brace trigger fires on any scan with no confident end, not only one stopped at the depth
+  limit, so lines the old guard runs now exit 2: `grep -q '^BASE_BRANCH$' f || echo {a,b}`,
+  `grep -q '^SPECS_DIR$' list && cp x{,.bak}`, `echo $SPECS_DIR$(case x in x) echo y;; esac); cp f{,.bak}`. The R2
+  and R5 text above ("runs otherwise") and the four-false-refusals list don't cover these yet.
+- N1 (low): the same trigger reads the raw line, so past depth 32 `$${a,b}`, `{1.\.3}`, `{1'.'.3}` and `{1".".3}` run
+  where the old guard refuses them (R7). No guard key is set.
+- N3 (low): `tests/test-verify-guard-r1-0-8-0.sh` (locked) passes with its end-to-end half skipped when the scratch
+  repo's setup fails; `tests/test-verify-guard-structural-0-8-0.sh` has the same shape (read, not run).
