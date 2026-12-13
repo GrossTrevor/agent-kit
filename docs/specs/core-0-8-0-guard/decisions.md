@@ -3,10 +3,11 @@
 Every question put to the user, and their answer. Managed by `kit-status decision`; answer with `/decide core-0-8-0-guard`.
 
 ### D-1: Must the guard refuse a split key followed by `$'..'` with a confident end (`export PROTECTED_"TESTS"$'\075'=x`)?            [blocks: T4]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-12-13 by hawthorne · **Decided:** 2026-12-13
+**Status:** decided · **Raised:** 2026-12-13 by hawthorne · **Decided:** 2026-12-13
+**Answer (user):** A, confirmed by the user at the 2026-12-13 check-in (decided by Hawthorne overnight): the R2 clause covers the split key before $'..'.
+**Unblocked:** T4
 **Answer (Hawthorne, review in the morning):** Option A. requirements R1 names the split key "in the line itself" and R2 applies under R1's conditions, so widening design §2's clause 4 to the split spelling is inside the spec and only tightens.
   To reverse: drop the split-spelling branch of the R2 clause in av_guard_struct (lib/verify/config.sh) and replace the three pinned split R2 lines and the generator's $'..' entries in a new test file, recording the gap as a known limit. (cost: one small code revert plus a new test file and a re-review of the guard; about an hour.)
-**Unblocked:** T4
 **Why it matters now:** T4's new tests demand it. The sketch lets it through, and bash sets the key, so the implementer must go past design §2's R2 clause or the task parks.
 **Context:**
 - requirements.md R1 reads a split key's spelling "in the line itself"; R2 applies to "a guard key under R1's conditions" followed by `$'` with a confident end. Read that way, the split spelling is covered.
