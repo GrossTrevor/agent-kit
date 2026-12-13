@@ -196,6 +196,7 @@ av_guard_end_() {  # av_guard_end <text>: <text> starts with ${, $(, a backquote
   return 1
 }
 
+AV_GD=0  # the depth counter starts at 0 whatever the caller's environment held
 AV_GUARD_DEPTH=32  # the deepest nesting av_guard_end and av_guard_dq read; deeper is "no confident end" (returns 1)
 av_guard_end() {  # the depth counter AV_GD is restored on every return; the top level reads it as ${AV_GD:-0} (set -u)
   local d=${AV_GD:-0} r
@@ -222,7 +223,7 @@ av_guard_struct() {  # av_guard_struct <s> <t> <key> <arith>: refuses (av_guard_
     av_guard_refuse "$k"
   fi
   ksp=${k:0:1}
-  for ((i = 1; i < ${#k}; i++)); do ksp+="${qr}${k:i:1}"; done
+  for ((i = 1; i < ${#k}; i++)); do ksp+="(\\\$?[\"'\\\\])*${k:i:1}"; done  # between letters: quote marks, backslashes, $' and $"
   rest=$s
   while av_guard_m "$rest" "${pre2}${ksp}"; do
     m=${BASH_REMATCH[0]}
@@ -250,14 +251,15 @@ av_guard_strip_raw() {  # av_guard_strip_raw <text> <key>: AV_U2 is <text> with 
       case $rest in
         "\${"*|"\$("*|"$bq"*|"\$$sq"*)
           av_guard_end "$rest" || {
-            [[ "$rest" == *=* || "$rest" == *"++"* || "$rest" == *--* ]] && AV_UNSURE=1
+            # no confident end: unsure when an = or ++ or -- follows, or a brace expansion ({a,b}, {1..3}) does
+            { [[ "$rest" == *=* || "$rest" == *"++"* || "$rest" == *--* ]] || av_guard_m "$rest" '(^|[^$])\{[^}]*(,|\.\.)'; } && AV_UNSURE=1
             break
           }
           rest=${rest:AV_END} ;;
         "\$$dq"*|"$dq\$"*)  # $"..." or a string that starts with an expansion: it must end with confidence, then only its
           # opening quote is dropped, so an = inside stays next to the key and the text after an expansion stays text
           if [[ "$rest" == "$dq"* ]]; then av_guard_dq "$rest"; else av_guard_dq "${rest:1}"; fi || {
-            [[ "$rest" == *=* || "$rest" == *"++"* || "$rest" == *--* ]] && AV_UNSURE=1
+            { [[ "$rest" == *=* || "$rest" == *"++"* || "$rest" == *--* ]] || av_guard_m "$rest" '(^|[^$])\{[^}]*(,|\.\.)'; } && AV_UNSURE=1
             break
           }
           if [[ "$rest" == "$dq"* ]]; then rest=${rest:1}; else rest=${rest:2}; fi ;;
@@ -311,6 +313,7 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # an `=` later. A step that takes such a word as an argument has to be written another way.
   # Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key set without `=` (read,
   # printf -v, a nameref): ADAPTER.md names them. Any internal error exits 2.
+  local AV_GD=0  # the caller's environment never sets the depth counter
   local LC_ALL=C  # bytes, not characters: indexing a UTF-8 string is linear per character
   local s=${EXTRA_FAST_CMD:-} t u u2 u2t k v arith=0 ns
   local op='([-+*/%&|^?!]|<<|>>|:{1,3})?=' pre='(^|[^A-Za-z0-9_])' pre2="(^|[^A-Za-z0-9_\${])" post='([^A-Za-z0-9_]|$)'
