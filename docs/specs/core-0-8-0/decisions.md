@@ -130,3 +130,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: needing 0.8.0 out by 2026-12-13.
   If it turns out wrong: the guard stage spills over, which we'd see at tomorrow's check-in. The release still has three spare days.
 **Timeline impact:** A: the finish moves from 2026-12-13 to 2026-12-14. B: none, if the day holds. C: none, but 0.8.0 ships the known bypasses.
+
+### D-9: How does S6 get merged, now that review r2 of its fix round left N1-N3 open, and when does S7 (the release) run?            [blocks: S6 merge, S7 prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-13 by check-in · **Decided:** 2026-12-13
+**Answer (user):** A: fix N1 and N2 by day with tests in a new file, the user makes N3's locked edit, review r3 with Codex, then the user merges S6; release-0-8-0's spec written and approved today; S7 runs the next night (finish 2026-12-15). By the user, 2026-12-13.
+**Unblocked:** S6 merge, S7 prep
+**Why it matters now:** S7 depends on S6, and S6 fails exit criterion 5: review r2 (the fix round's own review) is fix-needed. S7 also has no spec yet (`docs/specs/release-0-8-0` doesn't exist), so it can't start before both are settled.
+**Context:**
+- review-r2.md (ship/core-0-8-0-s6-core-0-8-0-guard): N2 medium (new false refusals of lines main runs, undocumented, against R2, R5 and R9), N1 low (past depth 32, `$${a,b}` and `{1.\.3}` run where main refuses: R7 broken, a loosening against 0.7.0), N3 low (a locked test passes with its end-to-end half skipped; the user's edit).
+- r2 prototyped one fix for N1 and N2 (`.agent/review/s6-r2/proto2-r2.sh`): all 12 guard test files pass on it, but it isn't fuzzed. It changes the guard again, so it needs its own review, r3 (AGENTS.md, D-6 A). S6's journal: budget a third guard round by day.
+- AGENTS.md: build the tarball once, after the last review round, so S7 can't stack on an S6 that will still change.
+- Day 4 of 8, 6 of 7 stages done, B-78's locked seed-test edit is due at S7's check-in (D-8 A).
+**Options:**
+  A. By day: fix N1 and N2 from r2's prototype with tests in a new file, the user makes N3's locked edit, review r3 (Codex), then the user merges S6. Write and approve release-0-8-0's spec. S7 runs the next night.
+  B. Merge S6 now with N1-N3 filed as known limits; S7 tonight once its spec is approved. Ships a guard looser than 0.7.0's (N1) and undocumented false refusals (N2).
+  C. defer: S6 stays unmerged, and nothing runs tonight.
+**Recommendation:** A, because N1 is a loosening and the release must not ship it; the budget has four days left. Confidence: high.
+  What would change it: needing 0.8.0 out by 2026-12-14.
+  If it turns out wrong: r3 finds more, seen at its review; one more round by day costs about an hour, and the release slips a night (still inside 8 days).
+**Timeline impact:** A: the finish moves from 2026-12-14 to 2026-12-15. B: none, if the release spec is approved today. C: a night lost with nothing gained.
