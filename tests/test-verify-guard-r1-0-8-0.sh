@@ -212,8 +212,8 @@ run_mock() {
   cfg
   unset KIT_ADAPTER
 }
-run_mock web
-run_mock workspace
+run_mock web || bad "web: the end-to-end half ran (its setup failed)"
+run_mock workspace || bad "workspace: the end-to-end half ran (its setup failed)"
 
 # ---- The guard, called directly: one child per guard (the new one in $CORE, main's frozen one in a scratch core) -----------
 P="$WORK/prop"; mkdir -p "$P/bin" "$P/cwd"
