@@ -196,6 +196,9 @@ A blocked command: Write the blocked command, as it was, to a file, because the 
 
 Anything else in a subagent's output, such as a `{{PROPOSALS_DIR}}/` or `questions-*` file, gets the same treatment: file its brief,
 then decide or park. Tasks that depend on a parked task wait; `hawthorne next` knows, and gives you what the DAG still allows.
+A backlog entry is not a question: a review's `## Backlog` line, a confirmed finding the fix round leaves unfixed, an
+entry an agent lists in its final message. File each with `kit-status backlog add` (CORE-RULES.md, Backlog). If the run
+refuses that, list it under Known limits in the spec's `release-notes.md` and in its evidence file; the check-in files it.
 
 ---
 ## /hawthorne report

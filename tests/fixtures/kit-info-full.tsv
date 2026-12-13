@@ -105,3 +105,4 @@ SCAN_EXCLUDES_UNTRACKED
 SECOND_OPINION_NAME	Codex
 SECOND_OPINION_CMD	codex review --base <base>
 SECOND_OPINION_ASK_CMD	codex exec "<prompt>"
+TASK_SIZE_NOTE	~200 changed lines per task

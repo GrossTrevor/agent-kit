@@ -25,9 +25,15 @@ flush_warnings() {
   printf '%swarnings:%s\n' "$c_warn" "$c_off"
   awk '!seen[$0]++' "$WARN_FILE" | while IFS= read -r w; do printf '%s  ! %s%s\n' "$c_warn" "$w" "$c_off"; done
 }
-av_json() {  # av_json <text>: the text as the inside of a JSON string, in AV_JSON (no subshell, no jq; other control characters stay, and jq then refuses the file: a write failure)
-  local t=$1
+av_json() {  # av_json <text>: the text as the inside of a JSON string, in AV_JSON (no subshell, no jq; every control character below 0x20 escaped, R17)
+  local t=$1 i h c
   t=${t//\\/\\\\}; t=${t//\"/\\\"}; t=${t//$'\t'/\\t}; t=${t//$'\n'/\\n}; t=${t//$'\r'/\\r}
+  if [[ $t == *[[:cntrl:]]* ]]; then
+    for (( i = 1; i < 32; i++ )); do
+      printf -v h '%02x' "$i"; printf -v c '%b' "\\x$h"
+      t=${t//"$c"/\\u00$h}
+    done
+  fi
   AV_JSON=$t
 }
 av_rec() {  # av_rec <label> <kind> <ok|fail|skipped> [<log>]: one JSON line a step for the result file
@@ -39,7 +45,7 @@ av_rec() {  # av_rec <label> <kind> <ok|fail|skipped> [<log>]: one JSON line a s
 av_result() {  # av_result pass|fail "<line>": the verify result file (design §5); never changes output or exit status
   local verdict=$1 line=$2 root tmp="" esc=$'\033'
   [[ "$MODE" == diff || "$MODE" == paths ]] && return 0
-  line=$(printf '%s' "$line" | sed "s/$esc\[[0-9;]*m//g"); line=${line%%  logs: *}
+  line=$(printf '%s' "$line" | sed "s/$esc\[[0-9;]*m//g"); line=${line%%  logs: *}; line=${line//[[:cntrl:]]/ }  # R18: one line, control characters as spaces
   root=${LOGDIR%/.agent/logs}
   if (( AV_REC_FAILED == 0 )) && [[ ! -d "$AV_RESULT_FILE" ]] && tmp=$(mktemp "$LOGDIR/.$MODE-result.XXXXXX" 2>/dev/null) &&
     { if [[ -f "$AV_STEPS_TSV" ]]; then cat "$AV_STEPS_TSV"; fi; } | jq -n --arg v "$verdict" --arg s "$line" \

@@ -175,7 +175,7 @@ eq "ws: Monorepos is the source's three lines, with ws-verify" "$got" "$(mono ws
 # ---- The keys the source names (design.md, the template-key table's WORKFLOW-RULES rows) --------------------------
 want=$(printf '%s\n' AGENT_IMPLEMENTER AGENT_PLANNER AGENT_REVIEWER AGENT_TEST_WRITER AGENT_VERIFIER \
   CLIENT_EXPOSED_PREFIXES ENABLE_MARKER KIT_NAME REVIEW_UNIT RISK_REPORT_CMD SKILL_SPEC SKILL_STATUS SPECS_DIR \
-  VERIFY_CMD VERIFY_FAST_MODE VERIFY_FULL_MODE | LC_ALL=C sort)
+  TASK_SIZE_NOTE VERIFY_CMD VERIFY_FAST_MODE VERIFY_FULL_MODE | LC_ALL=C sort)
 got=$(grep -oE '\{\{[?!]?[A-Z][A-Z0-9_]*\}\}' "$TPL" | sed -E 's/^\{\{[?!]?//; s/\}\}$//' | LC_ALL=C sort -u)
 eq "the source names exactly the table's WORKFLOW-RULES keys" "$got" "$want"
 c=$(grep -cE '^\{\{\?RISK_REPORT_CMD\}\}' "$TPL"); (( c >= 1 )) && ok || bad "a {{?RISK_REPORT_CMD}} line (the diff item)"

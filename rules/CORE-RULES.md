@@ -73,6 +73,14 @@ git push -u origin ship/x
 - The first time you give shell steps in a session, say one can be run here by typing `! ` first.
 - A script's own steps (the morning report's) may hold several lines: relay them exactly as printed, numbers included.
 
+## Code comments
+- Comment why, not what: a constraint, a trap, a decision (cite D-<n> or the spec), an invariant that isn't obvious.
+- No comment that restates the next line, narrates the change ("Added X", "Now uses Y"), labels the obvious
+  ("Loop over users") or addresses the reviewer. History belongs in commits.
+- Docstrings on public interfaces only, one line unless the contract has traps.
+- A comment the code now contradicts is a bug: fix it or delete it in the same change.
+- Bad: `# Increment the retry count` above `retries+=1`. Good: `# The provider refuses retries under 2 s (D-4)`.
+
 ## Unattended runs (/hawthorne)
 Started by `hawthorne start` after the user approves an overlay at `/hawthorne prep`. These rules change only this: nobody is
 there to answer, so a question never waits. Inside the run's delegation rules, take the recommended option with `hawthorne decide`;

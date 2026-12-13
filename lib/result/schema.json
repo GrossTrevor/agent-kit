@@ -55,7 +55,7 @@
       "additionalProperties": false,
       "required": ["status", "title", "source"],
       "properties": {
-        "status": { "type": "string", "enum": ["confirmed", "dropped"] },
+        "status": { "type": "string", "enum": ["confirmed", "dropped", "advisory"] },
         "title": { "type": "string", "minLength": 1 },
         "source": { "type": "string", "minLength": 1, "description": "claude, or the second opinion's name in lower case." },
         "severity": { "type": "string", "enum": ["high", "medium", "low"] },

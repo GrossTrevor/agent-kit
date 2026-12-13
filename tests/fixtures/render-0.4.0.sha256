@@ -12,31 +12,32 @@
 # core-0-7-0-status T6 added the tasks.md column paragraph to the planner agent, so those two sums are updated.
 # core-0-7-0-status T23 described 0.7.0's kit-status changes in the status, hawthorne and decide skills, so those six sums are updated.
 # core-0-8-0-review T1 put the second opinion's keys into the reviewer, decide and formal-model sources (C-27, IA-11.1), so those six sums are updated.
-4e49683f7940b67f9e8a49a6bd339060bb1b09d5781a72d780187d3ca0c65f7a  web/agents/implementer.md
-c287062f159aa39d9ba3d3a20c384b7e89aff40d1288dfe4895ffd735a34bbda  web/agents/planner.md
-da22238426fbf2e30eb949e13ed9fb009ec882407a818d041ecd69d432a5bb63  web/agents/reviewer.md
+# core-0-8-0-lean T1 added the lean-code, advisory-bloat and backlog lines to the implementer, reviewer, hawthorne, moab and ship sources and TASK_SIZE_NOTE to the planner (IA-8, C-43, B-54), so those eleven sums are updated (the workspace planner renders as before).
+d250753bbe1390a6a5fcf5ed3b004d8b22cbd4d4391d52c028591e14a8d5dd40  web/agents/implementer.md
+36e89fd5c7f49189a77c468f59b9c45cdc40020865cbc9ac43564b83802c8c75  web/agents/planner.md
+636fd343442dd474b390c4f7ed6dd44aa9b577b492619e96eab3736571be9f09  web/agents/reviewer.md
 5e46e3556ab3cfa433275703263cae38cc737b5a57ab57aec555df9854038301  web/agents/test-writer.md
 fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/verifier.md
 7fa0f8b79fc7803ec4d000ae7616254d4b08c90fd307bd6a0981508c5c4b3546  web/skills/decide/SKILL.md
 37e30542bc6bdbae6d391bff061315f7885b6d0efeedd3a26a73f00d07a71cda  web/skills/formal-model/SKILL.md
-7dccf46b804384a2d7db60c4ad1cfc8ba9b5dcf19b06dec2a576abb2b386232e  web/skills/hawthorne/SKILL.md
-0bf8ffa8ff8fc1f5e969145c682de1d6855f3c92176b50604ae74c6fece6c36e  web/skills/moab/SKILL.md
+a4cc38c41c1d67228cebd8455e6a72de94874a3ae914e7970882c11510274e7d  web/skills/hawthorne/SKILL.md
+4a161aff432554d0de38d146f4f09cda349bfb628273b1ccc87e5fb481813c64  web/skills/moab/SKILL.md
 d5eeb704dc6d0ec85df8b8acac2684d66078851a425cd89fc21263e365072cfc  web/skills/onboard/SKILL.md
-287b218e79b2dfa3db3e78065ecf2b1ab6afe1e91b47d32d2b99f589423cb0de  web/skills/ship/SKILL.md
+eb95682920497c8ac29f1a42249e324dcf5b4524a08c68eb8813ac4bebc2a496  web/skills/ship/SKILL.md
 0c900f5d9402ac64ebeeff19e18b81bee350ba344f89d5fe0b2b53d6ab98dfe6  web/skills/spec/SKILL.md
 ceb0a3e9ef312586182505a49c4177d65cea2693266862a20a0926fba0bec91c  web/skills/status/SKILL.md
 29bed5d4e17395a6bd2cafdc73bd650a82549fcd6998fc983d26b60afed5bafc  web/skills/verify/SKILL.md
-5a38dca20c3732037a6c1b82ec9c25bf9a8de981a1c2b4979a266eb28eba3280  workspace/agents/implementer.md
+d951b6a70fc7c218ae93d98917d0e6e82f1dbf1f984071ea41ea61883fd6eab8  workspace/agents/implementer.md
 8922c35449bccb8d2df55b74e43e299e9b671c0935e57c5bd27310b662931536  workspace/agents/planner.md
-055b94fcd5ebf067c5c52324ef734d876ac76296ad610bfb95edc18cb03a2412  workspace/agents/reviewer.md
+183f1bb34c13f612897c1acc9fc2ef9a194c721e261f456a7e62d7d65e52b5ef  workspace/agents/reviewer.md
 bd728640dfdca9f37f1d26938647ca0abe34d220694a40218350b8188a91ab26  workspace/agents/test-writer.md
 e3e0b1a1704d3539f8e899526ae86fbf8fb94719011573bfbcc6854ae6df602f  workspace/agents/verifier.md
 359df50137b437ad52eec7c063c21bc67022e891166906c7789dc32970790147  workspace/skills/decide/SKILL.md
 9b18cf3d1ae509bf14a1112451bbdea40928c75a17d2f1196e3711eb8b44ced0  workspace/skills/formal-model/SKILL.md
-848d5000a807b366cd8c0a5795605db8061e4b91b306c0a0a6bf76b9bd8ee407  workspace/skills/hawthorne/SKILL.md
-7fc4173295decd634928cd18e1a4ff4f572bd65b35658415b4cbec64992e0ca9  workspace/skills/moab/SKILL.md
+3fd2ff40c4c7e937bc56a0df9f9234d8d97a76a0a1a3bf58b14da59f8d969e62  workspace/skills/hawthorne/SKILL.md
+7b51fa40e7e5dbf04d444c5e739eaf99fb1b792d4dee429247dbae71ff61db6f  workspace/skills/moab/SKILL.md
 085f560ee2420da08e1fbae2baaeac4bcfdeb7d1c7475c7ca072a67102378176  workspace/skills/onboard/SKILL.md
-e6008bfca2bd7663e067a255280a251decd9743ef2de6a6cee16ee91699ccb6b  workspace/skills/ship/SKILL.md
+05e6623e643d5d3b80464f3228f579f738d8889f987b0be50ddb1639bbb9f81a  workspace/skills/ship/SKILL.md
 d1e7de9ef296af0be9d6410f0924744bc15b672e1c539a42e6816c0c232aeb0e  workspace/skills/spec/SKILL.md
 55eaf70150befed6224c5eee5bd31e99e10ccf85aea458441f63052806096623  workspace/skills/status/SKILL.md
 bc0b6bc8a5690e6c5f3f3c2cbc6a5c3655f19f74482b3a83a3762570a8283555  workspace/skills/verify/SKILL.md

@@ -637,6 +637,7 @@ cmd_health() {
     kc_workdays "$a" >/dev/null || hline FAIL adapter "FORECAST_WORKDAYS '$a' must name days, mon to sun, single or ranges (mon-fri), comma-separated: every day is counted"
   fi
   health_second_opinion
+  health_task_size
   [[ -f "$(ka_get MORNING_ACTIONS_TEMPLATE)" ]] || hline FAIL adapter "MORNING_ACTIONS_TEMPLATE $(ka_get MORNING_ACTIONS_TEMPLATE) doesn't exist"
   if [[ -n "$(ka_get HANDOFF_TEMPLATE)" ]]; then
     if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"
@@ -865,6 +866,23 @@ health_second_opinion() {
   fi
 }
 
+# health_task_size: TASK_SIZE_NOTE is a sentence fragment in the planner and WORKFLOW-RULES. One FAIL line when it is
+# empty, holds {{ (a template key) or a backtick; nothing when valid.
+health_task_size() {
+  local v raw
+  # ka_val expands {{KEY}} first, and fails (naming the key on stderr) on an unknown or self-referring one, so a {{ is
+  # looked for in the raw value and the failure is silenced here: this line is the report.
+  ka_val v TASK_SIZE_NOTE 2>/dev/null || v=""
+  if [[ -n "${KA_FROM[TASK_SIZE_NOTE]:-}" ]]; then raw=${KA[TASK_SIZE_NOTE]-}; else raw=$v; fi
+  if [[ "$raw" == *'{{'* ]]; then
+    hline FAIL adapter "TASK_SIZE_NOTE holds {{: a template key would be left in the planner and the workflow rules"
+  elif [[ -z "$v" || "$v" == '""' || "$v" == "''" ]]; then
+    hline FAIL adapter "TASK_SIZE_NOTE is empty: the planner and the workflow rules would state no task size; unset it for the default or give a size"
+  elif [[ "$v" == *'`'* ]]; then
+    hline FAIL adapter "TASK_SIZE_NOTE holds a backtick: it would break the Markdown around it in the planner and the workflow rules"
+  fi
+}
+
 # ---- specs-ignored -----------------------------------------------------------------------------------
 # kit-info specs-ignored [<dir>]: whatever SPECS_TRACKED says, every repo of the kit root for <dir> (and a workspace's
 # root) must ignore SPECS_DIR or not hold it (kc_specs_ignored). Prints each repo that doesn't, a tab, and a line its
@@ -1082,10 +1100,11 @@ cmd_result_check() {
   f=$1
   [[ -f "$f" && -r "$f" ]] || die "result-check: can't read $f"
   jq -e -s 'length == 1' < "$f" > /dev/null 2>&1 || die "result-check: $f isn't one JSON document"
-  # jq accepts the literals Infinity and NaN, which aren't JSON: with the strings blanked, any word but true/false/null is one
-  jq -R -s -e '[gsub("\"(\\\\.|[^\"\\\\])*\""; "\"\"") | match("[A-Za-z]{2,}"; "g").string
-    | select(IN("true", "false", "null") | not)] | length == 0' < "$f" > /dev/null 2>&1 ||
-    die "result-check: $f isn't one JSON document (it holds a bare word that isn't true, false or null)"
+  # jq accepts what isn't JSON (Infinity, NaN, 01, +1, 1., .5): with the strings blanked (escapes aware), every other
+  # token must be true, false, null or a JSON number
+  jq -R -s -e '[gsub("\"(\\\\.|[^\"\\\\])*\""; "\"\"") | match("[-+.0-9A-Za-z_]+"; "g").string
+    | select((IN("true", "false", "null") or test("^-?(0|[1-9][0-9]*)(\\.[0-9]+)?([eE][-+]?[0-9]+)?$")) | not)] | length == 0' < "$f" > /dev/null 2>&1 ||
+    die "result-check: $f isn't one JSON document (it holds a bare word or a number form that isn't JSON)"
   out=$({ cat "$CORE_HOME/lib/result/schema.json"; cat < "$f"; } | jq -n -r -f "$CORE_HOME/lib/result/check.jq"; exit "${PIPESTATUS[1]}")
   rc=$?
   case $rc in

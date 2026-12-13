@@ -32,7 +32,7 @@ Rules:
   - A framework: each task that changes a user journey gets a {{AGENT_TEST_WRITER}} task for an e2e test in that framework, verified with `{{VERIFY_CMD}} e2e`.
   - `none`: no e2e tasks; quote its reason in plan.md.
   - No framework chosen: plan no e2e tasks, and don't pick a framework yourself. If the spec changes a user journey, put "e2e: no framework chosen" first under plan.md's `## Needs attention` heading, naming the journeys and the repo's e2e decision (not under `## Open questions`, which stop the ship skill). If no e2e decision is open in `kit-status decision list repo`, file one: `kit-info slots brief e2e > .agent/tmp/e2e-brief.md`, then `kit-status decision add repo --file .agent/tmp/e2e-brief.md --by {{AGENT_PLANNER}}`, and name its D-id there.
-- ~200 changed lines per task.
+- {{TASK_SIZE_NOTE}}.
 - Flag requirements with no verifiable check, contradictions, anything that needs a production
   action (deploy, data migration on a hosted DB), under `## Open questions` at the top. Don't guess.
   Each one is also a decision brief (CORE-RULES.md): Write it to `.agent/tmp/`, run `kit-status decision
