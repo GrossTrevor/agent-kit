@@ -250,8 +250,13 @@ repo a step works in. This isn't a boundary:
   is inside is read next, so `PROTECTED_TESTS"$e=x"` and `PROTECTED_TESTS$"$(: ")")"=x` are read like the unquoted
   forms. An expansion right after a key whose end can't be found with confidence (unbalanced, or a `case` pattern's
   `)` inside `$( )`), or a double-quoted string after a key that starts with an expansion and has no end, refuses the
-  line when an `=`, `++` or `--` appears anywhere after it. A line over 4096 bytes is refused before any of this is
-  read, so a long step belongs in a script file. It refuses a key followed by:
+  line when an `=`, `++` or `--` appears anywhere after it. A line over 1024 bytes is refused before any of this is
+  read, so a long step belongs in a script file. The scanners read at most 32 levels of nesting; deeper counts as no
+  confident end. A key (not after a name character, `$` or `{`) followed directly by `${`, `$(`, `$name`, `$1`, `$@` and the
+  like or a backquote, after any quote marks or backslashes (the key may be split by them), after `+`, after blanks on a
+  line with arithmetic, or by `$'..'` or `$".."` with a confident end, is refused with no `=` needed. This adds four false
+  refusals, accepted because the guard fails closed: `grep "PROTECTED_TESTS$x" f`, `printf '%s\n' PROTECTED_TESTS"$x-tail"=value`,
+  `echo SPECS_DIR$1` and `grep -q '^BASE_BRANCH$' f && echo 'done'`. A step that needs one belongs in a script file. It refuses a key followed by:
   - an operator ending in `=`: `NAME=x` before the command, after `env` or a wrapper, after `&&` or `;`, with `export`,
     as an argument (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}`
     default or a compound assignment (`((PROTECTED_TESTS|=1))`), with the name split by quote marks, `$'...'`, `$"..."`
