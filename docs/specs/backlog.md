@@ -946,3 +946,19 @@ An adapter value naming a key that doesn't exist aborts `kit-info health` with a
 - **Revisit when:** none
 
 A verify step label holding invalid UTF-8 comes back from the result file with U+FFFD in place of the bad bytes, because jq replaces them. This predates core-0-8-0-lean and is outside R17. Source: core-0-8-0-lean review r1, `.agent/review/core-0-8-0-lean-probe-av-json.sh`.
+
+### B-112: Guard: the fail-closed rule reads only the contiguous key, not D-1 A's split spellings
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-13
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard review r2 (codex exec #3). With no confident end, then =, ++ or -- later, the guard refuses only for the contiguous key: ': BASE_$'BRANCH'$"x$(case x in x) :;; esac)" =' runs on main and on the stage branch, while the plain-key form is refused. No line that sets a key was found: one that would is refused by R1 on t.
+
+### B-113: Locked test-verify-guard-structural-0-8-0.sh skips its end-to-end half silently when setup fails
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-13
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard review r2 (same shape as N3). tests/test-verify-guard-structural-0-8-0.sh:169, :174 and :209-210: new_git ... || return 2 with run_mock's status ignored, so a failed setup passes with only the direct checks. Read, not run. The file is locked: the user's edit at a check-in (run_mock web || bad ..., the same for workspace).
