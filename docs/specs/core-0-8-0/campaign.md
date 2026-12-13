@@ -15,7 +15,7 @@ D-6 A promised before the release (`core-0-8-0-guard`, B-90 and B-96), and the r
 
 Nights only, one stage a night from Thursday 2026-12-10 (S1) to Tuesday 2026-12-15 (S6), so 0.8.0 lands Wednesday
 2026-12-16 at the earliest, two days after the roadmap's 2026-12-14 estimate (roadmap-1-0 D-5 A). Re-planned
-2026-12-12 (D-8 A): the guard stage runs as S6 on 2026-12-12 and the release moves to S7 on 2026-12-13, inside the
+2026-12-12 (D-8 A): the guard stage runs as S6 on 2026-12-13 and the release moves to S7 on 2026-12-14, inside the
 eight days.
 
 ## Definition of done
