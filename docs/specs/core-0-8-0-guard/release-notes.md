@@ -9,20 +9,22 @@ bullet. Backlog B-90 and B-96 (review r3 of core-0-8-0-verify) are fixed here; S
 ## CHANGELOG lines
 
 A guard tightening for `EXTRA_FAST_CMD`: one structural rule instead of a chase over spellings, a smaller cap and a
-depth limit. Nothing the old guard refused runs now (R7).
+depth limit. Nothing the old guard refused runs now (R7), including past the depth limit: after a key, a
+brace expansion (`{a,b}`, `{1..3}`) behind an expansion with no confident end is refused as before.
 
 **Changed: the structural rule (R1)**
 - A guard key (`AV_GUARD_KEYS`, `AV_STEP_HIDDEN_KEYS`) not preceded by a name character, `$` or `{` and followed
   directly by an expansion start (`${`, `$(`, `$name`, `$1`, `$@`, `$*`, `$#`, `$?`, `$$`, `$!`, `$-` or a backquote),
   after any quote marks or backslashes, is refused naming the key, with no `=` needed and whatever the expansion holds
   (`${e:-=x}`, `$(echo =x)`, `$SUFFIX` with `SUFFIX==x` in the config). The split spellings are covered
-  (`PROTECTED_"TESTS"$e`, `PROTECTED_TEST\S$e`, `SPEC'S_DIR'$*`). This closes review r3's four bypasses (a split key
+  (`PROTECTED_"TESTS"$e`, `PROTECTED_TEST\S$e`, `SPEC'S_DIR'$*`, and a key split by `$'..'` or `$".."`: `PROTECTED_$'TESTS'`). This closes review r3's four bypasses (a split key
   and two expansions, a bare `{` in `${ }`, a backquote in `"..."` in an expansion, an `=` from an expansion's value).
 
 **Changed: `$'..'` and `$".."` after a key (R2, with D-1)**
 - A guard key followed (after any `+`, quote marks and backslashes) by `$'` or `$"` whose string has a confident end
-  is refused (`env PROTECTED_TESTS$'\075x'`, `env PROTECTED_TESTS$''=x`). By D-1 A the clause also covers the split key
-  (`export PROTECTED_"TESTS"$'\075'=x`). With no confident end the guard decides as before: a `$` before a closing
+  is refused (`env PROTECTED_TESTS$'\075x'`, `env PROTECTED_TESTS$''=x`). By D-1 A the clause also covers the split key,
+  split by quote marks, backslashes, `$'..'` or `$".."` between its letters (`export PROTECTED_"TESTS"$'\075'=x`,
+  `env PROTECTED_$'TESTS'$'\075'x`). With no confident end the guard decides as before: a `$` before a closing
   quote is a regex anchor and runs (`grep -q '^BASE_BRANCH$' f || <step>`), and the line is refused when an `=`, `++`
   or `--` follows.
 
@@ -39,7 +41,8 @@ depth limit. Nothing the old guard refused runs now (R7).
 **Changed: the depth limit of 32 (R5)**
 - `av_guard_end` and `av_guard_dq` read at most 32 levels of nesting; deeper is "no confident end", so the line is
   refused when an `=`, `++` or `--` follows the key and runs otherwise. For every line of at most 1,024 bytes the guard
-  exits 0 or 2, never 139.
+  exits 0 or 2, never 139. The depth counter (`AV_GD`) is set to 0 when the guard loads and inside `av_extra_fast_guard`, so a value
+  in the caller's environment changes nothing.
 
 **Fixed: B-90 and B-96**
 - B-90: 2,000 `${` under the old cap overflowed bash's stack (exit 139). The line is now over the cap and exits 2 with
@@ -77,10 +80,11 @@ or sit next to a guard key.
 New under `tests/` on this branch (`git diff --name-only main...HEAD -- tests/`):
 - `tests/fixtures/guard-main-config.sh`
 - `tests/test-verify-guard-cost-0-8-0.sh`
+- `tests/test-verify-guard-r1-0-8-0.sh`
 - `tests/test-verify-guard-structural-0-8-0.sh`
 
 `guard-main-config.sh` is main's `lib/verify/config.sh` as the stage started, frozen for R7's "nothing loosens"
-property; the two test files are T4's. The cost file prints each shape's time as `# cost <shape>: <seconds> s`.
+property; the three test files are T4's (the r1 file holds review r1's F1-F3 cases). The cost file prints each shape's time as `# cost <shape>: <seconds> s`.
 
 Named separately: `tests/test-verify-guard-keys-b68-r10-0-8-0.sh` has a locked edit (`test(T1)`), made by the user at
 the 2026-12-12 check-in on main before the merge-base, so the diff above doesn't show it. It drops the
