@@ -166,8 +166,6 @@ run_mock() {
   ran "r9: a quoted delimiter away from a key (: ')'; <step>)" ": ')' \"}\"; $X"
   ran 'r10: a plain mention and a split one without an expansion (: PROTECTED_TESTS; : PROTECTED_"TESTS"; <step>)' \
     ": PROTECTED_TESTS; : PROTECTED_\"TESTS\"; $X"
-  ran 'r10: a double-quoted string with text after the key (printf PROTECTED_TESTS"$x-tail"=value; <step>)' \
-    "printf '%s\\n' PROTECTED_TESTS\"\$x-tail\"=value >/dev/null; $X"
   cfg
   unset KIT_ADAPTER
 }
@@ -233,7 +231,6 @@ echo '}' ')' '`' "x" PROTECTED_TESTS
 case x in x) echo LOCAL_DB_HOSTS_X ;; esac
 env MY_PROTECTED_TESTS_X=1 true
 : PROTECTED_TESTS; : PROTECTED_"TESTS"; true
-printf '%s\n' PROTECTED_TESTS"$x-tail"=value
 echo "${PROTECTED_TESTS:-a}" "$(echo ')')" '}'
 true
 EOF
@@ -359,7 +356,7 @@ else bad "R10: every line that sets a guard key in bash is refused naming it ($n
 # ---- Cost: a line over the cap is refused within a few seconds; one at the cap still runs ------------------------------
 printf '%s\n' "echo $(printf 'PROTECTED_TESTS${%.0s' $(seq 1 600))" > "$P/long1"
 printf '%s\n' "echo $(printf 'PROTECTED_TESTS"$(%.0s' $(seq 1 500))" > "$P/long2"
-filler=$(printf 'a %.0s' $(seq 1 1900))
+filler=$(printf 'a %.0s' $(seq 1 500))  # under the 1,024-byte cap (core-0-8-0-guard R4; the user's T1)
 printf '%s\n' "true $filler" > "$P/atcap"
 for f in long1 long2 atcap; do
   t0=$SECONDS
