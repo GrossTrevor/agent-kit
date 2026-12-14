@@ -636,7 +636,8 @@ what a kit sees with no new input (each below):
 - the reworded task-size line in WORKFLOW-RULES;
 - a kit mode named `ratchet`, which now FAILs `kit-info health`;
 - a kit `kit_probe_tool` that already answers `semgrep`, which now decides whether semgrep runs;
-- more than one failing scanner in `full`.
+- a failing scanner in `full`: the later scanners still run, and a `scanners failed:` list comes before the FAIL line
+  (with one failure the FAIL line and the exit are as on 0.7.0).
 
 What a kit does after syncing:
 - Reinstall, so the agents, skills and rules are rendered with the new text (the reviewer, decide, formal-model,
@@ -645,9 +646,9 @@ What a kit does after syncing:
 ```bash
 bash <the kit's checkout>/core/tools/kit-install.sh
 ```
-- Know the six new keys. A key set after the reinstall above takes effect at the next one: set the `SECOND_OPINION_*`
-  keys, `TASK_SIZE_NOTE` and `INSTALL_EXTRA_RULES` first, or reinstall again. `SCAN_EXCLUDES_UNTRACKED` is read on
-  each run. Each key is optional and has a `(0.8.0)` row under "New adapter keys":
+- Know the six new keys. The kit's commands read the installed copy of the adapter, so a key set after the reinstall
+  above takes effect at the next one: set the keys first, or reinstall again. Each key is optional and has a `(0.8.0)`
+  row under "New adapter keys":
   - `INSTALL_EXTRA_RULES`, default none. A list of `<target>|<header>` items, one per other tool's rules file that the
     installer should write the shared rules into. A kit that copied the shared rules into another tool's file by hand
     sets it (a block item with no header, or a header item for a whole file) and drops that step. A kit that does not
@@ -688,9 +689,10 @@ bash <the kit's checkout>/core/tools/kit-install.sh
   - A kit with its own tests that pin a line over 1,024 bytes, or one of the lines above, as running updates them.
 - A kit with a `kit_probe_tool` can now answer exit 4 for a tool that doesn't apply on a machine (`kit-info tools` shows
   it as not applicable), instead of marking it `required` with a note. Nothing is required: with
-  `SCAN_EXCLUDES_UNTRACKED` unset, no probe exiting 4, no probe answering `semgrep` and at most one failing scanner, a
+  `SCAN_EXCLUDES_UNTRACKED` unset, no probe exiting 4 and no probe answering `semgrep`, a
   kit's `full` is as before. A kit whose `kit_probe_tool` already answers `semgrep` (any exit but 3) now decides whether
-  `full`, `paths` and `audit` run semgrep: check that answer; exit 3 keeps 0.7.0's `semgrep --version` check.
+  `full` and `audit` run semgrep, and what `paths` reports as the code scanner: check that answer; exit 3 keeps
+  0.7.0's `semgrep --version` check.
   A module may also answer the new `attention <merge-base>` verb, and the new `counts <lint|typecheck> <dir>` verb.
 - A kit mode named `ratchet` now FAILs `kit-info health`, as the core's other mode names do. Rename it.
 - To adopt the lint ratchet (optional; with no baseline file, lint and typecheck steps run as before), run this in your
