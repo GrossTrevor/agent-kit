@@ -1003,3 +1003,35 @@ From core-0-8-0-guard review r4 (codex review P3). The end-to-end refused() help
 - **Revisit when:** none
 
 From core-0-8-0-guard review r4 (codex exec #2). The documented past-depth false refusal says "a `{` anywhere on the line followed later by `,` or `..`". A `{` inside an expansion already read after an earlier occurrence of the same key doesn't count, so the precise wording is "anywhere on the line, outside an expansion already read after the key". It errs safe (main runs that line too); wording only, in config.sh's comments, ADAPTER.md and the 0.8.0 notes.
+
+### B-119: Guard: a key inside a brace alternation sets it (env {PROTECTED_TESTS,X}=x)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-14
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard review r1 (2026-12-13), rechecked by its verifier on the stage branch. A guard key inside a brace alternation sets the key and the step runs: `env {PROTECTED_TESTS,X}=x <step>` and `export {PROTECTED_TESTS,X}=x` exit 0 on main (0.7.0's guard) and on the 0.8.0 guard, and the step sees PROTECTED_TESTS=x. Not a loosening (main has it too); named in core-0-8-0-guard's release notes, Known limits. A fix would read brace alternatives before the key checks.
+
+### B-120: Guard: an empty positional parameter before a key sets it (env $1PROTECTED_TESTS=x)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-14
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard review r1 (2026-12-13). An empty positional parameter glued before a key sets it: `env $1PROTECTED_TESTS=x <step>` (also `$9`, and `(($1PROTECTED_TESTS=3))`) exits 0 on main and on the 0.8.0 guard, and the step sees the key, because a `$` or name character before the key means the guard doesn't read it as the key. Not a loosening; named in core-0-8-0-guard's release notes, Known limits.
+
+### B-121: Guard: arithmetic with the operator from a config value sets a key without a literal =
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-14
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard review r1 (2026-12-13). Arithmetic the guard doesn't recognise, with the operator taken from a repo config value, sets a key without a literal `=` on the line: `: ${a[PROTECTED_TESTS $OP 5]}` and `: ${x: PROTECTED_TESTS $OP 1}` with `OP==` in the repo config. Covered by the release notes' "a key set without `=` on the line" known limit; recorded so a later guard round has the repro.
+
+### B-122: Guard test files should use a short step path so lines stay under the cap with a long TMPDIR
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-14
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard review r5 (codex review P2). tests/test-verify-guard-r4-0-8-0.sh's end-to-end lines hold absolute scratch paths, so a long TMPDIR pushes them past the 1,024-byte cap: 635/635 pass with a 321-byte TMPDIR, 196 cases fail (loudly, via the "not refused by the size cap" assertion) with a 421-byte one. Future guard test files should use a short step path so lines stay under the cap whatever TMPDIR is.
