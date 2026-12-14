@@ -10,8 +10,8 @@ bullet. Backlog B-90 and B-96 (review r3 of core-0-8-0-verify) are fixed here; S
 
 A guard tightening for `EXTRA_FAST_CMD`: one structural rule instead of a chase over spellings, a smaller cap and a
 depth limit. Nothing the old guard refused runs now (R7), including past the depth limit: there the guard reads the
-rest of the line as the old guard does (quote marks and backslashes out, `$$` allowed before a `{`) and refuses a brace
-group with `,` or `..` that could expand into a key name.
+whole line read so far as the old guard does (quote marks and backslashes out) and refuses a `{` followed later by `,`
+or `..`, because such a group could expand into a key name.
 
 **Changed: the structural rule (R1)**
 - A guard key (`AV_GUARD_KEYS`, `AV_STEP_HIDDEN_KEYS`) not preceded by a name character, `$` or `{` and followed
@@ -42,15 +42,16 @@ group with `,` or `..` that could expand into a key name.
 **Changed: the depth limit of 32 (R5)**
 - `av_guard_end` and `av_guard_dq` read at most 32 levels of nesting; deeper is "no confident end", so the line is
   refused when an `=`, `++` or `--` follows the key and runs otherwise. One more false refusal comes with it: past 32
-  levels of nesting after a key, any later brace group with `,` or `..`, quoted or not, refuses the line (`echo $SPECS_DIR`
-  and 33 nested `${e:-`..`}`, then `; ls {a,b}` exits 2), because past the limit the guard can't tell quoting. For every line of at most 1,024 bytes the guard
+  levels of nesting after a key, a `{` anywhere on the line followed later by `,` or `..`, quoted or not, closed or not,
+  refuses the line (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,` exits 2), because past the limit the guard can't tell quoting. For every line of at most 1,024 bytes the guard
   exits 0 or 2, never 139. The depth counter (`AV_GD`) is set to 0 when the guard loads and inside `av_extra_fast_guard`, so a value
   in the caller's environment changes nothing.
 
 **Fixed: B-90 and B-96**
-- B-90: 2,000 `${` under the old cap overflowed bash's stack (exit 139). The line is now over the cap and exits 2 with
-  the cap's message; nesting inside the cap stops at 32.
-- B-96: a line just under the old cap taking 15 to 30 s to scan. The cap and the depth limit bound it.
+- B-90: 2,000 `${` under the old cap overflowed bash's stack (exit 139), and a line just under the old cap took 15 to
+  30 s to scan. The line is now over the cap and exits 2 with the cap's message; nesting inside the cap stops at 32.
+- B-96: review r3's four bypasses (a split key and two expansions, a bare `{` in `${ }`, a backquote in `"..."` in an
+  expansion, an `=` from an expansion's value). The structural rule (R1) closes them.
 
 **Measured cost (the cost test, on the ship branch, at the 1,024-byte cap)**
 - Worst shape: 0.571 s (`$SPECS_DIR${` repeated; 0.573 s when re-measured on this branch), inside S6's 2 s exit
@@ -77,8 +78,8 @@ or sit next to a guard key.
   - `grep -q '^BASE_BRANCH$' f && echo 'done'` (R2: a regex anchor before a closing quote, then another quote mark
     later on the line)
 - One more, only past the depth limit: a line with a guard key followed by more than 32 levels of nested expansion,
-  and then any brace group with `,` or `..` (quoted or not), exits 2 (`echo $SPECS_DIR` + 33 nested `${e:-`..`}` +
-  `; ls {a,b}`). Move the step into a script file.
+  and then a `{` anywhere on the line followed later by `,` or `..` (quoted or not, closed or not), exits 2
+  (`echo $SPECS_DIR` + 33 nested `${e:-`..`}` + `; echo {a,`). Move the step into a script file.
 - A kit with its own tests that pin a line over 1,024 bytes or one of the lines above as running updates them.
 
 ## Test files
@@ -88,15 +89,22 @@ New under `tests/` on this branch (`git diff --name-only main...HEAD -- tests/`)
 - `tests/test-verify-guard-cost-0-8-0.sh`
 - `tests/test-verify-guard-r1-0-8-0.sh`
 - `tests/test-verify-guard-r2-0-8-0.sh`
+- `tests/test-verify-guard-r3-0-8-0.sh`
 - `tests/test-verify-guard-structural-0-8-0.sh`
 
 `guard-main-config.sh` is main's `lib/verify/config.sh` as the stage started, frozen for R7's "nothing loosens"
-property; the four test files are T4's (the r1 file holds review r1's F1-F3 cases, the r2 file review r2's N1 and N2). The cost file prints each shape's time as `# cost <shape>: <seconds> s`.
+property; the five test files are T4's (the r1 file holds review r1's F1-F3 cases, the r2 file review r2's N1 and N2, the r3 file review r3's P1 and P2). The cost file prints each shape's time as `# cost <shape>: <seconds> s`.
 
-Named separately: `tests/test-verify-guard-keys-b68-r10-0-8-0.sh` has a locked edit (`test(T1)`), made by the user at
-the 2026-12-12 check-in on main before the merge-base, so the diff above doesn't show it. It drops the
-`PROTECTED_TESTS"$x-tail"=value` control (end to end on both mocks and in the direct list) and shrinks its "at the cap"
-filler from 3,805 to 1,005 bytes. Re-check this list against the diff after any fix round.
+Named separately, the user's locked edits:
+- `tests/test-verify-guard-keys-b68-r10-0-8-0.sh` has a locked edit (`test(T1)`, 05919fe), made by the user at
+  the 2026-12-12 check-in on main before the merge-base, so the diff above doesn't show it. It drops the
+  `PROTECTED_TESTS"$x-tail"=value` control (end to end on both mocks and in the direct list) and shrinks its "at the cap"
+  filler from 3,805 to 1,005 bytes.
+- `tests/test-verify-guard-r1-0-8-0.sh` and `tests/test-verify-guard-structural-0-8-0.sh` have a locked edit
+  (748b5f3): each now fails when its end-to-end setup fails (review r2 N3, backlog B-113), made by the user at the
+  2026-12-13 check-in.
+
+Re-check this list against the diff after any fix round.
 
 ## Known limits
 
@@ -109,16 +117,19 @@ What the guard still doesn't read. The scanners and the repo's other checks are 
 - Review r3's findings 2 and 3 (a bare `{` in `${ }`, a backquote inside `"..."`) aren't fixed in the scanners: every
   repro has the key directly before the expansion, so R1 refuses it. A form that doesn't put a key there still reaches
   the scanners as before.
-- The four false refusals above, the one past the depth limit (a brace group with `,` or `..` after more than 32 levels
-  of nesting, quoted or not), and any line over 1,024 bytes, are refused even when harmless; a script file is the way
+- The four false refusals above, the one past the depth limit (a `{` followed later by `,` or `..` after more than 32
+  levels of nesting, quoted or not, closed or not), and any line over 1,024 bytes, are refused even when harmless; a script file is the way
   out.
 - The hook guards (`hooks/kit-guard-*.sh`) and Hawthorne's guard are unchanged.
 
-### Open after review r2 (the fix round's own review; N1 and N2 fixed in the r2 fix round, which gets review r3)
+### Open after review r3 (nothing open; the r3 fix round gets review r4)
 
-Review r2 (`review-r2.md`) read the r1 fix round alone and confirmed three findings.
-- N2 (medium) and N1 (low) are fixed: the brace trigger fires only when a scan stopped at the depth limit, and reads
-  the rest of the line as `u2t` is read, also after `$$`. `tests/test-verify-guard-r2-0-8-0.sh` holds the cases. What
-  remains is the false refusal named in the R5 bullet and the MIGRATION list.
-- N3 (low): `tests/test-verify-guard-r1-0-8-0.sh` (locked) passes with its end-to-end half skipped when the scratch
-  repo's setup fails; `tests/test-verify-guard-structural-0-8-0.sh` has the same shape (read, not run).
+Review r2 (`review-r2.md`) read the r1 fix round alone and confirmed three findings; review r3 read the r2 fix round
+alone and confirmed three more.
+- N1 (low), N2 (medium) and N3 (low) are fixed. N1 and N2: the brace trigger fires only when a scan stopped at the
+  depth limit. `tests/test-verify-guard-r2-0-8-0.sh` holds the cases. N3: 748b5f3 (the user's locked edit) makes the r1
+  and structural files fail when their end-to-end setup fails.
+- Review r3's P1, P2 and P3 are fixed by the r3 fix round. P1 and P2: past the depth limit the brace check reads the
+  whole line read so far plus the rest as `u2t` is read, and matches a `{` followed anywhere later by `,` or `..`
+  (`tests/test-verify-guard-r3-0-8-0.sh` holds the cases). P3: the wider false refusal that costs is documented in the
+  R5 bullet and the MIGRATION list. R7 holds past the depth limit.
