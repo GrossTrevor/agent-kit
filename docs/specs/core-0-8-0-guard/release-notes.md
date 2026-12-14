@@ -119,6 +119,9 @@ What the guard still doesn't read. The scanners and the repo's other checks are 
 - A key name built by an expansion (`$a$b` where the pieces join into a guard key) isn't read: the guard never runs
   anything and never reads an expansion's value.
 - A key set without an `=` on the line isn't seen (the guard looks for `=`, `++` and `--` after a key).
+- A key named inside a brace alternation (`env {PROTECTED_TESTS,X}=x <step>`, `export {PROTECTED_TESTS,X}=x`) or
+  after an empty positional parameter (`env $1PROTECTED_TESTS=x <step>`) still sets it and runs, as on 0.7.0 (review
+  r1; backlog follow-ups for a later release).
 - B-89's and B-96's forms reached through `$KEY` or `${KEY...}` (reading a key, never setting it) are out of scope
   (requirements.md, "Out of scope") and stay with the scanners.
 - Review r3's findings 2 and 3 (a bare `{` in `${ }`, a backquote inside `"..."`) aren't fixed in the scanners: every
