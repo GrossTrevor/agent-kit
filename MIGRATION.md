@@ -623,3 +623,135 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
   `kit-status --check` reports problems in the backlog file; `kit-info tidy` and a `WARN tidy` health line for merged
   worktrees idle 7 days or more; `kit-info bug-report`, `kit-info notify-test` and `kit-status --all`.
 - Known limits for 0.7.0 are listed at the end of the 0.7.0 CHANGELOG entry.
+
+## 0.7.0 to 0.8.0
+Sync the release the same way as step 1 above, with the new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.8.0.tar.gz --into <the kit's checkout>/core
+```
+A minor release: six new adapter keys, each defaulting to 0.7.0's behaviour, no changed default, no new adapter.sh
+function and several new commands. A kit's `adapter.conf` and `adapter.sh` keep working as they are. What can change
+what a kit sees with no new input (each below):
+- the `EXTRA_FAST_CMD` guard, which now refuses more lines, and any line over 1,024 bytes;
+- the reworded task-size line in WORKFLOW-RULES;
+- a kit mode named `ratchet`, which now FAILs `kit-info health`;
+- a kit `kit_probe_tool` that already answers `semgrep`, which now decides whether semgrep runs;
+- a failing scanner in `full`: the later scanners still run, and a `scanners failed:` list comes before the FAIL line
+  (with one failure the FAIL line and the exit are as on 0.7.0).
+
+What a kit does after syncing:
+- Reinstall, so the agents, skills and rules are rendered with the new text (the reviewer, decide, formal-model,
+  planner, implementer, hawthorne, moab and ship files, `rules/WORKFLOW-RULES.md`'s task-size line and
+  `rules/CORE-RULES.md`'s new `## Code comments`):
+```bash
+bash <the kit's checkout>/core/tools/kit-install.sh
+```
+- Know the six new keys. The kit's commands read the installed copy of the adapter, so a key set after the reinstall
+  above takes effect at the next one: set the keys first, or reinstall again. Each key is optional and has a `(0.8.0)`
+  row under "New adapter keys":
+  - `INSTALL_EXTRA_RULES`, default none. A list of `<target>|<header>` items, one per other tool's rules file that the
+    installer should write the shared rules into. A kit that copied the shared rules into another tool's file by hand
+    sets it (a block item with no header, or a header item for a whole file) and drops that step. A kit that does not
+    need it changes nothing.
+  - `SCAN_EXCLUDES_UNTRACKED`, default none. Untracked paths, anchored at each repo's root, that semgrep and `audit`'s
+    working-tree gitleaks scan skip. A tracked or invalid item is warned about and still scanned, and `full`'s commit
+    scan never skips anything. Adapter-only.
+  - `SECOND_OPINION_NAME`, default `Codex`; `SECOND_OPINION_CMD`, default `codex review --base <base>`;
+    `SECOND_OPINION_ASK_CMD`, default `codex exec "<prompt>"`. A kit that uses another second opinion sets all three;
+    an empty command means no second opinion. At the defaults the reviewer behaves as on 0.7.0.
+  - `TASK_SIZE_NOTE`, default `~200 changed lines per task`. A kit with a stricter task-size rule sets it, for example
+    `~150 changed lines of code and ~150 of tests per task`, instead of editing its own copy of the planner. It must
+    not be empty or hold `{{` or a backtick.
+  - An invalid value FAILs `kit-info health`, naming the key: a `SECOND_OPINION_CMD` or `SECOND_OPINION_ASK_CMD` with a
+    placeholder other than `<base>`, `<repo>` (and `<prompt>` for the ask command), an ask command with no `<prompt>`,
+    an empty `SECOND_OPINION_NAME` while a command is set, a `TASK_SIZE_NOTE` that is empty or holds `{{` or a
+    backtick, and an invalid `SCAN_EXCLUDES_UNTRACKED` item (`scan-excludes`).
+- The `EXTRA_FAST_CMD` guard. A kit's own `EXTRA_FAST_CMD` can now exit 2 on `fast` where it ran before. Nothing changes
+  for a line of at most 1,024 bytes that doesn't set or sit next to a guard key (`PROTECTED_TESTS`,
+  `BASE_BRANCH`, `SPECS_DIR`, `LOCAL_DB_HOSTS` and the other guard keys):
+  - A line over 1,024 bytes exits 2 (0.7.0 had no cap). Move the step into a script file and put its path in
+    `EXTRA_FAST_CMD`.
+  - A line with a guard key directly before an expansion exits 2, even when it only reads the key. Move the step into
+    a script file.
+  - The new false refusals (accepted because the guard fails closed; each runs from a script file):
+    - `grep "PROTECTED_TESTS$x" f`
+    - `printf '%s\n' PROTECTED_TESTS"$x-tail"=value`
+    - `echo SPECS_DIR$1`
+    - `grep -q '^BASE_BRANCH$' f && echo 'done'` (a regex anchor before a closing quote, then another quote mark later
+      on the line)
+  - One more, only past the depth limit: a line with a guard key followed by more than 32 levels of nested expansion,
+    and then a `{` anywhere on the line followed later by `,` or `..` (quoted or not, closed or not), exits 2. The same
+    past 32 levels when a `++` or `--` follows, spelled with quote marks or backslashes inside it. Move the step into
+    a script file.
+  - The earlier refusals of core-0-8-0-verify (a guard key followed by an assigning operator, `++`, `--`, a brace group
+    or a `let` form) apply too, and a step that takes such a word as a read-only argument has to be written another
+    way. `agent-verify full` shows the refusal.
+  - A kit with its own tests that pin a line over 1,024 bytes, or one of the lines above, as running updates them.
+- A kit with a `kit_probe_tool` can now answer exit 4 for a tool that doesn't apply on a machine (`kit-info tools` shows
+  it as not applicable), instead of marking it `required` with a note. Nothing is required: with
+  `SCAN_EXCLUDES_UNTRACKED` unset, no probe exiting 4, no probe answering `semgrep` and no failing scanner, a
+  kit's `full` is as before (a failing scanner: see the list above).
+  A kit whose `kit_probe_tool` already answers `semgrep` (any exit but 3) now decides whether `full` and `audit` run
+  semgrep, and what `paths` reports as the code scanner: check that answer; exit 3 keeps 0.7.0's `semgrep --version`
+  check.
+  A module may also answer the new `attention <merge-base>` verb, and the new `counts <lint|typecheck> <dir>` verb.
+- A kit mode named `ratchet` now FAILs `kit-info health`, as the core's other mode names do. Rename it.
+- To adopt the lint ratchet (optional; with no baseline file, lint and typecheck steps run as before), run this in your
+  own shell, review the baseline it writes, and commit it. The file is `lint-baseline.tsv` in the directory of the first
+  `REPO_CONFIG` entry (the repo root, when that entry has no directory):
+```bash
+agent-verify ratchet --accept
+```
+  The baseline is read only from the merge-base (the base branch's copy), so a branch can't loosen it for itself: the
+  baseline a branch commits takes effect once merged.
+- A kit that carried its own copy of the reviewer agent to use a different second opinion deletes it and sets
+  `SECOND_OPINION_NAME`, `SECOND_OPINION_CMD` and `SECOND_OPINION_ASK_CMD` instead.
+- A kit that sets another second opinion allows the command in its own settings, and excludes it from the sandbox
+  (`sandbox.excludedCommands`) when it needs a login the sandbox hides, for each command it sets, and lists the tool
+  in its own `CHECK_TOOLS`: `kit-info tools` doesn't check it.
+- A kit that runs a multi-repo workspace sets `SECOND_OPINION_CMD` to `codex -C <repo> review --base <base>` (`-C` is
+  Codex's top-level `--cd`), and changes its allow rule and its `sandbox.excludedCommands` entry to
+  `codex -C * review *`, never `codex -C *`. At the default command there is no `<repo>` to fill, so each repo's run
+  is the same command.
+- The Claude CLI as the second opinion (a `-p` session) is refused inside a Hawthorne run. `hawthorne dry-run` shows it
+  as REFUSED, and the reviewer writes `<name> second opinion: NOT RUN`. Outside a run it works.
+- A kit whose adapter already holds a value that `kit-info health` now FAILs (a stray `<placeholder>`, an
+  `SECOND_OPINION_ASK_CMD` without `<prompt>`, an empty name with a command set) fixes it.
+- A kit that pins the old "~200 lines" wording of WORKFLOW-RULES in its own tests updates it: at the default it now
+  reads "Small tasks (~200 changed lines per task)". The planner reads as on 0.7.0.
+- A Hawthorne run prepared and approved under 0.7.0 stays approved after syncing. `hw_approval_hash` covers the overlay
+  file and the run's scope and limits (its tasks, budget, retries, spend cap, delegation, and a campaign stage's
+  branches). Between 0.7.0 and 0.8.0 `lib/hawthorne/` changed only in `overlay.sh`, by 17 added lines: the dry run's
+  check of the second-opinion commands (`hw_dry_run_second_opinion` and its call and closing sentence in
+  `cmd_dry_run`). `hw_approval_hash`, the overlay writer, `cmd_lint_overlay`, `hw_needed`, `policy.sh`, `session.sh`,
+  `templates/` and `hooks/` are unchanged, and the run file fields the hash reads are written as before. This was read
+  from the code (`git diff` of those files against 0.7.0's release commit), not run against a scratch overlay. A dry
+  run repeated under 0.8.0 may show a REFUSED row for a second-opinion command that a run never does. If `hawthorne
+  start` or `resume` refuses an overlay anyway, run `hawthorne dry-run` again, then `hawthorne overlay`, then approve it
+  again.
+- The skills' text changed as well (`skills/hawthorne/SKILL.md` among them), and the reinstall above renders it.
+- Check health in each enabled repo (expect no FAIL):
+```bash
+kit-info health
+```
+
+What behaves differently, in brief (CHANGELOG.md has each in full):
+- The `EXTRA_FAST_CMD` guard refuses more spellings of a guard key being set, a guard key directly before an expansion,
+  and any line over 1,024 bytes; the new false refusals are listed above.
+- `agent-verify full` runs every scanner and names every failure (`scanners failed:`, then `FAIL — at "<label>"` and
+  `; also failed: ...`), instead of stopping at the first; it asks the kit's semgrep probe first when there is one.
+- `kit-info tools` shows an exit 4 probe as `-` with `not applicable here: <line>`, and a successful probe's row ends
+  with its first output line.
+- `agent-verify diff` and `full` show Needs attention lines from a module's `attention` verb and a `lint baseline` line
+  when the baseline file changed.
+- `agent-verify ratchet [--accept]` is new, and a failing lint or typecheck step the baseline covers is held (a WARN)
+  while no file's count rose.
+- The installer keeps an edited file as before and now also writes the kit's version and a diff under
+  `~/.config/<KIT_NAME>/pending/`, and refuses more `INSTALL_EXTRA_RULES` items in its check phase.
+- `kit-info result-schema` and `kit-info result-check <file>` are new, and a verify run that ends in PASS or FAIL leaves
+  `.agent/logs/<mode>-result.json`.
+- The reviewer writes a JSON twin of its review, runs the second opinion once per changed repo in a workspace, and
+  reports bloat as `[advisory]` lines that never change a verdict; the dry run shows a refused second opinion.
+- WORKFLOW-RULES' "Small tasks" line reads "(~200 changed lines per task)" at the default, and CORE-RULES gains
+  `## Code comments`.
+- Known limits for 0.8.0 are listed at the end of the 0.8.0 CHANGELOG entry.

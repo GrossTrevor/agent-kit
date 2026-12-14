@@ -71,20 +71,20 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 
 ## v0.8.0
 
-- [ ] C-21 Module `attention` verb in the change report (C-21; only the internal AV_ATTENTION_HOOKS exists) (B-1)
-- [ ] C-23 Semgrep probe through `kit_probe_tool`, and a SCAN_EXCLUDES adapter key for untracked paths only (C-23; today's SCAN_EXCLUDES is a fixed array) (B-2)
-- [ ] C-24 `full` runs every scanner, then fails, listing each (C-24) (B-3)
-- [ ] C-40 `kit_probe_tool` exit 4: "not applicable here" (C-40) (B-4)
-- [ ] C-41 ok rows show the tool's version (C-41) (B-5)
-- [ ] C-27 SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27) (B-6)
-- [ ] IA-6.1 Structured CLI output (INBOX.md 6a): one output schema for review and verify results (B-7)
-- [ ] IA-11.1 Reviewer-role dispatch (INBOX.md 11a): any model in any review role; Codex optional (B-8)
-- [ ] IA-8 Lean code (INBOX.md 8 and 9): reuse and bloat lines for agents, an advisory bloat finding, a code-comments rule (B-9)
-- [ ] IA-5.1 Lint ratchet (INBOX.md 5a): a baseline so existing code's lint debt can only shrink (B-10)
-- [ ] C-43 TASK_SIZE_NOTE in the planner and WORKFLOW-RULES (C-43) (B-11)
-- [ ] C-28 INSTALL_EXTRA_RULES: extra rules targets for the installer (C-28); +1 review (B-12)
-- [ ] C-42 Pending copies of kept files, with a diff (C-42); +1 review (B-13)
-- [ ] REL-0.8.0 VERSION 0.8.0, CHANGELOG, MIGRATION, release-check, tarball (B-14)
+- [x] C-21 Module `attention` verb in the change report (C-21; only the internal AV_ATTENTION_HOOKS exists): core 0.8.0, core-0-8-0-verify (B-1)
+- [x] C-23 Semgrep probe through `kit_probe_tool`, and a SCAN_EXCLUDES adapter key for untracked paths only (C-23; today's SCAN_EXCLUDES is a fixed array): core 0.8.0, core-0-8-0-verify (B-2)
+- [x] C-24 `full` runs every scanner, then fails, listing each (C-24): core 0.8.0, core-0-8-0-verify (B-3)
+- [x] C-40 `kit_probe_tool` exit 4: "not applicable here" (C-40): core 0.8.0, core-0-8-0-verify (B-4)
+- [x] C-41 ok rows show the tool's version (C-41): core 0.8.0, core-0-8-0-verify (B-5)
+- [x] C-27 SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27): core 0.8.0, core-0-8-0-review (B-6)
+- [x] IA-6.1 Structured CLI output (INBOX.md 6a): one output schema for review and verify results: core 0.8.0, core-0-8-0-review (B-7)
+- [x] IA-11.1 Reviewer-role dispatch (INBOX.md 11a): any model in any review role; Codex optional: core 0.8.0, core-0-8-0-review (B-8)
+- [x] IA-8 Lean code (INBOX.md 8 and 9): reuse and bloat lines for agents, an advisory bloat finding, a code-comments rule: core 0.8.0, core-0-8-0-lean (B-9)
+- [x] IA-5.1 Lint ratchet (INBOX.md 5a): a baseline so existing code's lint debt can only shrink: core 0.8.0, core-0-8-0-ratchet (B-10)
+- [x] C-43 TASK_SIZE_NOTE in the planner and WORKFLOW-RULES (C-43): core 0.8.0, core-0-8-0-lean (B-11)
+- [x] C-28 INSTALL_EXTRA_RULES: extra rules targets for the installer (C-28); +1 review: core 0.8.0, core-0-8-0-install (B-12)
+- [x] C-42 Pending copies of kept files, with a diff (C-42); +1 review: core 0.8.0, core-0-8-0-install (B-13)
+- [x] REL-0.8.0 VERSION 0.8.0, CHANGELOG, MIGRATION, release-check, tarball: core 0.8.0, release-0-8-0 (B-14)
 
 ## v0.9.0
 

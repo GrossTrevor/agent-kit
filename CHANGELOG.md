@@ -1,5 +1,583 @@
 # Changelog
 
+## 0.8.0 (2026-12-14)
+
+A minor release of six specs: agent-verify and the guard keys (core-0-8-0-verify), the installer (core-0-8-0-install),
+the lint ratchet (core-0-8-0-ratchet), any reviewer with one output schema (core-0-8-0-review), lean code and the
+task-size note (core-0-8-0-lean) and the `EXTRA_FAST_CMD` guard's structural rule (core-0-8-0-guard). The interface it
+adds is 6 adapter keys (`INSTALL_EXTRA_RULES`, `SCAN_EXCLUDES_UNTRACKED`, `SECOND_OPINION_NAME`, `SECOND_OPINION_CMD`,
+`SECOND_OPINION_ASK_CMD`, `TASK_SIZE_NOTE`), each defaulting to 0.7.0's behaviour (the `SECOND_OPINION_*` defaults are
+the Codex commands 0.7.0 ran, and `TASK_SIZE_NOTE`'s default leaves the planner as it was), and no new adapter.sh
+function. It adds `agent-verify ratchet [--accept]`, the module verbs `attention <merge-base>` and
+`counts <lint|typecheck> <dir>`, the `AV_SECTION` path a module's `attention` call may write to, exit 4 of
+`kit_probe_tool` ("not applicable here"), `kit-info result-schema` and `kit-info result-check <file>`, the result file
+`.agent/logs/<mode>-result.json`, and the directory `~/.config/<KIT_NAME>/pending/` for the kit's version of a file you
+edited. [MIGRATION.md](MIGRATION.md) has the section `## 0.7.0 to 0.8.0`, with each key, its default and the steps.
+With no new key set, no baseline file, no module answering `attention`, no kit probe exiting 4 or answering `semgrep`,
+no kit mode named `ratchet`, no kept file and at most one failing scanner, a kit behaves as on 0.7.0, apart from what
+the guard now refuses (below, including any line over 1,024 bytes), WORKFLOW-RULES' reworded task-size line, and, when
+a scanner fails, the later scanners' step lines and the `scanners failed:` list. These
+change behaviour:
+
+**agent-verify and the guard keys (core-0-8-0-verify)**
+
+A minor release addition: one new adapter key, one new module verb, and changes to `agent-verify full`, `paths`, `diff`
+and `audit`, to `kit-info tools` and `health`, and to the `EXTRA_FAST_CMD` guard. With `SCAN_EXCLUDES_UNTRACKED` unset,
+no module answering `attention`, no kit probe exiting 4 or answering `semgrep` and at most one failing scanner, a kit
+behaves as on 0.7.0.
+
+**Changed: the `EXTRA_FAST_CMD` guard refuses more spellings of a guard key being set (B-68)**
+- The guard (`av_extra_fast_guard`) exits 2 naming the key, and the step doesn't run, when a guard key (`AV_GUARD_KEYS`
+  or `AV_STEP_HIDDEN_KEYS`) is followed by:
+  - one or more expansions (`${e}`, `$(:)`, a backquote, `$e`, `$1`, `$@`) and then an assigning operator
+    (`env PROTECTED_TESTS${e}=x`, which 0.6.2's last round let through);
+  - blanks and then `=` or an assigning operator (`(( PROTECTED_TESTS = 1 ))`, `let "PROTECTED_TESTS += 1"`), never
+    `==`, `!=`, `<=` or `>=`;
+  - `++` or `--` directly after it, whatever follows (`((PROTECTED_TESTS++))`, `((PROTECTED_TESTS++1))`,
+    `((PROTECTED_TESTS--1))`), or after blanks and then not a name character or `-`, or with `++` or `--` directly
+    before it (`((++PROTECTED_TESTS))`); `++ KEY` across blanks counts anywhere, `-- KEY` across blanks only on a line
+    with `((`, `$[`, `[[`, `:(` or the word `let`, so `grep -- BASE_BRANCH f` and `grep BASE_BRANCH --count f` still
+    run;
+  - a brace group right after it holding `,`, `..` or `=` (`export PROTECTED_TESTS{=x,}`, `env PROTECTED_TESTS{,}=x`).
+- The expansions after a key are also read on the raw line, the way bash reads them: a quoted or escaped `}`, `)`, `(`
+  or backquote inside one doesn't end it (`env PROTECTED_TESTS${e:+'}'}=x`, `$(: ')')`, `$(: \))`, a backquote holding
+  `\``, `${e//x/\}}`), and `$'..'` right after a key is one too (`env PROTECTED_TESTS$'\0'=x`); a `"` or `$"` right
+  after a key or an expansion is dropped and what is inside is read next (`PROTECTED_TESTS"$e=x"`).
+  When the end of an expansion right after a key can't be found with confidence (unbalanced, or a `case` pattern's `)`
+  inside `$( )`), the line is refused if an `=`, `++` or `--` appears anywhere after the key.
+- `let` is recognised: a line holding `((` or the word `let` is read as arithmetic.
+- The guard's comment and ADAPTER.md's `EXTRA_FAST_CMD` paragraph list what it recognises, what it refuses as a result
+  and what it doesn't read, and no longer say "every operator that assigns".
+- Documented false refusals (lines that only read a key and are refused anyway, by design, as round 7 did for a key
+  before a backslash): a key before a backslash (`grep 'PROTECTED_TESTS\s' f`); a key, an expansion and `=` in a plain
+  argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `KEY = x` or `KEY ++` argument, make's spaced form included;
+  `KEY++x`, `KEY--x` or `KEY{a,b}` as an argument; a key, an expansion the scan can't read and an `=` later on the line.
+  A step that takes such a word as an argument has to be written another way.
+- An internal error in the guard (a pattern bash can't compile) exits 2 and refuses; it never reads as "no match".
+
+**New: a module's `attention <merge-base>` verb and `AV_SECTION` (C-21)**
+- A stack module may answer `attention <merge-base>`: exit 0 prints Needs attention lines, one a line; exit 3 adds
+  nothing; any other exit fails the run at a step naming the module and verb. It is called only when the repo has a
+  merge-base, per repo in a workspace.
+- `agent-verify diff`: each non-empty line is a Needs attention item (`- **<module>**: <line>`), raising the count and
+  making the level RISK. In a workspace, a repo with no changed files and no attention lines still shows the section a
+  module wrote to `AV_SECTION`.
+- `AV_SECTION` is set on the `attention` call only: an absolute path the module may write markdown to. The driver
+  removes it before the call; a non-empty file shows in the change report as `### <module>` and its first 200 lines,
+  inside Needs attention.
+- `agent-verify full` calls it after the scanners and before the stamp is written, and prints the lines (as
+  `<module>: <line>`, with the repo's name before it in a workspace) with the other attention lines before the
+  summary. A failing `attention` call fails the run with no stamp. The section file isn't shown in `full`.
+- ADAPTER.md documents the verb and `AV_SECTION`.
+
+**Changed: `full` and `paths` ask the kit's semgrep probe first (C-23)**
+- When the kit defines `kit_probe_tool`, `full`, `paths` and `audit` ask `kit_probe_tool semgrep` before
+  `semgrep --version`, under `KI_TOOL_TIMEOUT` seconds (default 60), run as `kit-info tools` runs it: exit 0 works;
+  exit 1 doesn't, with the first line as the reason; exit 3 falls through to `semgrep --version`; exit 4 doesn't, the
+  reason reading `not applicable here: <line>`; a timeout, a crash or any other exit doesn't, the reason naming it.
+  With no `kit_probe_tool`, the check is `semgrep --version` as before.
+
+**New adapter key: `SCAN_EXCLUDES_UNTRACKED` (C-23)**
+- A list of paths, empty by default, adapter-only (a repo's config or the environment is never read, as for
+  `VALUE_EXCLUDE`). Not C-23's `SCAN_EXCLUDES`, which is the built-in array in `lib/verify/scan.sh`.
+- Each valid item that git tracks nothing at or under, in that repo, is added to semgrep's excludes (`full` and
+  `audit`; written `--exclude /<item>`, anchored at the repo root, so `out` is `<root>/out` and never `pkg/out`) and
+  to the allowlist of `audit`'s working-tree gitleaks scan. Untracked files under an item are dropped from the list of
+  new untracked files `full` hands semgrep too. Never `full`'s scan of the branch's commits (D-2 A), the value rules,
+  e2e discovery or the slot scans.
+- An item git tracks is left out (the file stays scanned) and warned about, once per run, naming the item and the
+  repo; so is an item git can't be asked about. An invalid item (empty, absolute, a `..` or `.` or empty segment, a glob
+  or quote character `* ? [ ] \ ' "`, a leading `-`, a control character such as a tab or newline, or a leading or
+  trailing space) is left out, warned about and scanned.
+- `kit-info health` prints a `FAIL scan-excludes` line for each invalid item, with the reason. A valid item prints
+  nothing.
+
+**Changed: `full` runs every scanner and names every failure (C-24)**
+- The scanners are the code scan ("rule packs exist", "semgrep, new findings", "code scanner works", "fallback code
+  scan, new findings"), the secret scan ("gitleaks works", "secret scan, branch commits") and "risky values in added
+  lines". A failing one shows its log tail and the log path as before, and the run goes on to the next scanner, in a
+  workspace to the next repo too. Only a step that needs the failed one is skipped ("secret scan" after "gitleaks
+  works", "semgrep, new findings" after "rule packs exist").
+- When all have run and any failed, the run prints `scanners failed:` with one line a failed scanner and its log path
+  (the repo's name in parentheses in a workspace), then fails with `VERIFY full: FAIL — at "<first failed label>"`, and,
+  when more than one failed, `; also failed: "<label>", ...` in run order (`<repo>: <label>` in a workspace). Exit 1,
+  and no stamp is written.
+- Build, test, module and extra steps still stop the run at their first failure, before any scanner runs. A failure
+  that can't be recorded in the list is fatal at once, so none is lost.
+
+**Changed: `kit_probe_tool` exit 4 and versions in `kit-info tools` (C-40, C-41)**
+- `kit_probe_tool <name>` may exit 4, "not applicable here": the `kit-info tools` row's status is `-` and its note is
+  `not applicable here: <the probe's first line>`, whatever the tool's need. It isn't in Needs attention and doesn't
+  change the exit, also when the exit 4 comes from the probe after `--install`'s install. ADAPTER.md documents exit 4.
+- A probe that succeeds and prints output now ends its `ok` row with the first non-empty line, at most 60 characters,
+  after the note. The core's own gitleaks and semgrep probes print the version line they read. `agent-verify paths`
+  keeps its `<tool> ok` rows.
+
+**The installer (core-0-8-0-install)**
+
+A minor release addition: one new adapter key and a pending directory for kept files. With `INSTALL_EXTRA_RULES` unset
+and no kept file, an install is as in 0.7.0.
+
+**New adapter key: `INSTALL_EXTRA_RULES`**
+- A list of `<target>|<header>` items, one per other tool's rules file that the installer writes the shared rules into
+  (the Codex block's body, even when `INSTALL_CODEX_RULES` is empty). `<target>` is an absolute or `~/` path strictly
+  under `$HOME`. The default is empty.
+- **Block item** (no header): the kit's marked block goes into the target in step 7, with the user's own text around
+  it kept, as for `~/.claude/CLAUDE.md`.
+- **Header item** (`@KIT@/...`, a readable file in the kit): the whole file is the header's bytes, one blank line, then
+  the rules body. It is placed through the manifest with the agents and skills, so an edited copy is kept. A file
+  dropped from the list is never deleted: it is listed under Kept as `<~ path>: no longer installed: remove it
+  yourself`, edited or not. A header that doesn't end in a newline gets one, then the blank line.
+
+**New: `~/.config/<KIT_NAME>/pending/`**
+- An agent, skill or header file you edited is still kept, and the install now also writes the kit's version of it to
+  `~/.config/<KIT_NAME>/pending/<path>` and a unified diff (yours against the kit's) to `<path>.diff` beside it.
+- The Kept item reads `<~ path>: edited, so not overwritten; the kit's version and a diff: <~ pending path>.diff`.
+  Without a diff it reads `...; the kit's version: <~ pending path>`.
+- `pending/` is replaced whole each install, through a sibling directory and a swap: a file no longer kept (it now
+  matches, was updated or is no longer installed) has no copy or diff afterwards, and with nothing kept `pending/`
+  does not exist.
+- If `diff` is not on PATH, the install writes the copies only and warns once: `diff isn't on PATH: <~ pending> holds
+  the kit's versions of the kept files, with no diffs`. A `diff` that fails on one file warns for that file.
+- Pending copies are private from the moment they're written: they are copied into a mode-0700 holder, made private,
+  and only then moved into place, so no group- or other-readable `pending.new.*` exists, even if a chmod fails.
+- If `pending/` can't be made private after the copy, the install stops at step 5 naming the path and leaves no
+  readable `pending/`; the earlier steps' writes stay.
+
+**New refusals, all in the check phase (nothing is written)**
+- An `INSTALL_EXTRA_RULES` item that is malformed (not a target, one bar, then a header or nothing); whose target is
+  not an absolute or `~/` path, has an empty, `.` or `..` segment, cannot be resolved, or is not strictly under HOME;
+  whose target is one the installer writes itself (`CLAUDE.md`, `settings.json`, the Codex file, `INSTALL_HOME`,
+  `INSTALL_BIN`, `~/.config/<KIT_NAME>/`, `~/.claude/agents/`, `~/.claude/skills/`, or inside one); that names the same
+  target as another item; whose header is not a readable file inside the kit; a header item whose target exists and
+  is not a regular file, or is a symlink; or a block item whose target, its link resolved, is not a readable regular
+  file (a dangling link with a missing parent directory included). The message names the item.
+- An item whose target is a directory above another item's target (in either order), or equal to or above
+  `~/.claude`, `~/.config/<KIT_NAME>`, `INSTALL_HOME`, `INSTALL_BIN` or the Codex file's directory. Paths are
+  compared by component, so `~/.loc` or `~/xs01` beside `~/xs01x/R.md` still install.
+- `pending/` is now mode 0700, and each pending copy and `.diff` has no group or other permission bits, so a diff
+  quoting a private edit isn't readable by others.
+- An item whose target is a symlink with a trailing slash in its text (`~/lnk` pointing at `~/.claude/settings.json/`),
+  or a resolved target ending in `/`, `/.` or `/..`: the link's resolved path is now compared too, so these no
+  longer slip past the checks above. A target below a file the installer writes (`~/.claude/CLAUDE.md/x`,
+  `~/.claude/settings.json/x`, below the Codex file) is refused as well.
+- A header whose last byte is NUL now gets the blank line (it was treated as ending in a newline).
+- An item whose target is the very file the installer writes `~/.claude/CLAUDE.md` or the Codex file through, when
+  that is a link (a trailing-slash link, or a chain of links): the path `readlink -f` gives is protected too.
+- `~/.config/<KIT_NAME>/pending` that exists and is not a plain directory (a file, or a symlink): `<path> isn't a plain
+  directory: move it, then install again`.
+
+**Docs**
+- `tools/kit-install.sh`'s header comment describes the key, `pending/` and the new refusals. ADAPTER.md has the key's
+  row.
+
+**The lint ratchet (core-0-8-0-ratchet)**
+
+A minor release addition: a lint and typecheck ratchet. With no baseline file committed, a kit's lint and typecheck
+steps run as on 0.7.0.
+
+**New: `agent-verify ratchet [--accept]`**
+- Counts the lint and typecheck findings of every package of every applied module (all packages, whatever changed), in
+  every repo of a workspace. It writes `.agent/ratchet/current.tsv` and `.agent/ratchet/report.md` and prints one line:
+  `RATCHET: <n> rows, <a> above the baseline, <b> below, <c> packages not counted. Report: .agent/ratchet/report.md`.
+- Exits 1 when a count rose above the baseline (a file with no baseline row counts as above) or a `counts` call failed;
+  a package a module can't count (exit 3) is listed under "Can't count" and doesn't fail the run on its own.
+- `--accept` writes each repo's baseline from the current counts (`lint-baseline.tsv`, sorted, not committed) and is the
+  user's to run: it refuses inside Claude Code, as a kit `user` mode does. It writes nothing when a count failed, or
+  when the baseline's directory doesn't exist.
+- `ratchet` is now a core mode name in `kit-info health`.
+
+**New: a module's `counts <lint|typecheck> <dir>` verb**
+- Prints `<file><TAB><count>`, one line a file with findings. Exit 3 means the module can't count that kind. Any other
+  non-zero exit fails the counts call.
+- js: for lint, eslint's JSON messages per file; for typecheck, `tsc --noEmit --pretty false` errors per file, with `-`
+  as the file for an error that has no file.
+- py: for lint, ruff's JSON per file. py typecheck can't count, so it exits 3.
+
+**New: the held step, and the risen failure**
+- When a lint or typecheck step fails and the baseline covers it, the step is held: a count that has not risen above the
+  baseline in any file turns the failure into a WARN, `<module> <kind> <dir>: held by the ratchet, <n> findings,
+  baseline <m>`, and the run goes on.
+- When a file's count rose, the step still fails, and the failure lists each one as `ratchet: <file> <old> → <new>`.
+- When the counts can't be read, the failed step stands and says why.
+
+**New: `lint baseline` in the change report and in `full`**
+- `agent-verify diff` lists `lint baseline` among Needs attention (RISK) when the branch or the working tree changed the
+  baseline file.
+- `agent-verify full` prints a `lint baseline: <path>` line (the repo's name before it in a workspace) with the other
+  attention lines before the summary.
+
+**Any reviewer, one output schema (core-0-8-0-review)**
+
+A minor release addition: the reviewer's second opinion is configurable, and reviews and verify runs can leave a
+checked JSON result. At the defaults, the reviewer still runs Codex as on 0.7.0.
+
+**New: three adapter keys for the second opinion**
+- `SECOND_OPINION_NAME` (default `Codex`): what the reviewer, /decide and /formal-model call the second opinion, as in
+  `<name> second opinion: NOT RUN (<error>)`.
+- `SECOND_OPINION_CMD` (default `codex review --base <base>`): the reviewer's second opinion on committed work, run as
+  the whole command. `<base>` and `<repo>` are filled in by the agent. Empty means no second opinion, and the reviewer
+  writes `Second opinion: NONE (not configured)`.
+- `SECOND_OPINION_ASK_CMD` (default `codex exec "<prompt>"`): a second opinion that takes a prompt, used by the
+  reviewer (REVIEW.md's priorities, uncommitted changes), /decide (close calls) and /formal-model (invariant audit).
+  Placeholders `<prompt>` (required), `<base>`, `<repo>`. Empty means none of the three asks for one.
+- The reviewer, /decide and /formal-model render these keys instead of the fixed `codex` text.
+
+**New: the reviewer's workspace line, and its JSON twin**
+- In a multi-repo workspace, the reviewer runs the second opinion once per changed repo, with that repo's path as
+  `<repo>`. Single-repo kits don't get the line.
+- After the review file, the reviewer writes the same review as JSON beside it (the review file's path with `.json` in
+  place of its extension, `kind` `review`) and runs `kit-info result-check` on it until it exits 0. The markdown
+  stays the source for `kit-status --check` and `kit-metrics`.
+
+**New: `kit-info health` checks the keys (four FAILs, nothing printed when they are valid)**
+- `SECOND_OPINION_CMD` uses a placeholder other than `<base>` and `<repo>`.
+- `SECOND_OPINION_ASK_CMD` uses a placeholder other than `<prompt>`, `<base>` and `<repo>`.
+- `SECOND_OPINION_ASK_CMD` is set but has no `<prompt>`.
+- `SECOND_OPINION_NAME` is empty while either command is set.
+
+**New: `kit-info result-schema` and `kit-info result-check <file>`**
+- `result-schema` prints `lib/result/schema.json` (`agent-kit-result/1`, JSON Schema 2020-12) as it is. Exit 0.
+- `result-check` exits 0 with no output for a valid document; exits 1 with one `<path>: <reason>` line a problem
+  (jq-style paths, `.` for the document itself, sorted); exits 2 for a missing, unreadable or non-JSON file, a
+  directory, a usage error, or a schema that uses a keyword the checker doesn't implement.
+- Both are in `kit-info`'s `--help` header (AGENTS.md's range is now `3,39`).
+
+**New: `.agent/logs/<mode>-result.json`**
+- A verify run that ends in `VERIFY <mode>: PASS…` or `FAIL…` leaves its result there (`kind` `verify`, `verdict`
+  `pass` or `fail`, `summary` the printed line, `steps` in order, each `log` relative to the repo root).
+- It is removed before the first step, so a stale file doesn't outlive a run that didn't finish. If it can't be written,
+  one `agent-verify: could not write <file>` line goes to stderr and the exit status is unchanged.
+- `diff`, `paths` and kit modes write none.
+
+**New: the dry run shows a refused second opinion**
+- `hawthorne dry-run` checks `SECOND_OPINION_CMD` and `SECOND_OPINION_ASK_CMD` (placeholders filled in) against what a
+  run never does. A refused one is a `REFUSED` row naming the key, counted in "refused or denied", a `refused` row in
+  `dry-run.tsv`, and a closing sentence that the reviewer will write `<name> second opinion: NOT RUN`. Nothing changes
+  at the defaults, and a refused command never becomes an allow rule.
+
+**Lean code and the task-size note (core-0-8-0-lean)**
+
+A minor release addition: agents are told to write less code and fewer comments, a task-size key, advisory findings,
+and four fixes from review r2.
+
+**New: `TASK_SIZE_NOTE` (default `~200 changed lines per task`)**
+- One phrase, used by the planner's `- <note>.` line and by WORKFLOW-RULES' "Small tasks (<note>)". A kit with a
+  stricter rule states it there.
+- `kit-info health` FAILs it when it is empty, holds `{{` or holds a backtick (one line each, nothing printed when
+  valid). The `{{` check reads the raw value, so a value naming any template key (`{{KIT_NAME}}`, an unknown key,
+  itself) gets its one line and never aborts health (review r1).
+
+**Changed: WORKFLOW-RULES' rendered line**
+- At the default, "Small tasks (~200 lines)" now reads "Small tasks (~200 changed lines per task)" (D-1 A). The
+  planner's line is unchanged in meaning.
+
+**New: lean, comments, advisory and backlog text in the agents and skills**
+- Implementer: write the least code that does the task, reuse what the repo or platform has, never cut validation,
+  security, accessibility or error handling to save lines; comments say why, not what.
+- CORE-RULES gains `## Code comments` (comment the why; no restating or change-narrating comments; docstrings on public
+  interfaces only; a contradicted comment is a bug).
+- Reviewer: bloat is reported as a `- [advisory]` line (file:line, what to reuse or remove), never changes the verdict,
+  and an `advisory` finding in the JSON twin carries `status` `advisory`. The reviewer lists out-of-scope findings under
+  `## Backlog` at the end of the review file.
+- The result schema (`agent-kit-result/1`) accepts finding `status` `advisory`, which needs only `status`, `title` and
+  `source`. ADAPTER.md's Results section says so.
+- The ship skill sends advisory lines to the implementer when the fix is small and inside the task's files; the ship,
+  hawthorne and moab skills file backlog entries with `kit-status backlog add` (listing them under Known limits when a
+  run can't).
+
+**New: guidance for a multi-repo workspace's second opinion (B-102)**
+- ADAPTER.md and MIGRATION.md say to set `SECOND_OPINION_CMD` to `codex -C <repo> review --base <base>` and to allow
+  and sandbox-exclude `codex -C * review *`, never `codex -C *`.
+
+**Fixed: review r2 (R17-R20)**
+- A step label holding a control character (0x01-0x1f) is escaped in the result record, so the file is written and
+  the label comes back whole (R17).
+- The summary's control characters become spaces, so `kit-info result-check` accepts a failing run's summary (R18).
+- A `$ref` is decoded only as `#/$defs/<name>` (one segment, `~1` and `~0` decoded); anything else exits 2 naming the
+  `$ref` (R19).
+- `kit-info result-check` refuses the non-JSON number forms `01`, `+1`, `1.`, `.5` and `-01` with exit 2, as it did
+  Infinity and NaN. `-0`, `1e5`, `1E+2`, `0.5e-3` and `-1.5` stay valid (R20).
+
+**The EXTRA_FAST_CMD guard's structural rule (core-0-8-0-guard)**
+
+A guard tightening for `EXTRA_FAST_CMD`: one structural rule instead of a chase over spellings, a smaller cap and a
+depth limit. Nothing the old guard refused runs now (R7), including past the depth limit: there the guard reads the
+whole line read so far as the old guard does (quote marks and backslashes out) and refuses a `{` followed later by `,`
+or `..`, because such a group could expand into a key name. A `++` or `--` split by quote marks or backslashes is read
+the same way.
+
+**Changed: the structural rule (R1)**
+- A guard key (`AV_GUARD_KEYS`, `AV_STEP_HIDDEN_KEYS`) not preceded by a name character, `$` or `{` and followed
+  directly by an expansion start (`${`, `$(`, `$name`, `$1`, `$@`, `$*`, `$#`, `$?`, `$$`, `$!`, `$-` or a backquote),
+  after any quote marks or backslashes, is refused naming the key, with no `=` needed and whatever the expansion holds
+  (`${e:-=x}`, `$(echo =x)`, `$SUFFIX` with `SUFFIX==x` in the config). The split spellings are covered
+  (`PROTECTED_"TESTS"$e`, `PROTECTED_TEST\S$e`, `SPEC'S_DIR'$*`, and a key split by `$'..'` or `$".."`:
+  `PROTECTED_$'TESTS'`). This closes review r3's four bypasses (a split key and two expansions, a bare `{` in `${ }`,
+  a backquote in `"..."` in an expansion, an `=` from an expansion's value).
+
+**Changed: `$'..'` and `$".."` after a key (R2, with D-1)**
+- A guard key followed (after any `+`, quote marks and backslashes) by `$'` or `$"` whose string has a confident end
+  is refused (`env PROTECTED_TESTS$'\075x'`, `env PROTECTED_TESTS$''=x`). By D-1 A the clause also covers the split key,
+  split by quote marks, backslashes, `$'..'` or `$".."` between its letters (`export PROTECTED_"TESTS"$'\075'=x`,
+  `env PROTECTED_$'TESTS'$'\075'x`). With no confident end the guard decides as before: a `$` before a closing
+  quote is a regex anchor and runs (`grep -q '^BASE_BRANCH$' f || <step>`), and the line is refused when an `=`, `++`
+  or `--` follows.
+
+**Changed: `+` and arithmetic forms (R3)**
+- A guard key followed by `+` and then an expansion start is refused (`export PROTECTED_TESTS+$e=x`,
+  `export PROTECTED_TESTS+$()=x`, `export PROTECTED_TESTS+"$e"=x`).
+- On a line with arithmetic (`((`, `$[`, `[[`, `:(` or the word `let`), a key followed by blanks and then an expansion
+  start is refused (`((PROTECTED_TESTS $e = 1))`). `echo PROTECTED_TESTS $e` still runs.
+
+**Changed: the cap is 1,024 bytes, was 4,096 (R4)**
+- A line over 1,024 bytes is refused before any scan, with `EXTRA_FAST_CMD is over 1024 bytes (<n>)`. Bytes are
+  counted, not characters. Review r3 measured 15 to 30 s for a line just under the old cap.
+
+**Changed: the depth limit of 32 (R5)**
+- `av_guard_end` and `av_guard_dq` read at most 32 levels of nesting; deeper is "no confident end", so the line is
+  refused when an `=`, `++` or `--` follows the key and runs otherwise. One more false refusal comes with it: past 32
+  levels of nesting after a key, a `{` anywhere on the line followed later by `,` or `..`, quoted or not, closed or
+  not, refuses the line (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,` exits 2), because past the
+  limit the guard can't tell quoting.
+  The line is also refused when a `++` or `--` follows, spelled with quote marks or backslashes inside it (`echo
+  $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo +"+"` exits 2). For every line of at most 1,024 bytes the guard
+  exits 0 or 2, never 139. The depth counter (`AV_GD`) is set to 0 when the guard loads and inside
+  `av_extra_fast_guard`, so a value in the caller's environment changes nothing.
+
+**Fixed: B-90 and B-96**
+- B-90: 2,000 `${` under the old cap overflowed bash's stack (exit 139), and a line just under the old cap took 15 to
+  30 s to scan. The line is now over the cap and exits 2 with the cap's message; nesting inside the cap stops at 32.
+  (The backlog's B-90 is the stack overflow and the cost just under the cap.)
+- B-96: review r3's four bypasses (a split key and two expansions, a bare `{` in `${ }`, a backquote in `"..."` in an
+  expansion, an `=` from an expansion's value). The structural rule (R1) closes them.
+
+**Measured cost (the cost test, on the ship branch, at the 1,024-byte cap)**
+- Worst shape: 0.571 s (`$SPECS_DIR${` repeated; 0.573 s when re-measured on this branch), inside S6's 2 s exit
+  criterion and R6's 5 s test bound.
+- `$SPECS_DIR"$(` repeated 0.427 s, `$PROTECTED_TESTS"$(` repeated 0.327 s, `SPECS_DIR"$(` repeated 0.001 s;
+  500 nested `${` or `$(` after `$SPECS_DIR` (1,015 bytes) 0.011 s; 336 nested `"$(` (1,023 bytes) 0.008 s.
+- B-90's 4,014-byte line is refused by the cap in 0.000 s (it was exit 139).
+
+The guard's new false refusals, by design (it fails closed; each step runs from a script file): a line over 1,024
+bytes; a guard key directly before an expansion, even when the line only reads the key (`grep "PROTECTED_TESTS$x" f`,
+`printf '%s\n' PROTECTED_TESTS"$x-tail"=value`, `echo SPECS_DIR$1`); `grep -q '^BASE_BRANCH$' f && echo 'done'` (a regex
+anchor before a closing quote, then another quote mark later on the line); and, past the depth limit, a `{` followed
+later by `,` or `..`, or a `++` or `--` spelled with quote marks or backslashes. MIGRATION.md lists them.
+
+**Tests:**
+- New test files, all mode 100755, shellcheck clean, with no twelve-digit run (`git diff --name-only --diff-filter=A
+  0082910 HEAD -- tests/` lists 37 test files and the fixture `tests/fixtures/guard-main-config.sh`, all below):
+  - verify (core-0-8-0-verify): `test-kit-info-scan-excludes-0-8-0.sh`, `test-tools-na-install-0-8-0.sh` (review r1:
+    exit 4 after `--install`'s install), `test-tools-na-version-0-8-0.sh`, `test-verify-attention-0-8-0.sh`,
+    `test-verify-attention-ws-section-0-8-0.sh` (review r1: a clean workspace repo's section),
+    `test-verify-guard-keys-b68-0-8-0.sh`, `test-verify-guard-keys-b68-r9-0-8-0.sh` (review r1: quoted delimiters,
+    `++N`/`--N`, brace groups, ANSI-C), `test-verify-guard-keys-b68-r10-0-8-0.sh` (review r2: quoted expansions,
+    `$"..."`, cross-nesting, split key, the cap), `test-verify-scan-excludes-0-8-0.sh`,
+    `test-verify-scanners-all-0-8-0.sh` and `test-verify-semgrep-probe-kit-0-8-0.sh`.
+  - install (core-0-8-0-install): `test-install-extra-rules-0-8-0.sh`, `test-install-pending-0-8-0.sh`,
+    `test-install-review-0-8-0.sh`, `test-install-review-r2-0-8-0.sh`, `test-install-review-r3-0-8-0.sh` and
+    `test-kit-info-install-extra-rules-0-8-0.sh`.
+  - ratchet (core-0-8-0-ratchet): `test-verify-ratchet-0-8-0.sh`, `test-verify-ratchet-counts-0-8-0.sh`,
+    `test-verify-ratchet-mode-0-8-0.sh` and `test-verify-ratchet-review-r1-0-8-0.sh`.
+  - review (core-0-8-0-review): `test-hawthorne-second-opinion-0-8-0.sh`, `test-result-schema-0-8-0.sh`,
+    `test-review-keys-0-8-0.sh`, `test-verify-result-0-8-0.sh` and `test-review-fixes-0-8-0.sh` (the review's fix
+    round).
+  - lean (core-0-8-0-lean): `test-result-advisory-0-8-0.sh`, `test-lean-keys-0-8-0.sh`,
+    `test-core-rules-comments-0-8-0.sh`, `test-result-r2-fixes-0-8-0.sh` and `test-lean-keys-r1-0-8-0.sh` (review r1).
+  - guard (core-0-8-0-guard): `test-verify-guard-cost-0-8-0.sh` (prints each shape's time as `# cost <shape>: <seconds>
+    s`), `test-verify-guard-structural-0-8-0.sh`, `test-verify-guard-r1-0-8-0.sh` (review r1's F1-F3 cases),
+    `test-verify-guard-r2-0-8-0.sh` (review r2's N1 and N2), `test-verify-guard-r3-0-8-0.sh` (review r3's P1 and P2) and
+    `test-verify-guard-r4-0-8-0.sh` (review r4's Q1), with `tests/fixtures/guard-main-config.sh`, main's
+    `lib/verify/config.sh` as the stage started, frozen for R7's "nothing loosens" property.
+  - The web mock's `tests/mocks/web/kit/adapter.conf` gained one line for each of `INSTALL_EXTRA_RULES`,
+    `SCAN_EXCLUDES_UNTRACKED`, `TASK_SIZE_NOTE` and the second opinion's keys (an addition; mocks take additions only).
+- Locked or pinned test files the user edited, each at a check-in in its own commit naming the decision:
+  - verify: `tests/fixtures/kit-info-defaults.tsv` and `tests/fixtures/kit-info-full.tsv`, one added line each for
+    `SCAN_EXCLUDES_UNTRACKED` (`2400b07`, core-0-8-0-verify D-3 A).
+  - install: the same two fixtures, a line each for `INSTALL_EXTRA_RULES` (`ff3d01c`, core-0-8-0-install D-2 A).
+  - review: the same two fixtures, `tests/fixtures/render-0.4.0.sha256`, and `tests/test-pipeline-agents.sh`,
+    `tests/test-pipeline-skills.sh` and `tests/test-pipeline.sh`, for the second opinion's keys in the reviewer, decide
+    and formal-model sources (`d791f2c`, core-0-8-0-review, at the 2026-12-11 check-in).
+  - lean: the same fixtures, render sums and `tests/test-pipeline-agents.sh`, `tests/test-pipeline-rules.sh` and
+    `tests/test-pipeline.sh`, for the lean, advisory and backlog lines, `TASK_SIZE_NOTE` and the rules key list
+    (`81b67c9`, core-0-8-0-lean D-1 A).
+  - guard: `tests/test-verify-guard-keys-b68-r10-0-8-0.sh` drops the `PROTECTED_TESTS"$x-tail"=value` control (end to
+    end on both mocks and in the direct list) and shrinks its "at the cap" filler from 3,805 to 1,005 bytes
+    (`05919fe`, by the user at the 2026-12-12 check-in); `tests/test-verify-guard-r1-0-8-0.sh` and
+    `tests/test-verify-guard-structural-0-8-0.sh` now fail when their end-to-end setup fails (`748b5f3`, review r2 N3,
+    B-113, by the user at the 2026-12-13 check-in).
+  - release-0-8-0: `tests/test-backlog-seed.sh` no longer pins a seeded entry's target, so B-51 and B-52 can move to
+    their later releases (`bf4721d`, B-78, campaign D-4 A, by the user at the S7 check-in); it has 48 checks, was 50.
+  Every other 0.7.0 test file passes unchanged.
+
+**Known limits** (accepted for 0.8.0)
+
+agent-verify and the guard keys (core-0-8-0-verify):
+- The guard (B-68): R5's false refusals above are by design: the guard is fail-closed.
+- Beyond that list, more read-only spellings are refused: `grep KEY -- f` (a key, blanks, then a bare `--`); `--KEY` or
+  `++KEY` directly before a key, anywhere on the line; `KEY =~ x` with a bare key (the `=` is read as an assignment);
+  `KEY++x`, `KEY--x` (`++` or `--` directly after a key, whatever follows); `KEY{a,b}` (a brace group with `,`, `..` or
+  `=` right after a key); `-- KEY` with a blank on a line that also holds `[[`, `$[` or `:(`; and a key followed by an
+  expansion whose end the scan can't find (unbalanced, a `case` pattern) with an `=`, `++` or `--` later on the line.
+- The scan of an expansion's end is bash's rules in a small scanner, not bash's parser: a form it misreads without
+  noticing (an exotic nesting of quotes inside a here-document or a `$(( ))` with a quoted `)`) can still let a line
+  through. The property test's generator covers quoted and escaped `}`, `)`, `(`, `{` and backquotes, `case`, nested
+  `$( )`, `${ }` inside `$( )` and the reverse, and double-quoted and `$"..."` forms.
+- Review r2 fixes: a double-quoted string after a key that starts with an expansion is no longer removed whole (only its
+  quote marks are dropped, so an `=` inside it counts); `$"..."` is read as a double-quoted string; `${ }` inside
+  `$( )` and the reverse is read whole; the split-key check no longer depends on the raw line not naming the key; and a
+  line over 4096 bytes was refused before any scan (the scan's cost grew about cubically with a long line). The cap is
+  1,024 bytes since core-0-8-0-guard (R4).
+- More false refusals by design: a key spelled with quote marks or a backslash, then `${`, `$(` or a backquote, is
+  refused when the line holds an `=` anywhere, before the key too (`X=1 grep PROTECTED_"TESTS"${e} f`); and an
+  `EXTRA_FAST_CMD` over 4096 bytes (now over 1,024: move it into a script file). core-0-8-0-verify no longer refused a
+  double-quoted string with text after an expansion (`PROTECTED_TESTS"$x-tail"=value`: bash sets nothing there), and
+  the user's locked edit `05919fe` dropped that control; core-0-8-0-guard's structural rule refuses it again, because
+  a key directly before an expansion is refused (below, and MIGRATION.md).
+- Review r3 (`review-r3.md`) found more lines the guard lets through, all let through by 0.7.0's guard too: a split key
+  followed by a simple expansion (`$e`) before `${`, `$(` or a backquote; a bare `{` inside `${ }`; a backquote inside
+  a double-quoted string; and an `=` that comes from an expansion's value or sits inside the operator (`KEY${e:-=x}`,
+  `KEY+$e=x`, or a config value such as `SUFFIX==x` used as `KEY$SUFFIX`). Fixed in 0.8.0 by core-0-8-0-guard (B-96,
+  campaign core-0-8-0 D-6 A): its structural rule refuses any key followed directly by an expansion. About 2000 nested
+  `${` after a key, under the old cap, crashed the guard with exit 139 (the step still didn't run), and lines just
+  under the old cap took up to 30 s (B-90): fixed by core-0-8-0-guard's 1,024-byte cap and depth limit of 32.
+- Not read, as before: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key set through
+  `read`, `printf -v`, `mapfile`, a `for` loop or a nameref.
+- `SCAN_EXCLUDES_UNTRACKED`: an empty item or a newline inside an item can't be written in `adapter.conf`, so neither
+  is tested (backlog B-87).
+- The anchored `--exclude /<item>` form was tested against a stub that reads gitignore syntax, not a real semgrep. If a
+  real semgrep reads it differently, `audit` scans more, never less (B-87).
+- `full`: when a scanner failed and then a module's `attention` call fails, the run fails with no stamp and prints the
+  `scanners failed:` list, but the FAIL line names only the attention call, with no `also failed` suffix.
+- A crash in the kit's semgrep probe is recognised by exit codes 129 to 159; a lower exit reads as `kit_probe_tool
+  exited N` (still not working).
+
+The installer (core-0-8-0-install):
+- A header file is copied byte for byte and never rendered: `kit-info render` does not expand anything in it.
+- No `kit-info health` or `kit-info tidy` line reports pending copies. They are listed only in the install summary.
+- No pending copies for the marked blocks (they are rewritten every install) or for `~/.claude/settings.json` (which
+  has its backup).
+- Review findings left open, each in the backlog:
+  - B-79: a kept file named `X` and one named `X.diff` collide under `pending/`.
+  - B-80: a header item changed to a block item for the same target is still listed as "no longer installed".
+  - B-81: a target reached through a symlink under HOME gets its copy at `pending//<absolute path>`.
+  - B-82: under a HOME with a trailing slash, every `~/` `INSTALL_EXTRA_RULES` item is refused. A fix would loosen a
+    refusal, so it needs its own review.
+  - B-83: on a case-insensitive filesystem, R4 compares paths as strings; a signal during the swap can leave
+    `pending.new.*` or `pending.old.*` behind.
+  - B-84: the swap's failure paths have no tests yet. The link-destination protection covers `~/.claude/settings.json`
+    as well as CLAUDE.md and the Codex file.
+  - B-86: under a setgid TMPDIR, `pending/` is mode 2700 (still owner-only), so the mode-700 check fails there.
+
+The lint ratchet (core-0-8-0-ratchet):
+- Renames: a renamed file has no baseline row under its new name, so it counts as new (above the baseline) until the
+  baseline is accepted again.
+- pyright and mypy findings aren't counted (py typecheck exits 3).
+- A commit straight onto the base branch (design section 6): the baseline is read from the merge-base, so there the
+  baseline and the code it covers arrive together.
+- `--accept` isn't covered by the shell guard or a run's policy, unlike a kit `user` mode; it has only the Claude Code
+  and terminal check (D-1 A).
+- The verify skill doesn't name the mode yet: `skills/verify/SKILL.md` can't change while skills are pinned by
+  `tests/fixtures/render-0.4.0.sha256`.
+- A first `REPO_CONFIG` entry under `.agent/` puts the baseline there, where `diff` never looks and git usually ignores
+  it.
+- In js scripts, quoted arguments, backslashes, newlines and the characters the shell rewrites (`$`, `~`, `{`, `!`, `#`)
+  make `counts` answer 3 (for example `eslint 'src/**'`, `eslint ${DIR:-src}`). `* ? [` patterns still count.
+- js `counts` answers 3 for a package with a `pre<script>` or `post<script>` for its lint script or its typecheck
+  script, because npm runs them and a count can't see them. Such a step fails as on 0.7.0.
+- js typecheck keys are root-relative with `..` resolved. A tsc path that still lies outside the root after that stays
+  an absolute, normalised path.
+- Follow-up: the driver doesn't refuse to hold a failed step whose counts total 0 (the review's backstop). The locked
+  R8 property in `tests/test-verify-ratchet-0-8-0.sh` expects a hold when every count is at or below its baseline, zero
+  findings included, so it needs a locked-test edit first.
+- Follow-up: a step killed by a signal (exit 128 or more) can still be held. Consider holding only on exit 1 or 2.
+- Follow-up: ADAPTER.md's `counts` row should say that a module answers 3 unless every way the step can fail shows up
+  in its count (ADAPTER.md was outside the fix round's files).
+- Follow-up: a run with a guard key from the environment (`BASE_BRANCH`) can still write a trusted stamp; this predates
+  the ratchet.
+- `ratchet --accept` across several repos isn't atomic: a failed write in a later repo leaves earlier repos written.
+- Several `VERIFY_STACKS` modules in one repo each reload the baseline, so a bad baseline warns once per module. The
+  summary deduplicates it.
+- In a workspace, the root `current.tsv` has a sixth, leading column: the repo name.
+- `ratchet` skips the "repo isn't kit-enabled" note and the base-missing warnings.
+- In `ratchet` mode, a file with no baseline row counts as above, and a baseline row with no current count counts as
+  below.
+- R5's "no merge-base" is tested only through a missing base branch. An unrelated history already fails at "changed
+  files".
+
+Any reviewer, one output schema (core-0-8-0-review):
+- The second opinion gets no schema: `--output-schema` (Codex) and `--json-schema` (Claude) aren't passed, so the
+  reviewer writes the JSON twin itself and checks it. Backlog.
+- Nothing reads the JSON results in 0.8.0. `kit-status`, `kit-metrics` and the morning report keep reading the markdown
+  and the summary line.
+- WORKFLOW-RULES' "review with a Codex second opinion" and the ship skill's "Claude + Codex review" description still
+  say Codex whatever the keys hold; tests pin the former. Backlog.
+- In a multi-repo workspace at the default `SECOND_OPINION_CMD`, the reviewer's "once per changed repo" second opinion
+  has no `<repo>` to fill, and the same step forbids `cd … &&`, so each per-repo run is the same command from the same
+  directory (review r1 finding 2, B-102; fixing it needs the user's edit to the pinned reviewer text and its render
+  sums, or to the default). core-0-8-0-lean added guidance only: ADAPTER.md and MIGRATION.md tell a workspace kit to set
+  `codex -C <repo> review --base <base>`. Its health warning was deferred (B-105, below), and the default and the
+  reviewer text are unchanged. Follow-up.
+- Review r2 (`review-r2.md`, D-3 C), fixed in 0.8.0 by core-0-8-0-lean (R17-R20): a step label holding a control
+  character other than tab, LF or CR leaves no result file; a failing step's label with a newline gives a summary
+  result-check refuses; a `$ref` to a non-definition object checks nothing; and result-check accepts the number forms
+  `01`, `+1` and `1.`. None of these remains.
+- `kit-info tools` doesn't check the second-opinion tool. A kit that changes it lists the tool in its own
+  `CHECK_TOOLS`.
+- The dry run checks only what a run never does (`hw_forbidden`). A second opinion that only the kit's guard blocks, or
+  that the overlay's rules would refuse, gets no row. `hw_rule_problem` would flag the default `codex exec "x"`, so it
+  isn't used.
+- Kit modes write no result file: a kit mode runs the kit's script, so the core never prints the last line the result
+  comes from. `audit`, `e2e` and `formal` do write one.
+- A run that exits before `LOGDIR` is made (an unapproved config, not a git repo, an unknown mode or argument) leaves an
+  earlier run's `<mode>-result.json` in place. That file was written by a run that exited 0, but a reader could take it
+  for the latest run. Removing it earlier needs `bin/agent-verify`. Follow-up.
+- The result writer renames its temp file with `mv -T`, which is GNU coreutils; a system without it writes no result
+  and prints the one stderr line.
+
+Lean code and the task-size note (core-0-8-0-lean):
+- B-105: R13's workspace WARN for a `SECOND_OPINION_CMD` that names no `<repo>` is deferred (D-2 B): it needs edits to
+  locked tests. A workspace kit at the default key gets the guidance above, not a health warning.
+- B-106: a bash string can't hold NUL, so R17 covers 0x01-0x1f; a label can't hold 0x00.
+- The summary blanking uses `[[:cntrl:]]`, so DEL (0x7f) and, in a UTF-8 locale, C1 characters also become spaces: wider
+  than R18's "below 0x20", and still one line.
+- The lean and comment rules are agent text. Nothing measures them; only the reviewer's `[advisory]` lines act on them,
+  and they never change a verdict.
+
+The EXTRA_FAST_CMD guard's structural rule (core-0-8-0-guard): what the guard still doesn't read. The scanners and the
+repo's other checks are the second layer for these.
+- A key name built by an expansion (`$a$b` where the pieces join into a guard key) isn't read: the guard never runs
+  anything and never reads an expansion's value.
+- A key set without an `=` on the line isn't seen (the guard looks for `=`, `++` and `--` after a key).
+- A key named inside a brace alternation (`env {PROTECTED_TESTS,X}=x <step>`, `export {PROTECTED_TESTS,X}=x`) or
+  after an empty positional parameter (`env $1PROTECTED_TESTS=x <step>`) still sets it and runs, as on 0.7.0 (review
+  r1; backlog follow-ups for a later release).
+- B-89's and B-96's forms reached through `$KEY` or `${KEY...}` (reading a key, never setting it) are out of scope
+  (requirements.md, "Out of scope") and stay with the scanners.
+- Review r3's findings 2 and 3 (a bare `{` in `${ }`, a backquote inside `"..."`) aren't fixed in the scanners: every
+  repro has the key directly before the expansion, so R1 refuses it. A form that doesn't put a key there still reaches
+  the scanners as before.
+- The four false refusals above, the one past the depth limit (a `{` followed later by `,` or `..` after more than 32
+  levels of nesting, quoted or not, closed or not, or a `++` or `--` spelled with quote marks or backslashes), and any
+  line over 1,024 bytes, are refused even when harmless; a script file is the way out.
+- The hook guards (`hooks/kit-guard-*.sh`) and Hawthorne's guard are unchanged.
+- Open after review r5 (nothing open): review r2 (`review-r2.md`) read the r1 fix round alone and confirmed three
+  findings; review r3 read the r2 fix round alone and confirmed three more; review r4 read the r3 fix round alone and
+  confirmed two; review r5 read the r4 fix round alone and approved under campaign D-10 A's stopping rule (no line that
+  sets a key gets through; its two docs findings are fixed here).
+  - N1 (low), N2 (medium) and N3 (low) are fixed. N1 and N2: the brace trigger fires only when a scan stopped at the
+    depth limit. `tests/test-verify-guard-r2-0-8-0.sh` holds the cases. N3: `748b5f3` (the user's locked edit) makes the
+    r1 and structural files fail when their end-to-end setup fails.
+  - Review r3's P1, P2 and P3 are fixed by the r3 fix round. P1 and P2: past the depth limit the brace check reads the
+    whole line read so far plus the rest as `u2t` is read, and matches a `{` followed anywhere later by `,` or `..`
+    (`tests/test-verify-guard-r3-0-8-0.sh` holds the cases). P3: the wider false refusal that costs is documented in
+    the depth-limit entry above and in MIGRATION.md's list. R7 holds past the depth limit.
+  - Review r4's Q1 and Q2 are fixed by the r4 fix round. Q1: past the depth limit a `++` or `--` split by a quote mark,
+    a backslash, `''`, `$'..'` or `$".."` is read as `u2t` reads it (`av_guard_ops`), so main's refusal holds
+    (`tests/test-verify-guard-r4-0-8-0.sh` holds the cases). Q2: the `av_extra_fast_guard` comment states the one
+    past-depth rule.
+
 ## 0.7.0 (2026-12-09)
 
 A minor release of four specs: kit-status and kit-info (core-0-7-0-status), tidy (core-0-7-0-tidy), the renamed
