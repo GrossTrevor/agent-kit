@@ -4,7 +4,7 @@ Work found but not done. Managed by `kit-status backlog`: add with `kit-status b
 
 ### B-1: C-21: Module `attention` verb in the change report (C-21; only the internal AV_ATTENTION_HOOKS exists)
 - **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-21
 - **Revisit when:** none
 
@@ -12,7 +12,7 @@ C-21 Module `attention` verb in the change report (C-21; only the internal AV_AT
 
 ### B-2: C-23: Semgrep probe through `kit_probe_tool`, and a SCAN_EXCLUDES adapter key for untracked paths only (C-23; today's SC
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-23
 - **Revisit when:** none
 
@@ -20,7 +20,7 @@ C-23 Semgrep probe through `kit_probe_tool`, and a SCAN_EXCLUDES adapter key for
 
 ### B-3: C-24: `full` runs every scanner, then fails, listing each (C-24)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-24
 - **Revisit when:** none
 
@@ -28,7 +28,7 @@ C-24 `full` runs every scanner, then fails, listing each (C-24) Detail: docs/spe
 
 ### B-4: C-40: `kit_probe_tool` exit 4: "not applicable here" (C-40)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-40
 - **Revisit when:** none
 
@@ -36,7 +36,7 @@ C-40 `kit_probe_tool` exit 4: "not applicable here" (C-40) Detail: docs/specs/ro
 
 ### B-5: C-41: ok rows show the tool's version (C-41)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-41
 - **Revisit when:** none
 
@@ -44,7 +44,7 @@ C-41 ok rows show the tool's version (C-41) Detail: docs/specs/roadmap-1-0/plan.
 
 ### B-6: C-27: SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-review · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-review · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-27
 - **Revisit when:** none
 
@@ -52,7 +52,7 @@ C-27 SECOND_OPINION_CMD with `{repo}` and `{base}`, once per changed repo (C-27)
 
 ### B-7: IA-6.1: Structured CLI output (INBOX.md 6a): one output schema for review and verify results
 - **Kind:** idea · **Size:** M · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-review · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-review · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-6.1
 - **Revisit when:** none
 
@@ -60,7 +60,7 @@ IA-6.1 Structured CLI output (INBOX.md 6a): one output schema for review and ver
 
 ### B-8: IA-11.1: Reviewer-role dispatch (INBOX.md 11a): any model in any review role; Codex optional
 - **Kind:** idea · **Size:** M · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-review · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-review · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-11.1
 - **Revisit when:** none
 
@@ -68,7 +68,7 @@ IA-11.1 Reviewer-role dispatch (INBOX.md 11a): any model in any review role; Cod
 
 ### B-9: IA-8: Lean code (INBOX.md 8 and 9): reuse and bloat lines for agents, an advisory bloat finding, a code-comments rule
 - **Kind:** idea · **Size:** M · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-lean · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-lean · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-8
 - **Revisit when:** none
 
@@ -76,7 +76,7 @@ IA-8 Lean code (INBOX.md 8 and 9): reuse and bloat lines for agents, an advisory
 
 ### B-10: IA-5.1: Lint ratchet (INBOX.md 5a): a baseline so existing code's lint debt can only shrink
 - **Kind:** idea · **Size:** L · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-ratchet · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-5.1
 - **Revisit when:** none
 
@@ -84,7 +84,7 @@ IA-5.1 Lint ratchet (INBOX.md 5a): a baseline so existing code's lint debt can o
 
 ### B-11: C-43: TASK_SIZE_NOTE in the planner and WORKFLOW-RULES (C-43)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-lean · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-lean · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-43
 - **Revisit when:** none
 
@@ -92,7 +92,7 @@ C-43 TASK_SIZE_NOTE in the planner and WORKFLOW-RULES (C-43) Detail: docs/specs/
 
 ### B-12: C-28: INSTALL_EXTRA_RULES: extra rules targets for the installer (C-28); +1 review
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-install · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-install · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-28
 - **Revisit when:** none
 
@@ -100,7 +100,7 @@ C-28 INSTALL_EXTRA_RULES: extra rules targets for the installer (C-28); +1 revie
 
 ### B-13: C-42: Pending copies of kept files, with a diff (C-42); +1 review
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-install · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-install · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-42
 - **Revisit when:** none
 
@@ -108,7 +108,7 @@ C-42 Pending copies of kept files, with a diff (C-42); +1 review Detail: docs/sp
 
 ### B-14: REL-0.8.0: VERSION 0.8.0, CHANGELOG, MIGRATION, release-check, tarball
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, release-0-8-0 · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 REL-0.8.0
 - **Revisit when:** none
 
@@ -428,7 +428,7 @@ Reconcile the 32 unticked v0.6.1 and v0.6.2 rows of docs/specs/roadmap-1-0/tasks
 
 ### B-54: Name the backlog in the pinned texts (reviewer step 8, Hawthorne, Moab, ship)
 - **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-lean · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-lean · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog out of scope
 - **Revisit when:** none
 
@@ -540,7 +540,7 @@ The locked tests/test-backlog-seed.sh compares each seeded entry's target with b
 
 ### B-68: Review core-0-6-2's round-8 fix to av_extra_fast_guard (3812ca7, abef7af)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-verify · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.8.0, core-0-8-0-verify · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-6-2 review r8; evidence Needs attention
 - **Revisit when:** none
 
@@ -752,7 +752,7 @@ Regression tests go in a new file (review-r2 suggests tests/test-verify-guard-ke
 
 ### B-90: core-0-8-0-verify r3: guard stack overflow under the cap, and cost just under it
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-guard · **Filed:** 2026-12-11
+- **Status:** done core 0.8.0, core-0-8-0-guard · **Filed:** 2026-12-11
 - **Source:** none
 - **Revisit when:** none
 
@@ -801,7 +801,7 @@ agents/reviewer.md:19-25 has the reviewer run `codex exec "<prompt>"` as the who
 
 ### B-96: core-0-8-0-verify r3: four guard bypasses left after the r2 round (split key, brace, quoted backquote, =)
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.8.0
-- **Status:** specced core-0-8-0-guard · **Filed:** 2026-12-11
+- **Status:** done core 0.8.0, core-0-8-0-guard · **Filed:** 2026-12-11
 - **Source:** none
 - **Revisit when:** none
 
