@@ -1035,3 +1035,12 @@ From core-0-8-0-guard review r1 (2026-12-13). Arithmetic the guard doesn't recog
 - **Revisit when:** none
 
 From core-0-8-0-guard review r5 (codex review P2). tests/test-verify-guard-r4-0-8-0.sh's end-to-end lines hold absolute scratch paths, so a long TMPDIR pushes them past the 1,024-byte cap: 635/635 pass with a 321-byte TMPDIR, 196 cases fail (loudly, via the "not refused by the size cap" assertion) with a 421-byte one. Future guard test files should use a short step path so lines stay under the cap whatever TMPDIR is.
+
+### B-123: Shell guard G-8 reads a check-in record reason as commands when it holds a semicolon, paren, comma or scheduler word
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-14
+- **Versions:** core 0.7.0, web-agent-kit 2026.11.25
+- **Source:** none
+- **Revisit when:** none
+
+The shell guard's G-8 rule (`hooks/kit-guard-bash.sh`, the user's Hawthorne and Moab verbs behind a scheduler) strips quotes before it cuts a command into simple commands at `;` and `(`, so prose inside a quoted argument to an allowed Moab verb is read as commands. At the 2026-12-14 check-in, `moab checkin core-0-8-0 --record --verdict on-track --why "..."` was refused twice: once for the word `at` in the reason ("... day 5 of 8 at ..."), read as the `at` scheduler after the cut, and once for `(4/4, release-check PASS, ...)`, where the comma in a word after a `(` or `;` cut marks the command word as an expansion. The rule fails closed, as it should; the cost is that a lead's `--why` must avoid `;`, `(`, commas and scheduler words. A `--why-file` on `moab checkin --record` (as `--reason-file` elsewhere) would let a reason carry any text. Workaround: plain words and full stops.
