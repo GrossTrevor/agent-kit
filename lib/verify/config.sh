@@ -249,15 +249,25 @@ av_guard_brace() {  # av_guard_brace <text>: 0 when <text>, read as u2t is read 
   av_guard_m "$r" '\{.*(,|\.\.)'
 }
 
+av_guard_ops() {  # av_guard_ops <text>: 0 when <text>, read as u2t is read (no $' or $", quote marks or backslashes),
+  # holds ++ or -- (`+"+"`, `-'-'`, `+\+`, `+$'+'`). Past the depth limit main's u2t reads the deep expansion whole, drops
+  # the quote marks, and so joins a split ++ or -- to the key; the raw test on the rest can't see it.
+  local r=${1//\$[\'\"]/}
+  r=${r//[\'\"\\]/}
+  [[ "$r" == *"++"* || "$r" == *--* ]]
+}
+
 av_guard_strip_raw() {  # av_guard_strip_raw <text> <key>: AV_U2 is <text> with every expansion directly after <key> removed,
   # read the way bash reads them (av_guard_end), repeatedly: ${ }, $( ), a backquote, $'..', $name, $1. A " or $" right
   # after the key or an expansion is dropped, not its string (the text and any = inside stay next to the key); one that
   # starts with an expansion or $" must have a confident end. AV_UNSURE=1 when an expansion or such a string has no
   # confident end and an = or a ++ or -- follows on the line: the caller refuses (fail closed). A scan that stopped at the
   # depth limit (AV_DEEP) also sets it when a { followed later by , or .. is on the line (av_guard_brace, read over
-  # "$out$rest"), quoted or not, closed or not: bash may expand that group into a name. Any other failure to find an end is
-  # read by main's guard the same way, so no brace check is needed there. A false refusal, accepted: past 32 levels of
-  # nesting after a key, a { anywhere on the line followed later by , or .. refuses it (`; echo {a,`).
+  # "$out$rest"), quoted or not, closed or not: bash may expand that group into a name. It also sets it when a ++ or --
+  # follows once quote marks and backslashes are read out (av_guard_ops, over "$rest", `+"+"`). Any other failure to find an
+  # end is read by main's guard the same way, so no brace check is needed there. False refusals, accepted: past 32 levels of
+  # nesting after a key, a { anywhere on the line followed later by , or .. refuses it (`; echo {a,`), and so does a ++ or
+  # -- spelled with quote marks or backslashes inside it (`+"+"`).
   # LIMIT: past the depth limit the guard reads only =, ++, -- and a { followed later by , or ..; any rule later added to
   # the u2/u2t loop of av_extra_fast_guard needs a matching past-depth check here, or R7 breaks the same way.
   local rest=$1 k=$2 out="" re_name='^\$[A-Za-z_][A-Za-z0-9_]*' bq='`' sq="'" dq='"'
@@ -270,14 +280,14 @@ av_guard_strip_raw() {  # av_guard_strip_raw <text> <key>: AV_U2 is <text> with 
         "\${"*|"\$("*|"$bq"*|"\$$sq"*)
           av_guard_end "$rest" || {
             # no confident end: unsure when an = or ++ or -- follows, or, past the depth limit, a brace expansion does
-            { [[ "$rest" == *=* || "$rest" == *"++"* || "$rest" == *--* ]] || { (( AV_DEEP )) && av_guard_brace "$out$rest"; }; } && AV_UNSURE=1
+            { [[ "$rest" == *=* || "$rest" == *"++"* || "$rest" == *--* ]] || { (( AV_DEEP )) && { av_guard_brace "$out$rest" || av_guard_ops "$rest"; }; }; } && AV_UNSURE=1
             break
           }
           rest=${rest:AV_END} ;;
         "\$$dq"*|"$dq\$"*)  # $"..." or a string that starts with an expansion: it must end with confidence, then only its
           # opening quote is dropped, so an = inside stays next to the key and the text after an expansion stays text
           if [[ "$rest" == "$dq"* ]]; then av_guard_dq "$rest"; else av_guard_dq "${rest:1}"; fi || {
-            { [[ "$rest" == *=* || "$rest" == *"++"* || "$rest" == *--* ]] || { (( AV_DEEP )) && av_guard_brace "$out$rest"; }; } && AV_UNSURE=1
+            { [[ "$rest" == *=* || "$rest" == *"++"* || "$rest" == *--* ]] || { (( AV_DEEP )) && { av_guard_brace "$out$rest" || av_guard_ops "$rest"; }; }; } && AV_UNSURE=1
             break
           }
           if [[ "$rest" == "$dq"* ]]; then rest=${rest:1}; else rest=${rest:2}; fi ;;
@@ -316,8 +326,8 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # spelled with quote marks or a backslash and then an expansion (the quote-free line t holds the key more often than
   # s does, whatever else s names) is refused when the line holds an `=` anywhere. A line over AV_GUARD_MAX (1024) bytes is
   # refused before any scan (cost); the two scanners read at most 32 levels of nesting (AV_GUARD_DEPTH), deeper is "no
-  # confident end". Past that limit only, a brace group holding `,` or `..` anywhere later on the line also refuses it, read as
-  # u2t is (quote marks and backslashes out) and also after `$$`, because bash may expand the group into a name.
+  # confident end". Past that limit only, the rule below on `{` (a `{` followed later by `,` or `..`) and a `++` or `--`
+  # spelled with quote marks or backslashes inside it also refuse the line, each read as u2t is.
   # Structure (av_guard_struct, core-0-8-0 R1-R3): a key not after a name character, `$` or `{`, followed directly, after any
   # quote marks or backslashes (the key itself may be split by them), by `${`, `$(`, `$name`, `$1`, `$@` and the like or a
   # backquote, is refused with no `=` needed; so is a key after `+` then one, a key after blanks then one on an arithmetic

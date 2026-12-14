@@ -11,7 +11,8 @@ bullet. Backlog B-90 and B-96 (review r3 of core-0-8-0-verify) are fixed here; S
 A guard tightening for `EXTRA_FAST_CMD`: one structural rule instead of a chase over spellings, a smaller cap and a
 depth limit. Nothing the old guard refused runs now (R7), including past the depth limit: there the guard reads the
 whole line read so far as the old guard does (quote marks and backslashes out) and refuses a `{` followed later by `,`
-or `..`, because such a group could expand into a key name.
+or `..`, because such a group could expand into a key name. A `++` or `--` split by quote marks or backslashes is read the
+same way.
 
 **Changed: the structural rule (R1)**
 - A guard key (`AV_GUARD_KEYS`, `AV_STEP_HIDDEN_KEYS`) not preceded by a name character, `$` or `{` and followed
@@ -43,7 +44,9 @@ or `..`, because such a group could expand into a key name.
 - `av_guard_end` and `av_guard_dq` read at most 32 levels of nesting; deeper is "no confident end", so the line is
   refused when an `=`, `++` or `--` follows the key and runs otherwise. One more false refusal comes with it: past 32
   levels of nesting after a key, a `{` anywhere on the line followed later by `,` or `..`, quoted or not, closed or not,
-  refuses the line (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,` exits 2), because past the limit the guard can't tell quoting. For every line of at most 1,024 bytes the guard
+  refuses the line (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,` exits 2), because past the limit the guard can't tell quoting.
+  The line is also refused when a `++` or `--` follows, spelled with quote marks or backslashes inside it (the same line,
+  then `+"+"`). For every line of at most 1,024 bytes the guard
   exits 0 or 2, never 139. The depth counter (`AV_GD`) is set to 0 when the guard loads and inside `av_extra_fast_guard`, so a value
   in the caller's environment changes nothing.
 
@@ -79,7 +82,8 @@ or sit next to a guard key.
     later on the line)
 - One more, only past the depth limit: a line with a guard key followed by more than 32 levels of nested expansion,
   and then a `{` anywhere on the line followed later by `,` or `..` (quoted or not, closed or not), exits 2
-  (`echo $SPECS_DIR` + 33 nested `${e:-`..`}` + `; echo {a,`). Move the step into a script file.
+  (`echo $SPECS_DIR` + 33 nested `${e:-`..`}` + `; echo {a,`). The same past 32 levels when a `++` or `--` follows,
+  spelled with quote marks or backslashes inside it (`+"+"`). Move the step into a script file.
 - A kit with its own tests that pin a line over 1,024 bytes or one of the lines above as running updates them.
 
 ## Test files
@@ -90,6 +94,7 @@ New under `tests/` on this branch (`git diff --name-only main...HEAD -- tests/`)
 - `tests/test-verify-guard-r1-0-8-0.sh`
 - `tests/test-verify-guard-r2-0-8-0.sh`
 - `tests/test-verify-guard-r3-0-8-0.sh`
+- `tests/test-verify-guard-r4-0-8-0.sh`
 - `tests/test-verify-guard-structural-0-8-0.sh`
 
 `guard-main-config.sh` is main's `lib/verify/config.sh` as the stage started, frozen for R7's "nothing loosens"
@@ -118,11 +123,11 @@ What the guard still doesn't read. The scanners and the repo's other checks are 
   repro has the key directly before the expansion, so R1 refuses it. A form that doesn't put a key there still reaches
   the scanners as before.
 - The four false refusals above, the one past the depth limit (a `{` followed later by `,` or `..` after more than 32
-  levels of nesting, quoted or not, closed or not), and any line over 1,024 bytes, are refused even when harmless; a script file is the way
+  levels of nesting, quoted or not, closed or not, or a `++` or `--` spelled with quote marks or backslashes), and any line over 1,024 bytes, are refused even when harmless; a script file is the way
   out.
 - The hook guards (`hooks/kit-guard-*.sh`) and Hawthorne's guard are unchanged.
 
-### Open after review r3 (nothing open; the r3 fix round gets review r4)
+### Open after review r4 (nothing open; the r4 fix round gets review r5)
 
 Review r2 (`review-r2.md`) read the r1 fix round alone and confirmed three findings; review r3 read the r2 fix round
 alone and confirmed three more.
@@ -133,3 +138,6 @@ alone and confirmed three more.
   whole line read so far plus the rest as `u2t` is read, and matches a `{` followed anywhere later by `,` or `..`
   (`tests/test-verify-guard-r3-0-8-0.sh` holds the cases). P3: the wider false refusal that costs is documented in the
   R5 bullet and the MIGRATION list. R7 holds past the depth limit.
+- Review r4's Q1 and Q2 are fixed by the r4 fix round. Q1: past the depth limit a `++` or `--` split by a quote mark, a
+  backslash, `''`, `$'..'` or `$".."` is read as `u2t` reads it (`av_guard_ops`), so main's refusal holds
+  (`tests/test-verify-guard-r4-0-8-0.sh` holds the cases). Q2: the `av_extra_fast_guard` comment states the one past-depth rule.
