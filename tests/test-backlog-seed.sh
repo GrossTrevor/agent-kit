@@ -12,9 +12,10 @@
 #      most 120 characters (counted in bytes, as an add counts them under LC_ALL=C) and unique as R7 normalises them
 #      (case, runs of white space). No field starts with "### " or holds a carriage return. The file ends with a
 #      newline (the lead's read loop drops an unterminated last line). The roadmap's lines come first (plan.md T9).
-#   2. The k-th data line of seed.tsv is entry B-k of docs/specs/backlog.md, with the same kind, size, target, source
-#      and title, read with `kit-status backlog list --status all --json` on a scratch repo for the web mock holding a
-#      copy of the file. Entries after the seed's are allowed (R34's filings).
+#   2. The k-th data line of seed.tsv is entry B-k of docs/specs/backlog.md, with the same kind, size, source and
+#      title (not target: the backlog retargets entries, B-78), read with `kit-status backlog list --status all --json`
+#      on a scratch repo for the web mock holding a copy of the file. Entries after the seed's are allowed (R34's
+#      filings).
 #   3. R26, R27: every open row ("- [ ] <id> ...") under ## v0.8.0, ## v0.9.0, ## v0.10.0, ## v1.0.0 and ## v1.x of
 #      docs/specs/roadmap-1-0/tasks.md ends with " (B-<n>)". Seed line n (so B-<n>) has source "roadmap-1-0 <id>", that
 #      heading's version as its target, the row's size in roadmap-1-0/plan.md's Task index ("?" when it has none), and
@@ -22,10 +23,10 @@
 #      held to the same. Every seed line with a "roadmap-1-0 <id>" source is named by that row.
 #      No open row before ## v0.8.0 names a B-id. A ticked one may: a release ticks a row naming the entry that took
 #      its rest (D-5 B: IB-12's row, naming /triage's). No two rows name the same B-id.
-#   4. R28, found by the seed's source field: "campaign core-0-7-0 D-7 A" twice (targets none and v0.8.0);
-#      "core-0-7-0-backlog D-5 B" once, target v0.8.0, naming triage; "core-0-7-0-backlog D-3 A" once, naming the
-#      reconcile; "core-0-7-0-backlog out of scope" five times; "core-0-7-0-overstreet evidence" once, kind follow-up,
-#      naming `set +f`.
+#   4. R28, found by the seed's source field (targets aren't pinned: B-78): "campaign core-0-7-0 D-7 A" twice;
+#      "core-0-7-0-backlog D-5 B" once, naming triage; "core-0-7-0-backlog D-3 A" once, naming the reconcile;
+#      "core-0-7-0-backlog out of scope" five times; "core-0-7-0-overstreet evidence" once, kind follow-up, naming
+#      `set +f`.
 #   5. R29: docs/proposals/core-0-4-0-followups.md and capability-slots-followups.md each have, within their first five
 #      lines, one line starting "**Backlog:** " that names every numbered item ("1." to the last) once, as
 #      "<n>. <what>" (or "<n>: <what>", or "item <n>. <what>"), separated by ";", with an optional final ".":
@@ -156,10 +157,10 @@ if [[ -f "$BLF" ]]; then
       (map({key: (.num | tostring), value: .}) | from_entries) as $b
       | $s[] | . as $e | $b[$e.num | tostring] as $x
       | if $x == null then "B-\($e.num): not in backlog.md (seed line \($e.num + 1): \($e.title))"
-        else (["kind", "size", "target", "source", "title"][] | select($x[.] != $e[.])
+        else (["kind", "size", "source", "title"][] | select($x[.] != $e[.])
               | "B-\($e.num): \(.) is \"\($x[.])\" in backlog.md, \"\($e[.])\" in seed.tsv")
         end' <<<"$bj") || { echo "Bail out! jq comparing the seed"; exit 2; }
-    none "seed.tsv's line k is backlog.md's B-k, with the same kind, size, target, source and title ($NSEED lines)" "$diffs"
+    none "seed.tsv's line k is backlog.md's B-k, with the same kind, size, source and title ($NSEED lines)" "$diffs"
   fi
   ks --check
   has "kit-status --check runs on the copy of backlog.md" '^CHECK: '
@@ -246,14 +247,10 @@ seed_line() { printf '%s' "${SL[$1]:-}"; }
 words() { local -a a; read -r -a a <<<"$1"; echo "${#a[@]}"; }
 ks_=$(by_source 'campaign core-0-7-0 D-7 A')
 out="lines: ${ks_:-none}"; [[ "$(words "$ks_")" == 2 ]] && ok || bad "R28: two seed lines with source 'campaign core-0-7-0 D-7 A'"
-tg=""; for k in $ks_; do tg+="${S_TARGET[k]} "; done
-out="targets: $tg"; [[ "$(tr ' ' '\n' <<<"$tg" | sed '/^$/d' | LC_ALL=C sort | tr '\n' ' ')" == "none v0.8.0 " ]] && ok \
-  || bad "R28: D-7 A's two entries have targets none and v0.8.0"
 ks_=$(by_source 'core-0-7-0-backlog D-5 B')
 out="lines: ${ks_:-none}"; [[ "$(words "$ks_")" == 1 ]] && ok || bad "R28: one seed line with source 'core-0-7-0-backlog D-5 B' (/triage)"
 if [[ "$(words "$ks_")" == 1 ]]; then
   out=$(seed_line "$ks_")
-  [[ "${S_TARGET[ks_]}" == v0.8.0 ]] && ok || bad "R28: the /triage entry's target is v0.8.0"
   grep -qi 'triage' <<<"$out" && ok || bad "R28: the D-5 B entry names triage"
 fi
 ks_=$(by_source 'core-0-7-0-backlog D-3 A')
