@@ -149,3 +149,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: needing 0.8.0 out by 2026-12-14.
   If it turns out wrong: r3 finds more, seen at its review; one more round by day costs about an hour, and the release slips a night (still inside 8 days).
 **Timeline impact:** A: the finish moves from 2026-12-14 to 2026-12-15. B: none, if the release spec is approved today. C: a night lost with nothing gained.
+
+### D-10: How does S6 finish, now that review r4 of the guard's r3 fix round found Q1 and Q2?            [blocks: S6 merge, S7 prep]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-14 by check-in · **Decided:** 2026-12-14
+**Answer (user):** A: fix Q1 and Q2 from review r4's prototype with a new test file, then review r5; a finding that is only a past-depth difference from main and sets no guard key is filed as a known limit, and S6 merges. By the user, 2026-12-14.
+**Unblocked:** S6 merge, S7 prep
+**Why it matters now:** S6 can't merge until its fix round's review is clean (AGENTS.md, D-6 A), and every guard round so far has found another past-depth spelling. S7 waits on S6.
+**Context:**
+- review r4 (.agent/review/core-0-8-0-guard-r4.md): Q1 low, past 32 levels a quote-split `++` or `--` (`+"+"`, `+\+`) runs where main refuses it, open since the depth limit; sets no key. Q2 low, a stale r2 sentence in the guard comment. r4 prototyped the Q1 fix: 14 guard files pass, fuzz finds nothing loosened, cost unchanged.
+- Reviews r2, r3 and r4 each found a past-depth R7 difference from main; none sets a guard key. B-115 records the structural alternative.
+- Refusing every past-depth line after a key breaks 84 or more locked checks that pin R5's "runs otherwise" (measured 2026-12-14).
+**Options:**
+  A. Fix Q1 and Q2 from r4's prototype with a new test file, then review r5 with a stopping rule: a finding that is only a past-depth difference from main and sets no key is filed as a known limit, and S6 merges.
+  B. The structural fix: refuse past the depth limit after a key. A spec change to R5 and the user's locked edits to four test files.
+  C. Merge now: Q1 a documented R7 exception and backlog limit; Q2 a docs-only fix.
+**Recommendation:** A, because the fix is proven and the stopping rule ends the loop. Confidence: medium.
+  What would change it: r5 finding a line that sets a guard key.
+  If it turns out wrong: r5 finds a key-setting line, seen at its review; that is a real bypass, fixed before the merge, and S7 slips a night.
+**Timeline impact:** A: about an hour; S7 tonight. B: S7 slips a night. C: none.

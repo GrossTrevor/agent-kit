@@ -987,3 +987,19 @@ From core-0-8-0-guard review r3. Past the 32-level depth limit, the EXTRA_FAST_C
 - **Revisit when:** none
 
 From core-0-8-0-guard reviews r3 and the r3 test-writer (2026-12-14). The Stop hook (hooks/kit-require-verify.sh) asks a read-only reviewer or a test-writer to run `agent-verify fast`, because the branch's own earlier changes count as changed source in its checkout, even when the lead has told it not to (two agent-verify runs in one checkout collide, and the lead runs it). A subagent has no way to tell the hook that the lead owns verification for that checkout.
+
+### B-117: Earlier guard tests' end-to-end refused() accept any exit 2, not the key's message
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-14
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard review r4 (codex review P3). The end-to-end refused() helpers in the earlier guard test files (r1, structural, r2, r3) accept any exit 2, so a size-cap or other refusal could stand in for the guard's own. tests/test-verify-guard-r4-0-8-0.sh asserts the "EXTRA_FAST_CMD sets <key>" message; later guard test files should do the same.
+
+### B-118: Make the guard's past-depth false-refusal wording precise (a { outside an expansion already read)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-14
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard review r4 (codex exec #2). The documented past-depth false refusal says "a `{` anywhere on the line followed later by `,` or `..`". A `{` inside an expansion already read after an earlier occurrence of the same key doesn't count, so the precise wording is "anywhere on the line, outside an expansion already read after the key". It errs safe (main runs that line too); wording only, in config.sh's comments, ADAPTER.md and the 0.8.0 notes.
