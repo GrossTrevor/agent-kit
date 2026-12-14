@@ -256,7 +256,9 @@ repo a step works in. This isn't a boundary:
   like or a backquote, after any quote marks or backslashes (the key may be split by them), after `+`, after blanks on a
   line with arithmetic, or by `$'..'` or `$".."` with a confident end, is refused with no `=` needed. This adds four false
   refusals, accepted because the guard fails closed: `grep "PROTECTED_TESTS$x" f`, `printf '%s\n' PROTECTED_TESTS"$x-tail"=value`,
-  `echo SPECS_DIR$1` and `grep -q '^BASE_BRANCH$' f && echo 'done'`. A step that needs one belongs in a script file. It refuses a key followed by:
+  `echo SPECS_DIR$1` and `grep -q '^BASE_BRANCH$' f && echo 'done'`. A fifth, only past the depth limit: after a key and
+  more than 32 levels of nested expansion, any later brace group with `,` or `..`, quoted or not, refuses the line
+  (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; ls {a,b}`). A step that needs one belongs in a script file. It refuses a key followed by:
   - an operator ending in `=`: `NAME=x` before the command, after `env` or a wrapper, after `&&` or `;`, with `export`,
     as an argument (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}`
     default or a compound assignment (`((PROTECTED_TESTS|=1))`), with the name split by quote marks, `$'...'`, `$"..."`
