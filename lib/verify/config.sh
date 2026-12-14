@@ -267,7 +267,7 @@ av_guard_strip_raw() {  # av_guard_strip_raw <text> <key>: AV_U2 is <text> with 
   # follows once quote marks and backslashes are read out (av_guard_ops, over "$rest", `+"+"`). Any other failure to find an
   # end is read by main's guard the same way, so no brace check is needed there. False refusals, accepted: past 32 levels of
   # nesting after a key, a { anywhere on the line followed later by , or .. refuses it (`; echo {a,`), and so does a ++ or
-  # -- spelled with quote marks or backslashes inside it (`+"+"`).
+  # -- spelled with quote marks or backslashes inside it (`; echo +"+"`).
   # LIMIT: past the depth limit the guard reads only =, ++, -- and a { followed later by , or ..; any rule later added to
   # the u2/u2t loop of av_extra_fast_guard needs a matching past-depth check here, or R7 breaks the same way.
   local rest=$1 k=$2 out="" re_name='^\$[A-Za-z_][A-Za-z0-9_]*' bq='`' sq="'" dq='"'
@@ -336,7 +336,8 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # `echo SPECS_DIR$1`, and `grep -q '^BASE_BRANCH$' f && echo 'done'` (an anchor before a closing quote, then another quote
   # mark later on the line). A step that needs one belongs in a script file. Also accepted: past 32 levels of nesting
   # after a key, a `{` anywhere on the line followed later by `,` or `..`, quoted or not, closed or not, refuses the line
-  # (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,`): past the limit the guard can't tell quoting.
+  # (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,`), and so does a `++` or `--` spelled with quote
+  # marks or backslashes inside it (the same, then `; echo +"+"`): past the limit the guard can't tell quoting.
   # A name character, `$` or `{` before the key means it isn't read as the key. So the guard also refuses lines that
   # only read a key: one with the key before a backslash (`grep 'KEY\s' f`); one with the key, an expansion and `=` in a
   # plain argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `KEY = x` or `KEY ++` argument, make's spaced form

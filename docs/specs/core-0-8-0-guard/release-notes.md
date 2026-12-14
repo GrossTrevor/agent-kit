@@ -45,8 +45,8 @@ same way.
   refused when an `=`, `++` or `--` follows the key and runs otherwise. One more false refusal comes with it: past 32
   levels of nesting after a key, a `{` anywhere on the line followed later by `,` or `..`, quoted or not, closed or not,
   refuses the line (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,` exits 2), because past the limit the guard can't tell quoting.
-  The line is also refused when a `++` or `--` follows, spelled with quote marks or backslashes inside it (the same line,
-  then `+"+"`). For every line of at most 1,024 bytes the guard
+  The line is also refused when a `++` or `--` follows, spelled with quote marks or backslashes inside it (`echo
+  $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo +"+"` exits 2). For every line of at most 1,024 bytes the guard
   exits 0 or 2, never 139. The depth counter (`AV_GD`) is set to 0 when the guard loads and inside `av_extra_fast_guard`, so a value
   in the caller's environment changes nothing.
 
@@ -83,7 +83,8 @@ or sit next to a guard key.
 - One more, only past the depth limit: a line with a guard key followed by more than 32 levels of nested expansion,
   and then a `{` anywhere on the line followed later by `,` or `..` (quoted or not, closed or not), exits 2
   (`echo $SPECS_DIR` + 33 nested `${e:-`..`}` + `; echo {a,`). The same past 32 levels when a `++` or `--` follows,
-  spelled with quote marks or backslashes inside it (`+"+"`). Move the step into a script file.
+  spelled with quote marks or backslashes inside it (`echo $SPECS_DIR` + 33 nested `${e:-`..`}` + `; echo +"+"`). Move
+  the step into a script file.
 - A kit with its own tests that pin a line over 1,024 bytes or one of the lines above as running updates them.
 
 ## Test files
@@ -98,7 +99,8 @@ New under `tests/` on this branch (`git diff --name-only main...HEAD -- tests/`)
 - `tests/test-verify-guard-structural-0-8-0.sh`
 
 `guard-main-config.sh` is main's `lib/verify/config.sh` as the stage started, frozen for R7's "nothing loosens"
-property; the five test files are T4's (the r1 file holds review r1's F1-F3 cases, the r2 file review r2's N1 and N2, the r3 file review r3's P1 and P2). The cost file prints each shape's time as `# cost <shape>: <seconds> s`.
+property; the six test files are T4's (the r1 file holds review r1's F1-F3 cases, the r2 file review r2's N1 and N2,
+the r3 file review r3's P1 and P2, the r4 file review r4's Q1). The cost file prints each shape's time as `# cost <shape>: <seconds> s`.
 
 Named separately, the user's locked edits:
 - `tests/test-verify-guard-keys-b68-r10-0-8-0.sh` has a locked edit (`test(T1)`, 05919fe), made by the user at
@@ -127,10 +129,12 @@ What the guard still doesn't read. The scanners and the repo's other checks are 
   out.
 - The hook guards (`hooks/kit-guard-*.sh`) and Hawthorne's guard are unchanged.
 
-### Open after review r4 (nothing open; the r4 fix round gets review r5)
+### Open after review r5 (nothing open)
 
 Review r2 (`review-r2.md`) read the r1 fix round alone and confirmed three findings; review r3 read the r2 fix round
-alone and confirmed three more.
+alone and confirmed three more; review r4 read the r3 fix round alone and confirmed two; review r5 read the r4 fix round
+alone and approved under campaign D-10 A's stopping rule (no line that sets a key gets through; its two docs findings
+are fixed here).
 - N1 (low), N2 (medium) and N3 (low) are fixed. N1 and N2: the brace trigger fires only when a scan stopped at the
   depth limit. `tests/test-verify-guard-r2-0-8-0.sh` holds the cases. N3: 748b5f3 (the user's locked edit) makes the r1
   and structural files fail when their end-to-end setup fails.

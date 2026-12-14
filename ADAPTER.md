@@ -259,7 +259,7 @@ repo a step works in. This isn't a boundary:
   `echo SPECS_DIR$1` and `grep -q '^BASE_BRANCH$' f && echo 'done'`. A fifth, only past the depth limit: after a key and
   more than 32 levels of nested expansion, a `{` anywhere on the line followed later by `,` or `..`, quoted or not, closed or
   not, refuses the line (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,`); the line is also refused when a `++` or
-  `--` follows, spelled with quote marks or backslashes inside it (the same line, then `+"+"`). A step that needs one belongs in a script file. It refuses a key followed by:
+  `--` follows, spelled with quote marks or backslashes inside it (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo +"+"`). A step that needs one belongs in a script file. It refuses a key followed by:
   - an operator ending in `=`: `NAME=x` before the command, after `env` or a wrapper, after `&&` or `;`, with `export`,
     as an argument (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}`
     default or a compound assignment (`((PROTECTED_TESTS|=1))`), with the name split by quote marks, `$'...'`, `$"..."`
