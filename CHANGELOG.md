@@ -14,8 +14,9 @@ function. It adds `agent-verify ratchet [--accept]`, the module verbs `attention
 `.agent/logs/<mode>-result.json`, and the directory `~/.config/<KIT_NAME>/pending/` for the kit's version of a file you
 edited. [MIGRATION.md](MIGRATION.md) has the section `## 0.7.0 to 0.8.0`, with each key, its default and the steps.
 With no new key set, no baseline file, no module answering `attention`, no kit probe exiting 4 or answering `semgrep`,
-no kit mode named `ratchet`, no kept file and at most one failing scanner, a kit behaves as on 0.7.0, apart from what
-the guard now refuses (below, including any line over 1,024 bytes) and WORKFLOW-RULES' reworded task-size line. These
+no kit mode named `ratchet` and no kept file, a kit behaves as on 0.7.0, apart from what
+the guard now refuses (below, including any line over 1,024 bytes), WORKFLOW-RULES' reworded task-size line, and, when
+a scanner fails, the later scanners' step lines and the `scanners failed:` list. These
 change behaviour:
 
 **agent-verify and the guard keys (core-0-8-0-verify)**
