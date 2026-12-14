@@ -19,3 +19,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: wanting the backlog to read done before S7 runs.
   If it turns out wrong: an entry is left unset, which `moab close`'s Definition of done check shows; set it then.
 **Timeline impact:** none for A or B; C adds a guard-adjacent change and its review, a day at least.
+
+### D-2: Should a ticked v0.8.0 roadmap row put `: core 0.8.0, <spec>` before its ` (B-<n>)`, where the locked seed test reads the B-id?            [blocks: T4]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-14 by planner · **Decided:** 2026-12-14
+**Answer (user):** A: a ticked row reads '- [x] <row text>: core 0.8.0, <spec> (B-<n>)', so the locked seed test reads the B-id; design.md's sentence corrected. By the user, 2026-12-14.
+**Unblocked:** T4
+**Why it matters now:** design.md ("The roadmap") appends the note after `(B-<n>)`; then the locked `tests/test-backlog-seed.sh` fails, and T4 parks at night.
+**Context:**
+- The seed test reads a row's B-id only from a trailing ` (B-<n>)` (main's `tests/test-backlog-seed.sh:185`) and needs each roadmap-sourced seed line named by its row (`:235-237`). T1's patch changes neither.
+- Planner's scratch copies of main with T1 applied: note at the end, 47/48 (B-1 to B-14 unnamed); note before ` (B-<n>)`, 48/48, and `tests/test-clean.sh` 3/3.
+- R10 asks for the text, `(B-<n>)` and `: core 0.8.0, <spec>`, not their order. R17: no test edit but T1.
+**Options:**
+  A. `- [x] <row text>: core 0.8.0, <spec> (B-<n>)`. The test passes unchanged; the lead corrects design.md's sentence.
+  B. Keep design.md's order; you widen T1's locked edit to allow a note after the B-id, before prep.
+  (C. defer — T4 follows design.md, fails and parks; the ticks wait for the check-in.)
+**Recommendation:** A, because it meets R10 and leaves the locked test as T1 leaves it. Confidence: high.
+  What would change it: something that reads a release note at the very end of a row (none found; a guess).
+  If it turns out wrong: one edit per row later; the seed test catches a wrong order.
+**Timeline impact:** none for A; B adds a locked edit before prep; C moves S7's exit 4 (the ticks) to the check-in.

@@ -962,3 +962,28 @@ From core-0-8-0-guard review r2 (codex exec #3). With no confident end, then =, 
 - **Revisit when:** none
 
 From core-0-8-0-guard review r2 (same shape as N3). tests/test-verify-guard-structural-0-8-0.sh:169, :174 and :209-210: new_git ... || return 2 with run_mock's status ignored, so a failed setup passes with only the direct checks. Read, not run. The file is locked: the user's edit at a check-in (run_mock web || bad ..., the same for workspace).
+
+### B-114: Guard R7 generators should include r3's composite tokens (deep block, $$'{a,b}', key in a brace group)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-14
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard review r3. The R7 property generators (tests/test-verify-guard-r2-0-8-0.sh, .agent/review/s6-r2/fuzz-r2.sh, s6-r3/fuzz-r3.sh) didn't reach multi-token shapes: a 33-deep expansion followed by `$$'{a,b}'`, or a key plus an expansion inside a brace group. tests/test-verify-guard-r3-0-8-0.sh adds these as composite tokens; a future guard round's generator should start from that token set, not r2's.
+
+### B-115: Past the guard's depth limit, every new u2/u2t rule needs its own past-depth check
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-14
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard review r3. Past the 32-level depth limit, the EXTRA_FAST_CMD guard reads only `=`, `++`, `--` and a `{` followed later by `,` or `..` (av_guard_strip_raw, lib/verify/config.sh). Any rule later added to the u2/u2t loop needs a matching past-depth check, or R7 (nothing main refuses runs) breaks the same way it did in reviews r2 and r3. A structural alternative, refusing every line whose scan stops at the depth limit after a key, would end the class but breaks 84 checks in three locked tests that pin R5's "runs otherwise" (measured 2026-12-14): a spec change plus locked edits, for a later release.
+
+### B-116: The Stop hook asks read-only subagents to run agent-verify the lead owns
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-14
+- **Versions:** core 0.7.0, web-agent-kit 2026.11.25
+- **Source:** none
+- **Revisit when:** none
+
+From core-0-8-0-guard reviews r3 and the r3 test-writer (2026-12-14). The Stop hook (hooks/kit-require-verify.sh) asks a read-only reviewer or a test-writer to run `agent-verify fast`, because the branch's own earlier changes count as changed source in its checkout, even when the lead has told it not to (two agent-verify runs in one checkout collide, and the lead runs it). A subagent has no way to tell the hook that the lead owns verification for that checkout.

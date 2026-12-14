@@ -112,10 +112,10 @@ eight days.
   - core-0-8-0-guard has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or filed in the backlog, and the guard task's fix round has its own review before the merge
 
 ### S7: Release 0.8.0
-- Covers: release-0-8-0
+- Covers: release-0-8-0: T2 T3 T4 T5
 - Depends on: S1, S2, S3, S4, S5, S6
 - Exit criteria:
-  - every release-0-8-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - every release-0-8-0 night task (T2-T5) is done, and `tests/run.sh` passes on the stage branch with shellcheck run (T1 is the user's by day; T6 the check-in's after S7, release-0-8-0 D-1 A)
   - `VERSION` is 0.8.0, CHANGELOG.md's first heading is `## 0.8.0 (<date>)` with every spec's release notes, and MIGRATION.md's 0.7.0 to 0.8.0 section lists every new key with its default
   - `tools/release-check.sh` passes on the stage branch, and `tools/make-release.sh` builds the 0.8.0 tarball
   - every v0.8.0 roadmap row is ticked with where it landed (the backlog's `done` sets are made at the check-in after S7, as a run can't write the backlog: release-0-8-0 D-1 A)

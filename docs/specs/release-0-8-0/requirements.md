@@ -8,7 +8,8 @@ core-0-8-0-lean (S5) and core-0-8-0-guard (S6). Modelled on release-0-7-0, the l
 **Status:** approved by the user, 2026-12-14.
 
 **Open decisions:** none. D-1 A (2026-12-14): the backlog's `done` sets (R12) are made by the lead at the check-in
-after S7, because a run can't write the backlog.
+after S7, because a run can't write the backlog. D-2 A (2026-12-14): a ticked row's note goes just before its
+` (B-<n>)` (design "The roadmap").
 
 **Already decided:**
 - campaign core-0-8-0 D-8 A: the guard stage is S6, the release S7, and B-78's locked seed-test edit is made at S7's

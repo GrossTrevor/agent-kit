@@ -42,8 +42,9 @@ The re-approval line comes from `hw_approval_hash` and `git diff 0082910 -- lib/
 release branch, as in 0.7.0's design.
 
 ## The roadmap
-Each of the fourteen rows goes from `- [ ]` to `- [x]`, its text and `(B-<n>)` kept, with `: core 0.8.0, <spec>` added
-at the end. No other row is touched.
+Each of the fourteen rows goes from `- [ ]` to `- [x]`, its text and `(B-<n>)` kept, with `: core 0.8.0, <spec>` put
+just before ` (B-<n>)`, which stays last because the locked seed test reads a row's B-id only there (D-2 A):
+`- [x] <row text>: core 0.8.0, <spec> (B-<n>)`. No other row is touched.
 
 ## The backlog
 Every write is `kit-status backlog set`, in the main checkout, never an edit of `docs/specs/backlog.md`. A Hawthorne
