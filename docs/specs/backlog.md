@@ -403,7 +403,7 @@ IA-1.1 Stop hook blocks once per tree (web D-17, deferred with default B); optio
 The planner and `kit-status --check` flag a task whose owned files are a locked test or a source pinned in tests/fixtures/render-0.4.0.sha256 (every agents/*.md and skills/*/SKILL.md), so plans say so up front. From campaign core-0-7-0 D-7 A (S3 comment in docs/specs/core-0-7-0/campaign.md).
 
 ### B-51: A bounded locked edit for recomputed sum lines of named sources
-- **Kind:** follow-up · **Size:** M · **Target:** v0.8.0
+- **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** campaign core-0-7-0 D-7 A
 - **Revisit when:** none
@@ -411,7 +411,7 @@ The planner and `kit-status --check` flag a task whose owned files are a locked 
 v0.8.0: a user-approved locked edit bounded to recomputed sum lines for named sources, so a run can finish a task that changes a pinned source (S1b parked T6 on locked render sums). From campaign core-0-7-0 D-7 A. Planned for v0.9.0 by roadmap-1-0 D-4 A; the target field stays v0.8.0 because the locked `tests/test-backlog-seed.sh` pins it (campaign core-0-8-0 D-4 A), until the user's edit at S6's check-in.
 
 ### B-52: /triage: research a batch of backlog entries and send the user's picks to /spec
-- **Kind:** idea · **Size:** L · **Target:** v0.8.0
+- **Kind:** idea · **Size:** L · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog D-5 B
 - **Revisit when:** none
@@ -646,7 +646,7 @@ Do: probe it with one live worktree-isolated subagent. If the cwd is the parent'
 
 ### B-78: The backlog seed test pins targets the backlog is meant to change
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.8.0
-- **Status:** open · **Filed:** 2026-12-10 by lead
+- **Status:** done core 0.8.0, release-0-8-0 T1 · **Filed:** 2026-12-10 by lead
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** campaign core-0-8-0 D-4 A
 - **Revisit when:** none
