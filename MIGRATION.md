@@ -630,17 +630,24 @@ Sync the release the same way as step 1 above, with the new tarball:
 bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.8.0.tar.gz --into <the kit's checkout>/core
 ```
 A minor release: six new adapter keys, each defaulting to 0.7.0's behaviour, no changed default, no new adapter.sh
-function and several new commands. A kit's `adapter.conf` and `adapter.sh` keep working as they are. The two things that
-can change what a kit sees with no new input are the `EXTRA_FAST_CMD` guard, which now refuses more lines, and the
-reworded task-size line in WORKFLOW-RULES (both below).
+function and several new commands. A kit's `adapter.conf` and `adapter.sh` keep working as they are. What can change
+what a kit sees with no new input (each below):
+- the `EXTRA_FAST_CMD` guard, which now refuses more lines, and any line over 1,024 bytes;
+- the reworded task-size line in WORKFLOW-RULES;
+- a kit mode named `ratchet`, which now FAILs `kit-info health`;
+- a kit `kit_probe_tool` that already answers `semgrep`, which now decides whether semgrep runs;
+- more than one failing scanner in `full`.
 
 What a kit does after syncing:
 - Reinstall, so the agents, skills and rules are rendered with the new text (the reviewer, decide, formal-model,
-  planner, implementer, hawthorne, moab, ship and status files, and `rules/CORE-RULES.md`'s new `## Code comments`):
+  planner, implementer, hawthorne, moab and ship files, `rules/WORKFLOW-RULES.md`'s task-size line and
+  `rules/CORE-RULES.md`'s new `## Code comments`):
 ```bash
 bash <the kit's checkout>/core/tools/kit-install.sh
 ```
-- Know the six new keys. Each is optional and has a `(0.8.0)` row under "New adapter keys":
+- Know the six new keys. A key set after the reinstall above takes effect at the next one: set the `SECOND_OPINION_*`
+  keys, `TASK_SIZE_NOTE` and `INSTALL_EXTRA_RULES` first, or reinstall again. `SCAN_EXCLUDES_UNTRACKED` is read on
+  each run. Each key is optional and has a `(0.8.0)` row under "New adapter keys":
   - `INSTALL_EXTRA_RULES`, default none. A list of `<target>|<header>` items, one per other tool's rules file that the
     installer should write the shared rules into. A kit that copied the shared rules into another tool's file by hand
     sets it (a block item with no header, or a header item for a whole file) and drops that step. A kit that does not
@@ -659,9 +666,9 @@ bash <the kit's checkout>/core/tools/kit-install.sh
     an empty `SECOND_OPINION_NAME` while a command is set, a `TASK_SIZE_NOTE` that is empty or holds `{{` or a
     backtick, and an invalid `SCAN_EXCLUDES_UNTRACKED` item (`scan-excludes`).
 - The `EXTRA_FAST_CMD` guard. A kit's own `EXTRA_FAST_CMD` can now exit 2 on `fast` where it ran before. Nothing changes
-  for a line that doesn't set or sit next to a guard key (`PROTECTED_TESTS`, `BASE_BRANCH`, `SPECS_DIR`,
-  `LOCAL_DB_HOSTS` and the other guard keys):
-  - A line over 1,024 bytes (the cap was 4,096) exits 2. Move the step into a script file and put its path in
+  for a line of at most 1,024 bytes that doesn't set or sit next to a guard key (`PROTECTED_TESTS`,
+  `BASE_BRANCH`, `SPECS_DIR`, `LOCAL_DB_HOSTS` and the other guard keys):
+  - A line over 1,024 bytes exits 2 (0.7.0 had no cap). Move the step into a script file and put its path in
     `EXTRA_FAST_CMD`.
   - A line with a guard key directly before an expansion exits 2, even when it only reads the key. Move the step into
     a script file.
@@ -681,7 +688,9 @@ bash <the kit's checkout>/core/tools/kit-install.sh
   - A kit with its own tests that pin a line over 1,024 bytes, or one of the lines above, as running updates them.
 - A kit with a `kit_probe_tool` can now answer exit 4 for a tool that doesn't apply on a machine (`kit-info tools` shows
   it as not applicable), instead of marking it `required` with a note. Nothing is required: with
-  `SCAN_EXCLUDES_UNTRACKED` unset, no probe exiting 4 and at most one failing scanner, a kit's `full` is as before.
+  `SCAN_EXCLUDES_UNTRACKED` unset, no probe exiting 4, no probe answering `semgrep` and at most one failing scanner, a
+  kit's `full` is as before. A kit whose `kit_probe_tool` already answers `semgrep` (any exit but 3) now decides whether
+  `full`, `paths` and `audit` run semgrep: check that answer; exit 3 keeps 0.7.0's `semgrep --version` check.
   A module may also answer the new `attention <merge-base>` verb, and the new `counts <lint|typecheck> <dir>` verb.
 - A kit mode named `ratchet` now FAILs `kit-info health`, as the core's other mode names do. Rename it.
 - To adopt the lint ratchet (optional; with no baseline file, lint and typecheck steps run as before), run this in your
@@ -693,9 +702,10 @@ agent-verify ratchet --accept
   The baseline is read only from the merge-base (the base branch's copy), so a branch can't loosen it for itself: the
   baseline a branch commits takes effect once merged.
 - A kit that carried its own copy of the reviewer agent to use a different second opinion deletes it and sets
-  `SECOND_OPINION_NAME`, `SECOND_OPINION_CMD` and `SECOND_OPINION_ASK_CMD` instead. It also allows the command in its
-  own settings, and excludes it from the sandbox (`sandbox.excludedCommands`) when it needs a login the sandbox
-  hides, for each command it sets, and lists the tool in its own `CHECK_TOOLS`: `kit-info tools` doesn't check it.
+  `SECOND_OPINION_NAME`, `SECOND_OPINION_CMD` and `SECOND_OPINION_ASK_CMD` instead.
+- A kit that sets another second opinion allows the command in its own settings, and excludes it from the sandbox
+  (`sandbox.excludedCommands`) when it needs a login the sandbox hides, for each command it sets, and lists the tool
+  in its own `CHECK_TOOLS`: `kit-info tools` doesn't check it.
 - A kit that runs a multi-repo workspace sets `SECOND_OPINION_CMD` to `codex -C <repo> review --base <base>` (`-C` is
   Codex's top-level `--cd`), and changes its allow rule and its `sandbox.excludedCommands` entry to
   `codex -C * review *`, never `codex -C *`. At the default command there is no `<repo>` to fill, so each repo's run

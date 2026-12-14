@@ -13,15 +13,17 @@ function. It adds `agent-verify ratchet [--accept]`, the module verbs `attention
 `kit_probe_tool` ("not applicable here"), `kit-info result-schema` and `kit-info result-check <file>`, the result file
 `.agent/logs/<mode>-result.json`, and the directory `~/.config/<KIT_NAME>/pending/` for the kit's version of a file you
 edited. [MIGRATION.md](MIGRATION.md) has the section `## 0.7.0 to 0.8.0`, with each key, its default and the steps.
-With no new key set, no baseline file, no module answering `attention`, no kit probe exiting 4 and no kept file, a kit
-behaves as on 0.7.0, apart from what the guard now refuses (below) and WORKFLOW-RULES' reworded task-size line. These
+With no new key set, no baseline file, no module answering `attention`, no kit probe exiting 4 or answering `semgrep`,
+no kit mode named `ratchet`, no kept file and at most one failing scanner, a kit behaves as on 0.7.0, apart from what
+the guard now refuses (below, including any line over 1,024 bytes) and WORKFLOW-RULES' reworded task-size line. These
 change behaviour:
 
 **agent-verify and the guard keys (core-0-8-0-verify)**
 
 A minor release addition: one new adapter key, one new module verb, and changes to `agent-verify full`, `paths`, `diff`
 and `audit`, to `kit-info tools` and `health`, and to the `EXTRA_FAST_CMD` guard. With `SCAN_EXCLUDES_UNTRACKED` unset,
-no module answering `attention`, no kit probe exiting 4 and at most one failing scanner, a kit behaves as on 0.7.0.
+no module answering `attention`, no kit probe exiting 4 or answering `semgrep` and at most one failing scanner, a kit
+behaves as on 0.7.0.
 
 **Changed: the `EXTRA_FAST_CMD` guard refuses more spellings of a guard key being set (B-68)**
 - The guard (`av_extra_fast_guard`) exits 2 naming the key, and the step doesn't run, when a guard key (`AV_GUARD_KEYS`
@@ -136,6 +138,10 @@ and no kept file, an install is as in 0.7.0.
   does not exist.
 - If `diff` is not on PATH, the install writes the copies only and warns once: `diff isn't on PATH: <~ pending> holds
   the kit's versions of the kept files, with no diffs`. A `diff` that fails on one file warns for that file.
+- Pending copies are private from the moment they're written: they are copied into a mode-0700 holder, made private,
+  and only then moved into place, so no group- or other-readable `pending.new.*` exists, even if a chmod fails.
+- If `pending/` can't be made private after the copy, the install stops at step 5 naming the path and leaves no
+  readable `pending/`; the earlier steps' writes stay.
 
 **New refusals, all in the check phase (nothing is written)**
 - An `INSTALL_EXTRA_RULES` item that is malformed (not a target, one bar, then a header or nothing); whose target is
@@ -150,8 +156,6 @@ and no kept file, an install is as in 0.7.0.
   compared by component, so `~/.loc` or `~/xs01` beside `~/xs01x/R.md` still install.
 - `pending/` is now mode 0700, and each pending copy and `.diff` has no group or other permission bits, so a diff
   quoting a private edit isn't readable by others.
-- Privacy of `pending/` is checked after the copy: if it can't be made private, the install dies naming the path
-  and leaves no readable `pending/`.
 - An item whose target is a symlink with a trailing slash in its text (`~/lnk` pointing at `~/.claude/settings.json/`),
   or a resolved target ending in `/`, `/.` or `/..`: the link's resolved path is now compared too, so these no
   longer slip past the checks above. A target below a file the installer writes (`~/.claude/CLAUDE.md/x`,
@@ -159,8 +163,6 @@ and no kept file, an install is as in 0.7.0.
 - A header whose last byte is NUL now gets the blank line (it was treated as ending in a newline).
 - An item whose target is the very file the installer writes `~/.claude/CLAUDE.md` or the Codex file through, when
   that is a link (a trailing-slash link, or a chain of links): the path `readlink -f` gives is protected too.
-- Pending copies are private from the moment they're written: they are copied into a mode-0700 holder, made private,
-  and only then moved into place, so no group- or other-readable `pending.new.*` exists, even if a chmod fails.
 - `~/.config/<KIT_NAME>/pending` that exists and is not a plain directory (a file, or a symlink): `<path> isn't a plain
   directory: move it, then install again`.
 
@@ -361,6 +363,7 @@ bytes; a guard key directly before an expansion, even when the line only reads t
 `printf '%s\n' PROTECTED_TESTS"$x-tail"=value`, `echo SPECS_DIR$1`); `grep -q '^BASE_BRANCH$' f && echo 'done'` (a regex
 anchor before a closing quote, then another quote mark later on the line); and, past the depth limit, a `{` followed
 later by `,` or `..`, or a `++` or `--` spelled with quote marks or backslashes. MIGRATION.md lists them.
+
 **Tests:**
 - New test files, all mode 100755, shellcheck clean, with no twelve-digit run (`git diff --name-only --diff-filter=A
   0082910 HEAD -- tests/` lists 37 test files and the fixture `tests/fixtures/guard-main-config.sh`, all below):
