@@ -118,7 +118,7 @@ eight days.
   - every release-0-8-0 task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - `VERSION` is 0.8.0, CHANGELOG.md's first heading is `## 0.8.0 (<date>)` with every spec's release notes, and MIGRATION.md's 0.7.0 to 0.8.0 section lists every new key with its default
   - `tools/release-check.sh` passes on the stage branch, and `tools/make-release.sh` builds the 0.8.0 tarball
-  - every v0.8.0 roadmap row is ticked with where it landed, and B-1 to B-14, B-54, B-68, B-90 and B-96 are `done` in the backlog
+  - every v0.8.0 roadmap row is ticked with where it landed (the backlog's `done` sets are made at the check-in after S7, as a run can't write the backlog: release-0-8-0 D-1 A)
 
 ## Risks
 | risk | likelihood | impact | mitigation |
