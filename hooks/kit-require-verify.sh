@@ -65,6 +65,8 @@ if [[ -n "$risk" ]]; then more="$vcmd $full and $risk"; else more="$vcmd $full";
   echo "Run: $vcmd $fast   ($more before review)."
   tdir=""; ka_val tdir VERIFY_STAMP_TRUSTED
   [[ -z "$tdir" ]] || echo "A pass counts only from a bare \`$vcmd $fast\` run as a Bash tool call, with nothing around it (VERIFY_STAMP_TRUSTED)."
+  # A subagent can't tell the lead owns verify here (B-116, D-1 A); message only, the decision above is unchanged. Unparsable input adds nothing.
+  [[ "$(jq -r '.hook_event_name // empty' <<<"$input" 2>/dev/null)" == SubagentStop ]] && echo "If your brief says the lead runs verify in this checkout, don't run it: say so in your final message and stop."
   echo "Fix failures and paste the final summary. If verify itself is broken, say so instead of retrying."
 } >&2
 exit 2
