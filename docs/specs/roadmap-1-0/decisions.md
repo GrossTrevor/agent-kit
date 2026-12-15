@@ -160,3 +160,22 @@ so if 1.0 includes them, its date isn't ours to set.
   What would change it: a SubagentStop probe with no usable field (B-116 then moves to v0.9.0).
   If it turns out wrong: a row moves to v0.9.0.
 **Timeline impact:** A: 7 tasks, about a day, so v0.9.0 (2026-12-19) slips about a day. B: 5 tasks, under a day. C: none.
+
+### D-9: Should v0.9.0's C-32 make `hawthorne approve` refuse inside Claude Code, or may the agent run it after you say yes?   [blocks: C-32 (B-16), v0.9.0]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-15 by triage · **Decided:** 2026-12-15
+**Answer (user):** A: the agent may approve. Keep C-32's protected overlay copy and its re-checks, drop the refusal inside Claude Code, and record in the run file whether `hawthorne approve` ran inside Claude Code. Starting a run stays the user's.
+**Unblocked:** C-32 (B-16), v0.9.0
+**Why it matters now:** C-32 is planned for v0.9.0 and contradicts what you decided for the work kit on 2026-12-11. Built as written, it brings back the problem you asked to remove.
+**Context:**
+- C-32 stores a private copy of the approved overlay, and makes `approve` refuse under `CLAUDECODE` and confirm on a terminal (the 0.4.0 plan's C-32 row).
+- Your 2026-12-11 decision (work kit B-13): the agent may approve the exact run you said yes to. Starting a run stays yours.
+- Both skills already work that way (`skills/hawthorne/SKILL.md:57`, `skills/moab/SKILL.md:86`).
+- Approval is tied to the overlay's and scope's hash (`lib/hawthorne/overlay.sh:364`), and a run's own guard refuses `approve` overnight (`lib/hawthorne/policy.sh:122`).
+**Options:**
+  A. Keep C-32's overlay copy and re-checks, drop the refusal. No extra command at check-in; only the skill enforces "after a yes".
+  B. Build C-32 as written. An agent can't approve a run; you run one more command each night, and both skills change.
+  C. A, plus a hook that records your question-tool answer for that run id, which `approve` requires. Enforced, but a new hook to build and review.
+**Recommendation:** A, because you still start every run yourself. Confidence: medium.
+  What would change it: an agent approving a run you hadn't agreed to.
+  If it turns out wrong: the run file shows an approval you didn't give; add B's refusal then, a small change.
+**Timeline impact:** A: none, slightly less work. B: none. C: about one more task and a review (a guess).

@@ -1108,3 +1108,99 @@ The check-in's `--record --why '   '` records a reason that is only spaces: `--w
 - **Revisit when:** none
 
 `path_of` in `lib/status/store.sh:131` gained an optional third argument for the branch in 0.8.1 (B-85), but no caller passes it: the branch comes from `CHECK_BRANCH`. Dropping the `${3:-...}` leaves `${CHECK_BRANCH:-$PREFIX$2}`. Advisory line in core-0-8-1's release reviews r1 and r2.
+
+### B-132: moab status still says to merge a stage's review after the next stage is prepped stacked on it
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.8.2
+- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Versions:** core 0.8.0, web-agent-kit 2026.11.25
+- **Source:** work-kit triage 2026-12-15, its B-1
+- **Revisit when:** none
+
+After `moab prep <campaign> --stack` prepares S4 on S3's branch, `moab status` keeps "merge S3's review before S4 can start from the base" under Waiting on you. The `waiting` list in `lib/moab/view.jq:56-58` looks only at the dep's `merged_at` and the dependent's status. `moab prep` already records the stacking as `.from` on the prepared stage (`lib/moab/stage.sh:154`), and nothing there reads it. Fix: leave out a dependent whose `.from` names that stage, and drop the line when no dependent is left. Reported on core 0.7.0; found by reading the code in 0.8.1, not reproduced.
+
+### B-133: A task branch merged by rebase or squash counts as unmerged: hawthorne init refuses the next stage
+- **Kind:** kit-issue · **Size:** M · **Target:** v0.8.2
+- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Versions:** core 0.8.0, web-agent-kit 2026.11.25
+- **Source:** work-kit triage 2026-12-15, its B-11
+- **Revisit when:** none
+
+`hw_unmerged_done` (`lib/hawthorne/run.sh:343`) asks only `merge-base --is-ancestor`, so after a rebase or squash merge the next stage's prep refuses on every done task whose branch still exists, even when the check-in recorded the stage with `--merged`. `mb_detect_merges` (`lib/moab/stage.sh:52`) has the same blind spot, which its comment states. Checked on 0.8.1: for a cherry-picked branch `--is-ancestor` exits 1 while `git cherry <base> <branch>` shows only `-` lines.
+
+Fix idea: also count a branch as merged when `git cherry <start> <branch>` succeeds with no `+` line, or when Moab recorded its stage as merged. `git cherry` doesn't see a squash of several commits, so that case needs the record or a tree comparison. A failing git must still refuse. Out of scope: the fold's ancestry checks (`run.sh:1009`, `1029`, `1092`) and `hawthorne task done` (`run.sh:574`), which need strict ancestry. Workaround: rename the merged branches, since a branch gone from every repo counts as merged.
+
+### B-134: hawthorne spec done accepts a review whose verdict is still fix-needed
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.8.2
+- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Versions:** core 0.8.0, web-agent-kit 2026.11.25
+- **Source:** work-kit triage 2026-12-15, its B-16
+- **Revisit when:** none
+
+A run's reviewer wrote `fix-needed` with four confirmed findings. The lead fixed and folded all four, but nothing wrote a new verdict, so after the merge `kit-status --check` reports "phase is merged, but the review verdict is 'fix-needed'". The skills already ask for one re-review (`skills/ship/SKILL.md` step 8, which `skills/hawthorne/SKILL.md` follows), but the script doesn't hold it: `cmd_spec` (`lib/hawthorne/run.sh:835`) reads the evidence file's first line and never the review's.
+
+Fix idea: for a run that isn't partial, `hawthorne spec <slug> done` reads line 1 of the review file and, unless it starts with `approve`, refuses or records the spec as not ready, and says to re-run the reviewer on the folded head. The lead never edits the verdict itself. The spec decides between refusing and recording, so that a re-review that still finds bugs can't leave a run stuck.
+
+### B-135: agent-verify diff misreads uncommitted paths with a space, so a risk path can read as LOW
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.8.2
+- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Versions:** core 0.8.0, web-agent-kit 2026.11.25
+- **Source:** work-kit triage 2026-12-15, found while checking its B-5
+- **Revisit when:** none
+
+`lib/verify/diff.sh:135` and `lib/kit-common.sh:65` take an uncommitted file's path with `git status --porcelain | awk '{print $NF}'`, which keeps only the text after the last space, with git's closing quote. Reproduced on 0.8.1 with the web mock: an untracked `migrations/one.ts` gives `CHANGE REPORT: RISK` (database migrations), while `migrations/one two.ts` gives `CHANGE REPORT: LOW (1 files, 0 needing attention)`, and `kit_changed_source` lists it as `two.ts"`. The Stop gate still blocked, and the verify stamp's fingerprint still changed when the file was edited, so the gate held in that case. The list also feeds the affected-package and untested checks, which weren't tried.
+
+Fix: read `git status --porcelain -z` and `git diff --name-only -z` (a rename record holds two paths) in one shared function. Paths with a newline, a quote or non-ASCII characters, which git also quotes, need cases too.
+
+### B-136: Locked test edits a plan pins: checked at prep, unlocked per file for the run, never by the blanket flag
+- **Kind:** kit-issue · **Size:** L · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Versions:** core 0.8.0, web-agent-kit 2026.11.25
+- **Source:** work-kit triage 2026-12-15, its B-12 and B-14
+- **Revisit when:** none
+
+Two reports with one cause: the core has no notion of a locked test edit that the approved plan names.
+- `hawthorne start` refuses while `.agent/allow-test-edits` exists (`hw_refuse_weakened`, `lib/hawthorne/session.sh:72`, from the kit's `WEAKENED_FILES`), though prep and preflight pass with it. A stage whose plan pins locked edits therefore needs the user to delete the flag, start, and create it again before the first task reaches a pinned row.
+- A locked suite the plan doesn't pin shows up only when a task turns it red at night, and the task parks. That cost three nights in one campaign. Each time a suite asserted an exact list that a new resource joined; once the file was locked only after plan.md was written.
+
+Direction: don't accept the flag at start. It unlocks every test all night, which core-workflow D-1 passed over (its option C). Instead plan.md gets a pinned table (file, task, what changes), prep shows it, the approval hash covers it, and the test guard allows those files for that run only. Prep also lists test files that became locked since plan.md's last commit. Later, if worth the cost: a scratch dry run at prep that names each locked suite going red outside the table, and one brief covering all the unpinned rows once a run hits the first.
+
+Spec it with B-50 (the planner flags a task that owns a locked test) and B-51 (a bounded locked edit). It touches a guard, so a fix round gets its own review.
+
+### B-137: The default second-opinion prompt command fails at a workspace root that isn't a git repo
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Versions:** core 0.8.0, web-agent-kit 2026.11.25
+- **Source:** work-kit triage 2026-12-15, its B-18
+- **Revisit when:** none
+
+`codex exec "<prompt>"`, the default `SECOND_OPINION_ASK_CMD` (`lib/adapter.sh:123`), fails from a multi-repo workspace's root: "Not inside a trusted directory and --skip-git-repo-check was not specified." /decide, /formal-model and the reviewer all use it. A kit on 0.8.0 or later can set the key to `codex exec --skip-git-repo-check "<prompt>"` today, with its sandbox exclusion and allow rule to match. Changing the default waits for a minor release, so do it with B-124, which changes the same default, and say in ADAPTER.md and MIGRATION.md what a workspace kit sets, next to the `-C <repo>` guidance for `SECOND_OPINION_CMD`.
+
+### B-138: The morning report can't name a kit's planned review units, so a template falls back to the spec slug
+- **Kind:** kit-issue · **Size:** M · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Versions:** core 0.8.0, web-agent-kit 2026.11.25
+- **Source:** work-kit triage 2026-12-15, its B-4
+- **Revisit when:** none
+
+A morning-actions template gets `{{SHIP}}`, `{{SLUG}}`, `{{REPO}}` and the like, but nothing for a kit that splits one spec into several named review units. One report told the user to open a stack named after the spec slug in each of three packages; the spec's real units had other names, and one was already open. In a workspace the template is also printed once per repo (`lib/hawthorne/report.sh:183-190`), so a kit can't give a step that belongs to the spec once.
+
+Fix idea: an optional adapter function that prints the planned, not yet opened review units for a spec, and a way for the template to repeat a step per unit, once per spec. Undefined keeps today's output. It's a new adapter function, so it waits for a minor release.
+
+### B-139: The installer replaces INSTALL_HOME without saying that a file in it was edited locally
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Versions:** core 0.8.0, web-agent-kit 2026.11.25
+- **Source:** work-kit triage 2026-12-15, its B-2
+- **Revisit when:** none
+
+`tools/kit-install.sh` swaps the whole INSTALL_HOME for a staged copy and removes the old one (step 1, lines 203-221). Agents and skills placed elsewhere are kept when edited, with a pending copy and a diff since 0.8.0, but nothing compares the files inside INSTALL_HOME. A kit's credential check that existed only as a local edit to the installed `kit/adapter.sh` was lost that way, and the next Moab preflight failed with credentials UNKNOWN.
+
+Fix idea: record the hashes of the installed copy at install time, and at the next install compare before the swap. For each edited file, save the edited copy and a diff under `~/.config/<KIT_NAME>/pending/` and list it in the summary. An install with no recorded hashes says it couldn't check. Whether to warn or refuse is the spec's question.
+
+### B-140: Guard G-8 refuses a read-only search whose quoted pattern holds a parenthesis and a scheduler word
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Source:** work-kit triage 2026-12-15, its B-13 side note
+- **Revisit when:** none
+
+The shell guard refuses `grep -rnE "(hawthorne approve|at the check-in)" <dir>` as the user's command behind a scheduler, because G-8 strips quotes and then cuts at `(` and `|`, so `at` reads as a command. Reproduced on 0.8.1 with the web mock; patterns without the scheduler word pass. The guard's header documents the quote handling, and B-123 was the same cause in a check-in reason. The refusal is safe and costs only a reworded search. Skipping quoted text would open spellings such as `bash -c "..."`, so leave it unless it gets frequent. Workaround: the Read and Grep tools, or a pattern without the scheduler word.
