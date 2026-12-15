@@ -8,7 +8,7 @@
 #   moab approve <campaign>     the user, from their own shell: approve campaign.md as it is now (again after a re-plan)
 # Each day (/moab checkin, with the user):
 #   moab checkin <campaign>     last night's outcome, what's parked and decided, reviews, journal, course check
-#   moab checkin <campaign> --record --verdict on-track|at-risk|off-track --why <text> [--merged S1,S2]
+#   moab checkin <campaign> --record --verdict on-track|at-risk|off-track --why <text>|--why-file <f> [--merged S1,S2]
 #   moab prep <campaign> [--stage <id>] [--stack]   prepare tonight's stage: Hawthorne preflight, init, dry run, overlay
 #   moab preflight <campaign> [--usage-reset]       the user, from their shell: every start check, without starting
 #   moab start <campaign> [--usage-reset]           the user, from their shell: preflight (pulls the base), then hawthorne start
