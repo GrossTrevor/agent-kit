@@ -160,7 +160,7 @@ check_phase() {
     done <<<"$rs"
   fi
   all_ext=$(jq -r '(.tasks | length) > 0 and (.tasks | all(.eff != "done" or .external))' "$v")
-  (( rank >= 1 )) && ! spec_reqs "$slug" >/dev/null 2>&1 && mismatch "phase is $phase, but neither requirements.md nor bugfix.md is in the checkout, on $CHECK_SHIP or on the base branch"
+  (( rank >= 1 )) && ! spec_reqs "$slug" >/dev/null 2>&1 && mismatch "phase is $phase, but neither requirements.md nor bugfix.md is in the checkout, on $PREFIX$slug or on the base branch"
   (( rank >= 2 )) && ! spec_has "$slug" plan.md && [[ "$all_ext" != true ]] && mismatch "phase is $phase, but there's no plan.md"
   if (( rank >= 4 && rank <= 7 && ! ship )); then
     if [[ "$all_ext" == true ]]; then cnote "no $CHECK_SHIP branch; the tasks were all done outside the pipeline"

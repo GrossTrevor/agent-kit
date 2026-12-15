@@ -110,19 +110,20 @@ cmd_checkin() {
   say "Then record the verdict: moab checkin $C --record --verdict on-track|at-risk|off-track --why '<one line>'|--why-file <f> [--merged <stages>]"
 }
 mb_checkin_record() {
-  local verdict="" why="" wf="" merged=""
+  local verdict="" why="" wf="" merged="" has_why=0 has_wf=0
   while (( $# )); do
     case "$1" in
       --verdict) verdict=${2:-}; shift 2 || die "--verdict needs a value" ;;
-      --why) why=${2:-}; shift 2 || die "--why needs text" ;;
-      --why-file) wf=${2:-}; shift 2 || die "--why-file needs a path" ;;
+      --why) why=${2:-}; has_why=1; shift 2 || die "--why needs text" ;;
+      --why-file) wf=${2:-}; has_wf=1; shift 2 || die "--why-file needs a path" ;;
       --merged) merged=${2:-}; shift 2 || die "--merged needs stage ids" ;;
       *) die "unknown argument: $1" ;;
     esac
   done
   case "$verdict" in on-track|at-risk|off-track) ;; *) die "--verdict is on-track, at-risk or off-track" ;; esac
-  if [[ -n "$wf" ]]; then
-    [[ -z "$why" ]] || die "--why and --why-file are alternatives: give one"
+  (( has_why && has_wf )) && die "--why and --why-file are alternatives: give one"
+  if (( has_wf )); then
+    [[ -n "$wf" ]] || die "--why-file needs a path"
     [[ -f "$wf" && -r "$wf" ]] || die "--why-file: can't read $wf"
     # Command substitution drops trailing newlines; a newline left inside is a second line.
     why=$(<"$wf")
