@@ -755,3 +755,36 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - WORKFLOW-RULES' "Small tasks" line reads "(~200 changed lines per task)" at the default, and CORE-RULES gains
   `## Code comments`.
 - Known limits for 0.8.0 are listed at the end of the 0.8.0 CHANGELOG entry.
+
+## 0.8.0 to 0.8.1
+Sync the release the same way as step 1 above, with the new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.8.1.tar.gz --into <the kit's checkout>/core
+```
+A patch release: no new keys, no changed defaults, no new adapter.sh function and no new command; one new flag,
+`moab checkin --record --why-file <f>`. A kit's `adapter.conf` and `adapter.sh` stay as they are.
+
+What a kit does after syncing:
+- Reinstall, so the reviewer, decide, formal-model and moab files are rendered with the new text:
+```bash
+bash <the kit's checkout>/core/tools/kit-install.sh
+```
+- Nothing else. A Hawthorne run prepared and approved under 0.8.0 stays approved: the approval hash
+  (`hw_approval_hash`, `lib/hawthorne/overlay.sh`) covers the overlay and the run file's tasks, budget, retries,
+  `max_usd`, delegation and, for a campaign, each spec's `ship` and `from`; `lib/hawthorne/overlay.sh` and `templates/`
+  are 0.8.0's, and 0.8.1 writes none of those fields differently in a run file that already exists.
+- Re-run `kit-info health` in each enabled repo if it aborted on 0.8.0 with an unbound or unknown key: it now names
+  each such key in a FAIL line and finishes.
+
+What behaves differently, in brief (CHANGELOG.md has each in full):
+- `kit-status --check` finds a Moab stage's ship branch from the newest Hawthorne run file naming the spec, when
+  `<BRANCH_PREFIX><slug>` doesn't exist; a spec no run file names gets 0.8.0's output.
+- `hawthorne init` reads a spec's plan.md from its `--ship` branch first, and prints one stderr line naming the tasks
+  that have no verify command (exit 0).
+- `moab checkin --record` takes `--why-file <f>` in place of `--why <text>`, for a reason the shell guard would refuse
+  on a command line.
+- `kit-info health` gives a FAIL line per key that names an unknown key, or itself, and goes on to its summary.
+- The SubagentStop gate's message adds one line for a subagent whose lead owns verify; what it blocks is unchanged.
+- The reviewer, decide and formal-model bound a second opinion at 10 minutes (the Bash tool's 600000 ms timeout) and
+  record one the timeout ends as NOT RUN, without retrying it.
+- Known limits for 0.8.1 are listed at the end of the 0.8.1 CHANGELOG entry.
