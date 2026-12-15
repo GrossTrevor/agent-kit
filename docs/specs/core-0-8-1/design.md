@@ -61,11 +61,16 @@ variable unset, and `health_second_opinion`'s `$name` aborts under `set -u`. A f
 the per-site patch review r1 already made once for TASK_SIZE_NOTE. Instead, `health` runs one check first:
 
 ```
-health_key_refs: for each key in KA_ORDER:
-  err=$(ka_get "$k" 2>&1 >/dev/null) && continue           # a subshell: health isn't a hot path
-  hline FAIL adapter "$k: ${err#core: } (a {{KEY}} in its value or default)"
-  KA_CACHE[$k]=""                                           # later checks read it as empty, never unset
+health_key_refs:
+  pass 1, for each key in KA_ORDER:
+    err=$(ka_get "$k" 2>&1 >/dev/null) && continue         # a subshell: health isn't a hot path
+    hline FAIL adapter "$k: ${err#core: } (a {{KEY}} in its value or default)"; remember $k
+  pass 2, for each remembered key:
+    KA_CACHE[$k]=""                                         # later checks read it as empty, never unset
 ```
+
+Two passes, not one: emptying ENABLE_MARKER, VERIFY_CMD or KIT_NAME in the same loop would make the keys whose defaults
+follow them (ENABLE_HINT, VERIFY_BIN, INSTALL_HOME) resolve to empty and go unreported (found by T4's test-writer).
 
 Pre-filling `KA_CACHE` for the failed keys means every later `ka_val`/`ka_get` in the same process returns empty with
 status 0, so each later check runs and may add its own FAIL for an empty value (an extra line, never an abort). The
