@@ -19,7 +19,7 @@ These change behaviour:
   verify commands come from `<branch>` first, then `<BRANCH_PREFIX><slug>`, the working tree and the base; without it,
   the order is 0.8.0's. When a task in the new run has no verify command, init prints one line on stderr naming the
   spec, the task ids and where plan.md was read from (`hawthorne: <slug>: no verify command in plan.md for <ids>
-  (plan.md read from <source>)`), and still exits 0. AGENTS.md's Moab lesson says so.
+  (plan.md read from <source>)`), and still exits 0. AGENTS.md's new Moab lesson (below) says so.
 - **`moab checkin --record --why-file <f>`** (B-123, K-14). The reason is the file's text, trailing newlines removed,
   and is used as `--why`'s is. Both flags together, an unreadable file, empty or blank text, or more than one line exit 2
   and record nothing. `bin/moab`'s help, the record hint and the moab skill's step 7 name it; the skill says to use it,
@@ -41,11 +41,14 @@ These change behaviour:
 - Tests: a contract test per entry, in new files: `tests/test-hawthorne-init-ship-plan-0-8-1.sh`,
   `tests/test-kit-info-health-key-refs-0-8-1.sh`, `tests/test-kit-stop-gate-lead-verify-0-8-1.sh`,
   `tests/test-moab-why-file-0-8-1.sh`, `tests/test-second-opinion-timeout-0-8-1.sh` and
-  `tests/test-status-check-run-ship-0-8-1.sh`. Every 0.8.0 test file passes unchanged.
+  `tests/test-status-check-run-ship-0-8-1.sh`, and the release review's cases in `tests/test-core-0-8-1-review-r1.sh`
+  (`--why` and `--why-file` refused together even with an empty value, and `--check`'s requirements message naming the
+  branch it read). Every 0.8.0 test file passes unchanged.
 - `tests/fixtures/render-0.4.0.sha256` updates the 8 sums of the reviewer, decide, formal-model and moab sources (web
   and workspace) that K-14 and K-17 changed, with a header line naming core-0-8-1: the user's locked edit (T7).
-- AGENTS.md gains three lessons from 0.8.0's campaign: a fix round's brief forbids changes beyond its findings, a rule
-  that re-reads text past a limit reuses the main reading, and how a task's agents hand over.
+- AGENTS.md gains four lessons from 0.8.0's campaign: a fix round's brief forbids changes beyond its findings, a rule
+  that re-reads text past a limit reuses the main reading, how a task's agents hand over, and a Moab stage's plan and
+  decisions are committed on main before prep (which K-13 updates).
 
 **Known limits** (accepted for 0.8.1)
 - A second opinion that hangs now costs up to 10 minutes of a review before it is NOT RUN. The lasting fix, a default
