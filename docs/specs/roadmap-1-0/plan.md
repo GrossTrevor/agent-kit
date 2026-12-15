@@ -67,6 +67,13 @@ IA-6.1 (structured output) and IA-11.1 (reviewer dispatch) ship together, as INB
 for every reviewer, and Codex becomes optional. That's also 1.0's "Codex optional" step. Lean code (IA-8) and the lint
 ratchet (IA-5.1) are review rules, so they land here too. C-28 and C-42 touch the installer: +1 review each.
 
+### 0.8.1: campaign tooling fixes (patch)
+
+Six kit-issues and follow-ups core-0-8-0's campaign filed (B-85, B-107, B-123, B-108, B-116, B-95), fixed before
+v0.9.0's campaign leans on the same tooling (D-8 A). No new keys and no default changes; one new flag, `moab checkin
+--why-file` (repo D-10 A). K-16 touches the Stop hook: +1 review. K-14 and K-17 move 8 locked render sums: your edit
+first. The guard holes B-112, B-119, B-120 and B-121 stay in 0.9.0. Spec: `docs/specs/core-0-8-1/`.
+
 ### 0.9.0: runs: Hawthorne tier 2, estimates, mode entry, notifications (minor)
 
 The Hawthorne rows of tier 2 (C-31 to C-34, C-39, C-44); four of them are guards (+1 review). Then the INBOX cluster
@@ -168,6 +175,13 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | C-28 | S | - | v0.8.0 | INSTALL_EXTRA_RULES: extra rules targets for the installer (C-28); +1 review |
 | C-42 | S | - | v0.8.0 | Pending copies of kept files, with a diff (C-42); +1 review |
 | REL-0.8.0 | S | REL-0.7.0,C-21,C-23,C-24,C-41,IA-11.1,IA-8,IA-5.1,C-43,C-28,C-42 | v0.8.0 | VERSION 0.8.0, CHANGELOG, MIGRATION, release-check, tarball |
+| K-12 | S | - | v0.8.1 | `kit-status --check` finds a Moab stage's ship branch (ship/<campaign>-<stage>-<slug>) from the campaign's record when ship/<slug> doesn't exist (B-85) |
+| K-13 | S | - | v0.8.1 | Hawthorne init reads a spec's plan.md from the run's `--ship` branch first, and warns on a task with no verify line (B-107) |
+| K-14 | S | - | v0.8.1 | `moab checkin --record --why-file <f>`, so a reason never meets the shell guard's G-8 (repo D-10 A); your edit of 2 locked render sums first (B-123) |
+| K-15 | S | - | v0.8.1 | `kit-info health` FAILs an adapter value naming an unknown key, instead of aborting (B-108) |
+| K-16 | M | - | v0.8.1 | The SubagentStop gate stops asking a subagent to run the agent-verify the lead owns; +1 review (B-116) |
+| K-17 | S | - | v0.8.1 | Second opinion: no output in 5 minutes means stop, NOT RUN, no retry (reviewer, /decide, /formal-model); your edit of 6 locked render sums first (B-95) |
+| REL-0.8.1 | S | REL-0.8.0,K-12,K-13,K-14,K-15,K-16,K-17 | v0.8.1 | VERSION 0.8.1, CHANGELOG, MIGRATION, release-check, tarball |
 | C-31 | S | - | v0.9.0 | Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review |
 | C-32 | M | - | v0.9.0 | An approved overlay copy, and `hawthorne approve` is the user's (C-32); +1 review |
 | C-33 | S | - | v0.9.0 | Ask rules overnight: listed at prep, optional refusal (C-33); +1 review |

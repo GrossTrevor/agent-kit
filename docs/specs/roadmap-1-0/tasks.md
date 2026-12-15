@@ -86,6 +86,16 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 - [x] C-42 Pending copies of kept files, with a diff (C-42); +1 review: core 0.8.0, core-0-8-0-install (B-13)
 - [x] REL-0.8.0 VERSION 0.8.0, CHANGELOG, MIGRATION, release-check, tarball: core 0.8.0, release-0-8-0 (B-14)
 
+## v0.8.1
+
+- [ ] K-12 `kit-status --check` finds a Moab stage's ship branch (ship/<campaign>-<stage>-<slug>) from the campaign's record when ship/<slug> doesn't exist (B-85)
+- [ ] K-13 Hawthorne init reads a spec's plan.md from the run's `--ship` branch first, and warns on a task with no verify line (B-107)
+- [ ] K-14 `moab checkin --record --why-file <f>`, so a reason never meets the shell guard's G-8 (repo D-10 A); your edit of 2 locked render sums first (B-123)
+- [ ] K-15 `kit-info health` FAILs an adapter value naming an unknown key, instead of aborting (B-108)
+- [ ] K-16 The SubagentStop gate stops asking a subagent to run the agent-verify the lead owns; +1 review (B-116)
+- [ ] K-17 Second opinion: no output in 5 minutes means stop, NOT RUN, no retry (reviewer, /decide, /formal-model); your edit of 6 locked render sums first (B-95)
+- [ ] REL-0.8.1 VERSION 0.8.1, CHANGELOG, MIGRATION, release-check, tarball
+
 ## v0.9.0
 
 - [ ] C-31 Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review (B-15)

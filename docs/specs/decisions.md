@@ -167,3 +167,22 @@ session works on.
   What would change it: needing the metrics report soon, for example to measure the context diet.
   If it turns out wrong: 0.9.0 work waits on IA-7 and we notice then; starting IA-7 later costs nothing extra.
 **Timeline impact:** A: v0.7.0 about 2 days nearer. B: v0.7.0 waits about a day. C: both move, with more review.
+
+### D-10: Does a `--why-file <f>` option on `moab checkin --record` count as a new command, which D-8 A keeps out of a patch release?            [blocks: 0.8.1 scope, B-123]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-15 by claude · **Decided:** 2026-12-15
+**Answer (user):** A. Not a command: 0.8.1 adds `--why-file <f>` beside `--why`, in the help, the record hint and the moab skill. `--why` is unchanged. By the user.
+**Unblocked:** 0.8.1 scope, B-123
+**Why it matters now:** B-123's fix depends on it. If a flag counts as a command, 0.8.1 can't fix B-123 except by loosening the guard, which you ruled out.
+**Context:**
+- Roadmap R2 (`docs/specs/roadmap-1-0/requirements.md:37-39`): a patch "only fixes or tightens and adds no adapter key"; a minor release "adds keys, verbs and skills". D-8 A summed it up as no keys or commands.
+- No patch release so far has added a flag (CHANGELOG 0.6.1 and 0.6.2).
+- The same shape exists: `kit-status` `--reason-file`, `--answer-file`, `--text-file`, and `moab journal ... --file` (`bin/moab:20`).
+- G-8 (`hooks/kit-guard-bash.sh:155`) strips quotes, then cuts at `;` and `(`, so a `--why` reason with `;`, `(`, a comma or the word `at` is refused (B-123). Today's workaround is plain words and full stops (CLAUDE.local.md).
+**Options:**
+  A. Not a command: 0.8.1 adds `--why-file <f>` beside `--why`, in the help, the record hint and the moab skill. `--why` is unchanged.
+  B. A command: 0.8.1 only documents the workaround in the skill and the record hint; `--why-file` becomes a v0.9.0 row.
+  C. Loosen G-8 so quoted text reads as text. You ruled it out, and it is a guard change.
+**Recommendation:** A because R2 names keys, verbs and skills, a flag is none of them, and it copies `--reason-file`. Confidence: medium.
+  What would change it: reading D-8 A as no new command-line surface of any kind.
+  If it turns out wrong: one flag listed in 0.8.1's CHANGELOG that belonged in 0.9.0; no default changes, so nothing breaks.
+**Timeline impact:** none for A or B; C adds a guard review round.

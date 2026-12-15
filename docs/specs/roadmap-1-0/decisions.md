@@ -138,3 +138,25 @@ so if 1.0 includes them, its date isn't ours to set.
   What would change it: a run failure that the lead's structured output would have caught.
   If it turns out wrong: the backlog entry is pulled into 0.8.0 at a check-in.
 **Timeline impact:** A: none. B: about one night.
+
+### D-8: Is release 0.8.1 the six backlog entries B-85, B-107, B-123, B-108, B-116 and B-95, fixed as below?            [blocks: the v0.8.1 rows, spec core-0-8-1]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-15 by claude · **Decided:** 2026-12-15
+**Answer (user):** A. All six: B-85, B-107, B-123 (with `--why-file`, repo D-10 A), B-108, B-116 and B-95. B-112, B-119, B-120 and B-121 stay in v0.9.0. Rows K-12 to K-17 and REL-0.8.1 in tasks.md, also in plan.md, with a v0.8.1 milestone. By the user.
+**Unblocked:** the v0.8.1 rows, spec core-0-8-1
+**Why it matters now:** the spec and the roadmap's v0.8.1 section are written from this list, and 0.8.1 must land before the v0.9.0 campaign.
+**Context:** read at 3915e00.
+- B-85: `--check` looks only for ship/<slug> (`lib/status/check.sh:133`). Fix: fall back to the branch Moab recorded for the slug (`lib/moab/stage.sh:154-157`); no new field.
+- B-107: `hw_spec_cat` ignores `--ship` (`lib/hawthorne/run.sh:154-160`). Fix: read that branch first; init warns on a task with no verify line.
+- B-123: `--why-file`, per repo D-10.
+- B-108: `health_second_opinion` aborts (`bin/kit-info:840-845`). Fix: one FAIL per value naming an unknown key; health carries on.
+- B-116: the SubagentStop gate (`hooks/kit-require-verify.sh`). Design in the spec; a hook, so +1 review.
+- B-95: codex 0.172.0 can't skip stdin by flag; closing it changes the SECOND_OPINION_ASK_CMD default (not a patch). So templates only: no output in 5 minutes means stop, NOT RUN, no retry. A stdin-free default goes to the backlog.
+- Locked edits, against every test on HEAD: 8 sums in render-0.4.0.sha256 (reviewer, decide, formal-model, moab; both mocks). No test file, no kit-info tsv line.
+**Options:**
+  A. All six; B-112, B-119, B-120 and B-121 stay in v0.9.0. Rows K-12 to K-17 and REL-0.8.1, also in plan.md, with a v0.8.1 milestone.
+  B. A without B-116 and B-95: no locked edit, no +1 review.
+  C. Defer 0.8.1: v0.9.0 starts on 0.8.0's tooling.
+**Recommendation:** A because each fix is small and v0.9.0's runs hit all six. Confidence: medium.
+  What would change it: a SubagentStop probe with no usable field (B-116 then moves to v0.9.0).
+  If it turns out wrong: a row moves to v0.9.0.
+**Timeline impact:** A: 7 tasks, about a day, so v0.9.0 (2026-12-19) slips about a day. B: 5 tasks, under a day. C: none.
