@@ -132,9 +132,9 @@ check-in, status and close. `view.jq` is the one view that `moab status`, the ch
 - **Preflight never forces.** It fast-forwards the base and merges it into a stage branch without a checkout; a
   conflict is a FAIL listing the files.
 - **A stage's plan and decisions are committed on main before prep.** Hawthorne's init reads `plan.md` from
-  `ship/<slug>` or main, never the stage branch (B-107). Committed on the stage branch first and copied to main, they
-  make preflight's merge conflict on any file both sides appended to (`backlog.md`), unless main is merged into the
-  stage branch by hand before start.
+  the stage branch named by `--ship` first (B-107), then `ship/<slug>`, main and the base. Still commit them on main
+  first: committed on the stage branch and copied to main, they make preflight's merge conflict on any file both sides
+  appended to (`backlog.md`), unless main is merged into the stage branch by hand before start.
 - `tests/test-moab.sh` runs a three-stage campaign with a fake clock (`MOAB_NOW`) on both mock kits. It's slow
   (several real Hawthorne runs); keep new cases inside the existing nights where you can.
 

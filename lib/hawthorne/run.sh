@@ -151,12 +151,25 @@ hw_tree_dirty() {  # paths git counts as changed; sandbox masks (devices that gi
     done < <(git -C "$r" status --porcelain -z --untracked-files=all)
   done < <(hw_repos)
 }
-hw_spec_cat() {  # hw_spec_cat <slug> <file>: the live copy, wherever it is. A workspace's specs aren't in git.
-  local rel="$SPECS/$1/$2"
-  if kc_multi; then [[ -f "$MAIN/$rel" ]] && cat "$MAIN/$rel"; return; fi
-  if git -C "$MAIN" cat-file -e "$PREFIX$1:$rel" 2>/dev/null; then git -C "$MAIN" show "$PREFIX$1:$rel"; return; fi
-  if [[ -f "$MAIN/$rel" ]]; then cat "$MAIN/$rel"; return; fi
-  git -C "$MAIN" show "$BASE:$rel" 2>/dev/null
+# hw_spec_src <slug> <file> [<ship>]: where hw_spec_cat reads from: the run's --ship branch first (a Moab stage's plan
+# lives only there, B-107), then $PREFIX<slug>, the tree, the base. A workspace's specs aren't in git.
+hw_spec_src() {
+  local rel="$SPECS/$1/$2" b
+  if kc_multi; then [[ -f "$MAIN/$rel" ]] && echo "$MAIN/$rel"; return 0; fi
+  for b in ${3:+"$3"} "$PREFIX$1"; do
+    if git -C "$MAIN" cat-file -e "$b:$rel" 2>/dev/null; then echo "$b"; return 0; fi
+  done
+  if [[ -f "$MAIN/$rel" ]]; then echo "the working tree"; return 0; fi
+  if git -C "$MAIN" cat-file -e "$BASE:$rel" 2>/dev/null; then echo "$BASE"; fi
+  return 0
+}
+hw_spec_cat() {  # hw_spec_cat <slug> <file> [<ship>]: the live copy, wherever it is.
+  local src rel="$SPECS/$1/$2"
+  src=$(hw_spec_src "$@")
+  [[ -n "$src" ]] || return 0
+  if kc_multi; then cat "$src"
+  elif [[ "$src" == "the working tree" ]]; then cat "$MAIN/$rel"
+  else git -C "$MAIN" show "$src:$rel"; fi
 }
 # Under SPECS_TRACKED=no: the repos (and a workspace's root) where git would see SPECS_DIR, one a line. Nothing under yes.
 hw_specs_unignored() {
@@ -312,8 +325,8 @@ cmd_questions() {
 
 # Pulls each task's verify command out of plan.md. The planner writes prose around it, so this reads the line
 # after a heading whose first word names a task id (a bullet that names one, like `- deps: T2`, doesn't count), and takes the backticked text when there is some.
-hw_plan_verifies() {  # hw_plan_verifies <slug> <ids, space separated> → "<id>\t<command>"
-  hw_spec_cat "$1" plan.md 2>/dev/null | awk -v ids="$2" '
+hw_plan_verifies() {  # hw_plan_verifies <slug> <ids, space separated> [<ship>] → "<id>\t<command>"
+  hw_spec_cat "$1" plan.md "${3:-}" 2>/dev/null | awk -v ids="$2" '
     BEGIN { n = split(ids, a, " "); for (i = 1; i <= n; i++) known[a[i]] = 1 }
     /^\|/ { next }
     /^#+ / {
@@ -414,7 +427,7 @@ cmd_init() {
   for slug in "${slugs[@]}"; do
     j=$(hw_kit "$slug" --json) || die "$slug has no status file: kit-status init $slug && kit-status sync $slug"
     [[ "$(jq '[.tasks[] | select(.source != "tasks.md")] | length' <<<"$j")" -gt 0 ]] || die "$slug has no plan with a ## Task index: run $(ka_get AGENT_PLANNER) during prep"
-    verifies=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
+    verifies=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
     hw_unmerged_done "$slug" "$j" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$froms")"
     local o; o=$(jq -c --arg s "$slug" '.[$s] // null' <<<"$only")
     [[ "$o" == null ]] || for a in $(jq -r '.[]' <<<"$o"); do
@@ -450,6 +463,19 @@ cmd_init() {
   say "run $RUN: $(jq '.tasks | length' "$RUN_JSON") tasks, $(jq '[.tasks[] | select(.status == "parked")] | length' "$RUN_JSON") already waiting on a decision"
   say "run file: ${RUN_MD#"$MAIN"/}"
   hw_warn_notifier
+  hw_warn_no_verify
+}
+
+# A task with no verify command can't be checked by the run. Said once per spec, after the run file exists, so init's
+# exit code and stdout stay as before; a wrong plan.md source would otherwise go unseen.
+hw_warn_no_verify() {
+  local slug miss src
+  while IFS= read -r slug; do
+    miss=$(jq -r --arg s "$slug" '[.tasks[] | select(.slug == $s and .verify == null) | .id] | join(" ")' "$RUN_JSON")
+    [[ -n "$miss" ]] || continue
+    src=$(hw_spec_src "$slug" plan.md "$(jq -r --arg s "$slug" '.specs[] | select(.slug == $s) | .ship' "$RUN_JSON")")
+    printf 'hawthorne: %s: no verify command in plan.md for %s (plan.md read from %s)\n' "$slug" "$miss" "${src:-nowhere}" >&2
+  done < <(jq -r '.specs[].slug' "$RUN_JSON")
 }
 
 # ---- What the lead does next -------------------------------------------------------------------------
