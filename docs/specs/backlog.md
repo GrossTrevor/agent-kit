@@ -703,7 +703,7 @@ From core-0-8-0-install's r4 review (S2, verdict approve). (1) No test covers th
 
 ### B-85: kit-status --check expects ship/<slug>, but Moab stage branches are ship/<campaign>-<stage>-<slug>
 - **Kind:** kit-issue · **Size:** S · **Target:** none
-- **Status:** specced core-0-8-1 · **Filed:** 2026-12-10 by hawthorne
+- **Status:** done core 0.8.1, core-0-8-1 · **Filed:** 2026-12-10 by hawthorne
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** core-0-8-0 S2 verifier
 - **Revisit when:** none
@@ -792,7 +792,7 @@ The ratchet's `counts` verb answers 3 for pyright and mypy, so their typecheck s
 
 ### B-95: reviewer: codex exec hangs on stdin when run as the template says
 - **Kind:** kit-issue · **Size:** ? · **Target:** none
-- **Status:** specced core-0-8-1 · **Filed:** 2026-12-11
+- **Status:** done core 0.8.1, core-0-8-1 · **Filed:** 2026-12-11
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** none
 - **Revisit when:** none
@@ -908,7 +908,7 @@ core-0-8-0-lean R17: av_json escapes control characters below 0x20 in a step lab
 
 ### B-107: Hawthorne reads plan.md from ship/<slug>, not a Moab stage's --ship branch (verify lines lost)
 - **Kind:** kit-issue · **Size:** S · **Target:** none
-- **Status:** specced core-0-8-1 · **Filed:** 2026-12-12 by lead
+- **Status:** done core 0.8.1, core-0-8-1 · **Filed:** 2026-12-12 by lead
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** core-0-8-0 S5 prep
 - **Revisit when:** none
@@ -917,7 +917,7 @@ hw_spec_cat (lib/hawthorne/run.sh:154-160) reads a spec's files from refs/heads/
 
 ### B-108: kit-info health aborts on any adapter value naming an unknown key (SECOND_OPINION_NAME too)
 - **Kind:** follow-up · **Size:** S · **Target:** none
-- **Status:** specced core-0-8-1 · **Filed:** 2026-12-12 by check-in
+- **Status:** done core 0.8.1, core-0-8-1 · **Filed:** 2026-12-12 by check-in
 - **Source:** core-0-8-0-lean review r1
 - **Revisit when:** none
 
@@ -981,7 +981,7 @@ From core-0-8-0-guard review r3. Past the 32-level depth limit, the EXTRA_FAST_C
 
 ### B-116: The Stop hook asks read-only subagents to run agent-verify the lead owns
 - **Kind:** kit-issue · **Size:** ? · **Target:** none
-- **Status:** specced core-0-8-1 · **Filed:** 2026-12-14
+- **Status:** done core 0.8.1, core-0-8-1 · **Filed:** 2026-12-14
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** none
 - **Revisit when:** none
@@ -1038,9 +1038,73 @@ From core-0-8-0-guard review r5 (codex review P2). tests/test-verify-guard-r4-0-
 
 ### B-123: Shell guard G-8 reads a check-in record reason as commands when it holds a semicolon, paren, comma or scheduler word
 - **Kind:** kit-issue · **Size:** ? · **Target:** none
-- **Status:** specced core-0-8-1 · **Filed:** 2026-12-14
+- **Status:** done core 0.8.1, core-0-8-1 · **Filed:** 2026-12-14
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** none
 - **Revisit when:** none
 
 The shell guard's G-8 rule (`hooks/kit-guard-bash.sh`, the user's Hawthorne and Moab verbs behind a scheduler) strips quotes before it cuts a command into simple commands at `;` and `(`, so prose inside a quoted argument to an allowed Moab verb is read as commands. At the 2026-12-14 check-in, `moab checkin core-0-8-0 --record --verdict on-track --why "..."` was refused twice: once for the word `at` in the reason ("... day 5 of 8 at ..."), read as the `at` scheduler after the cut, and once for `(4/4, release-check PASS, ...)`, where the comma in a word after a `(` or `;` cut marks the command word as an expansion. The rule fails closed, as it should; the cost is that a lead's `--why` must avoid `;`, `(`, commas and scheduler words. A `--why-file` on `moab checkin --record` (as `--reason-file` elsewhere) would let a reason carry any text. Workaround: plain words and full stops.
+
+### B-124: A second-opinion default that never reads stdin (codex exec appends piped stdin)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-15 by lead
+- **Source:** core-0-8-1 release (R17)
+- **Revisit when:** none
+
+codex 0.172.0's `codex exec` appends piped stdin to the prompt and has no flag to skip it, so with an open socket on stdin it waits on "Reading additional input from stdin..." (B-95; once for 4.5 h). 0.8.1 bounds the wait at 10 minutes in the reviewer, decide and formal-model (K-17), which costs up to 10 minutes of a review per hang. The lasting fix is a default SECOND_OPINION_ASK_CMD (and SECOND_OPINION_CMD) that never reads stdin, for example with stdin redirected from /dev/null, together with the kit's sandbox exclusion for it. That changes a default, which a patch can't (repo D-8 A), so it waits for v0.9.0. core-0-8-1 R17.
+
+### B-125: lib/adapter.sh prints No such file when VERSION is missing (redirection order)
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-15 by lead
+- **Source:** core-0-8-1 release (T5 test-writer)
+- **Revisit when:** none
+
+`lib/adapter.sh:12` reads `read -r CORE_VERSION < "$CORE_HOME/VERSION" 2>/dev/null`. Bash applies redirections left to right, so when VERSION is missing the failed `<` prints "No such file or directory" on stderr before `2>/dev/null` takes effect, and every command that sources the adapter shows it (seen by core-0-8-1's T5 test-writer in a scratch core without VERSION). Swapping the order (`2>/dev/null < "$CORE_HOME/VERSION"`) silences it; CORE_VERSION still falls back to `unknown`.
+
+### B-126: kit-status --check reads a stage's spec files from ship/<slug> only
+- **Kind:** limit · **Size:** M · **Target:** none
+- **Status:** open · **Filed:** 2026-12-15 by lead
+- **Source:** core-0-8-1 release review r1
+- **Revisit when:** none
+
+0.8.1's `kit-status --check` (B-85) finds a Moab stage's ship branch for every ship-branch check, but reads a spec's own files (requirements.md, bugfix.md, plan.md) only from the checkout, `<BRANCH_PREFIX><slug>` and the base, as R4 requires. A spec committed only on its stage branch still gets the "neither requirements.md nor bugfix.md" and "no plan.md" mismatches. Reading spec files from the stage branch changes `spec_cat`, which every kit-status output shares. From core-0-8-1's release review r1.
+
+### B-127: ship_of hides a failed listing of .agent/hawthorne
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-15 by lead
+- **Source:** core-0-8-1 release review r1 (Codex)
+- **Revisit when:** none
+
+`ship_of` in `lib/status/check.sh` (B-85) lists `.agent/hawthorne/run-*.json` with `find` through process substitution, so a failed listing (an unreadable `.agent/hawthorne`) reads as no run files and falls back to `<BRANCH_PREFIX><slug>`, 0.8.0's answer, silently. AGENTS.md's trap says to capture first or end the substitution with a sentinel the reader checks. Codex finding in core-0-8-1's release review r1, dropped there because the fallback equals 0.8.0's behaviour.
+
+### B-128: Qualify hw_spec_src's branch lookups as refs/heads/
+- **Kind:** idea · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-15 by lead
+- **Source:** core-0-8-1 release review r1 (Codex)
+- **Revisit when:** none
+
+`hw_spec_src` in `lib/hawthorne/run.sh` (B-107) reads `<branch>:<path>` for the run's `--ship` branch and `<BRANCH_PREFIX><slug>`, so a tag with the same name as the branch wins. 0.8.0's lookup had the same form. Qualifying them as `refs/heads/<branch>` removes the ambiguity. Codex finding in core-0-8-1's release review r1.
+
+### B-129: hawthorne questions ignores --ship when reading verify lines
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-15 by lead
+- **Source:** core-0-8-1 release review r1
+- **Revisit when:** none
+
+0.8.1 makes `hawthorne init` read a spec's plan.md from the run's `--ship` branch first (B-107), but `hawthorne questions` still calls `hw_plan_verifies` with two arguments, so for a Moab stage whose plan is only on its stage branch it can list every task as having no verify command. From core-0-8-1's release review r1.
+
+### B-130: The check-in record's --why takes a reason of only spaces
+- **Kind:** idea · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-15 by lead
+- **Source:** core-0-8-1 release review r2
+- **Revisit when:** none
+
+The check-in's `--record --why '   '` records a reason that is only spaces: `--why-file` (0.8.1, B-123) refuses blank text, but `--why` refuses only an empty one, as in 0.8.0. Apply the same not-only-whitespace check to `--why`. From core-0-8-1's release review r2.
+
+### B-131: path_of's third argument is never passed
+- **Kind:** idea · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-15 by lead
+- **Source:** core-0-8-1 release review r1 advisory
+- **Revisit when:** none
+
+`path_of` in `lib/status/store.sh:131` gained an optional third argument for the branch in 0.8.1 (B-85), but no caller passes it: the branch comes from `CHECK_BRANCH`. Dropping the `${3:-...}` leaves `${CHECK_BRANCH:-$PREFIX$2}`. Advisory line in core-0-8-1's release reviews r1 and r2.
