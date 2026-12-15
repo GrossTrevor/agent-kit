@@ -127,7 +127,8 @@ spec_reqs() {  # spec_reqs <slug>: the requirements, or for a bugfix spec its bu
 
 # Where the reviewer and verifier write: REVIEW_PATHS and EVIDENCE_PATHS, {slug} and {branch} filled in. A kit whose
 # verifier may write somewhere its docs don't name lists both; the first that exists wins, and --check notes it.
-path_of() { local p=$1; p=${p//\{slug\}/$2}; p=${p//\{branch\}/$PREFIX$2}; echo "$p"; }
+# --check sets CHECK_BRANCH to a run's stage branch (B-85), so its {branch} paths follow the branch it reads.
+path_of() { local p=$1; p=${p//\{slug\}/$2}; p=${p//\{branch\}/${3:-${CHECK_BRANCH:-$PREFIX$2}}}; echo "$p"; }
 review_path() {
   local l p; l=$(jq -r '.links.review // empty' "$(status_file "$1")" 2>/dev/null)
   [[ -n "$l" ]] && { echo "$l"; return; }
