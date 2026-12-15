@@ -232,7 +232,7 @@ for MOCK in web workspace; do
     if [[ "$M" == web ]]; then
       eq "$L: one MISMATCH, no more" "$(nmis)" 1
     else
-      lit "$L: the workspace's branch check names $S" "MISMATCH  demo: $S is in pkga but not in pkgb, which the plan also touches"
+      lit "$L: the workspace's branch check names $S" "MISMATCH  demo: $S is in src/pkga but not in src/pkgb, which the plan also touches"
       eq "$L: two MISMATCHes, no more" "$(nmis)" 2
     fi
   fi
