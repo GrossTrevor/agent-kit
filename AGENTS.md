@@ -36,6 +36,8 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
 - **A review's fix round gets its own review** before the merge when it touches a guard, a hook or the installer.
   Fix rounds there have loosened what they fixed more than once (a pre-commit fix that failed open, a glob bound copied
   into e2e discovery, guard rounds that each found new spellings), so budget one more round per review.
+- **A fix round's brief forbids changes beyond the findings it names.** Removing a condition widens a claim: in
+  0.8.0's release review, an implementer widened a claim beyond its finding, and it took rounds r3 and r4 to undo.
 
 ## Kit hooks (`hooks/kit-*.sh`, `hooks/kit-hooks.json`, `lib/kit-*.sh`)
 
@@ -52,6 +54,9 @@ built-in rule lists and the matching.
   (Claude Code v2.1.295 or later; an older one ignores the field). No other hook has it. A bad value refuses the whole
   install, and `kit-info health` WARNs on an installed guard without it. Keep a guard's cost bounded anyway, or refuse
   oversized input before any pattern runs, as `kit-guard-bash.sh` does (today only while `VERIFY_STAMP_TRUSTED` is set).
+- **A rule that re-reads text past a limit reuses the main reading, never re-derives it.** 0.8.0's raw-text fallback
+  past the depth limit took three fix rounds, each finding a spelling the main reading refuses and the fallback missed
+  (a brace after `$$`, a brace before the key, a quote-split `++`). B-115 holds the structural alternative.
 - **Tests (D-1, R45).** Existing test-suite files are locked: new cases go in new test files. Mocks take
   additions only. The lock covers every test file on the branch's HEAD, not only main's, so a fix to a test written
   earlier the same night goes in another new file, never a `git reset` to edit the committed one (a branch that did
@@ -105,6 +110,10 @@ and `report.sh` the morning report. `policy.sh` says what a run may never do, an
 - **Check an option against the locked tests before deciding it.** An option that needs a locked test changed can't
   land in the run that decides it (only the user edits a locked test, at a check-in). Park it, naming the locked edit,
   rather than deciding it and shipping the old behaviour as a known limit.
+- **How a task's agents hand over.** The implementer fast-forwards the test-writer's branch first (`git merge --ff-only
+  <its branch>`), and only the implementer's branch merges into ship. Brief every agent to commit before it reports: a
+  handback can end it first. The lead runs `full` and the change report itself and writes the evidence; a verifier
+  told to run `full` was cut off at its handback, one told not to ran fine.
 - In a multi-repo workspace, every git step (tree, base, refs, task branches, cleanup, morning actions) is per repo.
   Test both shapes: `tests/mocks/web` and `tests/mocks/workspace`.
 
@@ -122,6 +131,10 @@ check-in, status and close. `view.jq` is the one view that `moab status`, the ch
   `exit` and `status`.
 - **Preflight never forces.** It fast-forwards the base and merges it into a stage branch without a checkout; a
   conflict is a FAIL listing the files.
+- **A stage's plan and decisions are committed on main before prep.** Hawthorne's init reads `plan.md` from
+  `ship/<slug>` or main, never the stage branch (B-107). Committed on the stage branch first and copied to main, they
+  make preflight's merge conflict on any file both sides appended to (`backlog.md`), unless main is merged into the
+  stage branch by hand before start.
 - `tests/test-moab.sh` runs a three-stage campaign with a fake clock (`MOAB_NOW`) on both mock kits. It's slow
   (several real Hawthorne runs); keep new cases inside the existing nights where you can.
 
