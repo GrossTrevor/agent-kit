@@ -27,6 +27,8 @@ repo's REVIEW.md for priorities.
 {{?SECOND_OPINION_CMD}}   exclusion for it (`excludedCommands`) doesn't apply and it may not read its login. In a Hawthorne run, a
 {{?SECOND_OPINION_CMD}}   command that starts another Claude session is refused. If it can't run, write
 {{?SECOND_OPINION_CMD}}   `{{SECOND_OPINION_NAME}} second opinion: NOT RUN (<error>)` in the review file; never skip it silently.
+{{?SECOND_OPINION_CMD}}   Run it in the foreground with the Bash tool's timeout set to 600000 ms. If the timeout ends it, write
+{{?SECOND_OPINION_CMD}}   `{{SECOND_OPINION_NAME}} second opinion: NOT RUN (no result after 10 minutes)` and don't retry it.
 {{!SECOND_OPINION_CMD}}5. This kit configures no second opinion (`SECOND_OPINION_CMD` is empty): write
 {{!SECOND_OPINION_CMD}}   `Second opinion: NONE (not configured)` in the review file.
 6. For each candidate finding (yours or the second opinion's), write a failing test or exact repro beside
