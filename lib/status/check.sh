@@ -3,11 +3,26 @@
 # kit-status --check: the status file against git and the files on disk. It reports, and never repairs.
 # MISMATCH = the status claims something reality contradicts (exit 1). note = worth knowing, not wrong.
 
-MISMATCHES=0; NOTES=0; CHECK_SLUG=""
+MISMATCHES=0; NOTES=0; CHECK_SLUG=""; CHECK_SHIP=""; CHECK_BRANCH=""
 mismatch() { printf 'MISMATCH  %s: %s\n' "$CHECK_SLUG" "$*"; MISMATCHES=$((MISMATCHES + 1)); }
 cnote() { printf 'note      %s: %s\n' "$CHECK_SLUG" "$*"; NOTES=$((NOTES + 1)); }
 now_epoch() { jq -n --arg n "$(now_ts)" '$n | fromdateiso8601'; }
 rank_of() { jq -r -L "$SLIB" 'include "view"; .phase | phase_rank' "$1"; }
+
+# The ship branch a spec's checks read. A Hawthorne stage's branch is ship/<campaign>-sN-<slug>, which no prefix and
+# slug give, so when <prefix><slug> is missing the newest run file naming the slug says which branch it is (B-85).
+# Each file is read alone: one damaged file must not hide the others.
+ship_of() {
+  local slug=$1 f rows="" out
+  if has_branch "$PREFIX$slug"; then echo "$PREFIX$slug"; return; fi
+  while IFS= read -r -d '' f; do
+    out=$(jq -c --arg s "$slug" 'select(type == "object") | (.created // "" | tostring) as $c
+      | .specs[]? | select(type == "object" and .slug == $s and (.ship | type) == "string" and .ship != "") | {c: $c, ship}' < "$f" 2>/dev/null) || continue
+    [[ -n "$out" ]] && rows+=$out$'\n'
+  done < <(find "$MAIN/.agent/hawthorne" -maxdepth 1 -type f -name 'run-*.json' -print0 2>/dev/null)
+  out=$(jq -rs 'sort_by(.c) | last.ship // empty' <<<"$rows" 2>/dev/null) || out=""
+  echo "${out:-$PREFIX$slug}"
+}
 
 # Captured first and then grepped: `git log | grep -q` under pipefail fails when grep exits early (SIGPIPE).
 cwr_on() { [[ "$(ka_get CHECK_WORKSPACE_REPOS)" == on ]]; }
@@ -16,7 +31,7 @@ ws_repos() { local x; x=$(kc_repos "$MAIN") || return 1; printf '%s\n' "$x"; }
 task_evidence() {  # task_evidence <slug> <task id> <branch or -> <created> [<repo>]: is there real work behind this task?
   local slug=$1 id=$2 branch=$3 created=$4 g=${5:-$MAIN} base into subjects re
   base=$(base_ref "$g" "$MAIN"); into=$base
-  rhas "$g" "$PREFIX$slug" && into="$PREFIX$slug"
+  rhas "$g" "$CHECK_SHIP" && into="$CHECK_SHIP"
   [[ -n "$into" ]] || return 1
   # An unmerged branch: its own commits. Measured from ship/<slug>, because a branch cut from it inherits its history.
   if [[ "$branch" != - ]] && rhas "$g" "$branch" \
@@ -24,7 +39,7 @@ task_evidence() {  # task_evidence <slug> <task id> <branch or -> <created> [<re
   # Worktree branches are deleted after merging, so subjects are the lasting trace: feat(T3): … or the merge itself.
   re="^[a-z]+\\(${id//./\\.}\\)"
   [[ "$branch" != - ]] && re="$re|^Merge branch '${branch//./\\.}'"
-  if [[ "$into" == "$PREFIX$slug" && -n "$base" ]]; then subjects=$(git -C "$g" log --format=%s "$base..$into" 2>/dev/null)
+  if [[ "$into" == "$CHECK_SHIP" && -n "$base" ]]; then subjects=$(git -C "$g" log --format=%s "$base..$into" 2>/dev/null)
   else subjects=$(git -C "$g" log --format=%s --since="$created" "$into" 2>/dev/null); fi
   grep -Eq "$re" <<<"$subjects" && return 0
   # After the merge, ship/<slug> has nothing left beyond the base: look at the base itself.
@@ -58,9 +73,9 @@ check_branches_ws() {  # check_branches_ws <slug>: the ship branch in every repo
     esc=$(printf '%s' "$n" | sed 's/[].[*^$+?(){}|\\]/\\&/g')
     re="(^|[[:space:]\`'\"(\\[])${esc}/"
     [[ "$plan" =~ $re ]] || continue
-    if rhas "$r" "$PREFIX$slug"; then have+=", $n"; else miss+=", $n"; fi
+    if rhas "$r" "$CHECK_SHIP"; then have+=", $n"; else miss+=", $n"; fi
   done <<<"$rs"
-  [[ -n "$have" && -n "$miss" ]] && mismatch "$PREFIX$slug is in ${have#, } but not in ${miss#, }, which the plan also touches"
+  [[ -n "$have" && -n "$miss" ]] && mismatch "$CHECK_SHIP is in ${have#, } but not in ${miss#, }, which the plan also touches"
   return 0
 }
 
@@ -75,9 +90,9 @@ check_tasks() {  # check_tasks <slug> <view file>
       if ! evidence_any "$slug" "$id" "$branch" "$created"; then
         if [[ "$ticked" == true ]]; then cnote "$id is marked done with no commits found; it is ticked in tasks.md, so it may have been done outside the pipeline"
         elif (( merged )); then cnote "$id: can't confirm from git after the merge (squashed, or branches deleted)"
-        elif [[ "$branch" == - ]]; then mismatch "$id marked done, but no branch was recorded and no commit named '($id)' exists on $PREFIX$slug"
+        elif [[ "$branch" == - ]]; then mismatch "$id marked done, but no branch was recorded and no commit named '($id)' exists on $CHECK_SHIP"
         elif has_branch "$branch"; then mismatch "$id marked done, but its branch $branch has no commits"
-        else mismatch "$id marked done, but its branch $branch doesn't exist and no commit named '($id)' exists on $PREFIX$slug"; fi
+        else mismatch "$id marked done, but its branch $branch doesn't exist and no commit named '($id)' exists on $CHECK_SHIP"; fi
       fi
       [[ "$has_box" == true && "$ticked" != true ]] && unticked+=" $id"
     fi
@@ -130,26 +145,26 @@ check_phase() {
   local slug=$1 v=$2 phase rank base ship=0 ahead=0 all_ext rv ev rfirst efirst
   phase=$(jq -r .phase "$v")
   rank=$(rank_of "$v")
-  has_branch "$PREFIX$slug" && ship=1
+  has_branch "$CHECK_SHIP" && ship=1
   if main_is_repo; then
     base=$(base_ref "$MAIN")
-    (( ship )) && [[ -n "$base" ]] && ahead=$(git -C "$MAIN" rev-list --count "$base..$PREFIX$slug" 2>/dev/null || echo 0)
+    (( ship )) && [[ -n "$base" ]] && ahead=$(git -C "$MAIN" rev-list --count "$base..$CHECK_SHIP" 2>/dev/null || echo 0)
   else
     local r rs a
     rs=$(ws_repos) || rs=""
     while IFS= read -r r; do
       [[ -n "$r" ]] || continue
-      rhas "$r" "$PREFIX$slug" || continue
+      rhas "$r" "$CHECK_SHIP" || continue
       base=$(base_ref "$r" "$MAIN"); [[ -n "$base" ]] || continue
-      a=$(git -C "$r" rev-list --count "$base..$PREFIX$slug" 2>/dev/null || echo 0); ahead=$((ahead + a))
+      a=$(git -C "$r" rev-list --count "$base..$CHECK_SHIP" 2>/dev/null || echo 0); ahead=$((ahead + a))
     done <<<"$rs"
   fi
   all_ext=$(jq -r '(.tasks | length) > 0 and (.tasks | all(.eff != "done" or .external))' "$v")
   (( rank >= 1 )) && ! spec_reqs "$slug" >/dev/null 2>&1 && mismatch "phase is $phase, but neither requirements.md nor bugfix.md is in the checkout, on $PREFIX$slug or on the base branch"
   (( rank >= 2 )) && ! spec_has "$slug" plan.md && [[ "$all_ext" != true ]] && mismatch "phase is $phase, but there's no plan.md"
   if (( rank >= 4 && rank <= 7 && ! ship )); then
-    if [[ "$all_ext" == true ]]; then cnote "no $PREFIX$slug branch; the tasks were all done outside the pipeline"
-    else mismatch "phase is $phase, but $PREFIX$slug doesn't exist"; fi
+    if [[ "$all_ext" == true ]]; then cnote "no $CHECK_SHIP branch; the tasks were all done outside the pipeline"
+    else mismatch "phase is $phase, but $CHECK_SHIP doesn't exist"; fi
   fi
   rv=$(jq -r .review.path "$v"); rfirst=$(jq -r .review.first "$v")
   ev=$(jq -r .evidence.path "$v"); efirst=$(jq -r .evidence.first "$v")
@@ -159,18 +174,18 @@ check_phase() {
     if [[ ! -f "$MAIN/$ev" ]]; then mismatch "phase is $phase, but the evidence file $ev doesn't exist"
     elif ! grep -q '^READY' <<<"$efirst"; then mismatch "phase is $phase, but the evidence file says '$efirst'"; fi
     local doc; doc=$(ka_get EVIDENCE_DOCUMENTED); [[ -n "$doc" ]] && doc=$(path_of "$doc" "$slug")
-    [[ -z "$doc" || "$ev" == "$doc" ]] || [[ ! -f "$MAIN/$ev" ]] || cnote "evidence is at $ev; $(ka_get SKILL_SHIP) and the README name $doc"
+    [[ -z "$doc" || -n "$CHECK_BRANCH" || "$ev" == "$doc" ]] || [[ ! -f "$MAIN/$ev" ]] || cnote "evidence is at $ev; $(ka_get SKILL_SHIP) and the README name $doc"
   fi
   local l; for l in review evidence; do
     local p; p=$(jq -r --arg l "$l" '.links[$l] // empty' "$(status_file "$slug")")
     [[ -n "$p" && ! -f "$MAIN/$p" ]] && mismatch "the $l link points at $p, which doesn't exist"
   done
   if (( ship && ahead > 0 && rank >= 8 && rank <= 9 )); then
-    mismatch "marked $phase, but $PREFIX$slug has $ahead commits that aren't on the base branch (if you squash-merged, this is expected)"
+    mismatch "marked $phase, but $CHECK_SHIP has $ahead commits that aren't on the base branch (if you squash-merged, this is expected)"
   elif (( ship && ahead == 0 && rank >= 6 && rank <= 7 )); then
-    mismatch "phase is $phase, but $PREFIX$slug is already on the base branch. If it merged: kit-status mark $slug merged"
+    mismatch "phase is $phase, but $CHECK_SHIP is already on the base branch. If it merged: kit-status mark $slug merged"
   fi
-  (( rank >= 8 && ! ship )) && cnote "$PREFIX$slug is gone, so the merge can't be confirmed from git"
+  (( rank >= 8 && ! ship )) && cnote "$CHECK_SHIP is gone, so the merge can't be confirmed from git"
   local s; for s in $(jq -r 'if (.stages | length) > 0 then (.deployed | keys) - .stages | .[] else empty end' "$v"); do
     cnote "deployed to $s, which isn't one of the planned stages"
   done
@@ -232,6 +247,8 @@ check_verify() {  # how stale is the last passing verify in this checkout? Only 
 check_one() {
   local slug=$1 v="$CTX/check-$1.json"
   CHECK_SLUG=$slug
+  CHECK_SHIP=$(ship_of "$slug"); CHECK_BRANCH=""
+  [[ "$CHECK_SHIP" == "$PREFIX$slug" ]] || CHECK_BRANCH=$CHECK_SHIP
   if ! jq -e 'select(.schema == 1)' "$(status_file "$slug")" >/dev/null 2>&1; then
     mismatch "$(status_file "$slug") is corrupt or from a newer kit"; return 0
   fi

@@ -95,7 +95,9 @@ Every morning, about ten minutes. `moab checkin <campaign>` prints everything in
 
    ---
 7. **Record it**, and end on one line: `moab checkin <campaign> --record --verdict on-track|at-risk|off-track --why
-   "<reason>" [--merged S1,S2]`. Print the line it prints, which is on track, at risk or off track, and why. If step 6
+   "<reason>" [--merged S1,S2]`. A reason holding punctuation (a semicolon, a bracket, commas) never goes on the command
+   line: write it as one line with the Write tool to `.agent/tmp/why.md` and pass `--why-file <f>` in place of `--why`.
+   Print the line it prints, which is on track, at risk or off track, and why. If step 6
    refused because a stage isn't merged and the user merged it by squash or rebase, record first, then prepare.
 
 ## A night's stage (you as Hawthorne's lead)

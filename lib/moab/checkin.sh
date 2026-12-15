@@ -34,7 +34,7 @@ mb_last_finished() { st -r '[.stages[] | select(.finished_at != null)] | sort_by
 cmd_checkin() {
   mb_campaign "${1:-}"; mb_need_state; shift
   if [[ "${1:-}" == --record ]]; then shift; mb_checkin_record "$@"; return; fi
-  [[ -z "${1:-}" ]] || die "usage: moab checkin <campaign> [--record --verdict on-track|at-risk|off-track --why <text> [--merged S1,S2]]"
+  [[ -z "${1:-}" ]] || die "usage: moab checkin <campaign> [--record --verdict on-track|at-risk|off-track --why <text>|--why-file <f> [--merged S1,S2]]"
   mb_require_main; mb_sync
   local v last rj rep since
   v=$(mb_view view); last=$(mb_last_finished)
@@ -107,20 +107,30 @@ cmd_checkin() {
     fi
   fi
   say ""
-  say "Then record the verdict: moab checkin $C --record --verdict on-track|at-risk|off-track --why '<one line>' [--merged <stages>]"
+  say "Then record the verdict: moab checkin $C --record --verdict on-track|at-risk|off-track --why '<one line>'|--why-file <f> [--merged <stages>]"
 }
 mb_checkin_record() {
-  local verdict="" why="" merged=""
+  local verdict="" why="" wf="" merged="" has_why=0 has_wf=0
   while (( $# )); do
     case "$1" in
       --verdict) verdict=${2:-}; shift 2 || die "--verdict needs a value" ;;
-      --why) why=${2:-}; shift 2 || die "--why needs text" ;;
+      --why) why=${2:-}; has_why=1; shift 2 || die "--why needs text" ;;
+      --why-file) wf=${2:-}; has_wf=1; shift 2 || die "--why-file needs a path" ;;
       --merged) merged=${2:-}; shift 2 || die "--merged needs stage ids" ;;
       *) die "unknown argument: $1" ;;
     esac
   done
   case "$verdict" in on-track|at-risk|off-track) ;; *) die "--verdict is on-track, at-risk or off-track" ;; esac
-  [[ -n "$why" ]] || die "--why: one line on why"
+  (( has_why && has_wf )) && die "--why and --why-file are alternatives: give one"
+  if (( has_wf )); then
+    [[ -n "$wf" ]] || die "--why-file needs a path"
+    [[ -f "$wf" && -r "$wf" ]] || die "--why-file: can't read $wf"
+    # Command substitution drops trailing newlines; a newline left inside is a second line.
+    why=$(<"$wf")
+    [[ "$why" != *$'\n'* ]] || die "--why-file: one line on why, not several"
+    [[ "$why" == *[![:space:]]* ]] || why=""
+  fi
+  [[ -n "$why" ]] || die "--why or --why-file: one line on why"
   mb_require_main; mb_sync
   local m; for m in ${merged//,/ }; do
     st -e --arg m "$m" 'any(.stages[]; .id == $m and .status == "finished")' >/dev/null || die "--merged $m: no finished stage $m"

@@ -577,6 +577,22 @@ cmd_notify_test() {
     *) printf 'not sent: exited %s\n' "$rc"; return 1 ;;
   esac
 }
+# health_key_refs: a key whose value names an unknown key, or itself, makes ka_val return 2, and every later check that
+# reads it aborts health (B-108). Report each such key (TASK_SIZE_NOTE has health_task_size's own line, D-2 A), then
+# cache it empty so the later checks run.
+health_key_refs() {
+  local k err bad=()
+  for k in "${KA_ORDER[@]}"; do
+    # In-process, so a valid key costs no fork (hooks run health); only a failure pays for a subshell to read its cause.
+    ka__fill "$k" 2>/dev/null && continue
+    err=$(ka__fill "$k" 2>&1) || true
+    bad+=("$k")
+    [[ $k == TASK_SIZE_NOTE ]] || hline FAIL adapter "$k can't be resolved: ${err#core: }"
+  done
+  # Emptied only after every key was tried: emptying one first would hide the keys whose defaults follow it
+  # (ENABLE_MARKER, VERIFY_CMD, KIT_NAME).
+  for k in "${bad[@]+"${bad[@]}"}"; do KA_CACHE[$k]=""; done
+}
 cmd_health() {
   local hours="" verify=1 a root main wr r name tool out rc line b dirty mb min tn e sk sv sd sp n
   while (( $# )); do
@@ -587,6 +603,7 @@ cmd_health() {
     esac
   done
   [[ -z "$hours" || "$hours" =~ ^[0-9]+(\.[0-9]+)?$ ]] || die "--hours must be a number"
+  health_key_refs
   # The adapter itself.
   if [[ -n "$KA_FILE" ]]; then hline PASS adapter "$KA_FILE"; else hline WARN adapter "no adapter found: core defaults only"; fi
   for a in "${KA_UNKNOWN[@]+"${KA_UNKNOWN[@]}"}"; do hline WARN adapter "unknown key $a (a typo? see ADAPTER.md)"; done

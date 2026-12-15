@@ -703,7 +703,7 @@ From core-0-8-0-install's r4 review (S2, verdict approve). (1) No test covers th
 
 ### B-85: kit-status --check expects ship/<slug>, but Moab stage branches are ship/<campaign>-<stage>-<slug>
 - **Kind:** kit-issue · **Size:** S · **Target:** none
-- **Status:** open · **Filed:** 2026-12-10 by hawthorne
+- **Status:** specced core-0-8-1 · **Filed:** 2026-12-10 by hawthorne
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** core-0-8-0 S2 verifier
 - **Revisit when:** none
@@ -792,7 +792,7 @@ The ratchet's `counts` verb answers 3 for pyright and mypy, so their typecheck s
 
 ### B-95: reviewer: codex exec hangs on stdin when run as the template says
 - **Kind:** kit-issue · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-11
+- **Status:** specced core-0-8-1 · **Filed:** 2026-12-11
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** none
 - **Revisit when:** none
@@ -908,7 +908,7 @@ core-0-8-0-lean R17: av_json escapes control characters below 0x20 in a step lab
 
 ### B-107: Hawthorne reads plan.md from ship/<slug>, not a Moab stage's --ship branch (verify lines lost)
 - **Kind:** kit-issue · **Size:** S · **Target:** none
-- **Status:** open · **Filed:** 2026-12-12 by lead
+- **Status:** specced core-0-8-1 · **Filed:** 2026-12-12 by lead
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** core-0-8-0 S5 prep
 - **Revisit when:** none
@@ -917,7 +917,7 @@ hw_spec_cat (lib/hawthorne/run.sh:154-160) reads a spec's files from refs/heads/
 
 ### B-108: kit-info health aborts on any adapter value naming an unknown key (SECOND_OPINION_NAME too)
 - **Kind:** follow-up · **Size:** S · **Target:** none
-- **Status:** open · **Filed:** 2026-12-12 by check-in
+- **Status:** specced core-0-8-1 · **Filed:** 2026-12-12 by check-in
 - **Source:** core-0-8-0-lean review r1
 - **Revisit when:** none
 
@@ -981,7 +981,7 @@ From core-0-8-0-guard review r3. Past the 32-level depth limit, the EXTRA_FAST_C
 
 ### B-116: The Stop hook asks read-only subagents to run agent-verify the lead owns
 - **Kind:** kit-issue · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-14
+- **Status:** specced core-0-8-1 · **Filed:** 2026-12-14
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** none
 - **Revisit when:** none
@@ -1038,7 +1038,7 @@ From core-0-8-0-guard review r5 (codex review P2). tests/test-verify-guard-r4-0-
 
 ### B-123: Shell guard G-8 reads a check-in record reason as commands when it holds a semicolon, paren, comma or scheduler word
 - **Kind:** kit-issue · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-14
+- **Status:** specced core-0-8-1 · **Filed:** 2026-12-14
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** none
 - **Revisit when:** none

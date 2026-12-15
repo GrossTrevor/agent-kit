@@ -39,6 +39,8 @@ Go deeper, then ask the same question again:
 {{?SECOND_OPINION_ASK_CMD}}  `Read D-<n> in <path to decisions.md> and the files it cites. Which option would you pick, and what would make you wrong? Cite files.`
 {{?SECOND_OPINION_ASK_CMD}}  Pointing it at the file also keeps deploy commands and env file names off the command line. If it can't run,
 {{?SECOND_OPINION_ASK_CMD}}  say `{{SECOND_OPINION_NAME}} second opinion: NOT RUN (<error>)`; never skip it silently.
+{{?SECOND_OPINION_ASK_CMD}}  Run it in the foreground with the Bash tool's timeout set to 600000 ms. If the timeout ends it, say
+{{?SECOND_OPINION_ASK_CMD}}  `{{SECOND_OPINION_NAME}} second opinion: NOT RUN (no result after 10 minutes)` and don't retry it.
 {{!SECOND_OPINION_ASK_CMD}}- When the options are close, say that this kit configures no second opinion (`SECOND_OPINION_ASK_CMD` is empty).
 - Label anything inferred rather than read as a guess. If what you found changes the recommendation, say so.
 

@@ -24,3 +24,5 @@ Goal: find bugs, not produce a proof. Counterexamples that reproduce against the
 {{?SECOND_OPINION_ASK_CMD}}Ask {{SECOND_OPINION_NAME}} to audit the invariants: `{{SECOND_OPINION_ASK_CMD}}`, with `<prompt>` as
 {{?SECOND_OPINION_ASK_CMD}}`Read formal/<area>. For each invariant, say whether it captures the requirement it cites, and how it could be vacuous.`
 {{?SECOND_OPINION_ASK_CMD}}If it can't run, say `{{SECOND_OPINION_NAME}} second opinion: NOT RUN (<error>)`.
+{{?SECOND_OPINION_ASK_CMD}}Run it in the foreground with the Bash tool's timeout set to 600000 ms. If the timeout ends it, say
+{{?SECOND_OPINION_ASK_CMD}}`{{SECOND_OPINION_NAME}} second opinion: NOT RUN (no result after 10 minutes)` and don't retry it.
