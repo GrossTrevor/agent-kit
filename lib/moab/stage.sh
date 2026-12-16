@@ -47,7 +47,8 @@ mb_stage_tips() {  # mb_stage_tips <stage>
 }
 mb_stage_tips_json() { mb_stage_tips "$1" | jq -cs .; }
 # A finished stage is merged once everything its branches held is in the base, in every repo. The user merges in git;
-# recording it with `moab checkin --merged` is then optional. A squash or rebase merge isn't seen: --merged covers it.
+# recording it with `moab checkin --merged` is then optional. A squash or rebase merge is seen too (git_holds), unless
+# the code was changed again since; --merged covers that.
 mb_detect_merges() {
   local id tips r sha all n
   while IFS=$'\t' read -r id tips; do
@@ -57,7 +58,7 @@ mb_detect_merges() {
     while IFS=$'\t' read -r r sha; do
       [[ -n "$sha" ]] || continue
       n=$((n + 1)); [[ "$r" == . ]] && r=$MAIN || r=$MAIN/$r
-      git -C "$r" merge-base --is-ancestor "$sha" "$(mb_base_of "$r")" 2>/dev/null || { all=0; break; }
+      git_holds "$r" "$(mb_base_of "$r")" "$sha" || { all=0; break; }
     done < <(jq -r '.[] | [.repo, .sha] | @tsv' <<<"$tips")
     (( all && n > 0 )) || continue
     mb_update '(.stages[] | select(.id == $id)) |= (.merged_at = $now) | note("\($id) is merged into the base (seen in git)")' --arg id "$id"

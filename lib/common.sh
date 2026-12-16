@@ -322,6 +322,51 @@ base_ref() {  # base_ref <repo> [<cfgroot>]: the local base branch if present, e
   elif git -C "$root" rev-parse --verify -q "origin/$b" >/dev/null; then echo "origin/$b"; fi
 }
 
+# git_holds_tree <repo> <start> <ref>: 0 when merging <ref> into <start> would leave <start>'s tree as it is.
+git_holds_tree() {
+  local out tree
+  out=$(git -C "$1" merge-tree --write-tree "$2" "$3" 2>/dev/null) || return 1
+  tree=$(git -C "$1" rev-parse --verify -q "$2^{tree}" 2>/dev/null) || return 1
+  [[ -n "$tree" && "$out" == "$tree" ]]
+}
+# git_holds_patches <repo> <range>: "<patch id> <commit>" per commit, in git's own words; fails when any step does.
+git_holds_patches() {
+  (set -o pipefail; git -C "$1" log -p --no-color --no-ext-diff --no-textconv --no-show-signature --pretty=medium "$2" 2>/dev/null \
+    | git -C "$1" patch-id --verbatim 2>/dev/null)
+}
+# git_holds <repo> <start> <ref>: 0 when <start> holds everything <ref> has (K-19, D-3, D-5), however it got there:
+# (a) <ref> is an ancestor, (b) merging <ref> changes nothing, or (c) every commit of <ref> was picked into <start>
+# with the same exact patch, and some commit of <start> already takes <ref> in (patch ids ignore line numbers, so
+# the same lines added to another identical block look alike). Calling unmerged work merged is the dangerous
+# error, so any doubt, git failure or missing ref is "not held" (1).
+git_holds() {
+  local repo=$1 st rf merges cherry n a b c
+  st=$(git -C "$repo" rev-parse --verify -q "$2^{commit}" 2>/dev/null) || return 1
+  rf=$(git -C "$repo" rev-parse --verify -q "$3^{commit}" 2>/dev/null) || return 1
+  [[ -n "$st" && -n "$rf" ]] || return 1
+  git -C "$repo" merge-base --is-ancestor "$rf" "$st" 2>/dev/null && return 0
+  git_holds_tree "$repo" "$st" "$rf" && return 0
+  # (c): a merge commit may have resolved something no pick carries, so none is allowed; `git cherry` skips them.
+  merges=$(git -C "$repo" rev-list --merges "$st..$rf" 2>/dev/null) || return 1
+  [[ -z "$merges" ]] || return 1
+  cherry=$(git -C "$repo" cherry "$st" "$rf" 2>/dev/null) || return 1
+  [[ -n "$cherry" && "$cherry" != "+"* && "$cherry" != *$'\n+'* ]] || return 1
+  n=$(wc -l <<<"$cherry")
+  a=$(git_holds_patches "$repo" "$st..$rf") || return 1
+  b=$(git_holds_patches "$repo" "$rf..$st") || return 1
+  # A commit with no patch id (an empty one) must not slip through: one id per cherry line.
+  [[ -n "$a" && "$(wc -l <<<"$a")" -eq "$n" ]] || return 1
+  [[ -z "$(LC_ALL=C comm -23 <(cut -d' ' -f1 <<<"$a" | LC_ALL=C sort -u) <(cut -d' ' -f1 <<<"$b" | LC_ALL=C sort -u))" ]] || return 1
+  # Every commit of the start is tried, not only those whose patch matched: picks on two side branches are held
+  # only by the commit that merged them.
+  c=$(git -C "$repo" rev-list "$rf..$st" 2>/dev/null) || return 1
+  while IFS= read -r b; do
+    [[ -n "$b" ]] || continue
+    git_holds_tree "$repo" "$b" "$rf" && return 0
+  done <<<"$c"
+  return 1
+}
+
 # kc_repos <main>: the git repos the kit works on, absolute paths. Repo mode: the one repo.
 kc_repos() {
   local main=$1 g d out globs
