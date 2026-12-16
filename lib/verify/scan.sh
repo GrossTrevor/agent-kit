@@ -203,13 +203,13 @@ av_semgrep_new() {  # step: findings new since the merge-base, plus every findin
     return
   fi
   semgrep "${args[@]}" --baseline-commit "$mb" . || rc=1
-  while IFS= read -r f; do
+  while IFS= read -r -d '' f; do
     [[ -f "$f" ]] || continue
     [[ "$f" =~ $KIT_CACHE_EXCLUDE || "$f" =~ ^(\.agent|dist|build)/ ]] && continue
     kit_vendored "$ROOT" "$f" && continue
     av_ux_covers "$f" && continue   # semgrep always scans a file named after --, so the excluded ones are dropped here
     untracked+=("$f")
-  done < <(git -C "$ROOT" ls-files -o --exclude-standard)
+  done < <(git -C "$ROOT" ls-files -o --exclude-standard -z)
   if (( ${#untracked[@]} )); then
     echo "new untracked files (all findings are new): ${#untracked[@]}"
     semgrep "${args[@]}" -- "${untracked[@]}" || rc=1

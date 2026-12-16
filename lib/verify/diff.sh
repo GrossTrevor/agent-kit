@@ -127,14 +127,14 @@ av_full_attention() {
 }
 
 diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's locals; ROOT and the cwd are that checkout
-  local f lab e mod name stacks cfg=$ROOT
+  local f lab e mod name stacks dl d2 cfg=$ROOT
   # a linked worktree, or a repo in a workspace, takes its base from the workspace root's config
   if kit_scope "$ROOT"; then cfg=$KS_CFG; fi
   base=$(base_ref "$ROOT" "$cfg"); mb=$(kit_merge_base "$ROOT" "$cfg" || true)
   files=""; n_files=0; n_risk=0; attn=""; deps=""; removed=""; unt=""; hooks=""; pkgs=""; applied=0; msec=""
-  files=$( { git status --porcelain --untracked-files=all | awk '{print $NF}'
-             [[ -n "$mb" ]] && git diff --name-only "$mb"...HEAD; } \
-           | grep -v '^\.agent/' | { grep -Ev "$KIT_CACHE_EXCLUDE" || true; } | sort -u)
+  files=$(kc_changed_paths "$ROOT" ${mb:+"$mb"}) || fail_now 'at "changed files"'
+  files=$(printf '%s\n' "$files" | { LC_ALL=C grep -v '^\.agent/' || true; } | { LC_ALL=C grep -Ev "$KIT_CACHE_EXCLUDE" || true; } | sort -u) \
+    || fail_now 'at "changed files"'
   while IFS= read -r f; do
     [[ -z "$f" ]] && continue
     n_files=$((n_files + 1))
@@ -182,8 +182,16 @@ diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's 
   done <<<"$stacks"
   deps=${deps%$'\n'}; [[ "$deps" != *[![:space:]]* ]] && deps=""
 
-  removed=$( { git diff --name-only --diff-filter=D "${mb:-HEAD}" -- .
-               [[ -n "$mb" ]] && git diff --name-only --diff-filter=D "$mb"...HEAD -- .; } | sort -u \
+  # A repo with no commits has no HEAD to compare with: not a failure, unlike a git error where HEAD exists
+  dl=""
+  if [[ -n "$mb" ]] || git -C "$ROOT" rev-parse --verify -q HEAD >/dev/null 2>&1; then
+    dl=$(kc_nul_paths "$ROOT" 0 diff --name-only -z --diff-filter=D "${mb:-HEAD}" -- .) || fail_now 'at "changed files"'
+    if [[ -n "$mb" ]]; then
+      d2=$(kc_nul_paths "$ROOT" 0 diff --name-only -z --diff-filter=D "$mb"...HEAD -- .) || fail_now 'at "changed files"'
+      dl+=$'\n'$d2
+    fi
+  fi
+  removed=$(printf '%s\n' "$dl" | sort -u \
     | while IFS= read -r f; do [[ -n "$f" ]] && kit_protected_test "$ROOT" "$f" && echo "- \`$f\`"; done)
   [[ -n "$removed" ]] && n_risk=$((n_risk + 1))
   [[ -n "$deps" ]] && n_risk=$((n_risk + 1))
