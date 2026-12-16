@@ -30,22 +30,24 @@ behaviour:
   and the scan of untracked files read git's paths NUL-separated. In 0.8.1 a path holding a space, a quote, a backslash,
   a tab or a non-ASCII letter could be misread, so a change to a risk path could report LOW. A rename now lists both
   paths, so moving a file out of a risk path, or out of the source the Stop hook watches, shows too. When git can't list
-  the changes, or the filter on them fails (a broken `FINGERPRINT_EXCLUDE` pattern), the report fails and the Stop hook
-  refuses; 0.8.1 showed no changes and let the stop through.
+  the changes, the report fails rather than showing none. A `FINGERPRINT_EXCLUDE` that isn't a valid pattern now makes
+  the Stop hook refuse; in 0.8.1 it hid every change and let the stop through.
 
 **Tests and tooling**
 - Tests: new files for the four entries: `tests/test-changed-paths-0-8-2.sh`,
-  `tests/test-core-0-8-2-review-r1.sh` (the release review's findings), `tests/test-git-holds-0-8-2.sh`,
-  `tests/test-git-holds-place-0-8-2.sh`, `tests/test-hawthorne-init-squash-merged-0-8-2.sh`,
-  `tests/test-hawthorne-spec-verdict-0-8-2.sh`, `tests/test-moab-status-stacked-0-8-2.sh` and
-  `tests/test-verify-diff-paths-0-8-2.sh`. Every 0.8.1 test file passes unchanged.
+  `tests/test-core-0-8-2-review-r1.sh` and `tests/test-core-0-8-2-review-r2.sh` (the release reviews' findings),
+  `tests/test-git-holds-0-8-2.sh`, `tests/test-git-holds-place-0-8-2.sh`,
+  `tests/test-hawthorne-init-squash-merged-0-8-2.sh`, `tests/test-hawthorne-spec-verdict-0-8-2.sh`,
+  `tests/test-moab-status-stacked-0-8-2.sh` and `tests/test-verify-diff-paths-0-8-2.sh`. Every 0.8.1 test file
+  passes unchanged.
 - `tests/fixtures/render-0.4.0.sha256` updates the 4 sums of the hawthorne and moab skills (web and workspace) that K-19
   and K-20 changed, with a header line naming core-0-8-2: the user's locked edit (T5).
 
 **Known limits** (accepted for 0.8.2)
 - A squash merge isn't seen when the base changed the same lines again before Moab or init looked. Record the stage with
   `--merged`; outside a campaign, init's refusal says to rename or delete the branch. A branch that holds a merge commit
-  is in the same position after a rebase.
+  is in the same position after a rebase. So is any squash or rebase merge when the temporary directory can't be
+  written, or when the repo's path holds a newline.
 - A commit that was picked into the base and later reverted there still counts as merged, as a merged and reverted
   branch did in 0.8.1.
 - The review check finds a review only through the status file's link or the run's ship branch. A stage's review written
