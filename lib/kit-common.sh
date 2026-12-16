@@ -93,6 +93,9 @@ kc_changed_paths() {
   [[ -z "$out" ]] || printf '%s' "$out" | LC_ALL=C sort -u
 }
 
+# kc_grep_v <grep args...>: grep where no line left (exit 1) is fine, and any other failure is one.
+kc_grep_v() { local r=0; LC_ALL=C grep "$@" || r=$?; (( r <= 1 )); }
+
 # One repo's changed source: uncommitted, plus commits not on the base. Deleted files count; paths that exist but
 # aren't regular files (sandbox masks, nested repos) don't.
 kc_repo_changed() {  # kc_repo_changed <repo> <cfgroot>
@@ -103,7 +106,9 @@ kc_repo_changed() {  # kc_repo_changed <repo> <cfgroot>
   base=$(base_ref "$root" "$cfg")
   if [[ -n "$base" && "$branch" != "$(base_branch "$root" "$cfg")" ]]; then args+=("$base"); fi
   all=$(kc_changed_paths "$root" "${args[@]}") || return 1
-  [[ -z "$all" ]] || printf '%s\n' "$all" | { LC_ALL=C grep -Ev "$ex" || true; } | sort -u
+  [[ -n "$all" ]] || return 0
+  all=$(kc_grep_v -Ev "$ex" <<<"$all") || return 1
+  [[ -z "$all" ]] || printf '%s\n' "$all" | sort -u
 }
 # kit_changed_source <root> [<cfgroot>]: given a workspace root alone, each repo's files prefixed with its path; given
 # one repo (and its <cfgroot>, in a workspace), that repo's files unprefixed.
