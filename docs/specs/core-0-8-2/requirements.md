@@ -16,6 +16,8 @@ A patch release: fixes only (roadmap R2, repo D-8 A). Roadmap rows K-18 to K-21 
   exact patches.
 - core-0-8-2 D-4 A (2026-12-16, raised by the planner): a refusal already sets the phase to `review`, and the report warns
   about a refused spec the run didn't finish (R13, R15).
+- core-0-8-2 D-5 A (2026-12-16, raised by T2's test-writer): patch ids ignore line numbers, so R4(c) also checks that the
+  branch's change is at the same place (R4).
 - roadmap-1-0 D-10 A (2026-12-15): these four entries, before v0.9.0, with a target of 2026-12-16.
 - repo D-8 A, roadmap R2: a patch adds no adapter key and no command, and changes no default.
 - roadmap-1-0 D-6 A: /spec sets each entry `specced core-0-8-2`; the release ticks the rows, and each entry is set
@@ -63,7 +65,8 @@ The committed cases matter most: a branch is reviewed committed. Semgrep's list 
   (b) merging it into the start would leave the start's tree unchanged;
   (c) no commit between the start and the branch is a merge, `git cherry <start> <branch>` lists at least one commit and
   marks none `+`, and each of those commits' exact patch, white space included (`git patch-id --verbatim`), is the patch
-  of a commit the start has and the branch doesn't (D-3).
+  of a commit the start has and the branch doesn't (D-3); and merging the branch into some commit the start has and
+  the branch doesn't would leave that commit's tree unchanged (D-5).
   IF git fails during a test THEN that test SHALL count as false.
 - R5. `hawthorne init`'s check on done tasks SHALL use R4.
 - R6. WHERE init is given `--campaign <c>/<s>` THE check SHALL also count a done task's branch as held when a stage of

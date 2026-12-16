@@ -11,6 +11,8 @@ and `tests/` are `v0.8.1`'s (`6cfb62b`), with the uncommitted roadmap-1-0 and ba
 
 None open. The planner raised two, both decided A on 2026-12-16, and the spec now says so:
 - **D-3** (T2): `git cherry` ignores white space, so R4(c) also compares the exact patches.
+- **D-5** (T2, answered A 2026-12-16): patch ids ignore line numbers, so R4(c) also needs a commit of the start into
+  which merging the branch changes nothing. Its tests go in their own file.
 - **D-4** (T3): a refusal sets the phase to `review`, and the report warns about a refused spec the run didn't finish.
 
 Nothing here needs a production action: syncing into a kit,
@@ -153,7 +155,7 @@ reinstalling, tagging, pushing and the PR are the user's (R32).
 - risk: low. One computed line; nothing stored changes.
 
 ### T2: A rebase or squash merge counts as merged (K-19, B-133; tasks.md T2)
-- verify: `bash tests/test-git-holds-0-8-2.sh && bash tests/test-hawthorne-init-squash-merged-0-8-2.sh && bash tests/test-hawthorne-init-unmerged-done.sh && bash tests/test-hawthorne-init-ship-plan-0-8-1.sh && bash tests/test-moab.sh`
+- verify: `bash tests/test-git-holds-0-8-2.sh && bash tests/test-git-holds-place-0-8-2.sh && bash tests/test-hawthorne-init-squash-merged-0-8-2.sh && bash tests/test-hawthorne-init-unmerged-done.sh && bash tests/test-hawthorne-init-ship-plan-0-8-1.sh && bash tests/test-moab.sh`
 - goal: `git_holds` decides "merged" for init's check on done tasks and for Moab's merge detection, and init also uses
   the campaign's own record
 - requirements: R4, R5, R6, R7, R8, R9, R33 (D-3)
@@ -172,7 +174,9 @@ reinstalling, tagging, pushing and the PR are the user's (R32).
       `merged_at` stage whose tip holds the branch; refused when that stage isn't merged, the tip is another repo's, the
       start lacks the base's tip, or `campaign.json` is missing or damaged; the refusal is 0.8.1's text plus one line;
       [PROPERTY] R8 over mixed branches: exit 2, and no run file or `current`.
-  - code (implementer), design "K-19" with D-3's answer:
+    - `tests/test-git-holds-place-0-8-2.sh` (new), R4(c), R8, D-5: the same lines added to another of two identical blocks
+      aren't held, alone and beside a real rebase; a rebase whose lines the start changed later still is.
+  - code (implementer), design "K-19" with D-3's and D-5's answers:
     - `lib/common.sh`: `git_holds`, beside `base_ref`;
     - `lib/hawthorne/run.sh`: `hw_unmerged_done` (`:343-360`), its call (`:431`), and the record lookup. Nothing else;
     - `lib/moab/stage.sh`: the test at `:60` and the comment at `:49-50`.

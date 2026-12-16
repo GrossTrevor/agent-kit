@@ -23,7 +23,8 @@ git_holds <repo> <start> <ref>:   0 when <start> holds everything <ref> has
   (a) git merge-base --is-ancestor <ref> <start>
   (b) git merge-tree --write-tree <start> <ref>  exits 0 and prints <start>^{tree}
   (c) git rev-list --merges <start>..<ref> is empty; git cherry <start> <ref> exits 0, non-empty, no "+" line; and
-      every commit in <start>..<ref> has its git patch-id --verbatim among those of <ref>..<start>
+      every commit in <start>..<ref> has its git patch-id --verbatim among those of <ref>..<start>; and (b) holds at
+      one of the commits in <ref>..<start>, with that commit as the start
 ```
 
 - Probed on git 2.53: (b) sees a squash of several commits, a rebase and a cherry-pick, also after later unrelated
@@ -32,6 +33,8 @@ git_holds <repo> <start> <ref>:   0 when <start> holds everything <ref> has
   requires none.
 - `git cherry` ignores white space, so in Python or YAML it can call different code the same; the verbatim comparison
   is there for that (D-3). It needs git 2.39; an older git fails (c), and init refuses as 0.8.1 does.
+- Patch ids ignore line numbers, so the same lines added to another of two identical blocks look the same. (b) at an
+  earlier commit tells them apart, and still sees a rebase whose lines changed later (D-5).
 - Output is captured and compared, never piped to `grep -q` (AGENTS.md Traps). Any failure is "not held": init then
   refuses and Moab leaves the stage unmerged, as today. `merge-tree --write-tree` needs git 2.38, which Moab's preflight
   already needs; an older git fails (b) and loses nothing.
