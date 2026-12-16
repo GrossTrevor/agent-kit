@@ -98,11 +98,11 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 
 ## v0.8.2
 
-- [ ] K-18 `moab status` stops asking for a stage's merge once the next stage is prepared stacked on it (B-132)
-- [ ] K-19 A task branch or stage merged by rebase or squash counts as merged, in Hawthorne init and Moab's merge detection (B-133)
-- [ ] K-20 `hawthorne spec <slug> done` refuses an unapproved review once, then finishes the spec as not ready (core-0-8-2 D-1 A); your edit of 4 locked render sums first (B-134)
-- [ ] K-21 The change report, the changed-source list and the untracked-file scan read every path exactly; +1 review for a fix round (B-135)
-- [ ] REL-0.8.2 VERSION 0.8.2, CHANGELOG, MIGRATION, release-check, tarball
+- [x] K-18 `moab status` stops asking for a stage's merge once the next stage is prepared stacked on it: core 0.8.2, core-0-8-2 (B-132)
+- [x] K-19 A task branch or stage merged by rebase or squash counts as merged, in Hawthorne init and Moab's merge detection: core 0.8.2, core-0-8-2 (B-133)
+- [x] K-20 `hawthorne spec <slug> done` refuses an unapproved review once, then finishes the spec as not ready (core-0-8-2 D-1 A); your edit of 4 locked render sums first: core 0.8.2, core-0-8-2 (B-134)
+- [x] K-21 The change report, the changed-source list and the untracked-file scan read every path exactly; +1 review for a fix round: core 0.8.2, core-0-8-2 (B-135)
+- [x] REL-0.8.2 VERSION 0.8.2, CHANGELOG, MIGRATION, release-check, tarball: core 0.8.2, core-0-8-2
 
 ## v0.9.0
 
