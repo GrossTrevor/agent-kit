@@ -326,15 +326,17 @@ base_ref() {  # base_ref <repo> [<cfgroot>]: the local base branch if present, e
 git_holds_tree() {
   local out tree
   out=$(git_holds_git -C "$1" merge-tree --write-tree "$2" "$3" 2>/dev/null) || return 1
-  tree=$(git -C "$1" rev-parse --verify -q "$2^{tree}" 2>/dev/null) || return 1
+  tree=$(git_holds_git -C "$1" rev-parse --verify -q "$2^{tree}" 2>/dev/null) || return 1
   [[ -n "$tree" && "$out" == "$tree" ]]
 }
 # git_holds_git <args>: git with no inherited config or attributes. A merge driver or setting that "resolves" a
 # conflict would make unmerged work look held; the scratch repo's own attributesFile is set apart, as git reads the
-# user's default one even with no config.
+# user's default one even with no config. Every GIT_* variable is dropped, not a list of them: a repository variable
+# such as GIT_DIR would send the scratch repo's commands, its config write included, to the real repo. Not env -i,
+# because a git stub may read other variables. The same call reads the repo's trees, since the user's
+# safe.bareRepository=explicit would refuse the scratch repo otherwise.
 git_holds_git() {
-  env -u GIT_CONFIG_PARAMETERS -u GIT_ATTR_SOURCE GIT_CONFIG_COUNT=0 GIT_CONFIG_GLOBAL=/dev/null \
-    GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 git "$@"
+  (unset "${!GIT_@}"; GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 git "$@")
 }
 # git_holds_scratch <repo>: prints a new bare repo that only borrows <repo>'s objects, for a merge that must not
 # see the real repo's config or attributes.
@@ -357,7 +359,8 @@ git_holds_patches() {
 # (a) <ref> is an ancestor, (b) merging <ref> changes nothing, or (c) every commit of <ref> was picked into <start>
 # with the same exact patch, and some commit of <start> already takes <ref> in (patch ids ignore line numbers, so
 # the same lines added to another identical block look alike). Calling unmerged work merged is the dangerous
-# error, so any doubt, git failure or missing ref is "not held" (1). The test merge runs in a scratch repo, removed on every path.
+# error, so any doubt, git failure or missing ref is "not held" (1). The test merge runs in a scratch repo, removed
+# on every path.
 git_holds() {
   local repo=$1 st rf iso rc=0
   st=$(git -C "$repo" rev-parse --verify -q "$2^{commit}" 2>/dev/null) || return 1
