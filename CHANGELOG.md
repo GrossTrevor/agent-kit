@@ -1,5 +1,59 @@
 # Changelog
 
+## 0.8.2 (2026-12-16)
+
+A patch release with four fixes to what the core reports about finished work (core-0-8-2). It adds no adapter key,
+command or flag, changes no default and adds no adapter.sh function; `lib/adapter.sh` is 0.8.1's. A Hawthorne run
+prepared under 0.8.1 stays approved. [MIGRATION.md](MIGRATION.md) has the section `## 0.8.1 to 0.8.2`. These change
+behaviour:
+
+**Fixes**
+- **`moab status` no longer asks for a merge that nothing waits for** (B-132, K-18). The line "merge S3's review before
+  S4 can start from the base" leaves out a later stage that is prepared stacked on S3, and one that is already finished.
+  With no stage left to name, the line isn't printed. `moab status`, the check-in and `kit-status campaign` share it.
+  The check-in's "Reviews to merge" still lists every unmerged stage.
+- **A squash or rebase merge counts as merged** (B-133, K-19). `hawthorne init`'s check on done tasks, and Moab's own
+  merge detection, accept a branch when the start holds it as an ancestor, when merging it would change nothing, or when
+  every one of its commits was picked with the same exact patch, white space included, and at the same place in the file
+  (core-0-8-2 D-3 A, D-5 A). With `--campaign`, init also accepts a branch that a merged stage of that campaign recorded
+  in one of its tips. Any doubt, a git failure included, is "not merged", as in 0.8.1. The refusal keeps its text and
+  adds one line for a branch whose code changed again after the merge.
+- **`hawthorne spec <slug> done` reads the review's verdict** (B-134, K-20; core-0-8-2 D-1 A, D-4 A). It reads line 1 of
+  the spec's review: the status file's review link, else the first `REVIEW_PATHS` file that exists, `{branch}` being the
+  run's ship branch. If that line doesn't start with `approve`, the first call exits 2, leaves the spec unfinished and
+  asks for a second review in the same file. A later call finishes the spec as **not ready**: its phase is `review`, and
+  the morning report says so above the push steps. A `spec-question` verdict finishes as not ready at once. A review
+  that doesn't exist is reported in one line and changes nothing else; `--partial` skips the check. The hawthorne and moab
+  skills say all this.
+- **Every changed path is read exactly** (B-135, K-21). The change report, the changed-source list behind the Stop hook,
+  and the scan of untracked files read git's paths NUL-separated. In 0.8.1 a path holding a space, a quote, a backslash,
+  a tab or a non-ASCII letter could be misread, so a change to a risk path could report LOW. A rename now lists both
+  paths, so moving a file out of a risk path, or out of the source the Stop hook watches, shows too. When git can't list
+  the changes, the report fails rather than showing none.
+
+**Tests and tooling**
+- Tests: new files for the four entries: `tests/test-changed-paths-0-8-2.sh`, `tests/test-git-holds-0-8-2.sh`,
+  `tests/test-git-holds-place-0-8-2.sh`, `tests/test-hawthorne-init-squash-merged-0-8-2.sh`,
+  `tests/test-hawthorne-spec-verdict-0-8-2.sh`, `tests/test-moab-status-stacked-0-8-2.sh` and
+  `tests/test-verify-diff-paths-0-8-2.sh`. Every 0.8.1 test file passes unchanged.
+- `tests/fixtures/render-0.4.0.sha256` updates the 4 sums of the hawthorne and moab skills (web and workspace) that K-19
+  and K-20 changed, with a header line naming core-0-8-2: the user's locked edit (T5).
+
+**Known limits** (accepted for 0.8.2)
+- A squash merge isn't seen when the base changed the same lines again before Moab or init looked. Record the stage with
+  `--merged`; outside a campaign, init's refusal says to rename or delete the branch. A branch that holds a merge commit
+  is in the same position after a rebase.
+- A commit that was picked into the base and later reverted there still counts as merged, as a merged and reverted
+  branch did in 0.8.1.
+- The review check finds a review only through the status file's link or the run's ship branch. A stage's review written
+  under `<BRANCH_PREFIX><slug>` with no link, or a link to a file that doesn't exist, reads as "no review found".
+- A night that ends with a not-ready spec can still count as clean for Moab's nights in a row.
+- File names print as they are, apart from a newline, which prints as `\n`. A control character in a name reaches the
+  terminal and the change report; 0.8.1 printed git's quoted form.
+- The verify stamp leaves out a file whose name isn't valid UTF-8 when the locale is UTF-8, so editing one doesn't undo
+  a passing verify. 0.8.1 did the same.
+- Guard rule G-8 still refuses some read-only searches (B-140).
+
 ## 0.8.1 (2026-12-15)
 
 A patch release that fixes the campaign tooling before v0.9.0 (core-0-8-1). It adds no adapter key, changes no

@@ -788,3 +788,36 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - The reviewer, decide and formal-model bound a second opinion at 10 minutes (the Bash tool's 600000 ms timeout) and
   record one the timeout ends as NOT RUN, without retrying it.
 - Known limits for 0.8.1 are listed at the end of the 0.8.1 CHANGELOG entry.
+
+## 0.8.1 to 0.8.2
+Sync the release the same way as step 1 above, with the new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.8.2.tar.gz --into <the kit's checkout>/core
+```
+A patch release: no new keys, no changed defaults, no new adapter.sh function, no new command and no new flag. A kit's
+`adapter.conf` and `adapter.sh` stay as they are.
+
+What a kit does after syncing:
+- Reinstall, so the hawthorne and moab skills are rendered with the new text:
+```bash
+bash <the kit's checkout>/core/tools/kit-install.sh
+```
+- Nothing else. A Hawthorne run prepared and approved under 0.8.1 stays approved: the approval hash
+  (`hw_approval_hash`, `lib/hawthorne/overlay.sh`) covers the overlay and the run file's tasks, budget, retries,
+  `max_usd`, delegation and, for a campaign, each spec's `ship` and `from`; `lib/hawthorne/overlay.sh` and `templates/`
+  are 0.8.1's, and 0.8.2 writes none of those fields differently. The two fields it can add to a spec in the run file,
+  `review_refused` and `not_ready`, aren't in the hash.
+
+What behaves differently, in brief (CHANGELOG.md has each in full):
+- A change report may say RISK where 0.8.1 said LOW for the same branch. It now reads a path with a space, a quote or a
+  non-ASCII letter as its real name, and lists both paths of a rename, so risk paths it used to miss count. The Stop hook
+  may ask for a verify run for the same reason.
+- A run's lead may be told to run the reviewer again: `hawthorne spec <slug> done` exits 2 once when the review's first
+  line isn't an approval. The next call finishes the spec either way. If the verdict still isn't an approval, the spec
+  stays in phase `review`, and the morning report says **Not ready** above its push steps. Read that review before you
+  push.
+- `hawthorne init` accepts a done task whose branch was squash-merged or rebased into the start, so renaming or deleting
+  such a branch first is needed only when its code changed again after the merge.
+- Moab marks most squash-merged and rebased stages as merged by itself. `--merged` still records one it missed.
+- `moab status` no longer asks you to merge a stage for a later one that is stacked on it.
+- Known limits for 0.8.2 are listed at the end of the 0.8.2 CHANGELOG entry.
