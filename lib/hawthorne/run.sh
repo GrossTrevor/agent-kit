@@ -853,6 +853,20 @@ cmd_decide() {
   say "$d decided-by-hawthorne (review in the morning). Continue, and commit decisions.md with the task."
 }
 
+# hw_review_path <slug> <ship>: the review the gate reads. The status file's link wins, even when it names a file that
+# isn't there; else the first REVIEW_PATHS file that exists, with {branch} the run's ship branch (a stage's reviewer
+# writes under the stage branch, not <prefix><slug>), else the first path, as the place to say it looked.
+hw_review_path() {
+  local l p first="" f; l=$(jq -r '.links.review // empty' "$MAIN/.agent/status/$1.json" 2>/dev/null)
+  [[ -n "$l" ]] && { printf '%s\n' "$l"; return; }
+  while IFS= read -r p; do
+    p=${p//\{slug\}/$1}; p=${p//\{branch\}/$2}; first=${first:-$p}
+    f=$p; [[ "$f" == /* ]] || f="$MAIN/$f"
+    [[ -e "$f" ]] && { printf '%s\n' "$p"; return; }
+  done < <(ka_get REVIEW_PATHS)
+  printf '%s\n' "$first"
+}
+
 cmd_spec() {
   local slug=${1:-} what=${2:-} line="" ev="" partial=false; [[ -n "$slug" && "$what" == "done" ]] || die "usage: hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial]"
   shift 2
@@ -867,6 +881,35 @@ cmd_spec() {
   require_main_checkout; hw_run ""
   st -e --arg s "$slug" 'any(.specs[]; .slug == $s)' >/dev/null || die "this run has no spec $slug"
   grep -Eq -- "$(ka_get VERIFY_LINE_REGEX)" <<<"$line" || die "--verify-line must be $VC's summary line, pasted"
+  # A review that doesn't approve refuses the first call (D-1): the lead gets one chance to fix and re-review, then the
+  # spec finishes as not ready, so a review that never approves can't hold up a run.
+  local scoped notready=false verdict="" rpath="" ship rfile shown
+  scoped=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .scoped // false')
+  if [[ "$partial" == false ]]; then
+    ship=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .ship // empty'); ship=${ship:-$PREFIX$slug}
+    rpath=$(hw_review_path "$slug" "$ship"); rfile=$rpath; [[ "$rfile" == /* ]] || rfile="$MAIN/$rfile"
+    if [[ -e "$rfile" ]]; then
+      verdict=$(head -n1 "$rfile" 2>/dev/null || true); verdict=${verdict%$'\r'}
+      case "${verdict,,}" in
+        approve*) ;;
+        spec-question*) notready=true ;;
+        *)
+          if [[ "$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | has("review_refused")')" == true ]]; then notready=true
+          else
+            shown=$(hw_clean <<<"${verdict:-(nothing)}")
+            st_update '.specs |= map(if .slug == $s then .review_refused = {at: $at, verdict: $v, path: $p} else . end) | note("\($s) refused: the review says \($c)")' \
+              --arg s "$slug" --arg v "$verdict" --arg p "$rpath" --arg c "$shown"
+            [[ "$scoped" == true ]] || hw_kit set "$slug" phase review >/dev/null 2>&1 || true
+            say "$slug isn't finished: its review says \`$shown\` ($rpath)."
+            say "Run the $(ka_get AGENT_REVIEWER) again on $ship's head, after the fixes, and have it write its new verdict in that same file. Never edit the verdict by hand."
+            say "The next call to this command finishes $slug either way, as not ready if the verdict still isn't approve."
+            exit 2
+          fi ;;
+      esac
+    else
+      say "No review found for $slug (looked for $rpath), so it's finished without one."
+    fi
+  fi
   # The change report is rewritten for each spec, so each one is kept with the run.
   local keep="" level=null src; src="$MAIN/$(ka_get RISK_REPORT_FILE)"
   if [[ -f "$src" ]]; then
@@ -874,13 +917,15 @@ cmd_spec() {
     level=$(head -n1 "$src" | jq -Rs --arg re "$(ka_get RISK_LEVEL_REGEX)" 'sub("\\s+$"; "") | (match($re) | .captures[0].string) // null' 2>/dev/null) || level=null
     [[ -n "$level" ]] || level=null
   fi
-  st_update '.specs |= map(if .slug == $s then .finished = true | .verify_line = $l | .evidence = (if $e == "" then null else $e end) | .level = $v | .change_report = (if $k == "" then null else $k end) | .partial = $p else . end) | note("\($s) wrapped up: \($l)")' \
-    --arg s "$slug" --arg l "$line" --arg e "$ev" --argjson v "$level" --arg k "$keep" --argjson p "$partial"
+  st_update '.specs |= map(if .slug == $s then .finished = true | .verify_line = $l | .evidence = (if $e == "" then null else $e end) | .level = $v | .change_report = (if $k == "" then null else $k end) | .partial = $p | del(.not_ready) | if $nr then .not_ready = {verdict: $rv, path: $rp} else . end else . end) | note("\($s) wrapped up: \($l)")' \
+    --arg s "$slug" --arg l "$line" --arg e "$ev" --argjson v "$level" --arg k "$keep" --argjson p "$partial" \
+    --argjson nr "$notready" --arg rv "$verdict" --arg rp "$rpath"
   # The whole spec went through review and the verifier: its status moves on with it, or kit-status still says
   # "integrate, then review" in the morning. A partial run, or a campaign stage covering some tasks, isn't finished.
-  if [[ "$partial" == false && "$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .scoped // false')" != true ]]; then
+  if [[ "$partial" == false && "$scoped" != true ]]; then
     local phase=verified first=""
-    if [[ -n "$ev" ]]; then
+    if [[ "$notready" == true ]]; then phase=review
+    elif [[ -n "$ev" ]]; then
       [[ "$ev" == /* ]] || ev="$MAIN/$ev"
       first=$(head -n1 "$ev" 2>/dev/null || true)
       [[ -f "$ev" && "$first" != "NOT READY"* ]] && phase=handoff
