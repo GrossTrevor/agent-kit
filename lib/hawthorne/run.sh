@@ -889,7 +889,7 @@ cmd_spec() {
     ship=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .ship // empty'); ship=${ship:-$PREFIX$slug}
     rpath=$(hw_review_path "$slug" "$ship"); rfile=$rpath; [[ "$rfile" == /* ]] || rfile="$MAIN/$rfile"
     if [[ -e "$rfile" ]]; then
-      verdict=$(head -n1 "$rfile" 2>/dev/null || true); verdict=${verdict%$'\r'}
+      verdict=$(head -n1 "$rfile" 2>/dev/null || true); verdict=${verdict%$'\r'}; verdict=${verdict:0:500}
       case "${verdict,,}" in
         approve*) ;;
         spec-question*) notready=true ;;
@@ -897,7 +897,7 @@ cmd_spec() {
           if [[ "$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | has("review_refused")')" == true ]]; then notready=true
           else
             shown=$(hw_clean <<<"${verdict:-(nothing)}")
-            st_update '.specs |= map(if .slug == $s then .review_refused = {at: $at, verdict: $v, path: $p} else . end) | note("\($s) refused: the review says \($c)")' \
+            st_update '.specs |= map(if .slug == $s then .finished = false | .review_refused = {at: $at, verdict: $v, path: $p} else . end) | note("\($s) refused: the review says \($c)")' \
               --arg s "$slug" --arg v "$verdict" --arg p "$rpath" --arg c "$shown"
             [[ "$scoped" == true ]] || hw_kit set "$slug" phase review >/dev/null 2>&1 || true
             say "$slug isn't finished: its review says \`$shown\` ($rpath)."

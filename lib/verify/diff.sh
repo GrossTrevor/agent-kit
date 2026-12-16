@@ -133,7 +133,7 @@ diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's 
   base=$(base_ref "$ROOT" "$cfg"); mb=$(kit_merge_base "$ROOT" "$cfg" || true)
   files=""; n_files=0; n_risk=0; attn=""; deps=""; removed=""; unt=""; hooks=""; pkgs=""; applied=0; msec=""
   files=$(kc_changed_paths "$ROOT" ${mb:+"$mb"}) || fail_now 'at "changed files"'
-  files=$(printf '%s\n' "$files" | { LC_ALL=C grep -v '^\.agent/' || true; } | { LC_ALL=C grep -Ev "$KIT_CACHE_EXCLUDE" || true; } | sort -u) \
+  files=$(printf '%s\n' "$files" | kc_grep_v -v '^\.agent/' | kc_grep_v -Ev "$KIT_CACHE_EXCLUDE" | sort -u) \
     || fail_now 'at "changed files"'
   while IFS= read -r f; do
     [[ -z "$f" ]] && continue

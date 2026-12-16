@@ -176,9 +176,9 @@ hw_section_actions() {
     any=1; HW_TPL_MISSING=""
     say "### $slug"
     # A refusal the run never followed up with a second call (a stop between them) is as unready as a finished one.
-    nr=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | (.not_ready // (select(.finished | not) | .review_refused)) // empty | "\(.verdict)\t\(.path)"')
+    nr=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | (.not_ready // (select(.finished | not) | .review_refused)) // empty | [.path, .verdict] | map(gsub("\n"; "\\n") | gsub("\t"; " ")) | join("\t")')
     if [[ -n "$nr" ]]; then
-      say "**Not ready:** the review's verdict is \`$(hw_clean <<<"${nr%%$'\t'*}")\` (\`$(hw_clean <<<"${nr#*$'\t'}")\`). Read it before you push this."
+      say "**Not ready:** the review's verdict is \`$(hw_clean <<<"${nr#*$'\t'}")\` (\`$(hw_clean <<<"${nr%%$'\t'*}")\`). Read it before you push this."
     fi
     [[ "$partial" == false ]] || say "Partial: some tasks are parked. Push this only if you want an early review."
     [[ -z "$from" ]] || say "Stacked: it starts from \`$from\`, so review it onto that branch, after that one."
