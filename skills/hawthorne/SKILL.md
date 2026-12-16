@@ -154,8 +154,10 @@ It prints JSON, with an `action`:
 **`spec`** (`spec`, `ship`, `complete`): no more of this spec's tasks can run.
 {{?RISK_REPORT_CMD}}- `complete: true`: on `<ship>`, follow `/{{SKILL_SHIP}}`'s review and verify steps: `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}`, `{{RISK_REPORT_CMD}}`,
 {{!RISK_REPORT_CMD}}- `complete: true`: on `<ship>`, follow `/{{SKILL_SHIP}}`'s review and verify steps: `{{VERIFY_CMD}} {{VERIFY_FULL_MODE}}`,
-  `{{AGENT_REVIEWER}}`, `{{AGENT_VERIFIER}}`. Send confirmed findings back to an implementer once. Then `hawthorne spec <spec> done --verify-line
-  '<full summary>' --evidence <the evidence file>`.
+  `{{AGENT_REVIEWER}}`, `{{AGENT_VERIFIER}}`. Send confirmed findings back to an implementer once, then run `{{AGENT_REVIEWER}}` again on the fixed head, writing to the same
+  review file. Then `hawthorne spec <spec> done --verify-line '<full summary>' --evidence <the evidence file>`. It reads that file's
+  first line: if it isn't an approval, the command refuses once (exit 2). Fix and re-review once more, or call it again as it is: the
+  next call finishes the spec as not ready, which the morning report says.
 {{?FOLD_FIXUPS}}  This kit folds fixups: the review's fix round commits each fix as `git commit -m 'fixup! <subject of the commit it
 {{?FOLD_FIXUPS}}  fixes>'`. Run `hawthorne fold <spec>` after the last fix round and before `{{AGENT_VERIFIER}}`, so the evidence
 {{?FOLD_FIXUPS}}  names the folded shas. On exit 3, keep the fixups, say so in the evidence and carry on: a refused fold is not a

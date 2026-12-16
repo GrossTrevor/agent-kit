@@ -63,7 +63,7 @@ Every morning, about ten minutes. `moab checkin <campaign>` prints everything in
    parked task usually needs a decision, or a change to the plan or spec.
 3. **Morning actions.** Relay the report's step blocks as printed. It lists: reviews to open (or, in a repo with no remote, the local merge),
    worktrees and branches to clean up, `kit-status mark` lines. The user does these. Ask which reviews they have
-   merged. Moab sees a merge into the base in git by itself; a squash or rebase merge needs `--merged` at step 7.
+   merged. Moab sees a merge into the base in git by itself, and most squash and rebase merges too; `--merged` at step 7 is for one it missed.
    Also go through **Still open**: questions filed in the night that block nothing, such as review follow-ups.
    Then the backlog: **Filed for later** shows what the night filed. File what it listed but couldn't (a review's
    `## Backlog`, release-notes.md's Known limits, an exit criterion's note) with `kit-status backlog add`.

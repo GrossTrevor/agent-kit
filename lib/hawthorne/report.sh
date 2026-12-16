@@ -162,7 +162,7 @@ hw_fold_actions() {  # hw_fold_actions <slug>
   done
 }
 hw_section_actions() {
-  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto loc
+  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto loc nr
   camp=$(st -r '.campaign.name // ""')
   steps_reset
   say "## Morning actions"; say ""
@@ -175,6 +175,11 @@ hw_section_actions() {
     if ! hw_repo_with_branch "$ship" >/dev/null || (( done_n == 0 )); then continue; fi
     any=1; HW_TPL_MISSING=""
     say "### $slug"
+    # A refusal the run never followed up with a second call (a stop between them) is as unready as a finished one.
+    nr=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | (.not_ready // (select(.finished | not) | .review_refused)) // empty | "\(.verdict)\t\(.path)"')
+    if [[ -n "$nr" ]]; then
+      say "**Not ready:** the review's verdict is \`$(hw_clean <<<"${nr%%$'\t'*}")\` (\`$(hw_clean <<<"${nr#*$'\t'}")\`). Read it before you push this."
+    fi
     [[ "$partial" == false ]] || say "Partial: some tasks are parked. Push this only if you want an early review."
     [[ -z "$from" ]] || say "Stacked: it starts from \`$from\`, so review it onto that branch, after that one."
     [[ "$ev" == - ]] || say "Evidence: \`$ev\`"
