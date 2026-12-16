@@ -16,23 +16,26 @@ behaviour:
   merge detection, accept a branch when the start holds it as an ancestor, when merging it would change nothing, or when
   every one of its commits was picked with the same exact patch, white space included, and at the same place in the file
   (core-0-8-2 D-3 A, D-5 A). With `--campaign`, init also accepts a branch that a merged stage of that campaign recorded
-  in one of its tips. Any doubt, a git failure included, is "not merged", as in 0.8.1. The refusal keeps its text and
-  adds one line for a branch whose code changed again after the merge.
+  in one of its tips. The test merge runs in an empty throwaway repo, so no merge driver or git setting (a changelog set
+  to `merge=union`, say) can hide a difference. Any doubt, a git failure included, is "not merged", as in 0.8.1. The
+  refusal keeps its text and adds one line for a branch whose code changed again after the merge.
 - **`hawthorne spec <slug> done` reads the review's verdict** (B-134, K-20; core-0-8-2 D-1 A, D-4 A). It reads line 1 of
   the spec's review: the status file's review link, else the first `REVIEW_PATHS` file that exists, `{branch}` being the
   run's ship branch. If that line doesn't start with `approve`, the first call exits 2, leaves the spec unfinished and
   asks for a second review in the same file. A later call finishes the spec as **not ready**: its phase is `review`, and
   the morning report says so above the push steps. A `spec-question` verdict finishes as not ready at once. A review
-  that doesn't exist is reported in one line and changes nothing else; `--partial` skips the check. The hawthorne and moab
-  skills say all this.
+  that doesn't exist is reported in one line and changes nothing else; `--partial` skips the check. The hawthorne and
+  moab skills say all this.
 - **Every changed path is read exactly** (B-135, K-21). The change report, the changed-source list behind the Stop hook,
   and the scan of untracked files read git's paths NUL-separated. In 0.8.1 a path holding a space, a quote, a backslash,
   a tab or a non-ASCII letter could be misread, so a change to a risk path could report LOW. A rename now lists both
   paths, so moving a file out of a risk path, or out of the source the Stop hook watches, shows too. When git can't list
-  the changes, the report fails rather than showing none.
+  the changes, or the filter on them fails (a broken `FINGERPRINT_EXCLUDE` pattern), the report fails and the Stop hook
+  refuses; 0.8.1 showed no changes and let the stop through.
 
 **Tests and tooling**
-- Tests: new files for the four entries: `tests/test-changed-paths-0-8-2.sh`, `tests/test-git-holds-0-8-2.sh`,
+- Tests: new files for the four entries: `tests/test-changed-paths-0-8-2.sh`,
+  `tests/test-core-0-8-2-review-r1.sh` (the release review's findings), `tests/test-git-holds-0-8-2.sh`,
   `tests/test-git-holds-place-0-8-2.sh`, `tests/test-hawthorne-init-squash-merged-0-8-2.sh`,
   `tests/test-hawthorne-spec-verdict-0-8-2.sh`, `tests/test-moab-status-stacked-0-8-2.sh` and
   `tests/test-verify-diff-paths-0-8-2.sh`. Every 0.8.1 test file passes unchanged.

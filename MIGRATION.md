@@ -812,6 +812,8 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - A change report may say RISK where 0.8.1 said LOW for the same branch. It now reads a path with a space, a quote or a
   non-ASCII letter as its real name, and lists both paths of a rename, so risk paths it used to miss count. The Stop hook
   may ask for a verify run for the same reason.
+- A `FINGERPRINT_EXCLUDE` that isn't a valid extended regular expression now makes the Stop hook refuse, until the
+  pattern is fixed. Before, it hid every change from the hook.
 - A run's lead may be told to run the reviewer again: `hawthorne spec <slug> done` exits 2 once when the review's first
   line isn't an approval. The next call finishes the spec either way. If the verdict still isn't an approval, the spec
   stays in phase `review`, and the morning report says **Not ready** above its push steps. Read that review before you
