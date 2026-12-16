@@ -1111,7 +1111,7 @@ The check-in's `--record --why '   '` records a reason that is only spaces: `--w
 
 ### B-132: moab status still says to merge a stage's review after the next stage is prepped stacked on it
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.8.2
-- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Status:** specced core-0-8-2 · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, its B-1
 - **Revisit when:** none
@@ -1120,7 +1120,7 @@ After `moab prep <campaign> --stack` prepares S4 on S3's branch, `moab status` k
 
 ### B-133: A task branch merged by rebase or squash counts as unmerged: hawthorne init refuses the next stage
 - **Kind:** kit-issue · **Size:** M · **Target:** v0.8.2
-- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Status:** specced core-0-8-2 · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, its B-11
 - **Revisit when:** none
@@ -1131,7 +1131,7 @@ Fix idea: also count a branch as merged when `git cherry <start> <branch>` succe
 
 ### B-134: hawthorne spec done accepts a review whose verdict is still fix-needed
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.8.2
-- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Status:** specced core-0-8-2 · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, its B-16
 - **Revisit when:** none
@@ -1142,7 +1142,7 @@ Fix idea: for a run that isn't partial, `hawthorne spec <slug> done` reads line 
 
 ### B-135: agent-verify diff misreads uncommitted paths with a space, so a risk path can read as LOW
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.8.2
-- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Status:** specced core-0-8-2 · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, found while checking its B-5
 - **Revisit when:** none
