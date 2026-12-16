@@ -340,8 +340,27 @@ hw_plan_verifies() {  # hw_plan_verifies <slug> <ids, space separated> [<ship>] 
     }'
 }
 
-hw_unmerged_done() {  # hw_unmerged_done <slug> <status json> <ship> <from>: dies when a done task's branch isn't in the start (FB-3)
-  local slug=$1 j=$2 ship=${3:-$PREFIX$1} from=$4 id br r st b refusals=""
+# hw_recorded <campaign> <repo> <branch> <start>: 0 when a tip that a merged stage of the campaign recorded in this repo
+# holds the branch (R6): a stage that was squashed and changed its tasks' lines again leaves nothing git can match. The
+# record says only that the base has the work, so the start must be the base or contain its tip. Anything unreadable
+# adds nothing.
+hw_recorded() {
+  local f=$MAIN/.agent/moab/$1/campaign.json label=. repo=$2 br=$3 st=$4 bs tips sha
+  [[ -n "$1" && -f "$f" ]] || return 1
+  kc_multi && label=$(kc_repo_name "$repo" "$MAIN")
+  tips=$(jq -r --arg l "$label" '.stages[] | select(.merged_at != null and .merged_at != false) | .tips[]
+    | select(.repo == $l and (.sha | type == "string" and test("^[0-9a-f]{40,64}$"))) | .sha' <"$f" 2>/dev/null) || return 1
+  [[ -n "$tips" ]] || return 1
+  bs=$(base_ref "$repo" "$MAIN"); [[ -n "$bs" ]] || return 1
+  git -C "$repo" merge-base --is-ancestor "$bs" "$st" 2>/dev/null || return 1
+  while IFS= read -r sha; do
+    git -C "$repo" merge-base --is-ancestor "refs/heads/$br" "$sha" 2>/dev/null && return 0
+  done <<<"$tips"
+  return 1
+}
+
+hw_unmerged_done() {  # hw_unmerged_done <slug> <status json> <ship> <from> [<campaign name>]: dies when a done task's branch isn't in the start (FB-3)
+  local slug=$1 j=$2 ship=${3:-$PREFIX$1} from=$4 camp=${5:-} id br r st b refusals=""
   while IFS=$'\t' read -r id br; do
     [[ -n "$br" ]] || continue
     while IFS= read -r r; do  # a branch gone from every repo counts as merged; each repo that has it is checked against its own start
@@ -351,12 +370,14 @@ hw_unmerged_done() {  # hw_unmerged_done <slug> <status json> <ship> <from>: die
       elif [[ -n "$from" ]] && git -C "$r" rev-parse --verify -q "refs/heads/$from^{commit}" >/dev/null; then st=$from; b="--from $from"
       else st=$(base_ref "$r" "$MAIN"); b="the base ${st:-?}"; fi
       [[ -n "$st" ]] || continue
-      git -C "$r" merge-base --is-ancestor "refs/heads/$br" "$st" 2>/dev/null && continue
+      git_holds "$r" "$st" "refs/heads/$br" && continue
+      hw_recorded "$camp" "$r" "$br" "$st" && continue
       refusals+="  $slug $id: branch $br is not in $b$(kc_multi && printf ' of %s' "$(kc_repo_name "$r" "$MAIN")")"$'\n'
     done < <(hw_repos)
   done < <(jq -r '.tasks[] | select(.eff == "done" and (.branch // "") != "") | [.id, .branch] | @tsv' <<<"$j")
   [[ -z "$refusals" ]] || die "$slug has a done task whose branch isn't merged into where this run starts, so a new ship branch would lack its code:
-${refusals}Either merge the branch into the start (git merge <branch>), or start the run on a branch that holds it: hawthorne init $slug --from <a branch that holds it>"
+${refusals}Either merge the branch into the start (git merge <branch>), or start the run on a branch that holds it: hawthorne init $slug --from <a branch that holds it>
+A branch squash-merged or rebased into the start counts as merged, unless the code it changed was changed again since: then rename or delete the branch, or give --campaign <campaign>/<stage> when a merged stage of that campaign holds it."
 }
 
 cmd_init() {
@@ -428,7 +449,7 @@ cmd_init() {
     j=$(hw_kit "$slug" --json) || die "$slug has no status file: kit-status init $slug && kit-status sync $slug"
     [[ "$(jq '[.tasks[] | select(.source != "tasks.md")] | length' <<<"$j")" -gt 0 ]] || die "$slug has no plan with a ## Task index: run $(ka_get AGENT_PLANNER) during prep"
     verifies=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
-    hw_unmerged_done "$slug" "$j" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$froms")"
+    hw_unmerged_done "$slug" "$j" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$froms")" "$(jq -r '.name // empty' <<<"$campaign")"
     local o; o=$(jq -c --arg s "$slug" '.[$s] // null' <<<"$only")
     [[ "$o" == null ]] || for a in $(jq -r '.[]' <<<"$o"); do
       jq -e --arg i "$a" 'any(.tasks[]; .id == $i)' <<<"$j" >/dev/null || die "--only: $slug has no task $a"
