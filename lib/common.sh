@@ -427,8 +427,8 @@ kc_repo_name() { local r=${1#"$2"/}; [[ "$r" == "$1" ]] && r=$(basename "$1"); e
 # A name starting with - gets ./ so sha256sum doesn't read it as an option, which makes it refuse its whole batch;
 # `--` isn't enough, a lone - still means stdin. Other names stay as they are, or every stamp would move.
 regular_files_z() { local f; while IFS= read -r -d '' f; do [[ -f "$f" ]] && printf '%s\0' "${f/#-/./-}"; done; }
-# kc_exclude_ok <pattern>: 0 when FINGERPRINT_EXCLUDE can be used. A pattern that matches the empty string matches
-# every path, so it would leave nothing to fingerprint or to list as changed; the reason goes to stderr, never the pattern.
+# kc_exclude_ok <pattern>: 0 when FINGERPRINT_EXCLUDE can be used. A pattern that matches the empty string is refused
+# (`^$` too, though it matches no path): the reason goes to stderr, never the pattern.
 kc_exclude_ok() {
   local r=0
   printf '\n' | LC_ALL=C grep -Eq -e "$1" 2>/dev/null || r=$?
@@ -449,9 +449,11 @@ kc_repo_lines() {  # kc_repo_lines: "<sha256>  <path>" for each source file of t
   local ex; ka_val ex FINGERPRINT_EXCLUDE
   kc_exclude_ok "$ex" || return 1
   git ls-files -co --exclude-standard -z | grep -zEv -e "$ex" | regular_files_z | xargs -0 -r sha256sum 2>/dev/null
-  # regular_files_z exits 1 when the last path isn't a regular file, and xargs non-zero for an unreadable one: both stay.
+  # regular_files_z exits 1 when the last path isn't a regular file, and xargs exits 123 when a sha256sum call failed,
+  # which an unreadable file causes: the file is left out on purpose. Any other xargs status (1, 124-127: missing,
+  # not runnable, killed) means the list is lost, so there is no fingerprint.
   local -a ps=("${PIPESTATUS[@]}")
-  (( ps[0] == 0 && ps[1] <= 1 ))
+  (( ps[0] == 0 && ps[1] <= 1 && (ps[3] == 0 || ps[3] == 123) ))
 }
 kc_repo_fingerprint() {  # kc_repo_fingerprint <repo>: the hash of one repo's source files, unprefixed
   local h
