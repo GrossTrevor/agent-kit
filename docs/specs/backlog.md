@@ -1111,7 +1111,7 @@ The check-in's `--record --why '   '` records a reason that is only spaces: `--w
 
 ### B-132: moab status still says to merge a stage's review after the next stage is prepped stacked on it
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.8.2
-- **Status:** specced core-0-8-2 · **Filed:** 2026-12-15 by triage
+- **Status:** done core 0.8.2, core-0-8-2 · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, its B-1
 - **Revisit when:** none
@@ -1120,7 +1120,7 @@ After `moab prep <campaign> --stack` prepares S4 on S3's branch, `moab status` k
 
 ### B-133: A task branch merged by rebase or squash counts as unmerged: hawthorne init refuses the next stage
 - **Kind:** kit-issue · **Size:** M · **Target:** v0.8.2
-- **Status:** specced core-0-8-2 · **Filed:** 2026-12-15 by triage
+- **Status:** done core 0.8.2, core-0-8-2 · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, its B-11
 - **Revisit when:** none
@@ -1131,7 +1131,7 @@ Fix idea: also count a branch as merged when `git cherry <start> <branch>` succe
 
 ### B-134: hawthorne spec done accepts a review whose verdict is still fix-needed
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.8.2
-- **Status:** specced core-0-8-2 · **Filed:** 2026-12-15 by triage
+- **Status:** done core 0.8.2, core-0-8-2 · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, its B-16
 - **Revisit when:** none
@@ -1142,7 +1142,7 @@ Fix idea: for a run that isn't partial, `hawthorne spec <slug> done` reads line 
 
 ### B-135: agent-verify diff misreads uncommitted paths with a space, so a risk path can read as LOW
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.8.2
-- **Status:** specced core-0-8-2 · **Filed:** 2026-12-15 by triage
+- **Status:** done core 0.8.2, core-0-8-2 · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, found while checking its B-5
 - **Revisit when:** none
@@ -1204,3 +1204,178 @@ Fix idea: record the hashes of the installed copy at install time, and at the ne
 - **Revisit when:** none
 
 The shell guard refuses `grep -rnE "(hawthorne approve|at the check-in)" <dir>` as the user's command behind a scheduler, because G-8 strips quotes and then cuts at `(` and `|`, so `at` reads as a command. Reproduced on 0.8.1 with the web mock; patterns without the scheduler word pass. The guard's header documents the quote handling, and B-123 was the same cause in a check-in reason. The refusal is safe and costs only a reworded search. Skipping quoted text would open spellings such as `bash -c "..."`, so leave it unless it gets frequent. Workaround: the Read and Grep tools, or a pattern without the scheduler word.
+
+### B-141: The verify fingerprint leaves out names that aren't valid UTF-8, and hides a failing exclude pattern
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Versions:** core 0.8.1, web-agent-kit 2026.11.25
+- **Source:** core-0-8-2, T4's and the fix round's test-writers
+- **Revisit when:** none
+
+Two faults in one line of `kc_repo_lines` (`lib/common.sh:432`), which lists the files the verify stamp covers: `{ grep -zEv "$ex" || true; }`.
+- In a UTF-8 locale, grep drops a name that isn't valid UTF-8. The file isn't in the fingerprint, so editing it keeps the stamp good and the Stop gate would pass. Reproduced; 0.8.1 does the same, and 0.8.2's Known limits say so.
+- `|| true` also hides a broken FINGERPRINT_EXCLUDE or a failing grep: every tree then gets the same fingerprint, and an old stamp would match. Read, not reproduced. Since 0.8.2 the Stop hook refuses a broken pattern first whenever something changed.
+
+Fix idea: `LC_ALL=C` on that grep (not tried), and let only grep's exit 1 pass, as 0.8.2 does for the Stop hook's changed files. Fix both together. It feeds a gate, so the fix round gets its own review. Related: the empty-pattern entry filed with this one.
+
+### B-142: An empty FINGERPRINT_EXCLUDE, or one with an empty alternative, turns the Stop gate off
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Versions:** core 0.8.1, web-agent-kit 2026.11.25
+- **Source:** core-0-8-2 review r2
+- **Revisit when:** none
+
+`grep -Ev ""` drops every line, so an empty value, or one with a trailing `|` such as `x|`, reads as "nothing changed" and the Stop hook lets unverified work through. Reproduced in core-0-8-2's review r2; 0.8.1 does the same. 0.8.2 refuses only a pattern that grep rejects.
+
+Fix idea: refuse a pattern that matches the empty string, and WARN or FAIL on it in `kit-info health`. Refusing can stop a kit that has such a value today, so it needs a MIGRATION.md line.
+
+### B-143: The semgrep scan of untracked files ignores a failing git ls-files
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Versions:** core 0.8.1, web-agent-kit 2026.11.25
+- **Source:** core-0-8-2, T4's test-writer and review r1
+- **Revisit when:** none
+
+`av_semgrep_new` (`lib/verify/scan.sh:195`) reads `git ls-files` through process substitution with no exit sentinel. If git fails there, no untracked file is scanned and the step still passes without saying so. Read, not reproduced; the same in 0.8.1.
+
+Fix: end the substitution with a sentinel the reader checks, as AGENTS.md's Traps describe, and fail the step without it.
+
+### B-144: The Python and JS stack modules read git's quoted manifest names
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Versions:** core 0.8.1, web-agent-kit 2026.11.25
+- **Source:** core-0-8-2 requirements, Out of scope
+- **Revisit when:** none
+
+`lib/stacks/py.sh:23` and `lib/stacks/js.sh:27` list manifests with `git ls-files` without `-z`, and pass them on through `xargs`. A manifest in a directory whose name holds a space, a quote or a non-ASCII character is split or quoted, so it can be missed. Read, not reproduced.
+
+Fix: the same as B-135's, which fixed the change report only: `-z` from git to the last reader.
+
+### B-145: In a UTF-8 locale, bash drops a control byte after an invalid UTF-8 byte in a changed path
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2 review r1
+- **Revisit when:** none
+
+A changed path that holds an invalid UTF-8 byte followed by a \x01 byte is listed one byte short. Found by a fuzz test in review r1 (seeds 30, 31 and 55); the same seeds match under the C locale.
+
+Fix idea: `local LC_ALL=C` in `kc_changed_paths` and `kc_nul_paths`. Such names are very rare, so it can wait for another change there.
+
+### B-146: Escape control characters in file names where the change report and the Stop hook print them
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2 review r1
+- **Revisit when:** none
+
+Since 0.8.2 the change report and the Stop hook read file names exactly and print them as they are, apart from a newline, which prints as `\n`. A control character in a name therefore reaches the terminal and the report; 0.8.1 printed git's quoted form. It's in 0.8.2's Known limits.
+
+Escape at the print step only: the list that is matched must stay exact.
+
+### B-147: A stage recorded as merged before the local base has the merge is trusted
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2 review r1
+- **Revisit when:** none
+
+Recording a stage with `--merged` is taken at the user's word, and init checks only that the new start contains the local base. If the review was merged on the remote and the local base wasn't pulled, init passes from a base without the work. Read in review r1, not reproduced.
+
+Fix idea: when recording, say so if the stage's work can't be seen in the local base, and suggest pulling first. A squash merge with later edits can't be seen either, so it can only warn.
+
+### B-148: Keep the Not ready line for a spec that was refused and then finished with --partial
+- **Kind:** idea · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2 review r1
+- **Revisit when:** none
+
+When `hawthorne spec <slug> done` refuses a spec because its review isn't approved, and the lead then finishes it with `--partial`, the morning report says only "Partial". The review's verdict isn't mentioned (review r1, edge case F). Keep the Not ready line next to it, so the user sees both.
+
+### B-149: Decide whether a night with a not-ready spec counts as clean for UNATTENDED_NIGHTS=2
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2 requirements, Out of scope
+- **Revisit when:** none
+
+Since 0.8.2 a run can finish a spec as not ready when its review isn't approved. Moab can still count that night as clean, so with UNATTENDED_NIGHTS=2 the next check-in may be skipped. It's in 0.8.2's Known limits.
+
+The bar is in `lib/moab/view.jq` ("A night with nothing for the user"). A review that isn't approved is something for the user, so the likely answer is that it shouldn't count. The spec decides.
+
+### B-150: A status file's review link to a missing file finishes the spec even if another review says fix-needed
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2, T3's test-writer
+- **Revisit when:** none
+
+When the status file links a review that doesn't exist, `hawthorne spec <slug> done` treats the spec as having no review and finishes it, as 0.8.1 did, even if a file that REVIEW_PATHS finds says `fix-needed`. The no-review line names the missing path, and `kit-status --check` reports it. Read from core-0-8-2's R10 and R12.
+
+Fix idea: fall back to the ship branch's review when the linked file is missing.
+
+### B-151: A merged stage with no tips list hides the whole campaign record from hawthorne init
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2, T2
+- **Revisit when:** none
+
+`hw_recorded` (`lib/hawthorne/run.sh:347`) reads `.tips[]` from each merged stage. One stage without a tips list, such as one recorded before tips existed, makes jq fail, so the other stages' tips are ignored too. Read, not reproduced. The only effect is a refusal, never a wrong pass.
+
+Fix idea: `.tips[]?` reads the others.
+
+### B-152: The check-in still says to record every squash or rebase merge by hand
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2 plan, Settled
+- **Revisit when:** none
+
+`lib/moab/checkin.sh:72` tells the user to record a squash or rebase merge with the verdict's `--merged`. Since 0.8.2 (B-133) Moab sees most of them in git, and only the cases in 0.8.2's Known limits need it. Say "if Moab doesn't see it". Check first which locked tests pin the line.
+
+### B-153: A stopped hawthorne init or moab can leave an empty scratch repo in the temp directory
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2 review r2
+- **Revisit when:** none
+
+`git_holds` (`lib/common.sh`) runs its test merge in a throwaway bare repo and has no trap, so Ctrl-C during the merge leaves a `tmp.*` directory behind. Reproduced in review r2. It holds no work and only borrows the real repo's objects, so it's safe to delete.
+
+A trap in a library function would replace the caller's own, so this needs care for little gain.
+
+### B-154: A squash or rebase merge isn't seen without a writable temp directory, or when the repo's path holds a newline
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2 review r2
+- **Revisit when:** none
+
+The test merge in `git_holds` needs a scratch repo and an alternates file, which can't hold a path with a newline. Without them it answers "not merged", and `hawthorne init` refuses, as 0.8.1 did. Reproduced in review r2, and in 0.8.2's Known limits. The workaround is to record the stage as merged or, outside a campaign, to rename or delete the branch.
+
+### B-155: git_holds_git should refuse when it can't unset a git variable
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2 review r3
+- **Revisit when:** none
+
+`git_holds_git` (`lib/common.sh:338`) drops every `GIT_` variable before its test merge. A read-only one, which only a BASH_ENV file can set, survives the `unset`, and git then runs with it. Reproduced in review r3.
+
+Fix idea: `unset "${!GIT_@}" && GIT_CONFIG_GLOBAL=/dev/null ... git "$@"`, so the answer becomes "not merged". Not tried.
+
+### B-156: tests/lib.sh should drop the caller's GIT_CONFIG_GLOBAL
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** core-0-8-2 review r3
+- **Revisit when:** none
+
+`tests/lib.sh` isolates HOME only. If the caller sets GIT_CONFIG_GLOBAL, a test that uses `git config --global` writes the caller's file. Two of core-0-8-2's new tests did, and were fixed one by one; a later test can repeat it.
+
+`tests/lib.sh` is locked, so it's the user's edit. Check first that no test sets the variable before it loads lib.sh.
+
+### B-157: Let users set their timezone for the dates the kit prints
+- **Kind:** idea · **Size:** M · **Target:** none
+- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Source:** the user, 2026-12-16
+- **Revisit when:** none
+
+Add a setting that every date output uses (kit-status and its reports, the moab and hawthorne reports, kit-metrics), so that they agree. UTC is the default, as the user asked.
+
+The sources are mixed today, not all UTC (read in the code on 2026-12-16):
+- kit-status's "today", which decides a milestone's "missed" and "at risk", forecasts, and report and decision dates, is the machine's local date: `today()` (`lib/status/store.sh:35`) is a plain `date +%F`. The TZ variable already moves it, and kit-metrics' date too (`bin/kit-metrics:85`).
+- "Last activity" and throughput count UTC days (`lib/status/view.jq:82` and `:224`), so they can disagree with "today".
+- The moab and hawthorne reports print UTC, through jq's `todate` and `strftime` (`lib/moab/checkin.sh`, `lib/moab/view.jq`, `lib/hawthorne/run.sh`).
+
+A UTC default would change kit-status on a machine whose clock isn't UTC, so it needs a CHANGELOG line. To decide: per user or per repo, since teammates in different zones could see different "at risk" results for one milestone. It's a new setting, so it waits for a minor release.
