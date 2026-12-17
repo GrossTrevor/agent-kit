@@ -86,7 +86,7 @@ they weren't run.
 | `VERIFY_STAMP` | none | a file verify writes on a pass, holding `kit_fingerprint`; `kit-status --check` compares it |
 | `VERIFY_STAMP_TRUSTED` | none | a directory outside every repo, where the `record-verify` hook records a bare verify pass. With it set, the Stop gate trusts only that record, not the `VERIFY_STAMP` file in the checkout. Empty: off. See "The stamp" |
 | `PREFLIGHT_VERIFY` | `run` | `run`: preflight runs verify itself. `stamp`: inside Claude Code, preflight checks the trusted stamp instead of running verify (it needs `VERIFY_STAMP_TRUSTED`) |
-| `FINGERPRINT_EXCLUDE` | `^(\.agent/\|docs/\|\.claude/worktrees/)\|\.md$` | an ERE of paths that aren't source. It must match what your verify command uses for `VERIFY_STAMP` |
+| `FINGERPRINT_EXCLUDE` | `^(\.agent/\|docs/\|\.claude/worktrees/)\|\.md$` | an ERE of paths that aren't source. It must match what your verify command uses for `VERIFY_STAMP`, and must not match the empty string |
 | `RISK_REPORT_CMD` | none | the command that writes the change (risk) report |
 | `RISK_REPORT_FILE` | `.agent/change-report.md` | where it writes it; a run keeps a copy per spec |
 | `RISK_LEVEL_REGEX` | `^# Change report: ([A-Z]+)` | reads the level from the report's first line |

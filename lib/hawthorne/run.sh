@@ -279,10 +279,16 @@ cmd_preflight() {
   else
     check bad "$VC $FAST not run: the tree must be clean and on $(if kc_multi; then echo "each repo's base"; else echo "$BASE"; fi) first"
   fi
+  local fp=""
+  if (( bad == 0 )); then
+    # After verify, which may write files. An empty fingerprint is never a match, so it can't be recorded.
+    fp=$(kit_fingerprint "$MAIN") || fp=""
+    [[ -n "$fp" ]] || check bad "no fingerprint of the source tree (see FINGERPRINT_EXCLUDE), so a pass can't be recorded"
+  fi
   if (( bad == 0 )); then
     # init reads this: a run on a base that already fails would park every task and waste the night. Docs aren't in the
     # fingerprint, so the decisions.md commit prep makes after this doesn't invalidate it.
-    { kit_fingerprint "$MAIN"; printf '%s\n' "$@"; } > "$HW_DIR/preflight-ok"
+    { printf '%s\n' "$fp"; printf '%s\n' "$@"; } > "$HW_DIR/preflight-ok"
     say "preflight: PASS"
   else
     rm -f "$HW_DIR/preflight-ok"; say "preflight: FAIL"; exit 1
@@ -437,7 +443,8 @@ cmd_init() {
     exit 2
   fi
   local pf="$HW_DIR/preflight-ok" s
-  [[ -f "$pf" && "$(head -n1 "$pf")" == "$(kit_fingerprint "$MAIN")" ]] || die "the code hasn't passed preflight as it stands now. First: hawthorne preflight ${slugs[*]}"
+  local fp; fp=$(kit_fingerprint "$MAIN") || fp=""
+  [[ -n "$fp" && -f "$pf" && "$(head -n1 "$pf")" == "$fp" ]] || die "the code hasn't passed preflight as it stands now. First: hawthorne preflight ${slugs[*]}"
   local passed; passed=$(tail -n +2 "$pf")
   for s in "${slugs[@]}"; do grep -qxF -- "$s" <<<"$passed" || die "$s hasn't been through preflight. First: hawthorne preflight ${slugs[*]}"; done
   for s in $(jq -r '[keys[]] | unique | .[]' <<<"$(jq -sc 'add' <<<"$only $ships $froms")"); do
