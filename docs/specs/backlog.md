@@ -1207,7 +1207,7 @@ The shell guard refuses `grep -rnE "(hawthorne approve|at the check-in)" <dir>` 
 
 ### B-141: The verify fingerprint leaves out names that aren't valid UTF-8, and hides a failing exclude pattern
 - **Kind:** kit-issue · **Size:** S · **Target:** none
-- **Status:** specced core-0-8-3 · **Filed:** 2026-12-16 by lead
+- **Status:** done core 0.8.3, core-0-8-3 · **Filed:** 2026-12-16 by lead
 - **Versions:** core 0.8.1, web-agent-kit 2026.11.25
 - **Source:** core-0-8-2, T4's and the fix round's test-writers
 - **Revisit when:** none
@@ -1220,7 +1220,7 @@ Fix idea: `LC_ALL=C` on that grep (not tried), and let only grep's exit 1 pass, 
 
 ### B-142: An empty FINGERPRINT_EXCLUDE, or one with an empty alternative, turns the Stop gate off
 - **Kind:** kit-issue · **Size:** S · **Target:** none
-- **Status:** specced core-0-8-3 · **Filed:** 2026-12-16 by lead
+- **Status:** done core 0.8.3, core-0-8-3 · **Filed:** 2026-12-16 by lead
 - **Versions:** core 0.8.1, web-agent-kit 2026.11.25
 - **Source:** core-0-8-2 review r2
 - **Revisit when:** none
@@ -1379,3 +1379,85 @@ The sources are mixed today, not all UTC (read in the code on 2026-12-16):
 - The moab and hawthorne reports print UTC, through jq's `todate` and `strftime` (`lib/moab/checkin.sh`, `lib/moab/view.jq`, `lib/hawthorne/run.sh`).
 
 A UTC default would change kit-status on a machine whose clock isn't UTC, so it needs a CHANGELOG line. To decide: per user or per repo, since teammates in different zones could see different "at risk" results for one milestone. It's a new setting, so it waits for a minor release.
+
+### B-158: An unreadable file is left out of the verify fingerprint
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Source:** core-0-8-3 requirements, Out of scope
+- **Revisit when:** none
+
+`kc_repo_lines` (`lib/common.sh:445`) accepts exit 123 from `xargs`, which is what it returns when `sha256sum` can't read a file. The file is left out of the fingerprint without a word, so an edit to it keeps the old stamp good. 0.8.2 does the same, and it's in 0.8.3's Known limits.
+
+Refusing a fingerprint instead would stop `agent-verify` in any checkout that holds one unreadable file, and 0.8.3 kept the old behaviour for that reason. A middle way, not tried: put a fixed line for such a file in the hash, or name it in verify's output.
+
+### B-159: A workspace whose repo list comes back empty gets a fixed fingerprint
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Versions:** core 0.8.2, web-agent-kit 2026.11.25
+- **Source:** core-0-8-3 requirements, Out of scope
+- **Revisit when:** none
+
+In a workspace, `kit_fingerprint` (`lib/common.sh:465`) reads the repo list with `done < <(kc_repos "$main")`. When the list comes back empty, or `kc_repos` fails, the loop runs zero times and the result is the hash of no input: a fixed value that every later stamp check matches. Read in the code, not reproduced. 0.8.2 does the same, and it's in 0.8.3's Known limits.
+
+Fix idea: capture the list first and print no fingerprint when it's empty or the call failed, as 0.8.3 does for a failing git. It feeds the Stop gate, so the fix round gets its own review.
+
+### B-160: A workspace's fingerprint depends on the locale's order of its repos
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Source:** core-0-8-3 plan, Defaults taken
+- **Revisit when:** none
+
+`kc_repos` (`lib/common.sh:405`) expands the workspace's repo globs in the locale's order, and `kit_fingerprint` hashes the repos in that order. With mixed-case repo names, the C locale and a UTF-8 one can order them differently, so the same tree has one fingerprint per locale. That can ask for another verify, never skip one. It's in 0.8.3's Known limits.
+
+Fix idea: sort the list under `LC_ALL=C` in `kit_fingerprint`. That moves the stamp of some workspaces once, so it needs a MIGRATION.md line.
+
+### B-161: The change list and the fingerprint match the exclude pattern against different spellings of a newline
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Versions:** core 0.8.2, web-agent-kit 2026.11.25
+- **Source:** core-0-8-3 review r1
+- **Revisit when:** none
+
+The Stop hook's change list matches `FINGERPRINT_EXCLUDE` against a name whose newline is written as the two characters `\n`; the fingerprint matches it against the raw name. A kit's own pattern that can match a newline (`.`, a class) can therefore leave the file out of only one of them:
+- `x-a.b$` lists the file as changed but leaves it out of the fingerprint, so a stamp survives an edit to it.
+- `x-a..b$` keeps it in the fingerprint but leaves it out of the change list, so the Stop hook passes with no verify at all.
+
+Reproduced in core-0-8-3's review r1. The default pattern treated both the same on the 2005 names the verifier tried. It's in 0.8.3's Known limits.
+
+Fix idea: match both against the raw name and write the `\n` only when printing. B-145 and B-146 touch the same code, so take the three together. B-145's trigger, more exactly: a UTF-8 lead byte, then \x01, then a later control byte.
+
+### B-162: A workspace repo's directory name goes into a sed script unescaped
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Versions:** core 0.8.2, web-agent-kit 2026.11.25
+- **Source:** core-0-8-3 review r1
+- **Revisit when:** none
+
+In a workspace, `kit_fingerprint` (`lib/common.sh:471`) prefixes each path with the repo's directory name by putting that name into a `sed` script: `sed "s|  |  <name>/|"`. A name that holds a `|`, or a backslash and a digit, usually breaks the script, and then there is no fingerprint and verify FAILs. A name that forms a valid script runs as one: `a|;d;#` deletes every line, so that repo leaves the fingerprint silently and edits in it pass the Stop hook. Reproduced in core-0-8-3's review r1; it's in 0.8.3's Known limits.
+
+Fix idea: add the prefix without `sed`, for example in a bash read loop or through awk's ENVIRON. The output for ordinary names must stay byte for byte the same, or every workspace's stamp moves.
+
+### B-163: The fingerprint doesn't check the exit status of its regular-file filter
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Versions:** core 0.8.2, web-agent-kit 2026.11.25
+- **Source:** core-0-8-3 review r2
+- **Revisit when:** none
+
+`kc_repo_lines` (`lib/common.sh:445`) checks the exit status of git, grep and xargs, but not of `regular_files_z`, the filter between them. If only that process is killed after git and grep have finished writing, the files it hadn't passed on are missing and a fingerprint is still printed with exit 0. Reproduced in core-0-8-3's review r2 by injecting the kill; nobody has seen it happen by itself.
+
+Fix idea: add `&& ps[2] <= 1` to the status check (1 is normal: the last path isn't a regular file). Not tried.
+
+### B-164: hw_tree_dirty reads a failing git status as a clean working tree
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Versions:** core 0.8.2, web-agent-kit 2026.11.25
+- **Source:** core-0-8-3, T2's report
+- **Revisit when:** none
+
+`hw_tree_dirty` (`lib/hawthorne/run.sh:143`) reads `git status` through `< <(...)`, so a failing git looks like no changes. Read in the code, not reproduced. Its three callers:
+- Preflight says "working tree is clean" when nobody knows. Since 0.8.3 a git that can't list the files also gives no fingerprint, so preflight FAILs anyway and only that line misleads.
+- `start` (`lib/hawthorne/session.sh:135`) refuses a tree that isn't clean, and would let this one through.
+- `resume` (`lib/hawthorne/session.sh:213`) leaves out its note about changes in the tree.
+
+Fix idea: `hw_repo_dirty` (`lib/hawthorne/run.sh:985`) does the same read for one repo and fails when git can't say. Use it for every repo, and make preflight and `start` refuse on a failure.
