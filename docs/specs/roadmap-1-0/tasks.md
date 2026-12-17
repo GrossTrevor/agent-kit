@@ -96,6 +96,14 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 - [x] K-17 Second opinion: no output in 5 minutes means stop, NOT RUN, no retry (reviewer, /decide, /formal-model); your edit of 6 locked render sums first: core 0.8.1, core-0-8-1 (B-95)
 - [x] REL-0.8.1 VERSION 0.8.1, CHANGELOG, MIGRATION, release-check, tarball: core 0.8.1, core-0-8-1
 
+## v0.8.2
+
+- [x] K-18 `moab status` stops asking for a stage's merge once the next stage is prepared stacked on it: core 0.8.2, core-0-8-2 (B-132)
+- [x] K-19 A task branch or stage merged by rebase or squash counts as merged, in Hawthorne init and Moab's merge detection: core 0.8.2, core-0-8-2 (B-133)
+- [x] K-20 `hawthorne spec <slug> done` refuses an unapproved review once, then finishes the spec as not ready (core-0-8-2 D-1 A); your edit of 4 locked render sums first: core 0.8.2, core-0-8-2 (B-134)
+- [x] K-21 The change report, the changed-source list and the untracked-file scan read every path exactly; +1 review for a fix round: core 0.8.2, core-0-8-2 (B-135)
+- [x] REL-0.8.2 VERSION 0.8.2, CHANGELOG, MIGRATION, release-check, tarball: core 0.8.2, core-0-8-2
+
 ## v0.9.0
 
 - [ ] C-31 Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review (B-15)

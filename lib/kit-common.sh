@@ -51,19 +51,64 @@ kit_base_missing_msg() {  # kit_base_missing_msg <repo> [<cfgroot>]: empty when 
   echo "base branch '$(base_branch "$1" "$cfg")' doesn't exist here: set BASE_BRANCH in $(kc_config_name). Until then, commits on this branch aren't seen as changes (only uncommitted files are checked) and only tests in HEAD are protected."
 }
 
+# kc_nul_paths <repo> <files 0|1> <git args...>: the paths a NUL-separated git command prints, one a line (a newline in
+# a name is written \n, as hw_repo_dirty does). With files=1 an existing path that isn't a regular file (sandbox masks,
+# nested repos) is dropped, tested on the real name. Returns 1 when git fails: an empty list must never mean "failed".
+# git's stderr stays visible; only hw_repo_dirty's exit sentinel is copied.
+kc_nul_paths() {
+  local repo=$1 files=$2 p fin=""
+  shift 2
+  while IFS= read -r -d '' p || { fin=$p; false; }; do
+    [[ "$files" == 1 && -e "$repo/$p" && ! -f "$repo/$p" ]] && continue
+    printf '%s\n' "${p//$'\n'/\\n}"
+  done < <(git -C "$repo" "$@"; printf 'git-exit=%s' "$?")
+  [[ "$fin" == git-exit=0 ]] || return 1
+}
+
+# kc_changed_paths <repo> [--files] [<base>]: the changed paths, one a line, sorted, unique: uncommitted (untracked
+# too), plus commits not on <base> when one is given. A rename lists both paths, a copy only the new one. Returns 1 if
+# git fails, and prints nothing then. The only reader of git's path output for a change list (K-21).
+kc_changed_paths() {
+  local repo=$1 files=0 base="" e p fin="" old=0 out="" d
+  shift
+  if [[ "${1:-}" == --files ]]; then files=1; shift; fi
+  base=${1:-}
+  while IFS= read -r -d '' e || { fin=$e; false; }; do
+    if (( old )); then
+      # the record after a rename or copy is the old path: a copy's didn't change
+      [[ "$old" == 2 ]] && out+=${e//$'\n'/\\n}$'\n'
+      old=0
+      continue
+    fi
+    p=${e:3}
+    [[ "${e:0:2}" == *[RC]* ]] && { [[ "${e:0:2}" == *R* ]] && old=2 || old=1; }
+    [[ "$files" == 1 && -e "$repo/$p" && ! -f "$repo/$p" ]] && continue
+    out+=${p//$'\n'/\\n}$'\n'
+  done < <(git -C "$repo" status --porcelain -z --untracked-files=all; printf 'status-exit=%s' "$?")
+  [[ "$fin" == status-exit=0 ]] || return 1
+  if [[ -n "$base" ]]; then
+    d=$(kc_nul_paths "$repo" "$files" diff --name-only -z --no-renames "$base"...HEAD) || return 1
+    [[ -z "$d" ]] || out+=$d$'\n'
+  fi
+  [[ -z "$out" ]] || printf '%s' "$out" | LC_ALL=C sort -u
+}
+
+# kc_grep_v <grep args...>: grep where no line left (exit 1) is fine, and any other failure is one.
+kc_grep_v() { local r=0; LC_ALL=C grep "$@" || r=$?; (( r <= 1 )); }
+
 # One repo's changed source: uncommitted, plus commits not on the base. Deleted files count; paths that exist but
 # aren't regular files (sandbox masks, nested repos) don't.
 kc_repo_changed() {  # kc_repo_changed <repo> <cfgroot>
-  local root=$1 cfg=$2 base branch ex f st df=
+  local root=$1 cfg=$2 base branch ex all
+  local -a args=(--files)
   ka_val ex FINGERPRINT_EXCLUDE
   branch=$(git -C "$root" symbolic-ref --short -q HEAD || echo DETACHED)
   base=$(base_ref "$root" "$cfg")
-  st=$(git -C "$root" status --porcelain --untracked-files=all) || return 1
-  if [[ -n "$base" && "$branch" != "$(base_branch "$root" "$cfg")" ]]; then
-    df=$(git -C "$root" diff --name-only "$base"...HEAD) || return 1
-  fi
-  { awk '{print $NF}' <<<"$st"; [[ -z "$df" ]] || printf '%s\n' "$df"; } | { grep -Ev "$ex" || true; } | sort -u \
-    | while IFS= read -r f; do [[ -e "$root/$f" && ! -f "$root/$f" ]] || echo "$f"; done
+  if [[ -n "$base" && "$branch" != "$(base_branch "$root" "$cfg")" ]]; then args+=("$base"); fi
+  all=$(kc_changed_paths "$root" "${args[@]}") || return 1
+  [[ -n "$all" ]] || return 0
+  all=$(kc_grep_v -Ev "$ex" <<<"$all") || return 1
+  [[ -z "$all" ]] || printf '%s\n' "$all" | sort -u
 }
 # kit_changed_source <root> [<cfgroot>]: given a workspace root alone, each repo's files prefixed with its path; given
 # one repo (and its <cfgroot>, in a workspace), that repo's files unprefixed.

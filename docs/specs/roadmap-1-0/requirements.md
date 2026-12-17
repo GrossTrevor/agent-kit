@@ -64,6 +64,7 @@ every id here has that shape:
 | v0.7.0 | Start work safely and track what's left: overstreet, tidy, backlog, kit-status tier 2 | 2026-12-09 |
 | v0.8.0 | Verify and review: any reviewer, structured output, scanners, lean code | 2026-12-14 |
 | v0.8.1 | Campaign tooling fixes before v0.9.0: fixes only | 2026-12-16 |
+| v0.8.2 | Merged stages, review verdicts and the change report's paths: fixes only | 2026-12-16 |
 | v0.9.0 | Runs: Hawthorne tier 2, metrics and estimates, mode entry, heads-up, notifications | 2026-12-19 |
 | v0.10.0 | Agents: context diet, agent briefs, second opinions, ideation, a Codex host | 2026-12-24 |
 | v1.0.0 | Open source under the official name | 2027-01-08 |

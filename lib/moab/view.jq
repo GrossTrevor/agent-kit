@@ -54,8 +54,9 @@ def view:
         (.stages[] | select(.status == "finished" and .outcome.parked > 0 and (.parked_resolved | not))
           | "\(.outcome.parked) parked item\(if .outcome.parked == 1 then "" else "s" end) from \(.id): /decide, at the check-in"),
         (.stages[] | select(.status == "finished" and (.merged_at | not)) | . as $s
-          | select(any($c.stages[]; (.deps | index($s.id)) and .status != "finished"))
-          | "merge \($s.id)'s review before \([$c.stages[] | select(.deps | index($s.id)) | .id] | join(", ")) can start from the base"),
+          | [$c.stages[] | select((.deps | index($s.id)) and .status != "finished" and .from != $s.id) | .id] as $d
+          | select($d | length > 0)
+          | "merge \($s.id)'s review before \($d | join(", ")) can start from the base"),
         (.stages[] | select(.status == "stopped") | "\(.id) was stopped mid-stage: moab resume \($c.name)"),
         (((.preflight // []) | last) as $p | if $p and ($p.ok | not) and ([$c.stages[] | select(.started_at != null and .started_at > $p.at)] | length) == 0
           then "\($p.stage)'s preflight failed: \([$p.lines[] | select(startswith("FAIL"))] | first // "see moab status")" else empty end),

@@ -74,6 +74,12 @@ v0.9.0's campaign leans on the same tooling (D-8 A). No new keys and no default 
 --why-file` (repo D-10 A). K-16 touches the Stop hook: +1 review. K-14 and K-17 move 8 locked render sums: your edit
 first. The guard holes B-112, B-119, B-120 and B-121 stay in 0.9.0. Spec: `docs/specs/core-0-8-1/`.
 
+### 0.8.2: merged stages, review verdicts and the change report's paths (patch)
+
+Four kit-issues from the work-kit triage (B-132 to B-135), fixed before v0.9.0's campaign (D-10 A). No new keys,
+commands or flags, and no default changes. K-21 changes code the Stop hook runs: +1 review for a fix round. K-20's skill
+text moves 4 locked render sums: your edit. Spec: `docs/specs/core-0-8-2/`.
+
 ### 0.9.0: runs: Hawthorne tier 2, estimates, mode entry, notifications (minor)
 
 The Hawthorne rows of tier 2 (C-31 to C-34, C-39, C-44); four of them are guards (+1 review). Then the INBOX cluster
@@ -182,6 +188,11 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | K-16 | M | - | v0.8.1 | The SubagentStop gate stops asking a subagent to run the agent-verify the lead owns; +1 review (B-116) |
 | K-17 | S | - | v0.8.1 | Second opinion: no output in 5 minutes means stop, NOT RUN, no retry (reviewer, /decide, /formal-model); your edit of 6 locked render sums first (B-95) |
 | REL-0.8.1 | S | REL-0.8.0,K-12,K-13,K-14,K-15,K-16,K-17 | v0.8.1 | VERSION 0.8.1, CHANGELOG, MIGRATION, release-check, tarball |
+| K-18 | S | - | v0.8.2 | `moab status` stops asking for a stage's merge once the next stage is prepared stacked on it (B-132) |
+| K-19 | M | - | v0.8.2 | A task branch or stage merged by rebase or squash counts as merged, in Hawthorne init and Moab's merge detection (B-133) |
+| K-20 | M | K-19 | v0.8.2 | `hawthorne spec <slug> done` refuses an unapproved review once, then finishes the spec as not ready (core-0-8-2 D-1 A); your edit of 4 locked render sums first (B-134) |
+| K-21 | M | - | v0.8.2 | The change report, the changed-source list and the untracked-file scan read every path exactly; +1 review for a fix round (B-135) |
+| REL-0.8.2 | S | REL-0.8.1,K-18,K-19,K-20,K-21 | v0.8.2 | VERSION 0.8.2, CHANGELOG, MIGRATION, release-check, tarball |
 | C-31 | S | - | v0.9.0 | Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review |
 | C-32 | M | - | v0.9.0 | An approved overlay copy, and `hawthorne approve` is the user's (C-32); +1 review |
 | C-33 | S | - | v0.9.0 | Ask rules overnight: listed at prep, optional refusal (C-33); +1 review |

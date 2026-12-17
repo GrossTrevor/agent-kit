@@ -322,6 +322,85 @@ base_ref() {  # base_ref <repo> [<cfgroot>]: the local base branch if present, e
   elif git -C "$root" rev-parse --verify -q "origin/$b" >/dev/null; then echo "origin/$b"; fi
 }
 
+# git_holds_tree <repo> <start> <ref>: 0 when merging <ref> into <start> would leave <start>'s tree as it is.
+git_holds_tree() {
+  local out tree
+  out=$(git_holds_git -C "$1" merge-tree --write-tree "$2" "$3" 2>/dev/null) || return 1
+  tree=$(git_holds_git -C "$1" rev-parse --verify -q "$2^{tree}" 2>/dev/null) || return 1
+  [[ -n "$tree" && "$out" == "$tree" ]]
+}
+# git_holds_git <args>: git with no inherited config or attributes. A merge driver or setting that "resolves" a
+# conflict would make unmerged work look held; the scratch repo's own attributesFile is set apart, as git reads the
+# user's default one even with no config. Every GIT_* variable is dropped, not a list of them: a repository variable
+# such as GIT_DIR would send the scratch repo's commands, its config write included, to the real repo. Not env -i,
+# because a git stub may read other variables. The same call reads the repo's trees, since the user's
+# safe.bareRepository=explicit would refuse the scratch repo otherwise.
+git_holds_git() {
+  (unset "${!GIT_@}"; GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1 git "$@")
+}
+# git_holds_scratch <repo>: prints a new bare repo that only borrows <repo>'s objects, for a merge that must not
+# see the real repo's config or attributes.
+git_holds_scratch() {
+  local d o f
+  o=$(git -C "$1" rev-parse --path-format=absolute --git-path objects 2>/dev/null) || return 1
+  f=$(git -C "$1" rev-parse --show-object-format 2>/dev/null) || return 1
+  d=$(mktemp -d 2>/dev/null) || return 1
+  if git_holds_git init -q --bare --template= --object-format="$f" "$d" >/dev/null 2>&1 \
+    && mkdir -p "$d/objects/info" && printf '%s\n' "$o" > "$d/objects/info/alternates" \
+    && git_holds_git -C "$d" config core.attributesFile /dev/null; then printf '%s\n' "$d"; return 0; fi
+  rm -rf "$d" 2>/dev/null; return 1
+}
+# git_holds_patches <repo> <range>: "<patch id> <commit>" per commit, in git's own words; fails when any step does.
+git_holds_patches() {
+  (set -o pipefail; git -C "$1" log -p --no-color --no-ext-diff --no-textconv --no-show-signature --pretty=medium "$2" 2>/dev/null \
+    | git -C "$1" patch-id --verbatim 2>/dev/null)
+}
+# git_holds <repo> <start> <ref>: 0 when <start> holds everything <ref> has (K-19, D-3, D-5), however it got there:
+# (a) <ref> is an ancestor, (b) merging <ref> changes nothing, or (c) every commit of <ref> was picked into <start>
+# with the same exact patch, and some commit of <start> already takes <ref> in (patch ids ignore line numbers, so
+# the same lines added to another identical block look alike). Calling unmerged work merged is the dangerous
+# error, so any doubt, git failure or missing ref is "not held" (1). The test merge runs in a scratch repo, removed
+# on every path.
+git_holds() {
+  local repo=$1 st rf iso rc=0
+  st=$(git -C "$repo" rev-parse --verify -q "$2^{commit}" 2>/dev/null) || return 1
+  rf=$(git -C "$repo" rev-parse --verify -q "$3^{commit}" 2>/dev/null) || return 1
+  [[ -n "$st" && -n "$rf" ]] || return 1
+  git -C "$repo" merge-base --is-ancestor "$rf" "$st" 2>/dev/null && return 0
+  iso=$(git_holds_scratch "$repo") || return 1
+  git_holds_rest "$repo" "$st" "$rf" "$iso" || rc=$?
+  rm -rf "$iso" 2>/dev/null || true
+  return "$rc"
+}
+# git_holds_rest <repo> <start sha> <ref sha> <scratch>: git_holds after the ancestor check.
+git_holds_rest() {
+  local repo=$1 st=$2 rf=$3 iso=$4 merges cherry n a b c
+  git_holds_tree "$iso" "$st" "$rf" && return 0
+  # (c): a merge commit may have resolved something no pick carries, so none is allowed; `git cherry` skips them.
+  merges=$(git -C "$repo" rev-list --merges "$st..$rf" 2>/dev/null) || return 1
+  [[ -z "$merges" ]] || return 1
+  cherry=$(git -C "$repo" cherry "$st" "$rf" 2>/dev/null) || return 1
+  [[ -n "$cherry" && "$cherry" != "+"* && "$cherry" != *$'\n+'* ]] || return 1
+  n=$(wc -l <<<"$cherry")
+  a=$(git_holds_patches "$repo" "$st..$rf") || return 1
+  b=$(git_holds_patches "$repo" "$rf..$st") || return 1
+  # A commit with no patch id (an empty one) must not slip through: one id per cherry line.
+  [[ -n "$a" && "$(wc -l <<<"$a")" -eq "$n" ]] || return 1
+  a=$(set -o pipefail; cut -d' ' -f1 <<<"$a" | LC_ALL=C sort -u) || return 1
+  b=$(set -o pipefail; cut -d' ' -f1 <<<"$b" | LC_ALL=C sort -u) || return 1
+  [[ -n "$a" ]] || return 1
+  c=$(LC_ALL=C comm -23 <(printf '%s\n' "$a") <(printf '%s\n' "$b")) || return 1
+  [[ -z "$c" ]] || return 1
+  # Every commit of the start is tried, not only those whose patch matched: picks on two side branches are held
+  # only by the commit that merged them.
+  c=$(git -C "$repo" rev-list "$rf..$st" 2>/dev/null) || return 1
+  while IFS= read -r b; do
+    [[ -n "$b" ]] || continue
+    git_holds_tree "$iso" "$b" "$rf" && return 0
+  done <<<"$c"
+  return 1
+}
+
 # kc_repos <main>: the git repos the kit works on, absolute paths. Repo mode: the one repo.
 kc_repos() {
   local main=$1 g d out globs

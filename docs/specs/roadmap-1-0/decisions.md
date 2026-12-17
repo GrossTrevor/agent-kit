@@ -179,3 +179,23 @@ so if 1.0 includes them, its date isn't ours to set.
   What would change it: an agent approving a run you hadn't agreed to.
   If it turns out wrong: the run file shows an approval you didn't give; add B's refusal then, a small change.
 **Timeline impact:** A: none, slightly less work. B: none. C: about one more task and a review (a guess).
+
+### D-10: Is release 0.8.2 the four backlog entries B-132, B-133, B-134 and B-135, before v0.9.0?   [blocks: the v0.8.2 rows, spec core-0-8-2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-15 by lead · **Decided:** 2026-12-15
+**Answer (user):** A. All four: B-132, B-133, B-134 and B-135, as rows K-18 to K-21 and REL-0.8.2, with a v0.8.2 milestone targeted at 2026-12-16. By the user.
+**Unblocked:** the v0.8.2 rows, spec core-0-8-2
+**Why it matters now:** the roadmap has no v0.8.2 section, and the spec and its rows are written from this list.
+**Context:**
+- The work-kit triage proposed these four for v0.8.2 (docs/specs/backlog.md, commit 9f189e8). B-136 to B-139 are targeted at v0.9.0.
+- B-135 is wider than filed. Probed on 0.8.1: a committed `migrations/é.ts` reads LOW, and a deleted protected test `tests/é.test.ts` isn't reported.
+- B-133 stops the next stage's prep after a squash or rebase merge while the old task branches exist.
+- D-8 set the precedent with 0.8.1: rows in tasks.md and plan.md, and a milestone.
+- v0.9.0's target is 2026-12-19 (docs/specs/roadmap-1-0/requirements.md, Milestones).
+**Options:**
+  A. All four: rows K-18 to K-21 and REL-0.8.2, with a v0.8.2 milestone. Seven tasks, one review, one more if K-21 needs a fix round.
+  B. Only B-133 and B-135, the two that block work or hide a risk. B-132 and B-134 move to v0.9.0.
+  C. Defer 0.8.2: all four join v0.9.0, whose campaign then runs on 0.8.1.
+**Recommendation:** A because each fix is small and v0.9.0's nightly stages can hit all four. Confidence: high.
+  What would change it: you want v0.9.0 to start at once.
+  If it turns out wrong: a row moves to v0.9.0, a one-line edit.
+**Timeline impact:** A: about a day, as 0.8.1 took (a guess), so v0.9.0 may slip by about a day. B: a little less. C: none now, more work in v0.9.0.
