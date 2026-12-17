@@ -30,7 +30,11 @@ kc_exclude_ok <pattern>:  0 when the pattern is usable; else 1, with the reason 
 - Runs under `local -x LC_ALL=C`, not just its `grep`: bash's own `read` in `regular_files_z` can drop a control byte
   after an invalid UTF-8 byte in a UTF-8 locale (the fault in B-145), and the file would then be missed. `-x` matters,
   because a plain `local` isn't exported when the caller's environment has no `LC_ALL`.
-- Passes the pattern with `-e`, so one that starts with `-` isn't read as an option.
+- Passes the pattern with `-e`, so one that starts with `-` isn't read as an option. `kc_repo_changed`'s `grep` needs the
+  same: `kc_exclude_ok` calls `-e.` usable, and without `-e` it empties the change list.
+- `regular_files_z` prints a name that starts with `-` as `./<name>`, so `sha256sum` doesn't read it as an option, which
+  makes it refuse the whole batch. `sha256sum --` isn't enough, because `-` alone still means stdin. Only those names
+  get the prefix: on every name it would move every stamp (R9).
 - Reads `PIPESTATUS`: `git ls-files` must exit 0 and `grep` at most 1. The later stages aren't checked. `xargs` exits
   non-zero for an unreadable file, which stays as it is (Out of scope).
 

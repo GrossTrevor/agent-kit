@@ -3,7 +3,8 @@
 Two kit issues that core-0-8-2 filed (B-142, B-141), and the release that ships them. A patch release: fixes only
 (roadmap R2, repo D-8 A).
 
-**Status:** approved by the user, 2026-12-17.
+**Status:** approved by the user, 2026-12-17. Amended by the lead the same day, after the planner's check: the rows on
+names and patterns that start with `-`, and R9's exception for them. R5 and R8 already required that fix.
 
 **Open decisions:** none.
 
@@ -30,6 +31,8 @@ faults make it say yes when it should say no:
 | pattern empty, or `x\|`, unverified change, no stamp | the Stop hook exits 0 | it refuses |
 | `\|x`, `(x\|)`, `x\|\|y`, `x*`, `x?`, `a{0}`, `^`, `$`, `.*`, `[[:space:]]*$` | the change list is empty | it refuses |
 | untracked `a<0xFF>.ts` edited, UTF-8 locale | the same fingerprint | a new one |
+| a file named `-e.ts` or `-c` at the repo's root | the fingerprint is the hash of no input, so after one verify every edit to any file passes the Stop hook | a new one per edit |
+| pattern `-e.`, unverified change | read as an option: the change list is empty, and the Stop hook exits 0 | it's a pattern |
 | pattern `(`, or a corrupt git index | the fingerprint is the hash of no input, exit 0 | no fingerprint |
 
 In the last row the Stop hook already refuses, because its change list fails first. But `kit_stamp_write` writes that
@@ -72,8 +75,9 @@ on this machine has a pattern that doesn't match the empty string, so B-142 does
   backslashes, tabs, newlines, accents, leading dashes), in both mocks and in the C and a UTF-8 locale: changing the
   content of any file that `kit_changed_source` lists SHALL change the fingerprint, and the fingerprint SHALL be the
   same in both locales.
-- [PROPERTY] R9. For a checkout whose file names are valid UTF-8, with a pattern that is valid, ASCII and doesn't match
-  the empty string, the fingerprint SHALL equal 0.8.2's, so an existing stamp stays good after the upgrade.
+- [PROPERTY] R9. For a checkout whose file names are valid UTF-8 and none of whose root-level names starts with `-`, with
+  a pattern that is valid, ASCII, doesn't start with `-` and doesn't match the empty string, the fingerprint SHALL equal
+  0.8.2's, so an existing stamp stays good after the upgrade.
 - [PROPERTY] R10. For every generated pattern that matches the empty string, with or without a stamp, a checkout that
   has a change SHALL NOT get past the Stop hook, R2's exemptions aside.
 
@@ -86,7 +90,7 @@ on this machine has a pattern that doesn't match the empty string, so B-142 does
   - the sync and reinstall steps;
   - a kit whose pattern matches the empty string is now refused by the installer, agent-verify and the Stop hook; how to
     check for it, and how to fix it (delete the stray `|`, or delete the line to get the default);
-  - a checkout that holds a badly named file needs one new verify run;
+  - a checkout that holds a badly named file, or one whose root-level name starts with `-`, needs one new verify run;
   - non-ASCII characters in a pattern are now matched byte by byte in the fingerprint, as the change list has done since
     0.8.2;
   - whether a run prepared under 0.8.2 must be approved again, checked against `hw_approval_hash` and the diff.
