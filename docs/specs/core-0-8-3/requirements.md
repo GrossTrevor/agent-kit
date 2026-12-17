@@ -4,7 +4,8 @@ Two kit issues that core-0-8-2 filed (B-142, B-141), and the release that ships 
 (roadmap R2, repo D-8 A).
 
 **Status:** approved by the user, 2026-12-17. Amended by the lead the same day, after the planner's check: the rows on
-names and patterns that start with `-`, and R9's exceptions. R5 and R8 already required that fix.
+names and patterns that start with `-`, and R9's exceptions. R5 and R8 already required that fix. After review round 1:
+R6's `xargs` clause, which R5 already required.
 
 **Open decisions:** none.
 
@@ -62,7 +63,8 @@ on this machine has a pattern that doesn't match the empty string, so B-142 does
 ### B-141 (K-22): the fingerprint covers every file, or there isn't one
 - R5. THE fingerprint SHALL cover every tracked and untracked, not ignored, readable regular file that the pattern
   doesn't exclude, whatever bytes its name holds and whatever the locale.
-- R6. IF the pattern is refused under R1, `git ls-files` fails, or `grep` exits above 1, in any repo of the checkout,
+- R6. IF the pattern is refused under R1, `git ls-files` fails, `grep` exits above 1, or `xargs` exits with anything but
+  0 or 123 (a file that can't be read), in any repo of the checkout,
   THEN `kit_fingerprint` and `kit_scope_fingerprint` SHALL print nothing on stdout and return non-zero. Otherwise they
   SHALL print one line of 64 hex digits and return 0.
 - R7. WHEN there is no fingerprint (R6):

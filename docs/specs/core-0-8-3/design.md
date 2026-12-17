@@ -35,8 +35,9 @@ kc_exclude_ok <pattern>:  0 when the pattern is usable; else 1, with the reason 
 - `regular_files_z` prints a name that starts with `-` as `./<name>`, so `sha256sum` doesn't read it as an option, which
   makes it refuse the whole batch. `sha256sum --` isn't enough, because `-` alone still means stdin. Only those names
   get the prefix: on every name it would move every stamp (R9).
-- Reads `PIPESTATUS`: `git ls-files` must exit 0 and `grep` at most 1. The later stages aren't checked. `xargs` exits
-  non-zero for an unreadable file, which stays as it is (Out of scope).
+- Reads `PIPESTATUS`: `git ls-files` must exit 0, `grep` at most 1, and `xargs` 0 or 123. `xargs` exits 123 when a
+  `sha256sum` call fails, as an unreadable file makes it, which stays as it is (Out of scope). Any other status means it
+  couldn't run the hashing (review round 1).
 
 `kc_repo_fingerprint` and `kit_fingerprint` hash through a `pipefail` pipeline and print the hash only if it succeeded.
 The lines are never captured in a variable first, because bash can lose bytes from such names there. In a workspace, a

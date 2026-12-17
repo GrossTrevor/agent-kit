@@ -838,11 +838,13 @@ What a kit does after syncing:
 bash <the kit's checkout>/core/tools/kit-install.sh
 ```
 - If the installer stops with `FAIL adapter` and names `FINGERPRINT_EXCLUDE`, fix that line in the kit's `adapter.conf`
-  and run it again. Nothing has been written at that point. The pattern either matches the empty string, which would
-  leave every file out, or isn't a valid extended regular expression:
+  and run it again. Nothing has been written at that point. The pattern either isn't a valid extended regular
+  expression, or matches the empty string, and nearly every pattern that does would leave every file out:
   - a stray `|` at the start, at the end or doubled (`x|`, `|x`, `x||y`): delete it;
   - an empty value (`FINGERPRINT_EXCLUDE=`): delete the line to get the default, shown in ADAPTER.md;
-  - a pattern that can match nothing at all (`x*`, `.*`, `^`): write what the path must hold, such as `^docs/`.
+  - a pattern that can match nothing at all (`x*`, `.*`, `^`): write what the path must hold, such as `^docs/`;
+  - `^$`, which leaves nothing out but is refused all the same: to leave nothing out, use a pattern no path matches,
+    such as `^//`.
 
   Until it's fixed, a synced kit's Stop hook refuses once anything has changed, and `agent-verify fast` and `full` FAIL.
 - Nothing else. A Hawthorne run prepared and approved under 0.8.2 stays approved: the approval hash
@@ -855,5 +857,6 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
   - a kit whose pattern holds non-ASCII characters or starts with `-`, or counts characters (`.`, a bracket, a class)
     over non-ASCII file names. The pattern is now matched byte by byte, as the change list has done since 0.8.2.
 - A run that passed `hawthorne preflight` under 0.8.2 in such a checkout needs a new preflight before `init`.
-- Where git can't list the files, as with a corrupt index, verify, `hawthorne preflight` and `hawthorne init` now refuse.
+- A kit script that calls `kit_fingerprint` itself must check its exit status: when there is no fingerprint it prints
+  nothing and returns non-zero. 0.8.2 printed the hash of no input, and for a bad pattern or a corrupt index exited 0.
 - Known limits for 0.8.3 are listed at the end of the 0.8.3 CHANGELOG entry.

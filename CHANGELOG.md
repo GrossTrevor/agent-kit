@@ -9,12 +9,13 @@ section `## 0.8.2 to 0.8.3`. These change behaviour:
 
 **Fixes**
 - **The verify fingerprint covers every file, or there is none** (B-141, K-22). In a UTF-8 locale, 0.8.2 left a file
-  whose name isn't valid UTF-8 out of the fingerprint, so editing it kept the old stamp good. A file at the repo's root
-  whose name starts with `-`, such as `-e.ts`, was worse: the fingerprint became one fixed value, and after one
-  verify every later edit to any file passed the Stop hook. Both are covered now, and the fingerprint is the same in
-  every locale. When git can't list the files, or the pattern can't be used, there is no fingerprint: no stamp is
-  written or matches, `agent-verify fast` and `full` FAIL, `hawthorne preflight` FAILs and removes its `preflight-ok`,
-  `hawthorne init` refuses, and `kit-status --check` doesn't say "on this exact tree". 0.8.2 used the hash of no input.
+  whose name isn't valid UTF-8 out of the fingerprint, so editing it kept the old stamp good. A file at the repo's
+  root whose name starts with `-`, such as `-e.ts`, was worse: every file hashed in the same batch dropped out with
+  it, which in most repos is all of them, so after one verify every later edit passed the Stop hook. Both are covered
+  now, and the fingerprint is the same in every locale. When git can't list the files, the pattern can't be used, or
+  `xargs` can't run the hashing, there is no fingerprint: no stamp is written or matches, `agent-verify fast` and
+  `full` FAIL, `hawthorne preflight` FAILs and removes its `preflight-ok`, `hawthorne init` refuses, and `kit-status
+  --check` doesn't say "on this exact tree". 0.8.2 used the hash of no input.
 - **A `FINGERPRINT_EXCLUDE` that matches the empty string is refused** (B-142, K-23). An empty value, or a stray `|` as
   in `x|`, matches every path, so 0.8.2's Stop hook saw no changes and let the stop through. It now refuses once
   anything has changed, and says why. `kit-info health` prints a `FAIL adapter` line for such a pattern, and for one
@@ -23,18 +24,26 @@ section `## 0.8.2 to 0.8.3`. These change behaviour:
   every change too.
 
 **Tests and tooling**
-- Tests: new files for the two entries: `tests/test-fingerprint-0-8-3.sh` and
-  `tests/test-fingerprint-callers-0-8-3.sh`. Every 0.8.2 test file passes unchanged.
+- Tests: new files for the two entries: `tests/test-core-0-8-3-review-r1.sh` (the release review's finding),
+  `tests/test-fingerprint-0-8-3.sh` and `tests/test-fingerprint-callers-0-8-3.sh`. Every 0.8.2 test file passes
+  unchanged.
 
 **Known limits** (accepted for 0.8.3)
 - A pattern that excludes every path without matching the empty string, such as `.`, still turns the Stop hook off. An
   empty `VERIFY_STAMP` is the documented way to do that.
 - A file that can't be read is left out of the fingerprint, as in 0.8.2.
-- In a workspace, a repo whose directory name holds a `|`, or a backslash and a digit, now gives no fingerprint, so
-  verify FAILs there; 0.8.2 left that repo out silently. The repos are hashed in the locale's order, so a workspace
-  with mixed-case repo names can have one fingerprint per locale: that can ask for another verify, never skip one. A
-  workspace whose repo list comes back empty still gets a fixed fingerprint.
+- A file name that holds a newline is matched as it is for the fingerprint, and with the newline written `\n` for the
+  change list. A pattern that can match across that newline can leave the file out of one of them only, and an edit to
+  it can pass, as in 0.8.2. The default pattern can't.
+- In a workspace, a repo whose directory name holds a `|`, or a backslash and a digit, in most cases now gives no
+  fingerprint, so verify FAILs there; 0.8.2 left that repo out silently, and a name that happens to form a valid `sed`
+  script still does. The repos are hashed in the locale's order, so a workspace with mixed-case repo names can have
+  one fingerprint per locale: that can ask for another verify, never skip one. A workspace whose repo list comes back
+  empty still gets a fixed fingerprint.
 - From 0.8.2, unchanged:
+  - Other readers of git's paths still have faults: the scan of untracked files ignores a failing git (B-143), the
+    Python and JS stack modules misread quoted manifest names (B-144), and in a UTF-8 locale the change list drops a
+    control byte after an invalid UTF-8 byte (B-145).
   - A squash merge isn't seen when the base changed the same lines again before Moab or init looked. Record the stage
     with `--merged`; outside a campaign, init's refusal says to rename or delete the branch. A branch that holds a
     merge commit is in the same position after a rebase. So is any squash or rebase merge when the temporary directory
