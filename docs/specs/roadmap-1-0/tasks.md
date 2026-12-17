@@ -106,9 +106,9 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 
 ## v0.8.3
 
-- [ ] K-22 The verify fingerprint covers every file, badly named ones too, or there is no fingerprint; +1 review for a fix round (B-141)
-- [ ] K-23 A `FINGERPRINT_EXCLUDE` that matches the empty string is refused, and `kit-info health` FAILs it; +1 review for a fix round (B-142)
-- [ ] REL-0.8.3 VERSION 0.8.3, CHANGELOG, MIGRATION, release-check, tarball
+- [x] K-22 The verify fingerprint covers every file, badly named ones too, or there is no fingerprint; +1 review for a fix round: core 0.8.3, core-0-8-3 (B-141)
+- [x] K-23 A `FINGERPRINT_EXCLUDE` that matches the empty string is refused, and `kit-info health` FAILs it; +1 review for a fix round: core 0.8.3, core-0-8-3 (B-142)
+- [x] REL-0.8.3 VERSION 0.8.3, CHANGELOG, MIGRATION, release-check, tarball: core 0.8.3, core-0-8-3
 
 ## v0.9.0
 
