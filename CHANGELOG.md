@@ -15,7 +15,7 @@ section `## 0.8.2 to 0.8.3`. These change behaviour:
   now, and the fingerprint is the same in every locale. When git can't list the files, the pattern can't be used, or
   `xargs` can't run the hashing, there is no fingerprint: no stamp is written or matches, `agent-verify fast` and
   `full` FAIL, `hawthorne preflight` FAILs and removes its `preflight-ok`, `hawthorne init` refuses, and `kit-status
-  --check` doesn't say "on this exact tree". 0.8.2 used the hash of no input.
+  --check` doesn't say "on this exact tree". 0.8.2 made a hash all the same, usually that of no input.
 - **A `FINGERPRINT_EXCLUDE` that matches the empty string is refused** (B-142, K-23). An empty value, or a stray `|` as
   in `x|`, matches every path, so 0.8.2's Stop hook saw no changes and let the stop through. It now refuses once
   anything has changed, and says why. `kit-info health` prints a `FAIL adapter` line for such a pattern, and for one
@@ -33,8 +33,8 @@ section `## 0.8.2 to 0.8.3`. These change behaviour:
   empty `VERIFY_STAMP` is the documented way to do that.
 - A file that can't be read is left out of the fingerprint, as in 0.8.2.
 - A file name that holds a newline is matched as it is for the fingerprint, and with the newline written `\n` for the
-  change list. A pattern that can match across that newline can leave the file out of one of them only, and an edit to
-  it can pass, as in 0.8.2. The default pattern can't.
+  change list. So a kit's own pattern can leave the file out of one of them only, and an edit to it can pass, as in
+  0.8.2. The default pattern treats both the same.
 - In a workspace, a repo whose directory name holds a `|`, or a backslash and a digit, in most cases now gives no
   fingerprint, so verify FAILs there; 0.8.2 left that repo out silently, and a name that happens to form a valid `sed`
   script still does. The repos are hashed in the locale's order, so a workspace with mixed-case repo names can have

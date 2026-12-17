@@ -858,5 +858,5 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
     over non-ASCII file names. The pattern is now matched byte by byte, as the change list has done since 0.8.2.
 - A run that passed `hawthorne preflight` under 0.8.2 in such a checkout needs a new preflight before `init`.
 - A kit script that calls `kit_fingerprint` itself must check its exit status: when there is no fingerprint it prints
-  nothing and returns non-zero. 0.8.2 printed the hash of no input, and for a bad pattern or a corrupt index exited 0.
+  nothing and returns non-zero. 0.8.2 printed a hash all the same, usually that of no input, and could exit 0.
 - Known limits for 0.8.3 are listed at the end of the 0.8.3 CHANGELOG entry.
