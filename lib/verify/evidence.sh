@@ -98,7 +98,7 @@ untested_account() {
     fi
   fi
   kit_scope "$ROOT" || return 0   # not kit-enabled: no fingerprint, so no record
-  # kit_fingerprint can exit 1 with the right hash on stdout, so the output is what's checked
+  # no fingerprint prints nothing, so an empty one fails the check below
   fp=$(kit_scope_fingerprint "$ROOT")
   [[ "$fp" =~ $KIT_HEX64 ]] || fail_now 'at "record untested items"'
   tmp="$dir/untested.txt.tmp.$$"

@@ -107,7 +107,8 @@ kc_repo_changed() {  # kc_repo_changed <repo> <cfgroot>
   if [[ -n "$base" && "$branch" != "$(base_branch "$root" "$cfg")" ]]; then args+=("$base"); fi
   all=$(kc_changed_paths "$root" "${args[@]}") || return 1
   [[ -n "$all" ]] || return 0
-  all=$(kc_grep_v -Ev "$ex" <<<"$all") || return 1
+  kc_exclude_ok "$ex" || return 1
+  all=$(kc_grep_v -Ev -e "$ex" <<<"$all") || return 1
   [[ -z "$all" ]] || printf '%s\n' "$all" | sort -u
 }
 # kit_changed_source <root> [<cfgroot>]: given a workspace root alone, each repo's files prefixed with its path; given
@@ -146,7 +147,7 @@ kit_stamp_write() {  # kit_stamp_write <dir>
   local stamp fp tmp
   [[ "${AV_KIT_MODE:-}" != 1 ]] || return 1  # a kit verify mode never writes a stamp (core-verify-kit R5)
   stamp=$(kit_stamp_file "$1") || return 1
-  # kit_fingerprint can exit 1 with the right hash on stdout (its last path isn't a regular file), so check the output.
+  # No fingerprint prints nothing and exits 1; the hex check also keeps an empty one out of the stamp.
   fp=$(kit_scope_fingerprint "$1")
   [[ "$fp" =~ $KIT_HEX64 ]] || return 1
   mkdir -p "${stamp%/*}" 2>/dev/null || return 1
