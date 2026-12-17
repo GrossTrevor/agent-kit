@@ -104,6 +104,12 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 - [x] K-21 The change report, the changed-source list and the untracked-file scan read every path exactly; +1 review for a fix round: core 0.8.2, core-0-8-2 (B-135)
 - [x] REL-0.8.2 VERSION 0.8.2, CHANGELOG, MIGRATION, release-check, tarball: core 0.8.2, core-0-8-2
 
+## v0.8.3
+
+- [ ] K-22 The verify fingerprint covers every file, badly named ones too, or there is no fingerprint; +1 review for a fix round (B-141)
+- [ ] K-23 A `FINGERPRINT_EXCLUDE` that matches the empty string is refused, and `kit-info health` FAILs it; +1 review for a fix round (B-142)
+- [ ] REL-0.8.3 VERSION 0.8.3, CHANGELOG, MIGRATION, release-check, tarball
+
 ## v0.9.0
 
 - [ ] C-31 Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review (B-15)

@@ -80,6 +80,12 @@ Four kit-issues from the work-kit triage (B-132 to B-135), fixed before v0.9.0's
 commands or flags, and no default changes. K-21 changes code the Stop hook runs: +1 review for a fix round. K-20's skill
 text moves 4 locked render sums: your edit. Spec: `docs/specs/core-0-8-2/`.
 
+### 0.8.3: the two Stop gate holes (patch)
+
+Two kit-issues that core-0-8-2 filed (B-141, B-142), fixed before v0.9.0's nights run under the Stop gate (core-0-8-3
+D-1 A). No new keys, commands or flags, and no default changes. Gate code: +1 review for a fix round. Spec:
+`docs/specs/core-0-8-3/`.
+
 ### 0.9.0: runs: Hawthorne tier 2, estimates, mode entry, notifications (minor)
 
 The Hawthorne rows of tier 2 (C-31 to C-34, C-39, C-44); four of them are guards (+1 review). Then the INBOX cluster
@@ -193,6 +199,9 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | K-20 | M | K-19 | v0.8.2 | `hawthorne spec <slug> done` refuses an unapproved review once, then finishes the spec as not ready (core-0-8-2 D-1 A); your edit of 4 locked render sums first (B-134) |
 | K-21 | M | - | v0.8.2 | The change report, the changed-source list and the untracked-file scan read every path exactly; +1 review for a fix round (B-135) |
 | REL-0.8.2 | S | REL-0.8.1,K-18,K-19,K-20,K-21 | v0.8.2 | VERSION 0.8.2, CHANGELOG, MIGRATION, release-check, tarball |
+| K-22 | M | - | v0.8.3 | The verify fingerprint covers every file, badly named ones too, or there is no fingerprint; +1 review for a fix round (B-141) |
+| K-23 | S | - | v0.8.3 | A `FINGERPRINT_EXCLUDE` that matches the empty string is refused, and `kit-info health` FAILs it; +1 review for a fix round (B-142) |
+| REL-0.8.3 | S | REL-0.8.2,K-22,K-23 | v0.8.3 | VERSION 0.8.3, CHANGELOG, MIGRATION, release-check, tarball |
 | C-31 | S | - | v0.9.0 | Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review |
 | C-32 | M | - | v0.9.0 | An approved overlay copy, and `hawthorne approve` is the user's (C-32); +1 review |
 | C-33 | S | - | v0.9.0 | Ask rules overnight: listed at prep, optional refusal (C-33); +1 review |
