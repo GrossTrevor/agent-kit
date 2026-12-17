@@ -4,7 +4,7 @@ Two kit issues that core-0-8-2 filed (B-142, B-141), and the release that ships 
 (roadmap R2, repo D-8 A).
 
 **Status:** approved by the user, 2026-12-17. Amended by the lead the same day, after the planner's check: the rows on
-names and patterns that start with `-`, and R9's exception for them. R5 and R8 already required that fix.
+names and patterns that start with `-`, and R9's exceptions. R5 and R8 already required that fix.
 
 **Open decisions:** none.
 
@@ -77,7 +77,8 @@ on this machine has a pattern that doesn't match the empty string, so B-142 does
   same in both locales.
 - [PROPERTY] R9. For a checkout whose file names are valid UTF-8 and none of whose root-level names starts with `-`, with
   a pattern that is valid, ASCII, doesn't start with `-` and doesn't match the empty string, the fingerprint SHALL equal
-  0.8.2's, so an existing stamp stays good after the upgrade.
+  0.8.2's, so an existing stamp stays good after the upgrade. One exception: a pattern that counts characters (`.`, a
+  bracket, a class) over non-ASCII names, where 0.8.2 gave one value per locale. R8's single value wins.
 - [PROPERTY] R10. For every generated pattern that matches the empty string, with or without a stamp, a checkout that
   has a change SHALL NOT get past the Stop hook, R2's exemptions aside.
 
@@ -91,8 +92,8 @@ on this machine has a pattern that doesn't match the empty string, so B-142 does
   - a kit whose pattern matches the empty string is now refused by the installer, agent-verify and the Stop hook; how to
     check for it, and how to fix it (delete the stray `|`, or delete the line to get the default);
   - a checkout that holds a badly named file, or one whose root-level name starts with `-`, needs one new verify run;
-  - non-ASCII characters in a pattern are now matched byte by byte in the fingerprint, as the change list has done since
-    0.8.2;
+  - the fingerprint now matches the pattern byte by byte, as the change list has done since 0.8.2, so a pattern with
+    non-ASCII characters, or one that counts characters over non-ASCII names, can need one new verify run;
   - whether a run prepared under 0.8.2 must be approved again, checked against `hw_approval_hash` and the diff.
 - R13. ADAPTER.md's `FINGERPRINT_EXCLUDE` row SHALL say the pattern must not match the empty string.
 - [PROPERTY] R14. `KA_KEYS`, every key's default and `KA_FUNCTIONS` SHALL equal v0.8.2's.

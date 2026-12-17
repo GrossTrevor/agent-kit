@@ -136,7 +136,7 @@ No locked test, fixture or mock changes, and the user has no edit to make.
     stamp, and with the stamp 0.8.2's formula gives for this tree.
 - **Regression pins, green already:**
   - R4: nothing changed, every pattern above: the hook exits 0, with and without a stamp.
-  - R9 [PROPERTY]: the test holds 0.8.2's formula as its own function (as `test-kit-common.sh` writes the documented
+  - R9 [PROPERTY], its exceptions left out: the test holds 0.8.2's formula as its own function (as `test-kit-common.sh` writes the documented
     one), so it needs no git history. The generator leaves out root-level names that start with `-`.
   - R7b with `(` and a change, and with a corrupt index: `fast` FAILs at "changed files". R2's two exemptions still exit
     0 with a bad pattern. `^$` with a change and no stamp already exits 2; with a matching stamp it's red.
