@@ -424,24 +424,53 @@ kc_repo_name() { local r=${1#"$2"/}; [[ "$r" == "$1" ]] && r=$(basename "$1"); e
 # Only regular files (or symlinks to them) count. Inside Claude Code's sandbox, masked paths such as
 # .bashrc or .mcp.json show up as /dev/null character devices that git lists as untracked; outside the
 # sandbox (where hooks run) they don't exist, so counting them makes the two fingerprints disagree.
-regular_files_z() { local f; while IFS= read -r -d '' f; do [[ -f "$f" ]] && printf '%s\0' "$f"; done; }
+# A name starting with - gets ./ so sha256sum doesn't read it as an option, which makes it refuse its whole batch;
+# `--` isn't enough, a lone - still means stdin. Other names stay as they are, or every stamp would move.
+regular_files_z() { local f; while IFS= read -r -d '' f; do [[ -f "$f" ]] && printf '%s\0' "${f/#-/./-}"; done; }
+# kc_exclude_ok <pattern>: 0 when FINGERPRINT_EXCLUDE can be used. A pattern that matches the empty string is refused
+# (`^$` too, though it matches no path): the reason goes to stderr, never the pattern.
+kc_exclude_ok() {
+  local r=0
+  printf '\n' | LC_ALL=C grep -Eq -e "$1" 2>/dev/null || r=$?
+  case $r in
+    1) return 0 ;;
+    0) echo "FINGERPRINT_EXCLUDE matches the empty string" >&2 ;;
+    *) echo "FINGERPRINT_EXCLUDE isn't a valid extended regular expression" >&2 ;;
+  esac
+  return 1
+}
 # Content hash of every tracked + untracked (non-ignored) source file: "verified" = this exact tree passed.
-# In a workspace, each repo's files, prefixed with the repo's path, in one hash.
+# In a workspace, each repo's files, prefixed with the repo's path, in one hash. A fingerprint that doesn't cover every
+# file is never printed: callers take an empty one for "no fingerprint", never for a match.
 kc_repo_lines() {  # kc_repo_lines: "<sha256>  <path>" for each source file of the repo in the current directory
+  # -x and a subshell (it runs in a pipeline) keep the caller's locale: bash's read can drop a control byte after an
+  # invalid UTF-8 byte, and the file would be missed.
+  local -x LC_ALL=C
   local ex; ka_val ex FINGERPRINT_EXCLUDE
-  git ls-files -co --exclude-standard -z | { grep -zEv "$ex" || true; } | regular_files_z | xargs -0 -r sha256sum 2>/dev/null
+  kc_exclude_ok "$ex" || return 1
+  git ls-files -co --exclude-standard -z | grep -zEv -e "$ex" | regular_files_z | xargs -0 -r sha256sum 2>/dev/null
+  # regular_files_z exits 1 when the last path isn't a regular file, and xargs exits 123 when a sha256sum call failed,
+  # which an unreadable file causes: the file is left out on purpose. Any other xargs status (1, 124-127: missing,
+  # not runnable, killed) means the list is lost, so there is no fingerprint.
+  local -a ps=("${PIPESTATUS[@]}")
+  (( ps[0] == 0 && ps[1] <= 1 && (ps[3] == 0 || ps[3] == 123) ))
 }
 kc_repo_fingerprint() {  # kc_repo_fingerprint <repo>: the hash of one repo's source files, unprefixed
-  ( cd "$1" || exit 1
-    kc_repo_lines | sha256sum | cut -d' ' -f1 )
+  local h
+  h=$( cd "$1" || exit 1
+       set -o pipefail
+       kc_repo_lines | sha256sum | cut -d' ' -f1 ) || return 1
+  printf '%s\n' "$h"
 }
 kit_fingerprint() {  # kit_fingerprint <main>
-  local main=$1 r
+  local main=$1 r h
   if ! kc_multi; then kc_repo_fingerprint "$main"; return; fi
-  while IFS= read -r r; do
-    ( cd "$r" || exit 1
-      kc_repo_lines | sed "s|  |  ${r#"$main"/}/|" )
-  done < <(kc_repos "$main") | sha256sum | cut -d' ' -f1
+  h=$( set -o pipefail
+       while IFS= read -r r; do
+         ( cd "$r" || exit 1
+           kc_repo_lines | LC_ALL=C sed "s|  |  ${r#"$main"/}/|" ) || exit 1
+       done < <(kc_repos "$main") | sha256sum | cut -d' ' -f1 ) || return 1
+  printf '%s\n' "$h"
 }
 kc_approved_runs() {  # kc_approved_runs <main> <campaign.json>: the prepared stages' runs the user approved, as a JSON array
   local r f

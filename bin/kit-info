@@ -608,6 +608,8 @@ cmd_health() {
   if [[ -n "$KA_FILE" ]]; then hline PASS adapter "$KA_FILE"; else hline WARN adapter "no adapter found: core defaults only"; fi
   for a in "${KA_UNKNOWN[@]+"${KA_UNKNOWN[@]}"}"; do hline WARN adapter "unknown key $a (a typo? see ADAPTER.md)"; done
   for a in "${KA_BAD[@]+"${KA_BAD[@]}"}"; do hline FAIL adapter "not KEY=value, $a"; done
+  a=$(ka_get FINGERPRINT_EXCLUDE)
+  if ! out=$(kc_exclude_ok "$a" 2>&1); then hline FAIL adapter "$out"; fi
   [[ -n "$(ka_get VERIFY_CMD)" ]] || hline FAIL adapter "VERIFY_CMD isn't set: nothing can say when work is done"
   case "$(ka_get WORKSPACE_MODE)" in repo|multi-repo-workspace) ;; *) hline FAIL adapter "WORKSPACE_MODE must be repo or multi-repo-workspace, not '$(ka_get WORKSPACE_MODE)'" ;; esac
   case "$(ka_get REVIEW_UNIT)" in PR|CR) ;; *) hline FAIL adapter "REVIEW_UNIT must be PR or CR" ;; esac

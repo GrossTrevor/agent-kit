@@ -1207,7 +1207,7 @@ The shell guard refuses `grep -rnE "(hawthorne approve|at the check-in)" <dir>` 
 
 ### B-141: The verify fingerprint leaves out names that aren't valid UTF-8, and hides a failing exclude pattern
 - **Kind:** kit-issue · **Size:** S · **Target:** none
-- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Status:** specced core-0-8-3 · **Filed:** 2026-12-16 by lead
 - **Versions:** core 0.8.1, web-agent-kit 2026.11.25
 - **Source:** core-0-8-2, T4's and the fix round's test-writers
 - **Revisit when:** none
@@ -1220,7 +1220,7 @@ Fix idea: `LC_ALL=C` on that grep (not tried), and let only grep's exit 1 pass, 
 
 ### B-142: An empty FINGERPRINT_EXCLUDE, or one with an empty alternative, turns the Stop gate off
 - **Kind:** kit-issue · **Size:** S · **Target:** none
-- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Status:** specced core-0-8-3 · **Filed:** 2026-12-16 by lead
 - **Versions:** core 0.8.1, web-agent-kit 2026.11.25
 - **Source:** core-0-8-2 review r2
 - **Revisit when:** none

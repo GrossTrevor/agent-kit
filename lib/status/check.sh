@@ -240,8 +240,8 @@ check_verify() {  # how stale is the last passing verify in this checkout? Only 
   stamp="$MAIN/$(ka_get VERIFY_STAMP)"; cur=$(current_branch)
   (( rank >= 4 && rank <= 6 )) && [[ "$cur" == "$PREFIX$slug" ]] || return 0
   if [[ ! -f "$stamp" ]]; then mismatch "phase is $(jq -r .phase "$v"), but $vc has no passing run in this checkout"; return 0; fi
-  fp=$(kit_fingerprint "$MAIN")
-  [[ "$fp" == "$(cat "$stamp")" ]] || { age=$(( ( $(now_epoch) - $(epoch_of "$stamp") ) / 86400 )); mismatch "phase is $(jq -r .phase "$v"), but source changed since the last passing $vc ($age days ago). Run: $vc $(ka_get VERIFY_FULL_MODE)"; }
+  fp=$(kit_fingerprint "$MAIN") || fp=""
+  [[ -n "$fp" && "$fp" == "$(cat "$stamp")" ]] || { age=$(( ( $(now_epoch) - $(epoch_of "$stamp") ) / 86400 )); mismatch "phase is $(jq -r .phase "$v"), but source changed since the last passing $vc ($age days ago). Run: $vc $(ka_get VERIFY_FULL_MODE)"; }
   return 0
 }
 check_one() {
@@ -262,7 +262,7 @@ check_one() {
 count_of() { if (( $1 == 1 )); then printf '%d %s' "$1" "$2"; else printf '%d %s' "$1" "$3"; fi; }
 
 cmd_check() {
-  local slug=${1:-} s count=0 stamp age
+  local slug=${1:-} s count=0 stamp age fp
   if [[ -n "$slug" ]]; then
     check_slug "$slug"; store_exists "$slug" || die "no status for '$slug' — run: kit-status init $slug"
     check_one "$slug"; count=1
@@ -288,7 +288,8 @@ cmd_check() {
     if [[ -f "$stamp" ]]; then
       age=$(( ( $(now_epoch) - $(epoch_of "$stamp") ) / 86400 ))
       (( age < 0 )) && age=0
-      if [[ "$(kit_fingerprint "$MAIN")" == "$(cat "$stamp")" ]]; then cnote "last passing $vc: $(count_of "$age" day days) ago, on this exact tree ($(current_branch))"
+      fp=$(kit_fingerprint "$MAIN") || fp=""
+      if [[ -n "$fp" && "$fp" == "$(cat "$stamp")" ]]; then cnote "last passing $vc: $(count_of "$age" day days) ago, on this exact tree ($(current_branch))"
       else cnote "last passing $vc: $(count_of "$age" day days) ago; source has changed since ($(current_branch))"; fi
     else cnote "no passing $vc run in this checkout yet"; fi
   fi

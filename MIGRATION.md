@@ -823,3 +823,40 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - Moab marks most squash-merged and rebased stages as merged by itself. `--merged` still records one it missed.
 - `moab status` no longer asks you to merge a stage for a later one that is stacked on it.
 - Known limits for 0.8.2 are listed at the end of the 0.8.2 CHANGELOG entry.
+
+## 0.8.2 to 0.8.3
+Sync the release the same way as step 1 above, with the new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.8.3.tar.gz --into <the kit's checkout>/core
+```
+A patch release: no new keys, no changed defaults, no new adapter.sh function, no new command and no new flag. A kit's
+`adapter.sh` stays as it is, and so does its `adapter.conf`, unless its `FINGERPRINT_EXCLUDE` is one of those below.
+
+What a kit does after syncing:
+- Reinstall, so the Stop hook and `agent-verify` run the new code:
+```bash
+bash <the kit's checkout>/core/tools/kit-install.sh
+```
+- If the installer stops with `FAIL adapter` and names `FINGERPRINT_EXCLUDE`, fix that line in the kit's `adapter.conf`
+  and run it again. Nothing has been written at that point. The pattern either isn't a valid extended regular
+  expression, or matches the empty string, and nearly every pattern that does would leave every file out:
+  - a stray `|` at the start, at the end or doubled (`x|`, `|x`, `x||y`): delete it;
+  - an empty value (`FINGERPRINT_EXCLUDE=`): delete the line to get the default, shown in ADAPTER.md;
+  - a pattern that can match nothing at all (`x*`, `.*`, `^`): write what the path must hold, such as `^docs/`;
+  - `^$`, which leaves nothing out but is refused all the same: to leave nothing out, use a pattern no path matches,
+    such as `^//`.
+
+  Until it's fixed, a synced kit's Stop hook refuses once anything has changed, and `agent-verify fast` and `full` FAIL.
+- Nothing else. A Hawthorne run prepared and approved under 0.8.2 stays approved: the approval hash
+  (`hw_approval_hash`, `lib/hawthorne/overlay.sh`) covers the overlay and the run file's scope and limits;
+  `lib/hawthorne/overlay.sh` and `templates/` are 0.8.2's, and 0.8.3 writes none of those fields differently.
+
+What behaves differently, in brief (CHANGELOG.md has each in full):
+- Most checkouts keep their verify stamp. These need one new verify run, because their fingerprint changes:
+  - a checkout with a file whose name isn't valid UTF-8, or a file at the repo's root whose name starts with `-`;
+  - a kit whose pattern holds non-ASCII characters or starts with `-`, or counts characters (`.`, a bracket, a class)
+    over non-ASCII file names. The pattern is now matched byte by byte, as the change list has done since 0.8.2.
+- A run that passed `hawthorne preflight` under 0.8.2 in such a checkout needs a new preflight before `init`.
+- A kit script that calls `kit_fingerprint` itself must check its exit status: when there is no fingerprint it prints
+  nothing and returns non-zero. 0.8.2 printed a hash all the same, usually that of no input, and could exit 0.
+- Known limits for 0.8.3 are listed at the end of the 0.8.3 CHANGELOG entry.
