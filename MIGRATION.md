@@ -115,6 +115,10 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `E2E_FRAMEWORK_DIRS` | `@CORE@/lib/slots/e2e` | core; kits add | a directory of its own framework files |
 | `VERIFY_BIN` (changed use) | (as before) | kit | `@CORE@/bin/agent-verify`, with `VERIFY_CMD=agent-verify` and `RISK_REPORT_CMD=agent-verify diff` |
 | `GUARD_HOOK` (changed use) | (as before) | kit | `@CORE@/hooks/kit-guard-bash.sh` |
+| `GUARD_HOOK` (changed kind, 0.9.0) | (none) | kit | nothing, unless it has several guards: one `GUARD_HOOK` line each, and a run's overlay passes only a rule every guard passes. One line naming an executable file works as before; a directory, or a value that can't be read, now refuses every rule |
+| `OVERLAY_STAR_PREFIXES` (0.9.0) | (none) | kit | optional: one command prefix a line (`git`, `npm test`). A rule outside the core's may end in ` *` only after one of them. Empty: any. An overlay written before 0.9.0 must be rewritten and approved again |
+| `OVERLAY_RULE_REFUSE` (0.9.0) | (none) | kit | optional: one ERE a line. A rule outside the core's that matches one is refused at the dry run, `--add` and the lint |
+| `OVERLAY_ASK_RULES` (0.9.0) | `allow` | kit | optional: `refuse` parks a command the user's ask rules cover, instead of letting the run's gate approve it. Anything but `allow` or `refuse` is read as `refuse`, and health FAILs |
 | `VERIFY_STAMP` (existing) | (none) | kit | set it (e.g. `.agent/verify-stamp`), or the Stop gate is off and health WARNs |
 | `VERIFY_STAMP_TRUSTED` (0.4.0) | (none) | kit | optional: a directory outside every repo (e.g. `~/.config/<kit>/stamps`) where a hook records bare verify passes; the Stop gate then trusts only those |
 | `PREFLIGHT_VERIFY` (0.4.0) | run | core | `stamp` makes preflight inside Claude Code check the trusted stamp instead of running verify; it needs `VERIFY_STAMP_TRUSTED` |
@@ -860,3 +864,14 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - A kit script that calls `kit_fingerprint` itself must check its exit status: when there is no fingerprint it prints
   nothing and returns non-zero. 0.8.2 printed a hash all the same, usually that of no input, and could exit 0.
 - Known limits for 0.8.3 are listed at the end of the 0.8.3 CHANGELOG entry.
+
+## 0.8.3 to 0.9.0
+An overlay written by 0.8.3 is refused at start and resume until `hawthorne overlay` and `hawthorne approve` run again.
+The run guard's hook entry now carries `onFailure: "block"`, so the guard blocks the call when it can't start, crashes
+or times out; a 0.8.3 overlay lacks that field, so it no longer matches what the core writes. Claude Code v2.1.295 or
+later acts on the field; an older one ignores it.
+
+The refusal reads "the overlay holds more than allow rules and the kit's own settings", with nothing after it: the
+message doesn't name the missing field.
+
+Stage S9 completes this section.

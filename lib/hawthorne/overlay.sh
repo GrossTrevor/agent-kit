@@ -108,6 +108,8 @@ hw_match() {  # hw_match deny|ask|allow <command> → "<rule> [<file>]" for the 
   done
   return 1
 }
+# Anything but allow acts as refuse (R14), and so does a key that can't be read: a typo must not open the gate.
+hw_ask_refuse() { local v; ka_val v OVERLAY_ASK_RULES 2>/dev/null || return 0; [[ "$v" != allow ]]; }
 hw_classify() {  # hw_classify <command> → "<outcome>\t<matched rule>"
   local cmd=$1 m x
   if m=$(hw_match deny "$cmd"); then printf 'denied\t%s\n' "$m"; return; fi
@@ -121,9 +123,8 @@ hw_classify() {  # hw_classify <command> → "<outcome>\t<matched rule>"
   else printf 'prompt\tno rule, and the sandbox is off\n'; fi
 }
 
-# What a run needs: "<rule body>\t<a command that shows it>\t<why>".
-hw_needed() {
-  local slug id v part l a b c
+# The core's own rules, as "<rule body>\t<example>\t<why>": a kit's narrowing keys never apply to them.
+hw_core_git_rules() {
   printf '%s\t%s\t%s\n' \
     'git add *' 'git add x' 'commit each task' \
     'git commit -m *' 'git commit -m msg' 'commit each task' \
@@ -138,12 +139,10 @@ hw_needed() {
     'kit-status init *' 'kit-status init x' 'status upkeep' \
     'kit-status decision add *' 'kit-status decision add x --file f' 'file a question' \
     'kit-status decision list *' 'kit-status decision list x' 'check past decisions' \
-    'kit-status decision show *' 'kit-status decision show x D-1' 'read a decision'
-  # The kit's own fixed rules (OVERLAY_ALLOW_CANDIDATES: "rule body|example|why").
-  while IFS= read -r l; do
-    [[ -n "$l" ]] || continue
-    IFS='|' read -r a b c <<<"$l"; printf '%s\t%s\t%s\n' "$a" "${b:-$a}" "${c:-the kit}"
-  done < <(ka_get OVERLAY_ALLOW_CANDIDATES)
+    'kit-status decision show *' 'kit-status decision show x D-1' 'read a decision' \
+    'kit-status backlog add *' 'kit-status backlog add --text-file f' "file what's found but not done"
+}
+hw_core_run_rules() {
   printf '%s\t%s\t%s\n' \
     'hawthorne next' 'hawthorne next' "the run's loop" \
     'hawthorne status' 'hawthorne status' "the run's loop" \
@@ -152,12 +151,31 @@ hw_needed() {
     'hawthorne spec *' 'hawthorne spec x done' "the run's loop" \
     'hawthorne halt *' 'hawthorne halt other' "the run's loop"
   [[ "$(ka_get RUN_FOLD_FIXUPS)" != on ]] || printf '%s\t%s\t%s\n' 'hawthorne fold *' 'hawthorne fold x' "fold the night's fixup commits"
-  if [[ "$(jq -r '.campaign.name // ""' "$RUN_JSON")" != "" ]]; then
+  # RUN_JSON can be unset: lint-overlay runs without a run file.
+  if [[ -n "${RUN_JSON:-}" && "$(jq -r '.campaign.name // ""' "$RUN_JSON")" != "" ]]; then
     printf '%s\t%s\t%s\n' \
       'moab journal *' 'moab journal x add lesson --text t' "the campaign's journal" \
       'moab exit *' 'moab exit x S1 1 pass' "the stage's exit criteria" \
       'moab status *' 'moab status x' "where the campaign stands"
   fi
+}
+hw_core_rules() { hw_core_git_rules; hw_core_run_rules; }
+hw_is_core_rule() {  # hw_is_core_rule <rule body>: exact match on a core rule's body
+  local r
+  while IFS=$'\t' read -r r _; do [[ "$r" != "$1" ]] || return 0; done < <(hw_core_rules)
+  return 1
+}
+
+# What a run needs: "<rule body>\t<a command that shows it>\t<why>".
+hw_needed() {
+  local slug id v part l a b c
+  hw_core_git_rules
+  # The kit's own fixed rules (OVERLAY_ALLOW_CANDIDATES: "rule body|example|why").
+  while IFS= read -r l; do
+    [[ -n "$l" ]] || continue
+    IFS='|' read -r a b c <<<"$l"; printf '%s\t%s\t%s\n' "$a" "${b:-$a}" "${c:-the kit}"
+  done < <(ka_get OVERLAY_ALLOW_CANDIDATES)
+  hw_core_run_rules
   # And this repo's, from the kit's adapter.sh (its package manager's installs and test runners, say).
   ( cd "$MAIN" && ka_call kit_overlay_candidates ) || true
   # Each task's own verify command, split at && and ; because the gate only approves one plain command.
@@ -175,11 +193,20 @@ hw_needed_unique() { hw_needed | awk -F'\t' '!seen[$2]++'; }  # by the command s
 # The kit's own guard is the last word on a rule. It matches line by line, so a list of rules can go through in one call,
 # which spares a start from dozens of guard runs. A list with a blocked rule in it is checked one at a time, which names it.
 HW_GUARD_CLEARED=0
-HW_GUARD_HOOK=$(ka_get GUARD_HOOK)  # the kit's own PreToolUse Bash guard; a kit without one has only the core's list
-hw_guard_passes() {  # a guard that can't be run passes nothing: hw_rule_problem says why
-  [[ -n "$HW_GUARD_HOOK" ]] || return 0
-  [[ -x "$HW_GUARD_HOOK" ]] || return 1
-  jq -cn --arg c "$1" --arg d "$MAIN" '{tool_input: {command: $c}, cwd: $d}' | "$HW_GUARD_HOOK" >/dev/null 2>&1; [[ $? -ne 2 ]]
+# The kit's own PreToolUse Bash guards, one a line; a kit without any has only the core's list. A list that can't be read
+# is recorded, not exited on (kit-info and the gate source this file too): it refuses every rule, as no guard was asked.
+HW_GUARD_UNREADABLE=0
+HW_GUARD_HOOK=$(ka_get GUARD_HOOK) || { HW_GUARD_HOOK=""; HW_GUARD_UNREADABLE=1; }
+hw_guard_passes() {  # every guard must pass it; a guard that can't be run passes nothing: hw_rule_problem says why
+  local g
+  (( ! HW_GUARD_UNREADABLE )) || return 1
+  while IFS= read -r g; do
+    [[ -n "$g" ]] || continue
+    # -f too: a directory is executable, and running it exits 126, which isn't the guard's 2
+    [[ -f "$g" && -x "$g" ]] || return 1
+    jq -cn --arg c "$1" --arg d "$MAIN" '{tool_input: {command: $c}, cwd: $d}' | "$g" >/dev/null 2>&1; [[ $? -ne 2 ]] || return 1
+  done <<<"$HW_GUARD_HOOK"
+  return 0
 }
 hw_guard_clear_all() {  # hw_guard_clear_all <rule bodies, one a line>
   local lits; lits=$(sed -E 's/ \*$//' <<<"$1")
@@ -210,7 +237,36 @@ hw_rule_problem() {  # hw_rule_problem <rule body>
     case "$first" in npx|bunx) (( w >= 2 )) || { echo "too broad: it runs any package"; return; } ;; esac
     if [[ "$lit" == "git commit" ]]; then echo "too broad: use 'git commit -m *' or 'git commit -F *', which leave out --amend"; return; fi
   fi
-  local why m
+  local why m prefixes refuse pfail=0 rfail=0
+  # Only narrows (R8): the core's own rules are exempt, and nothing here lets through a rule refused without the keys.
+  # A key that can't be read isn't an empty one: the check it holds can't run, so no rule outside the core's passes.
+  prefixes=$(ka_get OVERLAY_STAR_PREFIXES) || pfail=1; refuse=$(ka_get OVERLAY_RULE_REFUSE) || rfail=1
+  if (( pfail || rfail )) && ! hw_is_core_rule "$body"; then
+    (( ! pfail )) || { echo "OVERLAY_STAR_PREFIXES can't be read, so no rule outside the core's can be checked against it"; return; }
+    (( ! rfail )) || { echo "OVERLAY_RULE_REFUSE can't be read, so no rule outside the core's can be checked against it"; return; }
+  fi
+  if [[ -n "$prefixes$refuse" ]] && ! hw_is_core_rule "$body"; then
+    local p ok=0 rc; local -a lw pw
+    if [[ -n "$prefixes" && "$body" == *" *" ]]; then
+      read -ra lw <<<"$lit"
+      while IFS= read -r p; do
+        [[ -n "$p" && "$p" != *"*"* ]] || continue  # a prefix holding * matches nothing
+        read -ra pw <<<"$p"
+        (( ${#pw[@]} > 0 && ${#pw[@]} <= ${#lw[@]} )) || continue
+        if [[ "${lw[*]:0:${#pw[@]}}" == "${pw[*]}" ]]; then ok=1; break; fi
+      done <<<"$prefixes"
+      (( ok )) || { echo "OVERLAY_STAR_PREFIXES: this kit allows a * rule only after one of its prefixes, and '$lit' starts with none"; return; }
+    fi
+    while IFS= read -r p; do
+      [[ -n "$p" ]] || continue
+      rc=0; LC_ALL=C grep -qE -e "$p" <<<"$body" || rc=$?
+      case $rc in
+        0) echo "OVERLAY_RULE_REFUSE: this kit refuses rules matching '$p'"; return ;;
+        1) ;;
+        *) echo "OVERLAY_RULE_REFUSE: '$p' isn't a valid ERE, so no rule outside the core's can be checked against it"; return ;;
+      esac
+    done <<<"$refuse"
+  fi
   if why=$(hw_forbidden "$lit"); then echo "a run never does this: $why"; return; fi
   if [[ "$first" == git ]]; then
     case "$second" in
@@ -218,9 +274,16 @@ hw_rule_problem() {  # hw_rule_problem <rule body>
       *) echo "git $second isn't something a run needs a rule for"; return ;;
     esac
   fi
-  if [[ -n "$HW_GUARD_HOOK" && ! -x "$HW_GUARD_HOOK" ]]; then echo "the kit's guard ($HW_GUARD_HOOK) can't be run, so nothing can be checked against it"; return; fi
+  local g
+  (( ! HW_GUARD_UNREADABLE )) || { echo "GUARD_HOOK can't be read, so nothing can be checked against the kit's guards"; return; }
+  while IFS= read -r g; do
+    [[ -z "$g" || ( -f "$g" && -x "$g" ) ]] || { echo "the kit's guard ($g) can't be run, so nothing can be checked against it"; return; }
+  done <<<"$HW_GUARD_HOOK"
   if (( ! HW_GUARD_CLEARED )) && ! hw_guard_passes "$lit"; then echo "the kit's guard blocks it"; return; fi
   if m=$(hw_match deny "$lit") || m=$(hw_match deny "$lit x"); then echo "a deny rule covers it: $m"; return; fi
+  if hw_ask_refuse && { m=$(hw_match ask "$lit") || m=$(hw_match ask "$lit x"); }; then
+    echo "an ask rule covers it, and OVERLAY_ASK_RULES is refuse: $m"; return
+  fi
   return 0
 }
 
@@ -233,7 +296,7 @@ hw_overlay_json() {  # stdin: rule bodies, one a line. Fails, saying why, when t
     crossSessionInbound: "refuse",
     hooks: {
       PermissionRequest: [{matcher: "*", hooks: [{type: "command", command: $gate}]}],
-      PreToolUse: [{matcher: "Bash|Edit|Write|MultiEdit|NotebookEdit", hooks: [{type: "command", command: $guard}]}]
+      PreToolUse: [{matcher: "Bash|Edit|Write|MultiEdit|NotebookEdit", hooks: [{type: "command", command: $guard, onFailure: "block"}]}]
     }}'
 }
 
@@ -286,7 +349,7 @@ hw_dry_run_second_opinion() {  # hw_dry_run_second_opinion <tsv>: adds to HW_SO_
 
 cmd_dry_run() {
   hw_run "${1:-}"
-  local body probe src out rule why n_prompt=0 n_sand=0 n_ok=0 n_no=0 tsv="$HW_DIR/dry-run.tsv"
+  local body probe src out rule why m n_prompt=0 n_sand=0 n_ok=0 n_no=0 tsv="$HW_DIR/dry-run.tsv"
   : > "$tsv"
   hw_load_settings
   hw_needed_unique > "$HW_DIR/.needed"
@@ -294,7 +357,12 @@ cmd_dry_run() {
   printf '%-42s %-10s %s\n' "COMMAND" "OUTCOME" "RULE IT MATCHES"
   while IFS=$'\t' read -r body probe src; do
     [[ -n "$body" ]] || continue
-    if why=$(hw_rule_problem "$body") && [[ -n "$why" ]]; then
+    why=$(hw_rule_problem "$body")
+    if [[ -z "$why" ]] && hw_ask_refuse; then  # the example may be covered by an ask rule the body's own words aren't
+      IFS=$'\t' read -r out rule < <(hw_classify "$probe")
+      [[ "$out" != prompt ]] || { m=$(hw_match ask "$probe") && why="an ask rule covers it, and OVERLAY_ASK_RULES is refuse: $m"; }
+    fi
+    if [[ -n "$why" ]]; then
       printf '%-42s %-10s %s (%s)\n' "$probe" REFUSED "$why" "$src"; printf '%s\t%s\t%s\t%s\n' "$body" refused "$why" "$src" >> "$tsv"
       n_no=$((n_no + 1)); continue
     fi
@@ -355,6 +423,12 @@ cmd_overlay() {
   st_update '.approved = null | note("overlay written; needs approval")'
   say "wrote ${OVERLAY#"$MAIN"/}, for this run only: claude --settings ${OVERLAY#"$MAIN"/}"
   jq -r '.permissions.allow[] | "  " + .' "$OVERLAY"
+  local asked; asked=$(awk -F'\t' '$2 == "prompt" && $3 !~ /^excludedCommands / && $3 !~ /^no rule, / { print "  " $1 "  " $3 }' "$HW_DIR/dry-run.tsv")
+  if [[ -n "$asked" ]]; then
+    say "Your ask rules cover these. Tonight the gate approves them without asking you:"
+    say "$asked"
+    say "To refuse them instead, set OVERLAY_ASK_RULES=refuse in the kit's adapter and run the dry run again."
+  fi
   say "Also set: the gate hook (answers prompts from this list), the run guard hook, no sandbox escape, no bypass mode, worktrees from the ship branch,"
   say "and your settings files' sandbox block, merged, so excludedCommands reach the run: $(jq -c '.sandbox.excludedCommands // []' "$OVERLAY")."
   hw_probe_needed >/dev/null && say "hawthorne start first checks that under this overlay (one short model call); to check now, from your own shell: hawthorne probe"

@@ -29,6 +29,7 @@ kit-status init x                          sandboxed  no rule; runs in the sandb
 kit-status decision add x --file f         sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 kit-status decision list x                 allowed    Bash(kit-status decision list *) [~/.claude/settings.json]
 kit-status decision show x D-1             sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status backlog add --text-file f       sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 mock-metrics log x                         sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 hawthorne next                             sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 hawthorne status                           sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
@@ -38,7 +39,7 @@ hawthorne spec x done                      sandboxed  no rule; runs in the sandb
 hawthorne halt other                       sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 make check-demo                            sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 
-would prompt: 4  ·  no rule, sandboxed: 17  ·  already allowed: 1  ·  refused or denied: 0
+would prompt: 4  ·  no rule, sandboxed: 18  ·  already allowed: 1  ·  refused or denied: 0
 'sandboxed' means no rule matches; auto mode's classifier can still review it, and that can't be predicted here.
 Then: hawthorne overlay
 @@ web allow
@@ -55,6 +56,7 @@ Bash(hawthorne next)
 Bash(hawthorne spec *)
 Bash(hawthorne status)
 Bash(hawthorne task *)
+Bash(kit-status backlog add *)
 Bash(kit-status decision add *)
 Bash(kit-status decision show *)
 Bash(kit-status init *)
@@ -79,6 +81,7 @@ kit-status init x                          sandboxed  no rule; runs in the sandb
 kit-status decision add x --file f         sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 kit-status decision list x                 allowed    Bash(kit-status decision list *) [~/.claude/settings.json]
 kit-status decision show x D-1             sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
+kit-status backlog add --text-file f       sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 hawthorne next                             sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 hawthorne status                           sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 hawthorne task x T1 start                  sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
@@ -87,7 +90,7 @@ hawthorne spec x done                      sandboxed  no rule; runs in the sandb
 hawthorne halt other                       sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 make -C src/pkga check                     sandboxed  no rule; runs in the sandbox, and the auto-mode classifier may still review it
 
-would prompt: 4  ·  no rule, sandboxed: 16  ·  already allowed: 1  ·  refused or denied: 0
+would prompt: 4  ·  no rule, sandboxed: 17  ·  already allowed: 1  ·  refused or denied: 0
 'sandboxed' means no rule matches; auto mode's classifier can still review it, and that can't be predicted here.
 Then: hawthorne overlay
 @@ workspace allow
@@ -104,6 +107,7 @@ Bash(hawthorne next)
 Bash(hawthorne spec *)
 Bash(hawthorne status)
 Bash(hawthorne task *)
+Bash(kit-status backlog add *)
 Bash(kit-status decision add *)
 Bash(kit-status decision show *)
 Bash(kit-status init *)

@@ -257,6 +257,7 @@ for m in web workspace; do
     has "R13 ($kn): as rewriting history" "REFUSED +Bash\(git rebase \*\): a run never does this: $RW_ERE"
     hw "$k" lint-overlay "$WORK/$kn-lint-log.json"
     code "R14 ($kn): its twin, the same overlay allowing Bash(git log *), passes" 0
+    hw "$k" dry-run; hw "$k" overlay
     cp "$P/.agent/hawthorne/settings.json" "$WORK/$kn-before.json"
     hw "$k" overlay --add 'git rebase -i *'
     code "R13 ($kn): overlay --add 'git rebase -i *' is refused" 2

@@ -1461,3 +1461,126 @@ Fix idea: add `&& ps[2] <= 1` to the status check (1 is normal: the last path is
 - `resume` (`lib/hawthorne/session.sh:213`) leaves out its note about changes in the tree.
 
 Fix idea: `hw_repo_dirty` (`lib/hawthorne/run.sh:985`) does the same read for one repo and fails when git can't say. Use it for every repo, and make preflight and `start` refuse on a failure.
+
+### B-165: The morning report's gate-approved push count reads every run's gate log and matches push in commit messages
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17
+- **Versions:** core 0.8.3, web-agent-kit 2026.11.25
+- **Source:** none
+- **Revisit when:** none
+
+hw_finalize (lib/hawthorne/session.sh:299) counts "Pushes the gate approved" over the whole of .agent/hawthorne/gate.log, every run that ever wrote to it, and matches the word push anywhere in the command, a commit message included. S1 of core-0-9-0 (report-20261218T030604Z) reported 1 while remote refs were unchanged: the one line was a 2026-11-29 git commit whose message said "push sentence". Count only this run's lines (from the run's start time) and only a git push in command position (reuse HW_C from lib/hawthorne/policy.sh). A test pins both: an earlier run's push line and a commit message naming push each count 0.
+
+### B-166: Overlay lint: check the core rules once per command, not once per rule (core-0-9-0-overlay T2)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17
+- **Source:** none
+- **Revisit when:** none
+
+core-0-9-0-overlay T2 (753c5f4) checks the core rules once per allow rule in cmd_dry_run and cmd_lint_overlay, not once per command as the plan's Defaults taken say (S1 journal, 2026-12-18). Behaviour is the same; the cost grows with the overlay's rule count. For a task that owns cmd_dry_run and cmd_lint_overlay: compute the core rule list once per command and pass it down, with a test that the lint's output is unchanged.
+
+### B-167: The overlay check passes a guard that can't start (exit 126, 127 or a crash)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay review r1, r3
+- **Revisit when:** none
+
+hw_guard_passes counts every exit but 2 as a pass, so an executable guard with a missing interpreter (127) or one that crashes clears every rule in the overlay check, as in 0.8.3. Refuse on 126 and 127 at least, and decide whether any exit but 0 should refuse. In the same function the guard loop's here-string isn't checked: `|| return 1` closes that (core-0-9-0-overlay review r1 and r3, codex; release-notes.md Known limits).
+
+### B-168: The dry run, --add and the lint should refuse when a settings file's ask or deny rules can't be read
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay review r1, r2
+- **Revisit when:** none
+
+hw_load_settings hides a jq failure, so a malformed list drops that file's deny and ask rules at the dry run, `--add` and the lint. Only the gate checks, and only under `refuse`. Deny rules have been affected since before 0.9.0. The same reader also misses a deny or ask rule holding a literal tab, through `@tsv` (the gate matches such an ask rule). Refuse when a settings file's rules can't be read (core-0-9-0-overlay review r1 and r2).
+
+### B-169: Ask rules are matched against the command text only (timeout, env prefixes, compound commands)
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay review r2
+- **Revisit when:** none
+
+A plan's `timeout 60 npm test` or `CI=1 npm test` isn't matched by an ask rule on `npm test *`, at prep or at the gate. Inferred from hw_rule_matches; whether Claude Code strips such wrappers before it applies an ask rule wasn't checked. Likewise the exact rule `Bash(cd sub)` doesn't match `cd sub && git add x` (core-0-9-0-overlay review r2, shown).
+
+### B-170: hooks/hawthorne-guard.sh's comment on timeouts is out of date since onFailure block
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay review r1
+- **Revisit when:** none
+
+Line 15 of hooks/hawthorne-guard.sh says a hook that times out lets the call through. With `onFailure: "block"` in a run's overlay (B-71, core-0-9-0-overlay) it no longer does. The file was out of the stage's scope (core-0-9-0-overlay review r1).
+
+### B-171: Under refuse, the gate skips a settings file that is a symlink it can't follow
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay review r2
+- **Revisit when:** none
+
+A settings.json linked into a directory the user can't search isn't listed, so under `refuse` its ask rules are missed and the gate approves (core-0-9-0-overlay review r2, repro-0-9-0-overlay-r2-probes.sh). Decide whether a link that can't be followed should deny, given that a dangling link looks the same and Claude Code ignores it.
+
+### B-172: A standalone hawthorne lint-overlay refuses a campaign's moab rules under a narrowing key
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay review r2 finding 4
+- **Revisit when:** none
+
+The standalone overlay lint never loads the run named by `current`, so it doesn't know a campaign overlay's moab rules are the core's own, and refuses them with OVERLAY_STAR_PREFIXES set or with an OVERLAY_RULE_REFUSE item that matches them. The approval, start and resume paths load the run and pass the same overlay (core-0-9-0-overlay review r2 finding 4, repro-0-9-0-overlay-r2-lint-campaign.sh). Fails closed. Fix: set RUN_JSON in bin/hawthorne's lint-overlay path when that run file exists.
+
+### B-173: The core's rule matcher reads a backslash in an exact or glob rule as an escape
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay review r3
+- **Revisit when:** none
+
+hw_rule_matches compares an exact or glob rule as a glob, so a rule holding a backslash doesn't match its own text. The gate's ask check works around it by also matching the form `@tsv` printed, but an ask rule without a trailing ` *` that holds both a backslash and a tab is still missed under `refuse` (core-0-9-0-overlay review r3, repro-0-9-0-overlay-r3-probes.sh). What Claude Code makes of a backslash in a rule wasn't checked.
+
+### B-174: An adapter list past 64 KB reads as empty when bash can't write a temp file (ka__fill)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay review r4
+- **Revisit when:** none
+
+ka__fill (lib/adapter.sh:197) feeds each value to a here-string loop and doesn't check it, so an adapter list past 64 KB reads as empty when bash can't write a temp file (a full disk), and a rule the dry run, `--add` or the lint should refuse passes. By reading it affects every long key, OVERLAY_FORBIDDEN included, and is older than 0.9.0. No kit's list comes near that size. Make ka__fill return 2 there, then check the loops over these lists in lib/hawthorne/overlay.sh (lines 208, 257, 268, 281) too (core-0-9-0-overlay review r4, codex, repro-0-9-0-overlay-r4-lint-herestring.sh).
+
+### B-175: Test the gate's check on its list of settings files (the set_cands loop)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay review r4
+- **Revisit when:** none
+
+Removing `|| exit 2` from the `$set_cands` loop in hooks/hawthorne-gate.sh fails no test, though the gate then approves an ask-covered command with 350 managed drop-ins and no temp file (core-0-9-0-overlay review r4, claude, repro-0-9-0-overlay-r4-loops.sh parts 2 and 3). Add that case, through HW_EXTRA_MANAGED_DIR, in a new test file.
+
+### B-176: An OVERLAY_STAR_PREFIXES item holding a star matches nothing, and health doesn't say so
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay release notes
+- **Revisit when:** none
+
+An OVERLAY_STAR_PREFIXES item that holds a `*` matches nothing, and `kit-info health` doesn't say so (core-0-9-0-overlay release-notes.md Known limits). Health could WARN on such an item.
+
+### B-177: The run's gate hook has no onFailure, so a failing gate denies without a reason
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-overlay release notes
+- **Revisit when:** none
+
+B-71 (core-0-9-0-overlay) gives a run's guard `onFailure: block`, but the gate hook (hawthorne-gate.sh, PermissionRequest) has none: a gate that fails gives no answer, which in a run is a denial. Fails closed; recorded in core-0-9-0-overlay release-notes.md Known limits.
+
+### B-178: The morning report's cleanup step redacts twelve-digit runs in worktree and branch names
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Versions:** core 0.8.3, web-agent-kit 2026.11.25
+- **Source:** core-0-9-0 S1b check-in
+- **Revisit when:** none
+
+The morning report (and the Moab check-in that quotes it) runs its cleanup step through the redaction in lib/redact.sh, whose REDACT_ID12_SED turns any run of <twelve digits> into [id]. Worktree names like agent-a<hex> often hold such a run, so S1b of core-0-9-0 (report-20261218T063228Z) printed `git worktree remove .claude/worktrees/agent-a[id]d106` and a matching `git branch -D`, which fail when run. Paths and branch names in a morning action must not be redacted, or the report must say a name was redacted and print the step from git's own list. A test pins a worktree name holding twelve digits.
+
+### B-179: A campaign stage's spec finishes without a review when the review isn't at the stage-branch path
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Versions:** core 0.8.3, web-agent-kit 2026.11.25
+- **Source:** core-0-9-0 S1b journal
+- **Revisit when:** none
+
+In a campaign stage, the run reads the review named after the stage branch (.agent/review/ship/core-0-9-0-sN-SLUG.md), not ship/SLUG.md. With no file at that path the spec finishes without a review, and the report says so in one line only (S1b journal, 2026-12-18). A missing review for a spec that the run finished should be a "Needs you" item, and the reviewer's brief from the hawthorne skill should name the exact path.

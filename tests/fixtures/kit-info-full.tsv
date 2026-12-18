@@ -64,6 +64,9 @@ CHECK_WORKSPACE_REPOS	off
 OVERLAY_ALLOW_CANDIDATES	demo-metrics log *|demo-metrics log x|metrics
 OVERLAY_FORBIDDEN	releasing a widget|cmd:widget release ;; touching the vault|re:(^|[[:space:]])vault[[:space:]]+write
 OVERLAY_FORBIDDEN_SUMMARY	widget releases,
+OVERLAY_STAR_PREFIXES
+OVERLAY_RULE_REFUSE
+OVERLAY_ASK_RULES	allow
 PROTECTED_PATHS	.demo/*
 RUN_FOLD_FIXUPS	off
 WEAKENED_ENV	DEMO_SKIP|skips the demo gate
