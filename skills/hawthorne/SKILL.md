@@ -102,7 +102,7 @@ and `hawthorne next` hands back any task that was in hand.
   with why. Moab's other commands are the user's.
 
 ### The loop
-Repeat until `hawthorne next` says stop:
+Repeat until `hawthorne next` says stop (a `checkpoint` ends this session, not the run):
 
 ```
 hawthorne next
@@ -168,6 +168,10 @@ It prints JSON, with an `action`:
 
 **`stop`** (`reason`): finish the step you're on, commit what passed, and **end your turn**. Say nothing further. The
 supervisor writes the report. It stops for the time budget, `hawthorne stop`, every task done or parked, or a halt.
+
+**`checkpoint`** (`finished`): this session has finished the tasks `--per-session` gives it. Commit what passed and
+**end your turn**. Say nothing further. The supervisor starts a fresh session, which picks up from the run file. In a
+campaign stage, don't check the exit criteria at a checkpoint: that waits for `stop`.
 
 If you can tell your context or usage is nearly gone: `hawthorne halt context` (or `usage`), commit what passed, and end your turn. Stopping cleanly beats degrading.
 
