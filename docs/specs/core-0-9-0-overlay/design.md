@@ -70,7 +70,8 @@ Neither check runs for the core's own rules, so a kit can't stop a run from comm
 - `hw_rule_problem` refuses when any entry isn't executable, naming it.
 - `kit-info health` loops over the entries, one FAIL line each.
 
-A kit with one line gets an array of one, which is exactly 0.8.3's path (R16).
+A kit with one line naming an executable file gets a list of one, which is 0.8.3's path (R16). A directory, or a key
+that can't be read, refuses every rule, where 0.8.3 passed every rule (reviews r1 and r2).
 
 ### The run guard blocks on failure (R19, R20)
 

@@ -13,7 +13,8 @@ unset, these differ from 0.8.3:
 - `hawthorne overlay` lists the allow rules the user's ask rules cover, when there are any.
 - A kit with two `GUARD_HOOK` lines gets both guards asked; 0.8.3 used the last.
 - `kit-info --json` gives `GUARD_HOOK` as an array.
-- A `GUARD_HOOK` entry that is a directory refuses every rule; 0.8.3 passed every rule.
+- A `GUARD_HOOK` that names a directory, or that can't be read (a bad `{{KEY}}` reference), refuses every rule; 0.8.3
+  passed every rule.
 
 **Changed: the run guard blocks on failure (B-71; R19, R20)**
 - The overlay sets `"onFailure": "block"` on `hawthorne-guard.sh`'s hook object, and on no other hook. A run guard that
@@ -52,7 +53,8 @@ unset, these differ from 0.8.3:
 **Changed: `GUARD_HOOK` is a list (C-44; R16 to R18)**
 - A kit with several guards gives one `GUARD_HOOK` line each. A run's overlay passes only a rule that every guard
   passes. One entry that isn't an executable file refuses every rule, and so does a `GUARD_HOOK` that can't be read.
-  Health FAILs each bad entry by name. 0.8.3 used the last line only; a kit with one line behaves as before.
+  Health FAILs each bad entry by name. 0.8.3 used the last line only; a kit with one line naming an executable file
+  behaves as before.
 - `kit-info --json` shows `GUARD_HOOK` as an array (`[]`, or `["<path>"]`), where 0.8.3 gave a string. `kit-info get`
   and the table read as before for one line.
 
@@ -86,6 +88,7 @@ From `git diff --name-only main HEAD -- tests/`. New:
 - `tests/test-hawthorne-overlay-narrowing.sh`
 - `tests/test-hawthorne-overlay-onfailure.sh`
 - `tests/test-hawthorne-overlay-review-r1-0-9-0.sh` (review r1's findings 1 to 5)
+- `tests/test-hawthorne-overlay-review-r2-0-9-0.sh` (review r2's findings 1, 3 and 5)
 - `tests/test-kit-info-overlay-keys-0-9-0.sh`
 
 Added lines only: `tests/mocks/web/kit/adapter.conf` (five lines, D-4 A).
@@ -111,6 +114,13 @@ Check this list against the diff again after any fix round.
   `npm test *`, at prep or at the gate (review r1, for the backlog).
 - `hooks/hawthorne-guard.sh`'s comment on timeouts (line 15) still says a timeout lets the call through (review r1, for
   the backlog).
+- `hawthorne lint-overlay` run by itself doesn't load the run, so with either narrowing key set it refuses a campaign
+  overlay's `moab` rules. `approve`, `start` and `resume` load the run and pass the same overlay (review r2 finding 4,
+  for the backlog).
+- Under `refuse`, the gate skips a settings file that is a symlink it can't follow, so it misses that file's ask rules
+  (review r2, for the backlog).
+- At the dry run, `--add` and the lint, a deny or ask rule holding a literal tab isn't matched; the gate matches such an
+  ask rule (review r2, for the backlog).
 - An `OVERLAY_STAR_PREFIXES` item that holds a `*` matches nothing, and health doesn't say so.
 - The gate hook has no `onFailure`: a gate that fails gives no answer, which in a run is a denial.
 - The lint checks the core's rule list once per rule rather than once per command. The result is the same; the cost
