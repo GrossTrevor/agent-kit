@@ -105,3 +105,20 @@ file findings no task can fix.
   What would change it: wanting the approved text untouched.
   If it turns out wrong: a review finding against R11, answered from this plan.
 **Timeline impact:** none for either.
+
+### D-6: How does the locked tests/test-contract-fold.sh pass once T2's star rule refuses a stale `hawthorne fold *` rule?   [blocks: T2, T3, T4, T5]  [reversible: yes]
+**Status:** open · **Raised:** 2026-12-17 by hawthorne
+**Why it matters now:** T2's code passes its own tests but turns one assertion of a locked test red. Every fix either edits a locked test (the user's, at a check-in) or overrides D-4 A, so tonight's run can't merge T2, and T3 to T5 wait on it.
+**Context:**
+- Failing: `not ok - R14 (web-def): its twin, overlay --add 'git log -p *', is written (exit 2, wanted 0)`, tests/test-contract-fold.sh:265-266; 982 of 983 pass (T2's implementer, branch worktree-agent-a664e92af345b69b9, commit 753c5f4).
+- Cause: the test's fold-on pass leaves `Bash(hawthorne fold *)` in the shared scratch overlay. Its R13 loop then runs `--add` under the fold-off kit, and `--add` lints the whole overlay. With RUN_FOLD_FIXUPS off, `hawthorne fold *` isn't a core rule (plan.md T2: "passes only with RUN_FOLD_FIXUPS=on", pinned by the committed tests/test-hawthorne-overlay-narrowing.sh), and the web mock's prefixes (`git`, `mock-metrics log`, `npm test`; D-4 A) don't cover it, so the star rule refuses it.
+- design.md (web mock row) says every locked test's overlay output stays as it is. plan.md's locked-file recount missed this interaction.
+**Options:**
+  A. The user edits tests/test-contract-fold.sh so the R13 loop regenerates the overlay (`hw "$k" overlay`) before its `--add` calls. One line; keeps every assertion and R7 as planned.
+  B. Supersede D-4 A: a sixth web-mock line, `OVERLAY_STAR_PREFIXES=hawthorne fold`. No locked edit, but the web mock no longer shows the fold-off refusal, and T1's mock checks need re-checking.
+  C. Read R7 as making `hawthorne fold *` core whatever RUN_FOLD_FIXUPS says. Needs T2's committed narrowing test changed (a new file can't remove its assertion), and it widens what passes.
+  (D. defer — T2 to T5 stay parked; S1 ships nothing past T1.)
+**Recommendation:** A because the refusal is what R3 and R7 ask for and only the test's shared scratch state exposes it. Confidence: medium.
+  What would change it: the user wanting a stale fold rule to keep passing after fold is turned off (then C).
+  If it turns out wrong: a user's re-lint after turning fold off refuses an overlay they expected to pass; undone by one test line and a re-plan.
+**Timeline impact:** A: S1's T2 to T5 move to the next night after the check-in edit, about one night. B: the same night slip, plus a decision re-opened. C: one night plus a spec change.
