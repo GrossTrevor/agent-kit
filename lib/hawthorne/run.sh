@@ -510,6 +510,12 @@ hw_warn_no_verify() {
 hw_deadline() {  # seconds of budget left, or empty when no segment is running
   jq -r --argjson now "$(hw_now)" 'if .segment_started then (.budget_seconds - .used_seconds - ($now - .segment_started)) else empty end' "$RUN_JSON"
 }
+# One definition of "this session has finished its share" (C-39, D-4 A), shared by cmd_next and the supervisor, which
+# reads it after the session ended. A null or 0 .per_session never matches: jq's `0 >= null` is true.
+HW_CHECKPOINT_JQ='
+  def hw_finished: [.tasks[] | select(.status == "done" or .status == "parked")] | length;
+  def hw_since: hw_finished - (.finished_at_launch // 0);
+  def hw_due: (.per_session // 0) > 0 and hw_since >= .per_session;'
 cmd_next() {
   hw_run "${1:-}"
   local left stopped="" out reason
@@ -518,7 +524,7 @@ cmd_next() {
   if [[ -n "$stopped" ]] && ! hw_stop_reason_ok "$stopped"; then stopped=other; clamped=1; fi
   left=$(hw_deadline)
   [[ -z "$stopped" && -n "$left" ]] && (( ${left%.*} <= 0 )) && stopped=budget
-  out=$(jq -c --arg stopped "$stopped" '
+  out=$(jq -c --arg stopped "$stopped" "$HW_CHECKPOINT_JQ"'
     . as $r
     | ((.base_sha // "") as $b | if $b == "" then null
          elif ($b | test(" ")) then [$b | split("\n")[] | select(. != "") | capture("^(?<r>.*) (?<s>[^ ]+)$") | {(.r): .s}] | add
@@ -531,14 +537,19 @@ cmd_next() {
     if .stop_reason then stop(.stop_reason)
     elif $stopped != "" then stop($stopped)
     else
-      ([.specs[] | select(.finished | not) | . as $s
+      (([.specs[] | select(.finished | not) | . as $s
         | ready($s.slug) as $t
         | if $t then {action: "task", spec: $s.slug, ship: $s.ship, from: ($s.from // null), start: ($s.from // $base), task: $t.id, goal: $t.goal, verify: $t.verify, attempt: ($t.attempts + 1), of: $r.retries, resuming: ($t.status == "running")}
           elif ([$r.tasks[] | select(.slug == $s.slug and .status == "done")] | length) > 0 then
             {action: "spec", spec: $s.slug, ship: $s.ship,
              complete: ([$r.tasks[] | select(.slug == $s.slug and .status != "done")] | length == 0)}
           else empty end] | .[0]) // (
-        if ([.tasks[] | select(.status != "done")] | length) == 0 then stop("all-done") else stop("all-parked") end)
+        if ([.tasks[] | select(.status != "done")] | length) == 0 then stop("all-done") else stop("all-parked") end)) as $act
+      # Only a would-be task or spec is replaced, so a stop always wins; no segment means no checkpoint (R23).
+      | if ($act.action == "task" or $act.action == "spec") and .segment_started != null and hw_due
+        then {action: "checkpoint", finished: hw_since,
+          then: "Commit what passed, then end your turn. Say nothing further. The supervisor starts a fresh session, which picks up from the run file."}
+        else $act end
     end' "$RUN_JSON") || die "couldn't read $RUN_JSON"
   if [[ "$(jq -r .action <<<"$out")" == stop ]]; then
     reason=$(jq -r .reason <<<"$out")

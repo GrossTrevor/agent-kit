@@ -123,8 +123,21 @@ hw_launch() {  # starts the supervisor detached; prints how to watch it
     say "note: lingering is off for your user. If this box kills user processes at logout, stay logged in, or: loginctl enable-linger $(id -un)"
   fi
 }
+hw_per_session() {  # prints the number, base 10; 9 digits at most so bash arithmetic can't overflow
+  [[ "${1:-}" =~ ^[0-9]{1,9}$ ]] || die "--per-session: use a whole number of tasks, such as 3"
+  printf '%d\n' "$((10#$1))"
+}
 cmd_start() {
-  hw_run "${1:-}"
+  local a run="" ps=""
+  while (( $# )); do
+    a=$1
+    case "$a" in
+      --per-session) ps=$(hw_per_session "${2:-}") || exit 2; (( ps > 0 )) || die "--per-session: use 1 or more tasks"; shift 2 ;;
+      -*) die "unknown flag: $a" ;;
+      *) run=$a; shift ;;
+    esac
+  done
+  hw_run "$run"
   hw_refuse_if_agent "start $RUN"
   hw_refuse_campaign_direct start
   hw_alive && die "a run is already going here. See hawthorne status."
@@ -143,7 +156,7 @@ cmd_start() {
   if bl=$(hw_kit backlog list --status all --json 2>/dev/null) && hi=$(jq -e '[.[].num] | (max // 0) | select(type == "number" and . == floor)' <<<"$bl" 2>/dev/null); then
     st_update '.backlog_at_start = $n' --argjson n "$hi"
   fi
-  st_update '.base_sha = $b | .refs_sha = $r | .gate_lines_at_start = $g | note("started")' --arg b "$base_sha" --arg r "$(hw_refs_hash)" --argjson g "$( { wc -l < "$HW_DIR/gate.log"; } 2>/dev/null || echo 0)"
+  st_update '.base_sha = $b | .refs_sha = $r | .gate_lines_at_start = $g | .per_session = $p | note("started")' --argjson p "${ps:-null}" --arg b "$base_sha" --arg r "$(hw_refs_hash)" --argjson g "$( { wc -l < "$HW_DIR/gate.log"; } 2>/dev/null || echo 0)"
   printf '%s\n' "$RUN" > "$HW_DIR/current"
   hw_warn_notifier
   hw_approval_line
@@ -188,11 +201,12 @@ cmd_stop() {
   fi
 }
 cmd_resume() {
-  local add="" a run="" new_overlay=0 dir copy_msg
+  local add="" a run="" new_overlay=0 dir copy_msg ps=""
   while (( $# )); do
     a=$1
     case "$a" in
       --budget) add=$(hw_seconds "${2:-}") || die "--budget: use 2h or 90m"; shift 2 ;;
+      --per-session) ps=$(hw_per_session "${2:-}") || exit 2; shift 2 ;;
       --new-overlay) new_overlay=1; shift ;;
       -*) die "unknown flag: $a" ;;
       *) run=$a; shift ;;
@@ -230,6 +244,7 @@ cmd_resume() {
   local dirty; dirty=$(hw_tree_dirty)
   [[ -z "$dirty" ]] || say "note: the tree isn't clean (the run may have stopped mid-step); the lead sees these: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"
   rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
+  [[ -z "$ps" ]] || st_update '.per_session = (if $p > 0 then $p else null end)' --argjson p "$ps"
   st_update '.stop_reason = null | .stop_detail = null | .finished_at = null | .segment_started = null | .safety = null | .restarts += 1 | note("resumed")'
   printf '%s\n' "$RUN" > "$HW_DIR/current"
   hw_approval_line
@@ -268,7 +283,8 @@ hw_segment() {  # one lead session; returns when it ends. A fresh session each t
     (( $(jq -n --argjson m "$max_left" 'if $m > 0 then 1 else 0 end') )) || { st_update '.stop_reason = (.stop_reason // "spend-cap") | note("the spend cap was reached")'; return 0; }
     args+=(--max-budget-usd "$max_left")
   fi
-  now=$(hw_now); st_update '.segment_started = ($n | tonumber)' --arg n "$now"
+  now=$(hw_now)
+  st_update "$HW_CHECKPOINT_JQ"'.segment_started = ($n | tonumber) | .finished_at_launch = hw_finished' --arg n "$now"
   off=$(wc -l < "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null || echo 0)
   HAWTHORNE_RUN="$RUN" HAWTHORNE_APPROVED="$copy" claude "${args[@]}" "$prompt" > >(tee -a "$HW_DIR/stream-$RUN.jsonl" | hw_fmt) 2>>"$HW_DIR/stream-$RUN.err" </dev/null &
   cpid=$!
@@ -344,7 +360,7 @@ hw_supervise() {
   echo $$ > "$HW_DIR/pid"; hw_touch_alive
   HW_TERM=0; trap 'HW_TERM=1' TERM INT HUP
   HB_EVERY=$(st -r .heartbeat_seconds); HB_LAST=$(hw_now)
-  local stalls=0 before prompt action
+  local stalls=0 before prompt action n
   while :; do
     before=$(hw_progress)
     if (( $(st -r .restarts) > 0 )); then prompt="/hawthorne resume $RUN"; else prompt="/hawthorne run $RUN"; fi
@@ -353,6 +369,14 @@ hw_supervise() {
     [[ "$(st -r '.stop_reason // ""')" != "" || -f "$HW_DIR/stop" ]] && break
     action=$(cmd_next "$RUN" | jq -r .action)
     [[ "$action" == stop ]] && break
+    # Read from the run file, not from `action`: the session has ended, so next sees no segment and never says checkpoint (D-4 A).
+    n=$(st -r "$HW_CHECKPOINT_JQ"'if hw_due then hw_since else empty end')
+    if [[ -n "$n" ]]; then
+      stalls=0
+      st_update '.restarts += 1 | note("checkpoint after \($n) tasks; starting a fresh session")' --arg n "$n"
+      sleep "${HAWTHORNE_TICK:-5}"
+      continue
+    fi
     # The lead ended its turn with work left. Start a fresh one, unless that keeps achieving nothing.
     if [[ "$before" == "$(hw_progress)" ]]; then stalls=$((stalls + 1)); else stalls=0; fi
     if (( stalls >= 3 )); then
