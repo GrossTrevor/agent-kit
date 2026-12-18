@@ -191,11 +191,15 @@ hw_needed_unique() { hw_needed | awk -F'\t' '!seen[$2]++'; }  # by the command s
 # The kit's own guard is the last word on a rule. It matches line by line, so a list of rules can go through in one call,
 # which spares a start from dozens of guard runs. A list with a blocked rule in it is checked one at a time, which names it.
 HW_GUARD_CLEARED=0
-HW_GUARD_HOOK=$(ka_get GUARD_HOOK)  # the kit's own PreToolUse Bash guard; a kit without one has only the core's list
-hw_guard_passes() {  # a guard that can't be run passes nothing: hw_rule_problem says why
-  [[ -n "$HW_GUARD_HOOK" ]] || return 0
-  [[ -x "$HW_GUARD_HOOK" ]] || return 1
-  jq -cn --arg c "$1" --arg d "$MAIN" '{tool_input: {command: $c}, cwd: $d}' | "$HW_GUARD_HOOK" >/dev/null 2>&1; [[ $? -ne 2 ]]
+HW_GUARD_HOOK=$(ka_get GUARD_HOOK || true)  # the kit's own PreToolUse Bash guards, one a line; a kit without any has only the core's list
+hw_guard_passes() {  # every guard must pass it; a guard that can't be run passes nothing: hw_rule_problem says why
+  local g
+  while IFS= read -r g; do
+    [[ -n "$g" ]] || continue
+    [[ -x "$g" ]] || return 1
+    jq -cn --arg c "$1" --arg d "$MAIN" '{tool_input: {command: $c}, cwd: $d}' | "$g" >/dev/null 2>&1; [[ $? -ne 2 ]] || return 1
+  done <<<"$HW_GUARD_HOOK"
+  return 0
 }
 hw_guard_clear_all() {  # hw_guard_clear_all <rule bodies, one a line>
   local lits; lits=$(sed -E 's/ \*$//' <<<"$1")
@@ -226,7 +230,31 @@ hw_rule_problem() {  # hw_rule_problem <rule body>
     case "$first" in npx|bunx) (( w >= 2 )) || { echo "too broad: it runs any package"; return; } ;; esac
     if [[ "$lit" == "git commit" ]]; then echo "too broad: use 'git commit -m *' or 'git commit -F *', which leave out --amend"; return; fi
   fi
-  local why m
+  local why m prefixes refuse
+  # Only narrows (R8): the core's own rules are exempt, and nothing here lets through a rule refused without the keys.
+  prefixes=$(ka_get OVERLAY_STAR_PREFIXES || true); refuse=$(ka_get OVERLAY_RULE_REFUSE || true)
+  if [[ -n "$prefixes$refuse" ]] && ! hw_is_core_rule "$body"; then
+    local p ok=0 rc; local -a lw pw
+    if [[ -n "$prefixes" && "$body" == *" *" ]]; then
+      read -ra lw <<<"$lit"
+      while IFS= read -r p; do
+        [[ -n "$p" && "$p" != *"*"* ]] || continue  # a prefix holding * matches nothing
+        read -ra pw <<<"$p"
+        (( ${#pw[@]} > 0 && ${#pw[@]} <= ${#lw[@]} )) || continue
+        if [[ "${lw[*]:0:${#pw[@]}}" == "${pw[*]}" ]]; then ok=1; break; fi
+      done <<<"$prefixes"
+      (( ok )) || { echo "OVERLAY_STAR_PREFIXES: this kit allows a * rule only after one of its prefixes, and '$lit' starts with none"; return; }
+    fi
+    while IFS= read -r p; do
+      [[ -n "$p" ]] || continue
+      rc=0; LC_ALL=C grep -qE -e "$p" <<<"$body" || rc=$?
+      case $rc in
+        0) echo "OVERLAY_RULE_REFUSE: this kit refuses rules matching '$p'"; return ;;
+        1) ;;
+        *) echo "OVERLAY_RULE_REFUSE: '$p' isn't a valid ERE, so no rule outside the core's can be checked against it"; return ;;
+      esac
+    done <<<"$refuse"
+  fi
   if why=$(hw_forbidden "$lit"); then echo "a run never does this: $why"; return; fi
   if [[ "$first" == git ]]; then
     case "$second" in
@@ -234,7 +262,10 @@ hw_rule_problem() {  # hw_rule_problem <rule body>
       *) echo "git $second isn't something a run needs a rule for"; return ;;
     esac
   fi
-  if [[ -n "$HW_GUARD_HOOK" && ! -x "$HW_GUARD_HOOK" ]]; then echo "the kit's guard ($HW_GUARD_HOOK) can't be run, so nothing can be checked against it"; return; fi
+  local g
+  while IFS= read -r g; do
+    [[ -z "$g" || -x "$g" ]] || { echo "the kit's guard ($g) can't be run, so nothing can be checked against it"; return; }
+  done <<<"$HW_GUARD_HOOK"
   if (( ! HW_GUARD_CLEARED )) && ! hw_guard_passes "$lit"; then echo "the kit's guard blocks it"; return; fi
   if m=$(hw_match deny "$lit") || m=$(hw_match deny "$lit x"); then echo "a deny rule covers it: $m"; return; fi
   return 0
