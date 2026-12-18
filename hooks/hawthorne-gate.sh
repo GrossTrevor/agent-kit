@@ -72,15 +72,27 @@ if [[ "$ask_mode" != allow ]]; then
   MAIN=$main
   # shellcheck source=../lib/hawthorne/overlay.sh
   . "$CORE_HOME/lib/hawthorne/overlay.sh"
+  # Matching uses the rules this very extraction printed: a second read through hw_load_settings printed deny first,
+  # so a malformed deny list hid the ask rules beside it. $cmd may be the part after a cd; the line as typed is
+  # matched too, so an ask rule on `cd *` still counts.
   asked=$(
+    # A settings directory that exists but can't be searched (or, for managed-settings.d, listed) hides its files from -f.
+    for d in "$HOME/.claude" "$main/.claude" /etc/claude-code ${HW_EXTRA_MANAGED_DIR:+"$HW_EXTRA_MANAGED_DIR"}; do
+      [[ ! -d "$d" || -x "$d" ]] || exit 2
+      [[ ! -d "$d/managed-settings.d" || ( -x "$d/managed-settings.d" && -r "$d/managed-settings.d" ) ]] || exit 2
+    done
     set_cands=$(hw_settings_candidates) || exit 2
     while IFS= read -r f; do [[ -s "$f" && ! -r "$f" ]] && exit 2; done <<<"$set_cands"
     set_files=$(hw_settings_files) || exit 2
     while IFS= read -r f; do
-      [[ -z "$f" ]] || jq -r '(.permissions.ask // [])[] | ["ask", ., .] | @tsv' "$f" >/dev/null 2>&1 || exit 2
+      [[ -n "$f" ]] || continue
+      rules=$(jq -r --arg f "${f/#"$HOME"/\~}" '(.permissions.ask // [])[] | [$f, .] | @tsv' "$f" 2>/dev/null) || exit 2
+      while IFS=$'\t' read -r src rule; do
+        [[ -n "$rule" ]] || continue
+        if hw_rule_matches "$rule" "$cmd" || hw_rule_matches "$rule" "$full"; then printf '%s [%s]\n' "$rule" "$src"; exit 0; fi
+      done <<<"$rules"
     done <<<"$set_files"
-    hw_load_settings
-    hw_match ask "$cmd"
+    exit 1
   ); rc=$?
   case $rc in
     0) answer deny "An ask rule of the user's covers this: $asked. OVERLAY_ASK_RULES is refuse, so nobody can approve it tonight. $PARK" ;;
