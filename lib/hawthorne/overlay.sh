@@ -285,7 +285,7 @@ hw_overlay_json() {  # stdin: rule bodies, one a line. Fails, saying why, when t
     crossSessionInbound: "refuse",
     hooks: {
       PermissionRequest: [{matcher: "*", hooks: [{type: "command", command: $gate}]}],
-      PreToolUse: [{matcher: "Bash|Edit|Write|MultiEdit|NotebookEdit", hooks: [{type: "command", command: $guard}]}]
+      PreToolUse: [{matcher: "Bash|Edit|Write|MultiEdit|NotebookEdit", hooks: [{type: "command", command: $guard, onFailure: "block"}]}]
     }}'
 }
 

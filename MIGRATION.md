@@ -864,3 +864,13 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - A kit script that calls `kit_fingerprint` itself must check its exit status: when there is no fingerprint it prints
   nothing and returns non-zero. 0.8.2 printed a hash all the same, usually that of no input, and could exit 0.
 - Known limits for 0.8.3 are listed at the end of the 0.8.3 CHANGELOG entry.
+
+## 0.8.3 to 0.9.0
+An overlay written by 0.8.3 is refused at start and resume until `hawthorne overlay` and `hawthorne approve` run again.
+The run guard's hook entry now carries `onFailure: "block"`, so the guard blocks the call when it can't start, crashes
+or times out; a 0.8.3 overlay lacks that field, so it no longer matches what the core writes.
+
+The refusal reads "the overlay holds more than allow rules and the kit's own settings", with nothing after it: the
+message doesn't name the missing field.
+
+Stage S9 completes this section.
