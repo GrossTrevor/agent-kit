@@ -131,6 +131,7 @@ cmd_start() {
   [[ "$(st -r '.finished_at // ""')" == "" && "$(st -r '.segment_started // ""')" == "" && "$(st '.used_seconds')" == 0 ]] \
     || die "run $RUN has already been started. To continue it: hawthorne resume $RUN"
   hw_check_approved
+  hw_write_approved start || exit 2
   hw_refuse_weakened
   local dirty; dirty=$(hw_tree_dirty)
   [[ -z "$dirty" ]] || die "refused: the working tree isn't clean, and agent worktrees only see commits. Commit or stash these first: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"
@@ -145,6 +146,7 @@ cmd_start() {
   st_update '.base_sha = $b | .refs_sha = $r | .gate_lines_at_start = $g | note("started")' --arg b "$base_sha" --arg r "$(hw_refs_hash)" --argjson g "$( { wc -l < "$HW_DIR/gate.log"; } 2>/dev/null || echo 0)"
   printf '%s\n' "$RUN" > "$HW_DIR/current"
   hw_warn_notifier
+  hw_approval_line
   hw_launch
   say "hawthorne: run $RUN started. $(hw_counts). Morning report: ${HW_DIR#"$MAIN"/}/report-$RUN.md"
 }
@@ -186,11 +188,12 @@ cmd_stop() {
   fi
 }
 cmd_resume() {
-  local add="" a run=""
+  local add="" a run="" new_overlay=0 dir copy_msg
   while (( $# )); do
     a=$1
     case "$a" in
       --budget) add=$(hw_seconds "${2:-}") || die "--budget: use 2h or 90m"; shift 2 ;;
+      --new-overlay) new_overlay=1; shift ;;
       -*) die "unknown flag: $a" ;;
       *) run=$a; shift ;;
     esac
@@ -200,6 +203,16 @@ cmd_resume() {
   hw_refuse_campaign_direct resume
   hw_alive && die "this run is still going. See hawthorne status."
   hw_check_approved
+  # Before the budget changes anything: a resume that's refused for the overlay adds no time.
+  dir=$(hw_approved_dir) || exit 2
+  if [[ ! -e "$dir/settings.json" ]]; then
+    hw_write_approved resume || exit 2
+  elif (( new_overlay )); then
+    hw_rule_diff "$dir/settings.json" "$OVERLAY" || exit 2
+    hw_write_approved "resume --new-overlay" || exit 2
+  elif ! cmp -s "$OVERLAY" "$dir/settings.json"; then
+    die "the overlay was approved again at $(st -r '.approved.at'), but it isn't the copy this run was approved with ($dir/settings.json). If the change is meant: hawthorne resume $RUN --new-overlay"
+  fi
   hw_check_probe
   hw_refuse_weakened
   [[ "$(st '[.tasks[] | select(.status == "pending" or .status == "running")] | length')" -gt 0 || "$(st '[.specs[] | select(.finished | not)] | length')" -gt 0 ]] \
@@ -208,13 +221,16 @@ cmd_resume() {
     st_update '.budget_seconds += ($a | tonumber) | note("budget extended by \($a) seconds")' --arg a "$add"
     # The user just typed this: the new budget is what they approved, and the overlay check above still ran.
     st_update '.approved.sha = $h' --arg h "$(hw_approval_hash)"
+    hw_write_approved "resume --budget" || exit 2
   fi
+  copy_msg=$(hw_check_copy) || die "$copy_msg. To accept the live overlay as it is: hawthorne approve, then hawthorne resume $RUN --new-overlay"
   (( $(st -r '(.budget_seconds - .used_seconds) | floor') > 0 )) || die "the time budget is used up. Give it more: hawthorne resume $RUN --budget 2h"
   local dirty; dirty=$(hw_tree_dirty)
   [[ -z "$dirty" ]] || say "note: the tree isn't clean (the run may have stopped mid-step); the lead sees these: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"
   rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
   st_update '.stop_reason = null | .stop_detail = null | .finished_at = null | .segment_started = null | .safety = null | .restarts += 1 | note("resumed")'
   printf '%s\n' "$RUN" > "$HW_DIR/current"
+  hw_approval_line
   hw_launch
   say "hawthorne: run $RUN resumed. $(hw_counts)."
 }
