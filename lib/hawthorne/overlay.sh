@@ -121,9 +121,8 @@ hw_classify() {  # hw_classify <command> → "<outcome>\t<matched rule>"
   else printf 'prompt\tno rule, and the sandbox is off\n'; fi
 }
 
-# What a run needs: "<rule body>\t<a command that shows it>\t<why>".
-hw_needed() {
-  local slug id v part l a b c
+# The core's own rules, as "<rule body>\t<example>\t<why>": a kit's narrowing keys never apply to them.
+hw_core_git_rules() {
   printf '%s\t%s\t%s\n' \
     'git add *' 'git add x' 'commit each task' \
     'git commit -m *' 'git commit -m msg' 'commit each task' \
@@ -138,12 +137,10 @@ hw_needed() {
     'kit-status init *' 'kit-status init x' 'status upkeep' \
     'kit-status decision add *' 'kit-status decision add x --file f' 'file a question' \
     'kit-status decision list *' 'kit-status decision list x' 'check past decisions' \
-    'kit-status decision show *' 'kit-status decision show x D-1' 'read a decision'
-  # The kit's own fixed rules (OVERLAY_ALLOW_CANDIDATES: "rule body|example|why").
-  while IFS= read -r l; do
-    [[ -n "$l" ]] || continue
-    IFS='|' read -r a b c <<<"$l"; printf '%s\t%s\t%s\n' "$a" "${b:-$a}" "${c:-the kit}"
-  done < <(ka_get OVERLAY_ALLOW_CANDIDATES)
+    'kit-status decision show *' 'kit-status decision show x D-1' 'read a decision' \
+    'kit-status backlog add *' 'kit-status backlog add --text-file f' "file what's found but not done"
+}
+hw_core_run_rules() {
   printf '%s\t%s\t%s\n' \
     'hawthorne next' 'hawthorne next' "the run's loop" \
     'hawthorne status' 'hawthorne status' "the run's loop" \
@@ -152,12 +149,31 @@ hw_needed() {
     'hawthorne spec *' 'hawthorne spec x done' "the run's loop" \
     'hawthorne halt *' 'hawthorne halt other' "the run's loop"
   [[ "$(ka_get RUN_FOLD_FIXUPS)" != on ]] || printf '%s\t%s\t%s\n' 'hawthorne fold *' 'hawthorne fold x' "fold the night's fixup commits"
-  if [[ "$(jq -r '.campaign.name // ""' "$RUN_JSON")" != "" ]]; then
+  # RUN_JSON can be unset: lint-overlay runs without a run file.
+  if [[ -n "${RUN_JSON:-}" && "$(jq -r '.campaign.name // ""' "$RUN_JSON")" != "" ]]; then
     printf '%s\t%s\t%s\n' \
       'moab journal *' 'moab journal x add lesson --text t' "the campaign's journal" \
       'moab exit *' 'moab exit x S1 1 pass' "the stage's exit criteria" \
       'moab status *' 'moab status x' "where the campaign stands"
   fi
+}
+hw_core_rules() { hw_core_git_rules; hw_core_run_rules; }
+hw_is_core_rule() {  # hw_is_core_rule <rule body>: exact match on a core rule's body
+  local r
+  while IFS=$'\t' read -r r _; do [[ "$r" != "$1" ]] || return 0; done < <(hw_core_rules)
+  return 1
+}
+
+# What a run needs: "<rule body>\t<a command that shows it>\t<why>".
+hw_needed() {
+  local slug id v part l a b c
+  hw_core_git_rules
+  # The kit's own fixed rules (OVERLAY_ALLOW_CANDIDATES: "rule body|example|why").
+  while IFS= read -r l; do
+    [[ -n "$l" ]] || continue
+    IFS='|' read -r a b c <<<"$l"; printf '%s\t%s\t%s\n' "$a" "${b:-$a}" "${c:-the kit}"
+  done < <(ka_get OVERLAY_ALLOW_CANDIDATES)
+  hw_core_run_rules
   # And this repo's, from the kit's adapter.sh (its package manager's installs and test runners, say).
   ( cd "$MAIN" && ka_call kit_overlay_candidates ) || true
   # Each task's own verify command, split at && and ; because the gate only approves one plain command.
