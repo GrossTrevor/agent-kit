@@ -1461,3 +1461,20 @@ Fix idea: add `&& ps[2] <= 1` to the status check (1 is normal: the last path is
 - `resume` (`lib/hawthorne/session.sh:213`) leaves out its note about changes in the tree.
 
 Fix idea: `hw_repo_dirty` (`lib/hawthorne/run.sh:985`) does the same read for one repo and fails when git can't say. Use it for every repo, and make preflight and `start` refuse on a failure.
+
+### B-165: The morning report's gate-approved push count reads every run's gate log and matches push in commit messages
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17
+- **Versions:** core 0.8.3, web-agent-kit 2026.11.25
+- **Source:** none
+- **Revisit when:** none
+
+hw_finalize (lib/hawthorne/session.sh:299) counts "Pushes the gate approved" over the whole of .agent/hawthorne/gate.log, every run that ever wrote to it, and matches the word push anywhere in the command, a commit message included. S1 of core-0-9-0 (report-20261218T030604Z) reported 1 while remote refs were unchanged: the one line was a 2026-11-29 git commit whose message said "push sentence". Count only this run's lines (from the run's start time) and only a git push in command position (reuse HW_C from lib/hawthorne/policy.sh). A test pins both: an earlier run's push line and a commit message naming push each count 0.
+
+### B-166: Overlay lint: check the core rules once per command, not once per rule (core-0-9-0-overlay T2)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-17
+- **Source:** none
+- **Revisit when:** none
+
+core-0-9-0-overlay T2 (753c5f4) checks the core rules once per allow rule in cmd_dry_run and cmd_lint_overlay, not once per command as the plan's Defaults taken say (S1 journal, 2026-12-18). Behaviour is the same; the cost grows with the overlay's rule count. For a task that owns cmd_dry_run and cmd_lint_overlay: compute the core rule list once per command and pass it down, with a test that the lint's output is unchanged.
