@@ -125,6 +125,10 @@ Check this list against the diff again after any fix round.
   (review r2, for the backlog).
 - At the dry run, `--add` and the lint, a deny or ask rule holding a literal tab isn't matched; the gate matches such an
   ask rule (review r2, for the backlog).
+- At the dry run, `--add` and the lint, an adapter list past 64 KB reads as empty when bash can't write a temp file (a
+  full disk), so a rule it should refuse passes. No kit's list comes near that size (review r4, for the backlog).
+- No test fails when the gate's check on its list of settings files (the `set_cands` loop) is removed (review r4, for
+  the backlog).
 - An `OVERLAY_STAR_PREFIXES` item that holds a `*` matches nothing, and health doesn't say so.
 - The gate hook has no `onFailure`: a gate that fails gives no answer, which in a run is a denial.
 - The lint checks the core's rule list once per rule rather than once per command. The result is the same; the cost
