@@ -11,7 +11,7 @@ Everything lives in the core. No kit file changes, apart from the web mock's add
 | `hooks/hawthorne-gate.sh` | under `refuse`, deny a command an ask rule matches | R13, R15 |
 | `bin/kit-info` | `cmd_health`: FAIL a bad ERE, a bad `OVERLAY_ASK_RULES` value, and each `GUARD_HOOK` entry that isn't an executable file | R6, R14, R18 |
 | `ADAPTER.md`, `MIGRATION.md` | key rows, the `GUARD_HOOK` change, and the re-approval line for 0.8.3 overlays | R20, R25 |
-| `tests/mocks/web/kit/adapter.conf` | added lines: `OVERLAY_STAR_PREFIXES=git` and `OVERLAY_STAR_PREFIXES=mock-metrics log` (two items; `git` because the locked `tests/test-contract-fold.sh:265` expects `overlay --add 'git log -p *'` written on both mocks), and one `OVERLAY_RULE_REFUSE` line holding the ERE for a `-f` or `--force` word. Every locked test's overlay output stays as it is | R25 |
+| `tests/mocks/web/kit/adapter.conf` | five added lines (D-4 A): `OVERLAY_STAR_PREFIXES=git`, `OVERLAY_STAR_PREFIXES=mock-metrics log` and `OVERLAY_STAR_PREFIXES=npm test` (`git` because the locked `tests/test-contract-fold.sh:265` expects `overlay --add 'git log -p *'` written on both mocks; `npm test` because `tests/test-contract.sh:107` expects the mock's `npm test *` candidate sandboxed), `OVERLAY_ASK_RULES=allow`, and one `OVERLAY_RULE_REFUSE` line holding the ERE for a `-f` or `--force` word. Every locked test's overlay output stays as it is | R25 |
 
 Nothing changes in `hooks/hawthorne-guard.sh`, `lib/hawthorne/policy.sh`, the kit hooks, or any pinned source.
 
@@ -123,7 +123,9 @@ run. Record here: the Claude Code version, both results, and the date.
 
 ## Locked edits (R24)
 
-The user makes these on main before S1's night, in one commit. Each count was taken against every test file on main's
+The user makes these on S1's stage branch, `ship/core-0-9-0-s1-core-0-9-0-overlay`, created from main once plan.md is
+committed there, in one `test(T1)` commit, then switches back to main before the stage is prepared (D-3 A). On main
+they would turn three locked tests red, and preflight verifies main. Each count was taken against every test file on main's
 HEAD on 2026-12-17. The planner recounts them against HEAD before the night.
 
 1. **`tests/fixtures/hawthorne-overlay-0.5.0.txt` (B-58, R22).** Six lines change:

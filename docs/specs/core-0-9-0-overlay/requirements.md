@@ -50,7 +50,7 @@ The users are kit authors, who set the keys, and the user at prep, who reads the
   changes: a command the pattern matches still runs sandboxed when no rule covers it.
 - R6. IF any `OVERLAY_RULE_REFUSE` item isn't a valid ERE THEN THE core SHALL refuse every rule that isn't one of the
   core's own, naming the item, AND `kit-info health` SHALL FAIL it (fail-closed, AGENTS.md).
-- R7. THE core's own rules SHALL be exactly the fixed rule bodies `hw_needed` prints before the kit's candidates: the
+- R7. THE core's own rules SHALL be exactly the fixed rule bodies `hw_needed` prints (D-5 A): the
   git rules, `<VERIFY_CMD> *`, the `kit-status` rules (B-58's included), the `hawthorne` rules, and the `moab` rules of
   a campaign stage. A rule is the core's by its body alone, so a kit's or a plan's rule with the same body counts as
   the core's. Neither key applies to the core's own rules, which the core's forbidden list governs.
@@ -65,7 +65,7 @@ The users are kit authors, who set the keys, and the user at prep, who reads the
   that holds it. It SHALL say that tonight the gate approves these without asking, and that `OVERLAY_ASK_RULES=refuse`
   refuses them instead. The list comes before "Ask the user", so it's read before approval.
 - R11. WHILE `OVERLAY_ASK_RULES` is `allow`, the dry run's stdout, the overlay file, the lint and the gate SHALL behave
-  byte for byte as 0.8.3 does. Only `hawthorne overlay`'s stdout gains R10's list.
+  byte for byte as 0.8.3 does, apart from R19, R20 and R22 (D-5 A). Only `hawthorne overlay`'s stdout gains R10's list.
 - R12. WHILE `OVERLAY_ASK_RULES` is `refuse`:
   - THE dry run SHALL mark REFUSED, naming the ask rule, each needed rule whose example command an ask rule matches,
     so `hawthorne overlay` leaves it out.
@@ -107,8 +107,8 @@ The users are kit authors, who set the keys, and the user at prep, who reads the
 
 ### Every task
 
-- R24. The locked edits this spec needs are listed exactly in design.md, "Locked edits". The user makes them on main
-  before S1's night: the overlay fixture for R22, the two kit-info fixtures for R1, R4 and R9, and
+- R24. The locked edits this spec needs are listed exactly in design.md, "Locked edits". The user makes them on S1's
+  stage branch before the night, never on main (D-3 A): the overlay fixture for R22, the two kit-info fixtures for R1, R4 and R9, and
   `tests/test-kit-hooks-keys.sh` for R16 (D-1 A). No night commit changes a locked test, a fixture, a render sum or a pinned
   source.
 - R25. Each new key SHALL have a default in `lib/adapter.sh`, a row in ADAPTER.md and in MIGRATION.md's "New adapter
@@ -140,7 +140,7 @@ The users are kit authors, who set the keys, and the user at prep, who reads the
 
 | id | milestone | target |
 |---|---|---|
-| M1 | Spec approved, planned, locked edits in on main, B-71 probe recorded | 2026-12-18 |
+| M1 | Spec approved, planned, locked edits in on the stage branch, B-71 probe recorded | 2026-12-18 |
 | M2 | S1 merged on main after its reviews | 2026-12-20 |
 
 M1's date is S1's night (core-0-9-0 D-4 B). M2's leaves a day for fix rounds by day (D-2 B), so S2 runs the night of
