@@ -82,7 +82,10 @@ if [[ "$ask_mode" != allow ]]; then
       [[ ! -d "$d/managed-settings.d" || ( -x "$d/managed-settings.d" && -r "$d/managed-settings.d" ) ]] || exit 2
     done
     set_cands=$(hw_settings_candidates) || exit 2
-    while IFS= read -r f; do [[ -s "$f" && ! -r "$f" ]] && exit 2; done <<<"$set_cands"
+    # Each here-string below needs a temp file: if bash can't write one, the loop must deny, not silently run zero times.
+    while IFS= read -r f; do
+      if [[ -s "$f" && ! -r "$f" ]]; then exit 2; fi
+    done <<<"$set_cands" || exit 2
     set_files=$(hw_settings_files) || exit 2
     while IFS= read -r f; do
       [[ -n "$f" ]] || continue
@@ -92,8 +95,8 @@ if [[ "$ask_mode" != allow ]]; then
         # @tsv wrote a tab in the rule as \t; match the printed form (a rule holding a backslash) and the decoded one (a tab).
         printf -v dec '%b' "$rule"
         if hw_rule_matches "$rule" "$cmd" || hw_rule_matches "$rule" "$full" || hw_rule_matches "$dec" "$cmd" || hw_rule_matches "$dec" "$full"; then printf '%s [%s]\n' "$rule" "$src"; exit 0; fi
-      done <<<"$rules"
-    done <<<"$set_files"
+      done <<<"$rules" || exit 2
+    done <<<"$set_files" || exit 2
     exit 3
   ); rc=$?
   # 3 alone means "no match": bash exits 1 itself on a fatal error such as an unset HOME, and that must deny.
