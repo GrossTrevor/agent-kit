@@ -108,6 +108,8 @@ hw_match() {  # hw_match deny|ask|allow <command> → "<rule> [<file>]" for the 
   done
   return 1
 }
+# Anything but allow acts as refuse (R14), and so does a key that can't be read: a typo must not open the gate.
+hw_ask_refuse() { local v; ka_val v OVERLAY_ASK_RULES 2>/dev/null || return 0; [[ "$v" != allow ]]; }
 hw_classify() {  # hw_classify <command> → "<outcome>\t<matched rule>"
   local cmd=$1 m x
   if m=$(hw_match deny "$cmd"); then printf 'denied\t%s\n' "$m"; return; fi
@@ -268,6 +270,9 @@ hw_rule_problem() {  # hw_rule_problem <rule body>
   done <<<"$HW_GUARD_HOOK"
   if (( ! HW_GUARD_CLEARED )) && ! hw_guard_passes "$lit"; then echo "the kit's guard blocks it"; return; fi
   if m=$(hw_match deny "$lit") || m=$(hw_match deny "$lit x"); then echo "a deny rule covers it: $m"; return; fi
+  if hw_ask_refuse && { m=$(hw_match ask "$lit") || m=$(hw_match ask "$lit x"); }; then
+    echo "an ask rule covers it, and OVERLAY_ASK_RULES is refuse: $m"; return
+  fi
   return 0
 }
 
@@ -333,7 +338,7 @@ hw_dry_run_second_opinion() {  # hw_dry_run_second_opinion <tsv>: adds to HW_SO_
 
 cmd_dry_run() {
   hw_run "${1:-}"
-  local body probe src out rule why n_prompt=0 n_sand=0 n_ok=0 n_no=0 tsv="$HW_DIR/dry-run.tsv"
+  local body probe src out rule why m n_prompt=0 n_sand=0 n_ok=0 n_no=0 tsv="$HW_DIR/dry-run.tsv"
   : > "$tsv"
   hw_load_settings
   hw_needed_unique > "$HW_DIR/.needed"
@@ -341,7 +346,12 @@ cmd_dry_run() {
   printf '%-42s %-10s %s\n' "COMMAND" "OUTCOME" "RULE IT MATCHES"
   while IFS=$'\t' read -r body probe src; do
     [[ -n "$body" ]] || continue
-    if why=$(hw_rule_problem "$body") && [[ -n "$why" ]]; then
+    why=$(hw_rule_problem "$body")
+    if [[ -z "$why" ]] && hw_ask_refuse; then  # the example may be covered by an ask rule the body's own words aren't
+      IFS=$'\t' read -r out rule < <(hw_classify "$probe")
+      [[ "$out" != prompt ]] || { m=$(hw_match ask "$probe") && why="an ask rule covers it, and OVERLAY_ASK_RULES is refuse: $m"; }
+    fi
+    if [[ -n "$why" ]]; then
       printf '%-42s %-10s %s (%s)\n' "$probe" REFUSED "$why" "$src"; printf '%s\t%s\t%s\t%s\n' "$body" refused "$why" "$src" >> "$tsv"
       n_no=$((n_no + 1)); continue
     fi
@@ -402,6 +412,12 @@ cmd_overlay() {
   st_update '.approved = null | note("overlay written; needs approval")'
   say "wrote ${OVERLAY#"$MAIN"/}, for this run only: claude --settings ${OVERLAY#"$MAIN"/}"
   jq -r '.permissions.allow[] | "  " + .' "$OVERLAY"
+  local asked; asked=$(awk -F'\t' '$2 == "prompt" && $3 !~ /^excludedCommands / && $3 !~ /^no rule, / { print "  " $1 "  " $3 }' "$HW_DIR/dry-run.tsv")
+  if [[ -n "$asked" ]]; then
+    say "Your ask rules cover these. Tonight the gate approves them without asking you:"
+    say "$asked"
+    say "To refuse them instead, set OVERLAY_ASK_RULES=refuse in the kit's adapter and run the dry run again."
+  fi
   say "Also set: the gate hook (answers prompts from this list), the run guard hook, no sandbox escape, no bypass mode, worktrees from the ship branch,"
   say "and your settings files' sandbox block, merged, so excludedCommands reach the run: $(jq -c '.sandbox.excludedCommands // []' "$OVERLAY")."
   hw_probe_needed >/dev/null && say "hawthorne start first checks that under this overlay (one short model call); to check now, from your own shell: hawthorne probe"

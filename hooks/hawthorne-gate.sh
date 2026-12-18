@@ -63,6 +63,31 @@ fi
 # The whole line, from the hook's own cwd: hw_touches_base reads the cd form itself, as the run guard does.
 if why=$(hw_touches_base "$full" "$cwd" "$base" "$main"); then answer deny "A Hawthorne run never does this: $why. $PARK"; fi
 hw_simple_command "$cmd" || answer deny "Only one plain command at a time can be approved: no &&, ;, pipes, redirects, \$(...), globs or heredocs. Run each step on its own. For a commit message use git commit -m 'single line', or write it to .agent/tmp/ and use git commit -F <file>."
+# Under refuse (anything but allow, R14) an ask rule of the user's beats the overlay's allow rule. Read only then, so
+# the default gate does no more work. Any failure to read the ask rules is a deny (R15): hw_settings_files skips a
+# file it can't read and hw_load_settings hides a jq failure, so both are checked here, and a file that isn't valid
+# JSON stays skipped, as Claude Code ignores it.
+ka_val ask_mode OVERLAY_ASK_RULES 2>/dev/null || ask_mode=refuse
+if [[ "$ask_mode" != allow ]]; then
+  MAIN=$main
+  # shellcheck source=../lib/hawthorne/overlay.sh
+  . "$CORE_HOME/lib/hawthorne/overlay.sh"
+  asked=$(
+    set_cands=$(hw_settings_candidates) || exit 2
+    while IFS= read -r f; do [[ -s "$f" && ! -r "$f" ]] && exit 2; done <<<"$set_cands"
+    set_files=$(hw_settings_files) || exit 2
+    while IFS= read -r f; do
+      [[ -z "$f" ]] || jq -r '(.permissions.ask // [])[] | ["ask", ., .] | @tsv' "$f" >/dev/null 2>&1 || exit 2
+    done <<<"$set_files"
+    hw_load_settings
+    hw_match ask "$cmd"
+  ); rc=$?
+  case $rc in
+    0) answer deny "An ask rule of the user's covers this: $asked. OVERLAY_ASK_RULES is refuse, so nobody can approve it tonight. $PARK" ;;
+    1) ;;
+    *) answer deny "The settings files' ask rules couldn't be read, so this can't be checked against them. $PARK" ;;
+  esac
+fi
 while IFS= read -r rule; do
   [[ -n "$rule" ]] && hw_rule_matches "$rule" "$cmd" && answer allow
 done < <(jq -r '.permissions.allow[]? // empty' "$overlay" 2>/dev/null)
