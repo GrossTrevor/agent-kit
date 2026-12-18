@@ -89,14 +89,17 @@ if [[ "$ask_mode" != allow ]]; then
       rules=$(jq -r --arg f "${f/#"$HOME"/\~}" '(.permissions.ask // [])[] | [$f, .] | @tsv' "$f" 2>/dev/null) || exit 2
       while IFS=$'\t' read -r src rule; do
         [[ -n "$rule" ]] || continue
-        if hw_rule_matches "$rule" "$cmd" || hw_rule_matches "$rule" "$full"; then printf '%s [%s]\n' "$rule" "$src"; exit 0; fi
+        # @tsv wrote a tab in the rule as \t; match the printed form (a rule holding a backslash) and the decoded one (a tab).
+        printf -v dec '%b' "$rule"
+        if hw_rule_matches "$rule" "$cmd" || hw_rule_matches "$rule" "$full" || hw_rule_matches "$dec" "$cmd" || hw_rule_matches "$dec" "$full"; then printf '%s [%s]\n' "$rule" "$src"; exit 0; fi
       done <<<"$rules"
     done <<<"$set_files"
-    exit 1
+    exit 3
   ); rc=$?
+  # 3 alone means "no match": bash exits 1 itself on a fatal error such as an unset HOME, and that must deny.
   case $rc in
     0) answer deny "An ask rule of the user's covers this: $asked. OVERLAY_ASK_RULES is refuse, so nobody can approve it tonight. $PARK" ;;
-    1) ;;
+    3) ;;
     *) answer deny "The settings files' ask rules couldn't be read, so this can't be checked against them. $PARK" ;;
   esac
 fi
