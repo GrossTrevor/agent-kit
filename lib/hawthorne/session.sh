@@ -218,6 +218,8 @@ cmd_resume() {
   [[ "$(st '[.tasks[] | select(.status == "pending" or .status == "running")] | length')" -gt 0 || "$(st '[.specs[] | select(.finished | not)] | length')" -gt 0 ]] \
     || die "nothing left to resume: every task is done or parked. Read the report, answer what's parked with /decide, then /hawthorne prep."
   if [[ -n "$add" ]]; then
+    # Before the rewrite below, which would otherwise record a forged run file's scope as approved (D-2 A).
+    copy_msg=$(hw_check_copy) || die "$copy_msg. To accept the live overlay as it is: hawthorne approve, then hawthorne resume $RUN --new-overlay"
     st_update '.budget_seconds += ($a | tonumber) | note("budget extended by \($a) seconds")' --arg a "$add"
     # The user just typed this: the new budget is what they approved, and the overlay check above still ran.
     st_update '.approved.sha = $h' --arg h "$(hw_approval_hash)"
