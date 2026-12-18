@@ -89,6 +89,7 @@ From `git diff --name-only main HEAD -- tests/`. New:
 - `tests/test-hawthorne-overlay-onfailure.sh`
 - `tests/test-hawthorne-overlay-review-r1-0-9-0.sh` (review r1's findings 1 to 5)
 - `tests/test-hawthorne-overlay-review-r2-0-9-0.sh` (review r2's findings 1, 3 and 5)
+- `tests/test-hawthorne-overlay-review-r3-0-9-0.sh` (review r3's finding)
 - `tests/test-kit-info-overlay-keys-0-9-0.sh`
 
 Added lines only: `tests/mocks/web/kit/adapter.conf` (five lines, D-4 A).
@@ -114,8 +115,11 @@ Check this list against the diff again after any fix round.
   `npm test *`, at prep or at the gate (review r1, for the backlog).
 - `hooks/hawthorne-guard.sh`'s comment on timeouts (line 15) still says a timeout lets the call through (review r1, for
   the backlog).
-- `hawthorne lint-overlay` run by itself doesn't load the run, so with either narrowing key set it refuses a campaign
-  overlay's `moab` rules. `approve`, `start` and `resume` load the run and pass the same overlay (review r2 finding 4,
+- `hawthorne lint-overlay` run by itself doesn't load the run, so it refuses a campaign overlay's `moab` rules when
+  `OVERLAY_STAR_PREFIXES` is set, or when an `OVERLAY_RULE_REFUSE` item matches them. `approve`, `start` and `resume`
+  load the run and pass the same overlay (review r2 finding 4, for the backlog).
+- The core's matcher reads a backslash in an exact or glob rule as an escape. The gate's ask check works around it, but
+  an ask rule without a trailing ` *` that holds both a backslash and a tab is still missed under `refuse` (review r3,
   for the backlog).
 - Under `refuse`, the gate skips a settings file that is a symlink it can't follow, so it misses that file's ask rules
   (review r2, for the backlog).
