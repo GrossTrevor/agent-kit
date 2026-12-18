@@ -25,9 +25,8 @@ Nothing here needs a production action. The pushes, PRs, merges and installs are
    recounted below) made with an editor; `git add` of those four files by name; a commit `test(T1): locked edits for
    core-0-9-0-overlay (the user's, design.md Locked edits)`; `git switch main`. Then `moab prep` and the user's start.
    R24 and design.md's "on main" then read "on the stage branch".
-2. **The B-71 probe hasn't run** (design.md, Probe: "not run yet"). R21: the lead runs it by day, with the user's OK,
-   outside the sandbox, and records the Claude Code version, both results and the date there before prep. If the line
-   still says "not run yet", or shows the call wasn't blocked, T4 parks (R21) and T5 says so; T1-T3 go ahead.
+2. **The B-71 probe ran on 2026-12-17 and the call was blocked** (design.md, Probe: Claude Code 2.1.352, control ran,
+   `onFailure: "block"` refused). T4 goes ahead (R21).
 3. **Web mock values (D-4 A).** Five added lines in `tests/mocks/web/kit/adapter.conf`.
 4. **Reading of R11 and R7 (D-5 A, now in requirements.md).** R11's "byte for byte as 0.8.3" means: apart from B-58's row
    and rule (R22), `onFailure` (R19) and the lint's refusal of 0.8.3 overlays (R20). R7's core rules are its list:

@@ -119,7 +119,12 @@ doesn't exist, with `"onFailure": "block"`. Run one `claude -p --settings <it>` 
 check that the output has no `probe-ran`. Then run it once more without the field, as the control, where it should
 run. Record here: the Claude Code version, both results, and the date.
 
-- Result: not run yet.
+- Result, 2026-12-17, Claude Code 2.1.352, by the lead with the user's OK: **blocked.** Two `claude -p --settings
+  <file> --allowedTools "Bash(touch:*)"` calls, each asking for one `touch` of a marker file. Each settings file's only
+  `PreToolUse` hook (matcher `Bash`) pointed at a path that doesn't exist. Control, without `onFailure`: the touch
+  ran, and the marker file was made. With `"onFailure": "block"`: the call was refused ("a PreToolUse hook blocked it
+  because the hook script ... doesn't exist"), and no marker file was made. The user's own settings files were merged
+  as usual; the run's other overlay settings weren't in either file. R19 and R20 go ahead (R21).
 
 ## Locked edits (R24)
 
