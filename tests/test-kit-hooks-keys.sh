@@ -126,7 +126,7 @@ run adapter_bash "$NONE" 'for k in "${KA_ORDER[@]}"; do printf "%s %s\n" "$k" "$
 all=$out
 out=$(grep -E '^(GUARD_|PROTECTED_TEST|KIT_HOOK|STOP_GATE|TEST_GUARD|SHELL_GUARD)' <<<"$all" | sort)
 eq "the guard keys are GUARD_HOOK (the kit's own guard) and the five, all five kind a" "$out" \
-  "$(printf '%s\n' "GUARD_DESTRUCTIVE_DB a" "GUARD_HOOK s" "GUARD_LOCAL_DB_HOSTS a" "GUARD_PROD_RULES a" "GUARD_SNAPSHOT_RULES a" "PROTECTED_TEST_GLOBS a")"
+  "$(printf '%s\n' "GUARD_DESTRUCTIVE_DB a" "GUARD_HOOK a" "GUARD_LOCAL_DB_HOSTS a" "GUARD_PROD_RULES a" "GUARD_SNAPSHOT_RULES a" "PROTECTED_TEST_GLOBS a")"
 out=$all; hasnt "no key name switches anything off" '(DISABLE|SKIP|NO_GUARD|NO_HOOK|_OFF |UNGUARD|REPLACE)'
 
 # ---- ADAPTER.md: the "Kit hooks" table, one row per key, empty defaults, and the built-in note ---------------------------
