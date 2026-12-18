@@ -385,10 +385,13 @@ adapter line setting one is an unknown key): `AGENT_IN_WORKTREE` (set when `AGEN
 | `OVERLAY_ALLOW_CANDIDATES` | none | list: `rule body\|example command\|why`, rules a run may need, offered to the dry run |
 | `OVERLAY_FORBIDDEN` | none | list: `label\|cmd:<words>` or `label\|re:<ERE>`. Added to the core's list |
 | `OVERLAY_FORBIDDEN_SUMMARY` | none | prose for `/hawthorne prep`: what the kit forbids beyond the core, ending `, ` |
+| `OVERLAY_STAR_PREFIXES` | none | list: command prefixes (`git`, `npm test`). A rule outside the core's may end in ` *` only after one of them; empty means any |
+| `OVERLAY_RULE_REFUSE` | none | list: an ERE a line. A rule outside the core's that matches one is refused at the dry run, `--add` and the lint. A bad ERE refuses every such rule, and health FAILs |
+| `OVERLAY_ASK_RULES` | `allow` | `allow` or `refuse`. `refuse` parks a command the user's ask rules cover, in the dry run, `--add`, the lint and the run's gate. Anything else is read as `refuse`, and health FAILs |
 | `PROTECTED_PATHS` | none | list: globs, relative to the root, that a run may never write, by command or by edit |
 | `WEAKENED_ENV` | none | list: `VAR\|what it switches off`. A run won't start with it set, and the supervisor unsets it |
 | `WEAKENED_FILES` | none | list: `path\|what it unlocks`. A run won't start while it exists |
-| `GUARD_HOOK` | none | the kit's own PreToolUse Bash guard. Every overlay rule must pass it |
+| `GUARD_HOOK` | none | list: the kit's own PreToolUse Bash guards, one a line. Every overlay rule must pass every one |
 | `SANDBOX_PROBE_CMD` | none | a sandbox-excluded command whose result shows where it ran. When the overlay excludes it, `start` runs it once under the overlay in a short headless session and refuses if it ran sandboxed |
 | `RUN_FOLD_FIXUPS` | `off` | `off` or `on` (health FAILs anything else). `on` lets the lead fold the night's own `fixup!` commits with `hawthorne fold` (below), adds `Bash(hawthorne fold *)` to the overlay and the fold lines to the hawthorne skill |
 
@@ -511,7 +514,7 @@ lowercase hex characters. Anything else counts as no stamp.
   `.*` makes a long line cost more, and the cap counts bytes of length, not the number of lines or `cd` commands; the
   number of a kit's deny lines is not bounded either. None of this is a boundary: the sandbox is.
 
-**`GUARD_HOOK`** (above, under the overlay keys) is the kit's own PreToolUse Bash guard; it is separate from
+**`GUARD_HOOK`** (above, under the overlay keys) lists the kit's own PreToolUse Bash guards; they are separate from
 the kit hooks here, which the core ships.
 
 ### Notifier

@@ -662,7 +662,17 @@ cmd_health() {
     if [[ ! -f "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) doesn't exist: kit-status handoff refuses until it does"
     elif [[ ! -r "$(ka_get HANDOFF_TEMPLATE)" ]]; then hline FAIL adapter "HANDOFF_TEMPLATE $(ka_get HANDOFF_TEMPLATE) can't be read: kit-status handoff refuses until it can"; fi
   fi
-  a=$(ka_get GUARD_HOOK); [[ -z "$a" || -x "$a" ]] || hline FAIL adapter "GUARD_HOOK $a isn't an executable file: a run's overlay can't be checked against it"
+  while IFS= read -r a; do
+    [[ -z "$a" || -x "$a" && -f "$a" ]] || hline FAIL adapter "GUARD_HOOK $a isn't an executable file: a run's overlay can't be checked against it"
+  done < <(ka_get GUARD_HOOK || true)
+  # A bad value reads as refuse, the stricter one (R14), so health says so.
+  a=$(ka_get OVERLAY_ASK_RULES || true)
+  [[ "$a" == allow || "$a" == refuse ]] || hline FAIL adapter "OVERLAY_ASK_RULES '$a' is not allow or refuse: it is read as refuse"
+  while IFS= read -r a; do
+    [[ -n "$a" ]] || continue
+    # exit 2 is a bad ERE; 0 and 1 are a match and no match
+    LC_ALL=C grep -qE -- "$a" <<<"" 2>/dev/null; [[ $? -ne 2 ]] || hline FAIL adapter "OVERLAY_RULE_REFUSE item '$a' isn't a valid ERE: until it's fixed, a run refuses every rule but the core's own"
+  done < <(ka_get OVERLAY_RULE_REFUSE || true)
   while IFS= read -r line; do
     [[ -n "$line" ]] || continue
     [[ "$line" == *"|cmd:"* || "$line" == *"|re:"* ]] || hline FAIL adapter "OVERLAY_FORBIDDEN entry isn't 'label|cmd:...' or 'label|re:...': $line"
