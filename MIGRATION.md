@@ -868,7 +868,8 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 ## 0.8.3 to 0.9.0
 An overlay written by 0.8.3 is refused at start and resume until `hawthorne overlay` and `hawthorne approve` run again.
 The run guard's hook entry now carries `onFailure: "block"`, so the guard blocks the call when it can't start, crashes
-or times out; a 0.8.3 overlay lacks that field, so it no longer matches what the core writes.
+or times out; a 0.8.3 overlay lacks that field, so it no longer matches what the core writes. Claude Code v2.1.295 or
+later acts on the field; an older one ignores it.
 
 The refusal reads "the overlay holds more than allow rules and the kit's own settings", with nothing after it: the
 message doesn't name the missing field.

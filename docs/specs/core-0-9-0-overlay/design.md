@@ -53,9 +53,10 @@ Neither check runs for the core's own rules, so a kit can't stop a run from comm
   `allow` and `hw_classify` says `prompt` from an ask rule, the dry run writes REFUSED, "an ask rule covers it, and
   OVERLAY_ASK_RULES is refuse: <rule> [<file>]".
 - **The gate (R13, R15).** When `ka_get OVERLAY_ASK_RULES` isn't `allow`, the gate reads the ask rules from the same
-  files the overlay was built from: `hw_settings_files` and `hw_load_settings`, which it gets by sourcing
-  `lib/hawthorne/overlay.sh` with `MAIN` set to the run's checkout. Then `hw_match ask` runs on the command (after the
-  `cd` split, as the allow check uses it). A match denies with the park message. A failure to load denies. This runs
+  files the overlay was built from: `hw_settings_candidates` and `hw_settings_files`, which it gets by sourcing
+  `lib/hawthorne/overlay.sh` with `MAIN` set to the run's checkout. Then each ask rule is matched against the command,
+  both as typed and after the `cd` split (R13; corrected after review r1, findings 1 and 4: the gate matches the rules
+  its own checked read printed). A match denies with the park message. A failure to read them denies. This runs
   only under `refuse`, so the default gate does no more work than now. It stays inside the gate's 7-second deadline:
   a few `jq` calls.
 - **A bad value (R14).** Anything but `allow` counts as `refuse` wherever the key is read. Health says FAIL, "is not
