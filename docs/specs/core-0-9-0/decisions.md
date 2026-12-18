@@ -86,3 +86,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: mornings you can't check in, which makes it B.
   If it turns out wrong: we'd see it as a slip at a check-in, which re-plans within the spare days.
 **Timeline impact:** A: 0.9.0 about 8 days after 2026-12-19, and later releases move with it. B: 10 days. C: open-ended.
+
+### D-5: S1 finished partial (T2 parked on core-0-9-0-overlay D-6, T3 to T5 unstarted): what runs on the night of 2026-12-18?            [blocks: moab prep, S2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-17 by lead · **Decided:** 2026-12-17
+**Answer (user):** A: S1b stacks on S1's branch (moab prep --stack) and runs core-0-9-0-overlay T3 to T5 and its review on the night of 2026-12-18, taking over S1's exit criteria. The user lands core-0-9-0-overlay D-6 A's locked edit and T2 on S1's branch at the check-in. S2 depends on S1 and S1b; every later stage moves one day.
+**Unblocked:** moab prep, S2
+**Why it matters now:** Moab won't prepare a finished stage again (lib/moab/stage.sh:123), so without a re-plan the next stage is S2, which would stack on an S1 missing T2 to T5 and its review.
+**Context:**
+- S1's report (.agent/hawthorne/report-20261218T030604Z.md): 1/5 tasks, stopped all-parked; exit criteria 1, 2 and 6 failed, 3 to 5 passed.
+- core-0-9-0-overlay D-6 A (decided this check-in): the user lands the locked edit and T2 on S1's branch this morning.
+- Precedent: core-0-7-0 S2c (campaign.md there) stacked on an unmerged stage with `moab prep --stack` and took over its exit criteria.
+- Budget (D-4 B): 12 days from 2026-12-18; nine stages planned to 2026-12-26.
+**Options:**
+  A. Add S1b: core-0-9-0-overlay's T3 to T5 and its review, stacked on S1's branch, taking over S1's exit criteria; S2 depends on S1 and S1b. Every later stage moves one day: S9 on 2026-12-27, 0.9.0 on 2026-12-28.
+  B. Run an independent stage (S5, S7 or S8) tonight and S1b tomorrow. Same number of nights, but the critical path S1, S2, S4, S6, S9 doesn't advance tonight.
+  (C. defer: nothing runs tonight, and the campaign loses a day.)
+**Recommendation:** A because it keeps the critical path moving while S1's context is fresh. Confidence: high.
+  What would change it: another locked-test conflict found in T3 to T5's owned files before tonight.
+  If it turns out wrong: S1b parks again; the next check-in re-plans, at the cost of one night.
+**Timeline impact:** A: one day, release 2026-12-28 inside the 12 days. B: the same one day. C: two days.

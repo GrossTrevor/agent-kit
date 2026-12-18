@@ -15,7 +15,8 @@ action-notify, `Stack:` bullets and spec approval as the user's (`core-0-9-0-not
 (`core-0-9-0-gate`), the small fixes (`core-0-9-0-fixes`), and the release (`release-0-9-0`).
 
 One stage a night from Friday 2026-12-18 (S1) to Saturday 2026-12-26 (S9), so 0.9.0 lands Sunday 2026-12-27 at the
-earliest. The target is 2026-12-29, the twelfth day, ten days after the roadmap's 2026-12-19 (core-0-9-0 D-4 B).
+earliest. Re-planned 2026-12-18 (campaign D-5 A): S1 ran a night early, on 2026-12-17, and S1b takes 2026-12-18, so S9
+still falls on 2026-12-26 at the earliest. The target is 2026-12-29, the twelfth day, ten days after the roadmap's 2026-12-19 (core-0-9-0 D-4 B).
 
 ## Definition of done
 - `tests/run.sh` passes on main with every stage merged, and shellcheck ran (no "NOT RUN" line).
@@ -63,9 +64,24 @@ earliest. The target is 2026-12-29, the twelfth day, ten days after the roadmap'
   - no commit on the stage branch changes a locked test, a fixture, a render sum or a pinned source, unless the user made it at the check-in
   - core-0-9-0-overlay has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or filed in the backlog, and every guard task's fix round has its own review before the merge
 
+### S1b: The rest of the run overlay's guards (C-31, C-33, B-71)
+<!-- Re-planned at the 2026-12-18 check-in (campaign D-5 A, by the user): S1 ran on the night of 2026-12-17 and parked
+     T2 on a locked-test conflict (core-0-9-0-overlay D-6). The user landed D-6 A's edit and T2 on S1's branch at the
+     check-in. S1b stacks on S1's unmerged branch (moab prep --stack), runs T3 to T5 and the spec's review, and takes
+     over S1's exit criteria. -->
+- Covers: core-0-9-0-overlay: T3 T4 T5
+- Depends on: S1
+- Exit criteria:
+  - every core-0-9-0-overlay task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
+  - the overlay lint refuses an overlay without `onFailure: block` on the run guard (B-71), and the narrowing of C-31 and the ask-rule listing of C-33 each have cases on both sides in a new test file
+  - B-58's allow rule lets a run's lead run `kit-status backlog add` and nothing wider, with refusal cases for its neighbours
+  - with the new keys unset, every locked test passes unchanged, apart from locked edits the user made at the check-in
+  - no commit on the stage branch changes a locked test, a fixture, a render sum or a pinned source, unless the user made it at the check-in
+  - core-0-9-0-overlay has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or filed in the backlog, and every guard task's fix round has its own review before the merge
+
 ### S2: The approved overlay copy and per-session checkpoints (C-32, C-39)
 - Covers: core-0-9-0-approve
-- Depends on: S1
+- Depends on: S1, S1b
 - Exit criteria:
   - every core-0-9-0-approve task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - `hawthorne start` and `resume` refuse when the approved overlay copy and the live overlay differ, and the run file records whether `hawthorne approve` ran inside Claude Code, which doesn't refuse it (roadmap-1-0 D-9 A)
@@ -132,7 +148,7 @@ earliest. The target is 2026-12-29, the twelfth day, ten days after the roadmap'
 
 ### S9: Release 0.9.0
 - Covers: release-0-9-0
-- Depends on: S1, S2, S3, S4, S5, S6, S7, S8
+- Depends on: S1, S1b, S2, S3, S4, S5, S6, S7, S8
 - Exit criteria:
   - every release-0-9-0 night task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - `VERSION` is 0.9.0, CHANGELOG.md's first heading is `## 0.9.0 (<date>)` with every spec's release notes, and MIGRATION.md's 0.8.3 to 0.9.0 section lists every new key with its default and every changed default
