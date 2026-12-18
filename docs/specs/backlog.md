@@ -195,7 +195,7 @@ K-11 Repo D-1 A: `- Stack:` bullets for `moab prep` (decided, not built) Detail:
 FB-5 Spec approval is yours: `approved` reserved like the human phases; the spec skill asks, then you set it Detail: docs/specs/roadmap-1-0/plan.md, row FB-5, and the row's source.
 
 ### B-25: IB-8: Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an o
-- **Kind:** idea · **Size:** L · **Target:** v0.9.0
+- **Kind:** idea · **Size:** L · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IB-8
 - **Revisit when:** none
@@ -203,7 +203,7 @@ FB-5 Spec approval is yours: `approved` reserved like the human phases; the spec
 IB-8 Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an owner record per spec Detail: docs/specs/roadmap-1-0/plan.md, row IB-8, and the row's source.
 
 ### B-26: IB-2: Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan
-- **Kind:** idea · **Size:** M · **Target:** v0.9.0
+- **Kind:** idea · **Size:** M · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IB-2
 - **Revisit when:** none
@@ -395,7 +395,7 @@ IB-3 A deferred Moab start you type yourself (INBOX-2 3); trigger: a personal pr
 IA-1.1 Stop hook blocks once per tree (web D-17, deferred with default B); optional Detail: docs/specs/roadmap-1-0/plan.md, row IA-1.1, and the row's source.
 
 ### B-50: Planner and --check flag a task that owns a locked test or pinned source
-- **Kind:** follow-up · **Size:** M · **Target:** none
+- **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** campaign core-0-7-0 D-7 A
 - **Revisit when:** none
@@ -435,7 +435,7 @@ Reconcile the 32 unticked v0.6.1 and v0.6.2 rows of docs/specs/roadmap-1-0/tasks
 Name the backlog in the pinned texts: the reviewer's step 8, Hawthorne's "anything else in a subagent's output", Moab's "Still open" and the ship skill's review step. Each needs its render sums, a locked edit (see the D-7 A entry).
 
 ### B-55: Record kit issues automatically from halts, infra failures, gate.log and quirks
-- **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
+- **Kind:** follow-up · **Size:** M · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog out of scope
 - **Revisit when:** none
@@ -443,7 +443,7 @@ Name the backlog in the pinned texts: the reviewer's step 8, Hawthorne's "anythi
 Record kit issues automatically from `hawthorne halt verify-broken`, `task fail --infra`, gate.log and Moab quirk lines, with counts in the report and the check-in (INBOX-2 item 9, step 3).
 
 ### B-56: Collect kit-issue exports across repos and turn fixed issues into tests
-- **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
+- **Kind:** follow-up · **Size:** M · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog out of scope
 - **Revisit when:** none
@@ -625,7 +625,7 @@ Also check (a guess, not reproduced): R31 (docs/specs/core-verify/requirements.m
 Fix: optional whitespace around `=`, one warning per template for lines that look like assignments but don't parse, and `-f && -r`; cases in a new test file.
 
 ### B-76: Outside runs, nothing guards the repo's pre-commit hook or refuses a hook-skipping commit; +1 review
-- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Kind:** follow-up · **Size:** S · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 FB-6 (a project repo's kit patch)
 - **Revisit when:** none
@@ -891,7 +891,7 @@ INBOX.md 8 proposed knip (unused files, exports and dependencies) in agent-verif
 core-0-8-0-review r2 (docs/specs/core-0-8-0-review/review-r2.md) confirmed four low findings in the fix round: control characters in a failing step's label (lib/verify/run.sh av_json), a failing-step summary that can span lines (run.sh av_result), a non-definition $ref accepted (lib/result/check.jq badrefs), and number forms 01, +1, 1. accepted (bin/kit-info cmd_result_check). D-3 C: merged as known limits, fixed in core-0-8-0-lean T10/T11 (R17-R20).
 
 ### B-105: Workspace health WARN for a SECOND_OPINION_CMD without <repo> (core-0-8-0-lean R13, D-2 B)
-- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Kind:** follow-up · **Size:** S · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-12 by lead
 - **Source:** core-0-8-0-lean D-2
 - **Revisit when:** none
@@ -948,7 +948,7 @@ An adapter value naming a key that doesn't exist aborts `kit-info health` with a
 A verify step label holding invalid UTF-8 comes back from the result file with U+FFFD in place of the bad bytes, because jq replaces them. This predates core-0-8-0-lean and is outside R17. Source: core-0-8-0-lean review r1, `.agent/review/core-0-8-0-lean-probe-av-json.sh`.
 
 ### B-112: Guard: the fail-closed rule reads only the contiguous key, not D-1 A's split spellings
-- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
 - **Status:** open · **Filed:** 2026-12-13
 - **Source:** none
 - **Revisit when:** none
@@ -972,7 +972,7 @@ From core-0-8-0-guard review r2 (same shape as N3). tests/test-verify-guard-stru
 From core-0-8-0-guard review r3. The R7 property generators (tests/test-verify-guard-r2-0-8-0.sh, .agent/review/s6-r2/fuzz-r2.sh, s6-r3/fuzz-r3.sh) didn't reach multi-token shapes: a 33-deep expansion followed by `$$'{a,b}'`, or a key plus an expansion inside a brace group. tests/test-verify-guard-r3-0-8-0.sh adds these as composite tokens; a future guard round's generator should start from that token set, not r2's.
 
 ### B-115: Past the guard's depth limit, every new u2/u2t rule needs its own past-depth check
-- **Kind:** limit · **Size:** ? · **Target:** none
+- **Kind:** limit · **Size:** ? · **Target:** v0.9.1
 - **Status:** open · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
@@ -1005,7 +1005,7 @@ From core-0-8-0-guard review r4 (codex review P3). The end-to-end refused() help
 From core-0-8-0-guard review r4 (codex exec #2). The documented past-depth false refusal says "a `{` anywhere on the line followed later by `,` or `..`". A `{` inside an expansion already read after an earlier occurrence of the same key doesn't count, so the precise wording is "anywhere on the line, outside an expansion already read after the key". It errs safe (main runs that line too); wording only, in config.sh's comments, ADAPTER.md and the 0.8.0 notes.
 
 ### B-119: Guard: a key inside a brace alternation sets it (env {PROTECTED_TESTS,X}=x)
-- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
 - **Status:** open · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
@@ -1013,7 +1013,7 @@ From core-0-8-0-guard review r4 (codex exec #2). The documented past-depth false
 From core-0-8-0-guard review r1 (2026-12-13), rechecked by its verifier on the stage branch. A guard key inside a brace alternation sets the key and the step runs: `env {PROTECTED_TESTS,X}=x <step>` and `export {PROTECTED_TESTS,X}=x` exit 0 on main (0.7.0's guard) and on the 0.8.0 guard, and the step sees PROTECTED_TESTS=x. Not a loosening (main has it too); named in core-0-8-0-guard's release notes, Known limits. A fix would read brace alternatives before the key checks.
 
 ### B-120: Guard: an empty positional parameter before a key sets it (env $1PROTECTED_TESTS=x)
-- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
 - **Status:** open · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
@@ -1021,7 +1021,7 @@ From core-0-8-0-guard review r1 (2026-12-13), rechecked by its verifier on the s
 From core-0-8-0-guard review r1 (2026-12-13). An empty positional parameter glued before a key sets it: `env $1PROTECTED_TESTS=x <step>` (also `$9`, and `(($1PROTECTED_TESTS=3))`) exits 0 on main and on the 0.8.0 guard, and the step sees the key, because a `$` or name character before the key means the guard doesn't read it as the key. Not a loosening; named in core-0-8-0-guard's release notes, Known limits.
 
 ### B-121: Guard: arithmetic with the operator from a config value sets a key without a literal =
-- **Kind:** limit · **Size:** ? · **Target:** none
+- **Kind:** limit · **Size:** ? · **Target:** v0.9.1
 - **Status:** open · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
@@ -1252,7 +1252,7 @@ Fix: end the substitution with a sentinel the reader checks, as AGENTS.md's Trap
 Fix: the same as B-135's, which fixed the change report only: `-z` from git to the last reader.
 
 ### B-145: In a UTF-8 locale, bash drops a control byte after an invalid UTF-8 byte in a changed path
-- **Kind:** limit · **Size:** S · **Target:** none
+- **Kind:** limit · **Size:** S · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-16 by lead
 - **Source:** core-0-8-2 review r1
 - **Revisit when:** none
@@ -1262,7 +1262,7 @@ A changed path that holds an invalid UTF-8 byte followed by a \x01 byte is liste
 Fix idea: `local LC_ALL=C` in `kc_changed_paths` and `kc_nul_paths`. Such names are very rare, so it can wait for another change there.
 
 ### B-146: Escape control characters in file names where the change report and the Stop hook print them
-- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-16 by lead
 - **Source:** core-0-8-2 review r1
 - **Revisit when:** none
@@ -1391,7 +1391,7 @@ A UTC default would change kit-status on a machine whose clock isn't UTC, so it 
 Refusing a fingerprint instead would stop `agent-verify` in any checkout that holds one unreadable file, and 0.8.3 kept the old behaviour for that reason. A middle way, not tried: put a fixed line for such a file in the hash, or name it in verify's output.
 
 ### B-159: A workspace whose repo list comes back empty gets a fixed fingerprint
-- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-17 by lead
 - **Versions:** core 0.8.2, web-agent-kit 2026.11.25
 - **Source:** core-0-8-3 requirements, Out of scope
@@ -1412,7 +1412,7 @@ Fix idea: capture the list first and print no fingerprint when it's empty or the
 Fix idea: sort the list under `LC_ALL=C` in `kit_fingerprint`. That moves the stamp of some workspaces once, so it needs a MIGRATION.md line.
 
 ### B-161: The change list and the fingerprint match the exclude pattern against different spellings of a newline
-- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-17 by lead
 - **Versions:** core 0.8.2, web-agent-kit 2026.11.25
 - **Source:** core-0-8-3 review r1
@@ -1427,7 +1427,7 @@ Reproduced in core-0-8-3's review r1. The default pattern treated both the same 
 Fix idea: match both against the raw name and write the `\n` only when printing. B-145 and B-146 touch the same code, so take the three together. B-145's trigger, more exactly: a UTF-8 lead byte, then \x01, then a later control byte.
 
 ### B-162: A workspace repo's directory name goes into a sed script unescaped
-- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-17 by lead
 - **Versions:** core 0.8.2, web-agent-kit 2026.11.25
 - **Source:** core-0-8-3 review r1
@@ -1438,7 +1438,7 @@ In a workspace, `kit_fingerprint` (`lib/common.sh:471`) prefixes each path with 
 Fix idea: add the prefix without `sed`, for example in a bash read loop or through awk's ENVIRON. The output for ordinary names must stay byte for byte the same, or every workspace's stamp moves.
 
 ### B-163: The fingerprint doesn't check the exit status of its regular-file filter
-- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
 - **Status:** open · **Filed:** 2026-12-17 by lead
 - **Versions:** core 0.8.2, web-agent-kit 2026.11.25
 - **Source:** core-0-8-3 review r2

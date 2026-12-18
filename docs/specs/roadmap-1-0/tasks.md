@@ -122,8 +122,6 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 - [ ] IB-10 Run estimate (INBOX-2 10): time, tokens and dollars per run mode, from IA-7's readers (B-22)
 - [ ] K-11 Repo D-1 A: `- Stack:` bullets for `moab prep` (decided, not built) (B-23)
 - [ ] FB-5 Spec approval is yours: `approved` reserved like the human phases; the spec skill asks, then you set it (B-24)
-- [ ] IB-8 Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an owner record per spec (B-25)
-- [ ] IB-2 Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan (B-26)
 - [ ] IA-14 Action-notify (INBOX.md 14): push only when you have an action, with the action named (D-23, D-24) (B-27)
 - [ ] REL-0.9.0 VERSION 0.9.0, CHANGELOG, MIGRATION, release-check, tarball (B-28)
 
@@ -135,6 +133,8 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 - [ ] IB-11 Ideation round (INBOX-2 11): a capped skill that files ideas into the backlog (B-32)
 - [ ] IA-5.2 Change spec type (INBOX.md 5b): a spec shape for changing existing code (B-33)
 - [ ] IA-11.2 Codex host adapter (INBOX.md 11b), which also builds the plugin packages (INBOX.md 6b) (B-34)
+- [ ] IB-8 Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an owner record per spec (B-25)
+- [ ] IB-2 Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan (B-26)
 - [ ] REL-0.10.0 VERSION 0.10.0, CHANGELOG, MIGRATION, release-check, tarball (B-35)
 
 ## v1.0.0

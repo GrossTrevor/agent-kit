@@ -66,9 +66,9 @@ every id here has that shape:
 | v0.8.1 | Campaign tooling fixes before v0.9.0: fixes only | 2026-12-16 |
 | v0.8.2 | Merged stages, review verdicts and the change report's paths: fixes only | 2026-12-16 |
 | v0.8.3 | The two Stop gate holes: fixes only | 2026-12-17 |
-| v0.9.0 | Runs: Hawthorne tier 2, metrics and estimates, mode entry, heads-up, notifications | 2026-12-19 |
-| v0.10.0 | Agents: context diet, agent briefs, second opinions, ideation, a Codex host | 2026-12-24 |
-| v1.0.0 | Open source under the official name | 2027-01-08 |
+| v0.9.0 | Runs: Hawthorne tier 2, metrics and estimates, notifications | 2026-12-29 |
+| v0.10.0 | Agents: context diet, agent briefs, second opinions, ideation, a Codex host; mode entry and heads-up | 2027-01-06 |
+| v1.0.0 | Open source under the official name | 2027-01-21 |
 | v1.x | After 1.0, when each item's trigger fires | none |
 
 The targets are estimates, not commitments. 0.4.0 to 0.6.0 averaged one release about every 1.5 days, with each stage's

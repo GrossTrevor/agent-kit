@@ -72,7 +72,8 @@ ratchet (IA-5.1) are review rules, so they land here too. C-28 and C-42 touch th
 Six kit-issues and follow-ups core-0-8-0's campaign filed (B-85, B-107, B-123, B-108, B-116, B-95), fixed before
 v0.9.0's campaign leans on the same tooling (D-8 A). No new keys and no default changes; one new flag, `moab checkin
 --why-file` (repo D-10 A). K-16 touches the Stop hook: +1 review. K-14 and K-17 move 8 locked render sums: your edit
-first. The guard holes B-112, B-119, B-120 and B-121 stay in 0.9.0. Spec: `docs/specs/core-0-8-1/`.
+first. The guard holes B-112, B-119, B-120 and B-121 stayed for 0.9.0 (D-8 A); core-0-9-0 D-2 B has since moved them
+to 0.9.1. Spec: `docs/specs/core-0-8-1/`.
 
 ### 0.8.2: merged stages, review verdicts and the change report's paths (patch)
 
@@ -86,23 +87,32 @@ Two kit-issues that core-0-8-2 filed (B-141, B-142), fixed before v0.9.0's night
 D-1 A). No new keys, commands or flags, and no default changes. Gate code: +1 review for a fix round. Spec:
 `docs/specs/core-0-8-3/`.
 
-### 0.9.0: runs: Hawthorne tier 2, estimates, mode entry, notifications (minor)
+### 0.9.0: runs: Hawthorne tier 2, estimates, notifications (minor)
 
 The Hawthorne rows of tier 2 (C-31 to C-34, C-39, C-44); four of them are guards (+1 review). Then the INBOX cluster
 on how you start and watch work:
 - the metrics report (IA-7), then the run estimate (IB-10), which shares its readers;
-- mode entry (IB-8, with IB-4 as its phase 1), which calls the estimator, builds repo D-1 A's `Stack:` bullets (K-11),
-  and makes spec approval yours (FB-5);
-- heads-up (IB-2), which needs mode entry's owner record;
+- repo D-1 A's `Stack:` bullets (K-11) and spec approval as yours (FB-5), which mode entry will build on;
 - action-notify (IA-14).
 
-This is the largest release, about two Moab stages.
+Mode entry (IB-8) and heads-up (IB-2) moved to 0.10.0 (core-0-9-0 D-1 A). The release also takes backlog entries
+(core-0-9-0 D-2 B, D-3 A): B-136 to B-139 with B-50, B-51 and B-124; the Stop gate follow-ups B-159 and B-161 to
+B-163 with B-145 and B-146; and B-57, B-58, B-67, B-71, B-73 and B-74. Campaign `docs/specs/core-0-9-0/campaign.md`:
+nine one-night stages from 2026-12-18, target 2026-12-29 (core-0-9-0 D-4 B).
+
+### 0.9.1: the guard holes (patch)
+
+The guard holes B-112, B-119, B-120 and B-121, with B-115's structural rule for the past-depth fallback in place of
+fixing one spelling at a time (core-0-9-0 D-2 B). Guard change: +1 review for every fix round. Not yet specced, and
+no rows or target until it is.
 
 ### 0.10.0: agents: context, briefs, second opinions, other hosts (minor)
 
 Agent quality, measured. Context diet (IA-2) needs IA-7's baseline. Agent briefs (IB-13) reuse its eval harness. The
 decision second opinion (IB-1) needs IB-13, IA-6.1 and IA-11.1. Ideation (IB-11) needs the backlog as its sink. The
-Codex host adapter (IA-11.2) also produces the plugin packages (IA-6.2), which 1.0's install step uses.
+Codex host adapter (IA-11.2) also produces the plugin packages (IA-6.2), which 1.0's install step uses. Mode entry
+(IB-8, with IB-4 as its phase 1) and heads-up (IB-2), which needs mode entry's owner record, moved here from 0.9.0
+(core-0-9-0 D-1 A); where they sit in 0.10.0 is settled when it's planned.
 
 ### 1.0.0: open source, under the official name (major)
 
@@ -212,17 +222,17 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | IB-10 | M | IA-7 | v0.9.0 | Run estimate (INBOX-2 10): time, tokens and dollars per run mode, from IA-7's readers |
 | K-11 | S | - | v0.9.0 | Repo D-1 A: `- Stack:` bullets for `moab prep` (decided, not built) |
 | FB-5 | S | - | v0.9.0 | Spec approval is yours: `approved` reserved like the human phases; the spec skill asks, then you set it |
-| IB-8 | L | IB-7,IB-10,K-11,FB-5 | v0.9.0 | Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an owner record per spec |
-| IB-2 | M | IB-8 | v0.9.0 | Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan |
 | IA-14 | M | - | v0.9.0 | Action-notify (INBOX.md 14): push only when you have an action, with the action named (D-23, D-24) |
-| REL-0.9.0 | S | REL-0.8.0,C-31,C-32,C-33,C-34,C-39,C-44,IB-2,IA-14 | v0.9.0 | VERSION 0.9.0, CHANGELOG, MIGRATION, release-check, tarball |
+| REL-0.9.0 | S | REL-0.8.0,C-31,C-32,C-33,C-34,C-39,C-44,IB-10,K-11,FB-5,IA-14 | v0.9.0 | VERSION 0.9.0, CHANGELOG, MIGRATION, release-check, tarball |
 | IA-2 | L | IA-7 | v0.10.0 | Context diet (INBOX.md 2): smallest high-signal context for every agent, measured against IA-7's baseline |
 | IB-13 | L | IA-2 | v0.10.0 | Agent briefs (INBOX-2 13): one brief structure from the multi-agent studies, with an eval harness |
 | IB-1 | M | IB-13,IA-11.1,IA-6.1 | v0.10.0 | Decision second opinion (INBOX-2 1): a judge that may only add refusals to overnight decisions |
 | IB-11 | M | IB-12 | v0.10.0 | Ideation round (INBOX-2 11): a capped skill that files ideas into the backlog |
 | IA-5.2 | M | - | v0.10.0 | Change spec type (INBOX.md 5b): a spec shape for changing existing code |
 | IA-11.2 | L | IA-11.1 | v0.10.0 | Codex host adapter (INBOX.md 11b), which also builds the plugin packages (INBOX.md 6b) |
-| REL-0.10.0 | S | REL-0.9.0,IB-1,IB-11,IA-5.2,IA-11.2 | v0.10.0 | VERSION 0.10.0, CHANGELOG, MIGRATION, release-check, tarball |
+| IB-8 | L | IB-7,IB-10,K-11,FB-5 | v0.10.0 | Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an owner record per spec |
+| IB-2 | M | IB-8 | v0.10.0 | Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan |
+| REL-0.10.0 | S | REL-0.9.0,IB-1,IB-11,IA-5.2,IA-11.2,IB-2 | v0.10.0 | VERSION 0.10.0, CHANGELOG, MIGRATION, release-check, tarball |
 | O-1 | S | - | v1.0.0 | The official name: D-1, then the trademark and package-name check (INBOX.md 10, step 10) |
 | O-2 | S | - | v1.0.0 | Layout (one repo or two) and history and authorship, decided as briefs (INBOX.md 10, steps 2 and 4) |
 | O-3 | M | O-1,O-2,REL-0.10.0 | v1.0.0 | The rename: kit name, install paths, MIGRATION rows, old names kept for a compatibility period |
@@ -242,4 +252,4 @@ Critical path (guess, until kit-status computes it): REL-0.6.1 → REL-0.6.2 →
 O-3 → O-7 → REL-1.0.0. Each release waits on the last one's REL row, so they ship in order. Within a release, rows with
 no deps can run in parallel, or in any order on one night.
 
-Points per release: 0.6.1 16 · 0.6.2 27 · 0.7.0 25 · 0.8.0 21 · 0.9.0 23 · 0.10.0 19 · 1.0.0 16 · 1.x 9.
+Points per release: 0.6.1 16 · 0.6.2 27 · 0.7.0 25 · 0.8.0 21 · 0.9.0 17 · 0.10.0 25 · 1.0.0 16 · 1.x 9.

@@ -199,3 +199,21 @@ so if 1.0 includes them, its date isn't ours to set.
   What would change it: you want v0.9.0 to start at once.
   If it turns out wrong: a row moves to v0.9.0, a one-line edit.
 **Timeline impact:** A: about a day, as 0.8.1 took (a guess), so v0.9.0 may slip by about a day. B: a little less. C: none now, more work in v0.9.0.
+
+### D-11: What targets should v0.10.0 and v1.0.0 have, now that v0.9.0's moved to 2026-12-29?   [blocks: the roadmap's forecast, nothing in core-0-9-0]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-17 by moab-plan · **Decided:** 2026-12-17
+**Answer (user):** B: v0.10.0 targets 2027-01-06 and v1.0.0 targets 2027-01-21 (ten days for v0.9.0's move plus about three for IB-8 and IB-2 joining v0.10.0). Estimates; 0.10.0's own plan sets its real dates.
+**Unblocked:** the roadmap's forecast, nothing in core-0-9-0
+**Why it matters now:** v0.10.0's target (2026-12-24) is now before v0.9.0's, so `kit-status roadmap-1-0 --line` names v0.10.0 as the next milestone, "on track", and every status line shows it.
+**Context:**
+- requirements.md, Milestones: v0.9.0 2026-12-29 (core-0-9-0 D-4 B, was 2026-12-19), v0.10.0 2026-12-24, v1.0.0 2027-01-08. Each release waits on the previous one's REL row (plan.md).
+- v0.10.0 grew from 19 to 25 points with IB-8 and IB-2 (core-0-9-0 D-1 A). INBOX-2 §8 puts IB-8 with IB-4 at 3–5 days.
+- The old gaps: v0.10.0 five days after v0.9.0, v1.0.0 fifteen days after v0.10.0. 1.0 also waits on your name decision (D-1, deferred).
+**Options:**
+  A. Shift both by ten days: v0.10.0 2027-01-03, v1.0.0 2027-01-18.
+  B. Shift by ten days plus v0.10.0's growth of about three days: v0.10.0 2027-01-06, v1.0.0 2027-01-21.
+  C. Defer: leave the dates. kit-status keeps naming v0.10.0 first until 0.10.0 is planned.
+**Recommendation:** B, because 0.10.0 now holds IB-8, the largest single item left. These are estimates, not commitments (requirements.md). Confidence: low.
+  What would change it: 0.10.0's own campaign plan, which sets its real stages.
+  If it turns out wrong: we'd see it as a slip at that plan, which moves the dates again at no cost.
+**Timeline impact:** A: none on work, dates only. B: none on work, three more days on paper. C: none on work, and the status line stays misleading.
