@@ -107,7 +107,9 @@ file findings no task can fix.
 **Timeline impact:** none for either.
 
 ### D-6: How does the locked tests/test-contract-fold.sh pass once T2's star rule refuses a stale `hawthorne fold *` rule?   [blocks: T2, T3, T4, T5]  [reversible: yes]
-**Status:** open · **Raised:** 2026-12-17 by hawthorne
+**Status:** decided · **Raised:** 2026-12-17 by hawthorne · **Decided:** 2026-12-17
+**Answer (user):** A, corrected: the user adds one line to locked tests/test-contract-fold.sh, in the R13 loop just before `cp "$P/.agent/hawthorne/settings.json" "$WORK/$kn-before.json"`: `hw "$k" dry-run; hw "$k" overlay`. The brief's `hw "$k" overlay` alone still fails 982/983, because overlay builds from the fold-on dry run the earlier pass left in the scratch project; with the dry run first, the file passes 983/983 on T2's commit 753c5f4 (checked at the check-in on a scratch copy). The user commits the edit on ship/core-0-9-0-s1-core-0-9-0-overlay and lands T2 there at the 2026-12-18 check-in; T3 to T5 run in S1b (campaign D-5).
+**Unblocked:** T2, T3, T4, T5
 **Why it matters now:** T2's code passes its own tests but turns one assertion of a locked test red. Every fix either edits a locked test (the user's, at a check-in) or overrides D-4 A, so tonight's run can't merge T2, and T3 to T5 wait on it.
 **Context:**
 - Failing: `not ok - R14 (web-def): its twin, overlay --add 'git log -p *', is written (exit 2, wanted 0)`, tests/test-contract-fold.sh:265-266; 982 of 983 pass (T2's implementer, branch worktree-agent-a664e92af345b69b9, commit 753c5f4).
