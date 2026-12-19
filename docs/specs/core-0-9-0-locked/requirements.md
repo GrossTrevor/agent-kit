@@ -7,6 +7,7 @@ main before the night.
 
 Decisions, in `decisions.md`, none open:
 - D-1 B: B-136 and B-50 tonight; B-51 moves to S8, after the pinned table is merged.
+- D-2 B: `pinned.json` and `pinned_sha` are written only when the run pins something (R7, R8).
 
 ## Context
 
@@ -55,12 +56,13 @@ The users are the user, who reads the table at prep, approves it and starts the 
 - R6. WHEN `hawthorne start` or `hawthorne resume` runs, THE launcher SHALL re-read each spec's table from the source
   `init` used AND SHALL refuse, naming the spec and saying to run `/hawthorne prep` again, unless it equals the run
   file's `.pinned` for that spec.
-- R7. WHEN `hawthorne start` or `resume` writes the approved copy (core-0-9-0-approve R3, R7, R8, R9), THE launcher
-  SHALL also write `pinned.json`, the run file's `.pinned`, to the same directory, mode 600, through a temp file and
+- R7. WHEN `hawthorne start` or `resume` writes the approved copy (core-0-9-0-approve R3, R7, R8, R9), AND the run
+  file's `.pinned` isn't empty (D-2 B), THE launcher SHALL also write `pinned.json`, the run file's `.pinned`, to the same directory, mode 600, through a temp file and
   `mv`, AND the copy's `record.json` SHALL gain `pinned_sha`, its sha256. IF it can't be written or read back THEN THE
   launcher SHALL refuse to launch, naming the path.
 - R8. WHEN the supervisor checks the copy before a session (core-0-9-0-approve R11), THE check SHALL also fail when
-  `pinned.json` is missing or its sha256 differs from `pinned_sha`, and the run SHALL stop as R12 there says.
+  the record names `pinned_sha` and `pinned.json` is missing or its sha256 differs from it, or when the record names
+  none and `pinned.json` exists (D-2 B), and the run SHALL stop as R12 there says.
 
 ### The test guard in a run (B-136, +1 review)
 

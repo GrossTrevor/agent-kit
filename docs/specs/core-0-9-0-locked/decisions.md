@@ -20,3 +20,22 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: S8 looking too full for one more M entry.
   If it turns out wrong: S8 spills, and the check-in splits it into its own stage; one spare day covers it.
 **Timeline impact:** A: S3 likely spills a day. B: none; S8 grows by one M. C: none; S8 grows by two M.
+
+### D-2: Should the approved directory hold pinned.json only when the plan pins something, so no locked test needs an edit?   [blocks: T3]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-18 by planner · **Decided:** 2026-12-18
+**Answer (user):** B, the user's, at the 2026-12-19 check-in: pinned.json and the record's pinned_sha are written only when .pinned isn't empty; the check needs both when the record names pinned_sha, and no pinned.json when it doesn't.
+**Unblocked:** T3
+**Why it matters now:** R7 writes `pinned.json` for every run, but three locked S2 assertions say a run's directory holds exactly `record.json settings.json`. As written, T3 turns them red and parks.
+**Context:**
+- R7, R8 (requirements.md): `pinned.json` always written; the supervisor's check fails without it.
+- `tests/test-hawthorne-approved-copy.sh:143`, `tests/test-hawthorne-approve-review-r1-0-9-0.sh:322` and `tests/test-hawthorne-approved-copy-sessions.sh:285` compare the directory's list with `record.json settings.json`. None of their plans pins anything.
+- R5 already keeps an empty table out of the hash, so a run with nothing pinned stays as 0.8.3's.
+- The test guard reads only `pinned.json`; a missing one unlocks nothing (R11).
+**Options:**
+  A. As written: the user edits those three lines today, on the stage branch, to `pinned.json record.json settings.json`. They stay red until T3 merges, so T1's verify and the lead's fast runs fail in between.
+  B. Write `pinned.json` and `pinned_sha` only when `.pinned` isn't empty. The check needs both when the record names `pinned_sha`, and no `pinned.json` when it doesn't. No locked edit.
+  C. defer: the night takes B.
+**Recommendation:** B because it needs no locked edit, keeps the suite green between tasks, and fails closed the same way. Confidence: medium.
+  What would change it: wanting the file on every run, for audit.
+  If it turns out wrong: a later stage writes `[]` too, with the three edits at a check-in.
+**Timeline impact:** A: none if edited today, otherwise T3 parks. B: none.
