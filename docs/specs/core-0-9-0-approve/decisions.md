@@ -93,10 +93,11 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
 **Timeline impact:** none for any option, until 0.9.0 is installed.
 
 ### D-6: When a resumed run has no approved copy, does resume write one by itself?   [blocks: T1's fix round]  [reversible: yes]
-**Status:** decided-by-hawthorne · **Raised:** 2026-12-18 by hawthorne · **Decided:** 2026-12-18
+**Status:** decided · **Raised:** 2026-12-18 by hawthorne · **Decided:** 2026-12-18
+**Answer (user):** Option A, confirmed by the user at the 2026-12-19 check-in: resume refuses without --new-overlay when this repo's approved directory holds another run's copy but none for this run.
+**Unblocked:** T1's fix round
 **Answer (Hawthorne, review in the morning):** Option A. it only tightens resume, it keeps D-2 A's promise that a forged approval can't get through, and it costs one flag in a rare case
   To reverse: delete the one condition in cmd_resume (lib/hawthorne/session.sh) that looks for another run's copy, and its test cases (cost: a few lines and one new test file's cases; no state or file format changes)
-**Unblocked:** T1's fix round
 **Why it matters now:** R9 lets a run forged overnight through plain `resume`, which D-2 A says can't happen. The fix narrows R9.
 **Context:**
 - The lead can write a new run file, the overlay and `current`. Resume finds no copy for that id and writes one from the live overlay (`lib/hawthorne/session.sh:222`). Shown by `.agent/review/repro-0-9-0-approve-r1-forged-current.sh`.

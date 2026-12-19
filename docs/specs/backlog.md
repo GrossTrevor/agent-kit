@@ -1584,3 +1584,115 @@ The morning report (and the Moab check-in that quotes it) runs its cleanup step 
 - **Revisit when:** none
 
 In a campaign stage, the run reads the review named after the stage branch (.agent/review/ship/core-0-9-0-sN-SLUG.md), not ship/SLUG.md. With no file at that path the spec finishes without a review, and the report says so in one line only (S1b journal, 2026-12-18). A missing review for a spec that the run finished should be a "Needs you" item, and the reviewer's brief from the hawthorne skill should name the exact path.
+
+### B-180: The morning report evaluates gate_lines_at_start and budget_seconds from the run file as bash arithmetic
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve review r1 to r3
+- **Revisit when:** none
+
+lib/hawthorne/report.sh:74 (gate_lines_at_start) and :311 (budget_seconds) put run-file values into bash arithmetic, where an array subscript runs a command substitution outside the sandbox. The supervisor resets both just before its report, but a process the lead left running can write them back in between, and `hawthorne report` by hand has no reset at all. It is the last known way around C-32's approved copy, and 0.8.3 has it too. Fix in S4 (core-0-9-0-report) with hw_int from lib/hawthorne/run.sh, and test with epoch-sized values.
+
+### B-181: The approved scope isn't recomputed before each session
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve review r1
+- **Revisit when:** none
+
+Only the overlay is compared with the approved copy before each lead session; the approved scope (budget, spend cap, delegation, tasks) is not recomputed. The next `resume` refuses a changed scope, but a session started in between runs with it (core-0-9-0-approve release-notes.md Known limits).
+
+### B-182: A lead that writes a later segment_started outlasts the time budget
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve release notes
+- **Revisit when:** none
+
+A lead that writes a later `.segment_started` into the run file during its session can outlast the time budget, as in 0.8.3 (core-0-9-0-approve release-notes.md Known limits).
+
+### B-183: The run's hooks and supervisor write through symlinks in .agent/hawthorne/
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve review r1
+- **Revisit when:** none
+
+The hooks and the supervisor write gate.log and other files in `.agent/hawthorne/` through a symlink the lead can make, as in 0.8.3 (core-0-9-0-approve release-notes.md Known limits).
+
+### B-184: The supervisor doesn't look for a stop between two lead sessions
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve review r3
+- **Revisit when:** none
+
+A stop asked for in the pause between two lead sessions (5 seconds by default) starts one more session, after a checkpoint as after any session, as in 0.8.3 (core-0-9-0-approve release-notes.md Known limits).
+
+### B-185: hawthorne start trusts the approval in a run file forged under a new id
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve release notes
+- **Revisit when:** none
+
+`start` trusts the approval in the run file it is given. A run file forged overnight under a new id is caught by `resume` (D-6 A), not by `start` (core-0-9-0-approve release-notes.md Known limits).
+
+### B-186: hw_clean lets C1 control characters through
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve review r2
+- **Revisit when:** none
+
+`--new-overlay`'s diff strips control characters but not the C1 range (U+0080 to U+009F), which some terminals act on (core-0-9-0-approve release-notes.md Known limits).
+
+### B-187: A stage whose time is used up is told to run a resume that refuses, and moab resume has no --budget
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve review r2
+- **Revisit when:** none
+
+A campaign stage whose time is used up is told to run `hawthorne resume <run> --budget 2h`, which refuses for a stage, and `moab resume` has no `--budget`. 0.8.3 does the same (core-0-9-0-approve release-notes.md Known limits).
+
+### B-188: Moab's preflight puts .budget.days into bash arithmetic
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve review r2
+- **Revisit when:** none
+
+`lib/moab/stage.sh:222` puts `.budget.days` from campaign.json into bash arithmetic. Found by reading only; 0.8.3 has it (core-0-9-0-approve release-notes.md Known limits).
+
+### B-189: hawthorne task fail compares .attempts and .retries from the run file in bash arithmetic
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve evidence
+- **Revisit when:** none
+
+`hawthorne task ... fail` compares `.attempts` and `.retries` from the run file in bash arithmetic (lib/hawthorne/run.sh). Found by reading only (core-0-9-0-approve evidence.md, For the check-in).
+
+### B-190: hw_refuse_campaign_direct prints the campaign's name and stage with their control characters
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve evidence
+- **Revisit when:** none
+
+`hw_refuse_campaign_direct` prints the campaign's name and stage without stripping control characters. Found by reading only (core-0-9-0-approve evidence.md, For the check-in).
+
+### B-191: A run stopped before its first session may be reported by start as not started
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve release notes
+- **Revisit when:** none
+
+A run that stops on a failed check before its first session may finish before `hawthorne start` sees it alive; `start` then says the run didn't start, while the report has the reason. Read from the code, not seen in a test (core-0-9-0-approve release-notes.md Known limits).
+
+### B-192: Nothing checks that the user's sandbox write list leaves out the approved-copy state directory
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve release notes
+- **Revisit when:** none
+
+Nothing checks whether the user's own sandbox write list reaches `~/.local/state/<KIT_NAME>/`. If it does, a lead's sandboxed command could write the approved copy and its record (core-0-9-0-approve release-notes.md Known limits).
+
+### B-193: Old approved overlay copies are never removed
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Source:** core-0-9-0-approve release notes
+- **Revisit when:** none
+
+Old approved copies are never removed. Each holds only rule bodies and settings the repo's `.agent/` holds too; `kit-info tidy` could list them (core-0-9-0-approve release-notes.md Known limits).
