@@ -879,7 +879,8 @@ A run's sessions and its gate now work from a private copy of the approved overl
   mode 700, files 600), and refuse when they can't, so `~/.local/state` must be writable in the user's own shell. If a
   kit's settings let sandboxed commands write there, take that path out of the sandbox's write list.
 - After a re-approval that changed the overlay or the run's scope, `hawthorne resume` (and `moab resume`) refuses until it
-  is run with `--new-overlay`, which prints the allow rules added and removed.
+  is run with `--new-overlay`, which prints the allow rules added and removed. So does resuming a run that has no copy
+  (one 0.8.3 started) when a later run of the same repo has one.
 - A change to the overlay, the copy or the recorded approval during a run stops the run before its next session, with
   stop reason `other` and the failed check in the report.
 - A script that edits `.agent/hawthorne/settings.json` while a run is going no longer changes what the gate allows.

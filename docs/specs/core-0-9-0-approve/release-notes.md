@@ -29,8 +29,17 @@ split into several lead sessions. With no new flag, these differ from 0.8.3:
   that isn't one readable JSON object denies every request. Unset, the gate reads the live overlay, as in 0.8.3.
 - `hawthorne resume` refuses when the live overlay or the approval isn't the one in the copy and its record. With
   `--new-overlay` it prints the allow rules added (`+`) and removed (`-`), and takes the approved overlay.
-- `hawthorne resume --budget` checks the copy and its record before it adds time, then records the new approval hash.
-- A run with no copy (one started before 0.9.0) gets one at `resume`.
+- `hawthorne resume --budget` checks the copy and its record before it adds time, then records the new approval hash. It
+  never copies the live overlay again.
+- A run with no copy (one started before 0.9.0) gets one at `resume`. When another run of the same repo has a copy, that
+  needs `--new-overlay`, which then prints every allow rule as added (D-6 A).
+- For a campaign stage, a refused resume names `moab resume <campaign> --new-overlay`.
+
+**Fixed: the supervisor no longer evaluates what the lead wrote (review r1, finding 1)**
+- A run's lead can write the files in `.agent/hawthorne/`. The supervisor put the text of `stop.grace`, and of numbers in
+  the run file, into bash arithmetic, which runs a command hidden in them, outside the sandbox. 0.8.3 and earlier have
+  this too. Now `stop.grace` must be digits, and the supervisor resets a run-file number that isn't a number in range to
+  a safe default, before it or the report uses it. A budget that isn't a number becomes 0, which stops the run.
 
 **New: per-session checkpoints (C-39; R17 to R24)**
 - `hawthorne start --per-session N` starts a fresh lead session after every N tasks that end done or parked. It is off by
@@ -62,6 +71,8 @@ From `git diff --name-only main HEAD -- tests/`. New:
 - `tests/test-hawthorne-approved-copy-sessions.sh`
 - `tests/test-hawthorne-per-session.sh`
 - `tests/test-hawthorne-resume-budget-record.sh` (the lead's finding on T1: `--budget` recorded a forged approval)
+- `tests/test-hawthorne-approve-review-r1-0-9-0.sh` (review r1's findings 1 to 7)
+- `tests/test-hawthorne-session-time-0-9-0.sh` (the lead's finding on r1's fix round: it dropped each session's time)
 - `tests/test-moab-flags-0-9-0.sh`
 
 The user's locked edits, in 136283e: `tests/fixtures/render-0.4.0.sha256` and `tests/lib.sh` (D-5 A), with
@@ -80,3 +91,13 @@ Check this list against the diff again after any fix round.
   then says that the run didn't start, while the report has the reason. Read from the code, not seen in a test (for the
   backlog).
 - A run started by an installed 0.8.3 has no copy until it is resumed under 0.9.0.
+- The approved scope (budget, spend cap, delegation, tasks) isn't recomputed before each session, only the overlay is
+  compared. The next `resume` refuses a changed scope (review r1, for the backlog).
+- A lead that writes a later `.segment_started` into the run file during its session can outlast the time budget, as in
+  0.8.3 (for the backlog).
+- `hawthorne report`, run by hand on a run whose supervisor died, still evaluates `.gate_lines_at_start` and
+  `.budget_seconds` from the run file. `lib/hawthorne/report.sh` belongs to stage S4 (review r1, for the backlog).
+- The run's hooks and supervisor write `gate.log` and other files in `.agent/hawthorne/` through a symlink the lead can
+  make, as in 0.8.3 (review r1, for the backlog).
+- `start` trusts the approval in the run file it is given. A run file forged overnight under a new id is caught by
+  `resume`, not by `start` (for the backlog).
