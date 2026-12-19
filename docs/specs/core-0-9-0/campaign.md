@@ -89,7 +89,9 @@ still falls on 2026-12-26 at the earliest. The target is 2026-12-29, the twelfth
   - no commit on the stage branch changes a locked test, a fixture, a render sum or a pinned source, unless the user made it at the check-in
   - core-0-9-0-approve has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or filed in the backlog, and C-32's fix round has its own review before the merge
 
-### S3: Locked test edits a plan pins (B-136, B-50, B-51)
+### S3: Locked test edits a plan pins (B-136, B-50)
+<!-- Re-planned at the 2026-12-19 check-in (core-0-9-0-locked D-1 B, by the user): B-51 moves to S8, where it builds on
+     the pinned table S3 merges, so S3's night holds B-136, a test-guard change with its extra review, and B-50. -->
 - Covers: core-0-9-0-locked
 - Depends on: S2
 - Exit criteria:
@@ -99,11 +101,14 @@ still falls on 2026-12-26 at the earliest. The target is 2026-12-29, the twelfth
   - core-0-9-0-locked has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or filed in the backlog, and the test guard's fix round has its own review before the merge
 
 ### S4: The morning report: run notes, wip branches, review units, the lead's structured output (C-34, B-138, B-74)
+<!-- Re-planned at the 2026-12-19 check-in, by the user: S2 left report.sh's run-file arithmetic (B-180) to S4, the
+     last known way around C-32's approved copy, so S4 has an exit criterion for it. -->
 - Covers: core-0-9-0-report
 - Depends on: S2
 - Exit criteria:
   - every core-0-9-0-report task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - with B-138's adapter function undefined, the morning report is byte-identical to 0.8.3's on both mock kits; defined, a step repeats once per planned review unit, once per spec in a workspace
+  - `lib/hawthorne/report.sh` puts no run-file value into bash arithmetic without `hw_int` (B-180), with cases for a command substitution and for epoch-sized values
   - no commit on the stage branch changes a locked test, a fixture, a render sum or a pinned source, unless the user made it at the check-in
   - core-0-9-0-report has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or filed in the backlog
 
@@ -136,13 +141,16 @@ still falls on 2026-12-26 at the earliest. The target is 2026-12-29, the twelfth
   - no commit on the stage branch changes a locked test, a fixture, a render sum or a pinned source, unless the user made it at the check-in
   - core-0-9-0-gate has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or filed in the backlog, and the gate's fix round has its own review before the merge
 
-### S8: The small fixes (B-137, B-124, B-139, B-57, B-67, B-73)
+### S8: The small fixes (B-137, B-124, B-139, B-57, B-67, B-73, B-51)
+<!-- B-51 joined at the 2026-12-19 check-in (core-0-9-0-locked D-1 B): it bounds a pinned row of S3's table to
+     recomputed sum lines, so S8 now depends on S3. -->
 - Covers: core-0-9-0-fixes
-- Depends on: none
+- Depends on: S3
 - Exit criteria:
   - every core-0-9-0-fixes task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - the second-opinion default never reads stdin and runs at a workspace root that isn't a git repo, with its MIGRATION.md line (B-124, B-137)
   - a second install after a local edit inside INSTALL_HOME keeps the edited copy and a diff under the pending directory and lists it (B-139)
+  - a pinned row bounded to recomputed sum lines lets the run change only those lines, for the sources the row names, with refusal cases for another line and another source (B-51)
   - no commit on the stage branch changes a locked test, a fixture, a render sum or a pinned source, unless the user made it at the check-in
   - core-0-9-0-fixes has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or filed in the backlog, and the installer's fix round has its own review before the merge
 
