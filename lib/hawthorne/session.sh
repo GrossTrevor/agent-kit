@@ -27,7 +27,7 @@ hw_notifier() {  # sets HW_NOTIFY_PATH, or HW_NOTIFY_WHY (and returns 1): $HAWTH
   return "$rc"
 }
 hw_warn_notifier() {  # R30: heartbeats are on and nothing resolves: say so on stderr, and go on
-  (( $(st -r '.heartbeat_seconds // 0') > 0 )) || return 0
+  (( $(hw_int .heartbeat_seconds) > 0 )) || return 0
   hw_notifier && return 0
   printf 'hawthorne: warning: heartbeats are on, but no notifier resolves (%s). Set HAWTHORNE_NOTIFY to an executable%s, or init with --heartbeat 0.\n' \
     "$(printf '%s' "$HW_NOTIFY_WHY" | tr -d '\000-\037\177')" "${HW_NOTIFY_KEY:+, or put $HW_NOTIFY_KEY on PATH}" >&2
@@ -132,7 +132,8 @@ hw_sane_numbers() {  # the lead can write the run file, and the supervisor's ari
     def n($d): n($d; 1e9);
     def whole($d): n($d) | if type == "number" then floor else . end;
     def fix(k; f; $nullok): if has(k) and (.[k] != null or ($nullok | not)) then .[k] |= f else . end;
-    fix("heartbeat_seconds"; whole(0); false) | fix("restarts"; whole(0); false) | fix("gate_lines_at_start"; whole(0); false)
+    (.heartbeat_seconds //= null) | (.restarts //= null) | (.budget_seconds //= null) | (.used_seconds //= null) | (.spent_usd //= null)
+    | fix("heartbeat_seconds"; whole(0); false) | fix("restarts"; whole(0); false) | fix("gate_lines_at_start"; whole(0); false)
     | fix("budget_seconds"; n(0); false) | fix("used_seconds"; n(0); false) | fix("spent_usd"; n(0); false)
     | fix("max_usd"; n(0); true) | fix("segment_started"; n(null; 1e11); true) | fix("per_session"; whole(null); true)
     | fix("finished_at_launch"; whole(0); true)'
@@ -226,7 +227,7 @@ hw_refuse_other_runs() {  # hw_refuse_other_runs <this run's dir> <resume comman
   [[ -z "$n" ]] || die "$(hw_clean <<<"run $RUN has no approved copy, but another run of this repo does ($kdir). If this run is meant to go on with the live overlay: $2 --new-overlay")"
 }
 cmd_resume() {
-  local add="" a run="" new_overlay=0 dir copy_msg ps="" rcmd tmp ap
+  local add="" a run="" new_overlay=0 dir copy_msg ps="" rcmd ap
   while (( $# )); do
     a=$1
     case "$a" in
@@ -267,17 +268,26 @@ cmd_resume() {
   if [[ -n "$add" ]]; then
     # Before the rewrite below, which would otherwise record a forged run file's scope as approved (D-2 A).
     copy_msg=$(hw_check_copy) || die "$(hw_clean <<<"$copy_msg. To accept the live overlay as it is: hawthorne approve, then $rcmd --new-overlay")"
-    # The user just typed this: the new budget is what they approved. The hash is over the copy that was just checked, never
-    # the live overlay, which could have been swapped since; the record goes first, so a record that can't be written adds no time.
-    tmp=$(mktemp "$HW_DIR/.tmp.XXXXXX") || die "can't write in $HW_DIR"
-    jq '.budget_seconds += ($a | tonumber)' --arg a "$add" "$RUN_JSON" > "$tmp" || { rm -f "$tmp"; die "couldn't work out the new approval hash"; }
-    ap=$(hw_approval_hash_of "$dir/settings.json" "$tmp") || { rm -f "$tmp"; die "couldn't work out the new approval hash"; }
-    rm -f "$tmp"
+    # The user just typed this: the new budget is what they approved. One read of the run file serves both hashes, so the
+    # scope that is checked is the scope that is recorded. The hash is over the copy, never the live overlay, which could
+    # have been swapped since; the record goes first, so a record that can't be written adds no time.
+    local snap cur rec_ap
+    snap=$(cat "$RUN_JSON") || die "can't read $RUN_JSON"
+    cur=$(hw_approval_hash_of "$dir/settings.json" <(printf '%s' "$snap")) || cur=
+    rec_ap=$(jq -r '.approval | select(type == "string")' "$dir/record.json" 2>/dev/null) || rec_ap=
+    [[ "$cur" =~ ^[0-9a-f]{64}$ && "$cur" == "$rec_ap" ]] \
+      || die "$(hw_clean <<<"the scope changed after it was approved. Check it, then: hawthorne approve, then $rcmd --new-overlay")"
+    snap=$(jq '.budget_seconds += ($a | tonumber)' --arg a "$add" <<<"$snap") || die "couldn't work out the new approval hash"
+    ap=$(hw_approval_hash_of "$dir/settings.json" <(printf '%s' "$snap")) || die "couldn't work out the new approval hash"
+    [[ "$ap" =~ ^[0-9a-f]{64}$ ]] || die "couldn't work out the new approval hash"
     hw_write_record "$dir" "resume --budget" "$ap" || exit 2
     st_update '.budget_seconds += ($a | tonumber) | .approved.sha = $h | note("budget extended by \($a) seconds")' --arg a "$add" --arg h "$ap"
+    # The update works on the live file: a scope that changed since the read shows here, and nothing launches on it.
+    cur=$(hw_approval_hash_of "$dir/settings.json") || cur=
+    [[ "$cur" == "$ap" ]] || die "$(hw_clean <<<"the scope changed while the budget was extended. Check it, then: hawthorne approve, then $rcmd --new-overlay")"
   fi
   copy_msg=$(hw_check_copy) || die "$(hw_clean <<<"$copy_msg. To accept the live overlay as it is: hawthorne approve, then $rcmd --new-overlay")"
-  (( $(st -r '(.budget_seconds - .used_seconds) | floor') > 0 )) || die "the time budget is used up. Give it more: hawthorne resume $RUN --budget 2h"
+  [[ "$(st -r '(.budget_seconds - .used_seconds) | floor')" =~ ^[1-9][0-9]{0,9}$ ]] || die "the time budget is used up. Give it more: hawthorne resume $RUN --budget 2h"
   local dirty; dirty=$(hw_tree_dirty)
   [[ -z "$dirty" ]] || say "note: the tree isn't clean (the run may have stopped mid-step); the lead sees these: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"
   rm -f "$HW_DIR/stop" "$HW_DIR/stop.grace"
@@ -401,12 +411,12 @@ hw_supervise() {
   echo $$ > "$HW_DIR/pid"; hw_touch_alive
   HW_TERM=0; trap 'HW_TERM=1' TERM INT HUP
   hw_sane_numbers
-  HB_EVERY=$(st -r .heartbeat_seconds); HB_LAST=$(hw_now)
+  HB_EVERY=$(hw_int .heartbeat_seconds); HB_LAST=$(hw_now)
   local stalls=0 before prompt action n
   while :; do
     hw_sane_numbers
     before=$(hw_progress)
-    if (( $(st -r .restarts) > 0 )); then prompt="/hawthorne resume $RUN"; else prompt="/hawthorne run $RUN"; fi
+    if (( $(hw_int .restarts) > 0 )); then prompt="/hawthorne resume $RUN"; else prompt="/hawthorne run $RUN"; fi
     hw_segment "$prompt"
     (( HW_TERM )) && break
     [[ "$(st -r '.stop_reason // ""')" != "" || -f "$HW_DIR/stop" ]] && break
