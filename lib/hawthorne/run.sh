@@ -507,8 +507,12 @@ hw_warn_no_verify() {
 }
 
 # ---- What the lead does next -------------------------------------------------------------------------
-hw_deadline() {  # seconds of budget left, or empty when no segment is running
-  jq -r --argjson now "$(hw_now)" 'if .segment_started then (.budget_seconds - .used_seconds - ($now - .segment_started)) else empty end' "$RUN_JSON"
+hw_deadline() {  # seconds of budget left, or empty when no segment is running; 0 when it can't be worked out (null, NaN, text)
+  jq -r --argjson now "$(hw_now)" 'if .segment_started then ((try (.budget_seconds - .used_seconds - ($now - .segment_started)) catch 0) | if type == "number" and (isnan | not) and (fabs <= 1e12) then floor else 0 end) else empty end' "$RUN_JSON"
+}
+hw_int() {  # hw_int <jq filter>: the run file's value as a whole number, or 0. Read once: the text checked is the text bash gets
+  local v; v=$(st -r "$1" 2>/dev/null)
+  if [[ "$v" =~ ^[0-9]{1,10}$ ]]; then printf '%s\n' "$((10#$v))"; else printf '0\n'; fi
 }
 # One definition of "this session has finished its share" (C-39, D-4 A), shared by cmd_next and the supervisor, which
 # reads it after the session ended. A null or 0 .per_session never matches: jq's `0 >= null` is true.

@@ -473,6 +473,8 @@ hw_check_approved() {  # the run file was approved, the overlay is unchanged, an
 # tests give each run a throwaway HOME and leave the caller's XDG_* alone.
 hw_approved_dir() {  # prints the run's directory; fails, saying why, when HOME can't anchor it
   local kn key phys
+  # An id like "." or empty would name a directory that exists already, which skips hw_refuse_other_runs.
+  [[ "$RUN" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || { echo "hawthorne: the run's id isn't one init makes, so it has no approved copy" >&2; return 1; }
   [[ "${HOME:-}" == /* ]] || { echo "hawthorne: HOME is empty or not an absolute path, so the approved copy has nowhere safe to go" >&2; return 1; }
   ka_val kn KIT_NAME || return 1
   # The physical path: in a workspace $MAIN is the logical one, so one root reached through a symlink would get a second copy.
