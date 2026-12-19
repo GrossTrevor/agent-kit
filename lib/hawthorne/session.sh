@@ -123,6 +123,18 @@ hw_launch() {  # starts the supervisor detached; prints how to watch it
     say "note: lingering is off for your user. If this box kills user processes at logout, stay logged in, or: loginctl enable-linger $(id -un)"
   fi
 }
+hw_sane_numbers() {  # the lead can write the run file, and the supervisor's arithmetic evaluates a variable's text as code
+  # A number in range keeps its value, so a normal run's file is unchanged. Otherwise: a safe default, 0 for the budget
+  # (which stops the run). Failure ends the run: never go on with a file that wasn't cleaned.
+  st_update '
+    def n($d): if type == "number" and . >= 0 and . <= 1e9 then (if . > 0 and . < 0.001 then 0 else . end) else $d end;
+    def whole($d): n($d) | if type == "number" then floor else . end;
+    def fix(k; f; $nullok): if has(k) and (.[k] != null or ($nullok | not)) then .[k] |= f else . end;
+    fix("heartbeat_seconds"; whole(0); false) | fix("restarts"; whole(0); false) | fix("gate_lines_at_start"; whole(0); false)
+    | fix("budget_seconds"; n(0); false) | fix("used_seconds"; n(0); false) | fix("spent_usd"; n(0); false)
+    | fix("max_usd"; n(0); true) | fix("segment_started"; n(null); true) | fix("per_session"; whole(null); true)
+    | fix("finished_at_launch"; whole(0); true)'
+}
 hw_per_session() {  # prints the number, base 10; 9 digits at most so bash arithmetic can't overflow
   [[ "${1:-}" =~ ^[0-9]{1,9}$ ]] || die "--per-session: use a whole number of tasks, such as 3"
   printf '%d\n' "$((10#$1))"
@@ -158,6 +170,7 @@ cmd_start() {
   fi
   st_update '.base_sha = $b | .refs_sha = $r | .gate_lines_at_start = $g | .per_session = $p | note("started")' --argjson p "${ps:-null}" --arg b "$base_sha" --arg r "$(hw_refs_hash)" --argjson g "$( { wc -l < "$HW_DIR/gate.log"; } 2>/dev/null || echo 0)"
   printf '%s\n' "$RUN" > "$HW_DIR/current"
+  hw_sane_numbers
   hw_warn_notifier
   hw_approval_line
   hw_launch
@@ -200,8 +213,18 @@ cmd_stop() {
     say "stopped. Report: ${HW_DIR#"$MAIN"/}/report-$RUN.md"
   fi
 }
+hw_resume_cmd() {  # the command that accepts --new-overlay: a campaign stage only resumes through Moab, which refuses the hawthorne one
+  local c; c=$(st -r '.campaign.name // ""' | hw_clean) || return 1
+  if [[ -n "$c" ]]; then printf 'moab resume %s' "$c"; else printf 'hawthorne resume %s' "$(printf '%s' "$RUN" | hw_clean)"; fi
+}
+hw_refuse_other_runs() {  # hw_refuse_other_runs <this run's dir> <resume command>: D-6 A, a run forged overnight has no copy of its own
+  local kdir=${1%/*} n
+  if [[ -e "$1" || -L "$1" || ! -e "$kdir" ]]; then return 0; fi
+  n=$(find "$kdir" -mindepth 1 -maxdepth 1 -print) || die "couldn't list $kdir, so there's no telling whether another run of this repo was approved there"
+  [[ -z "$n" ]] || die "$(hw_clean <<<"run $RUN has no approved copy, but another run of this repo does ($kdir). If this run is meant to go on with the live overlay: $2 --new-overlay")"
+}
 cmd_resume() {
-  local add="" a run="" new_overlay=0 dir copy_msg ps=""
+  local add="" a run="" new_overlay=0 dir copy_msg ps="" rcmd tmp ap
   while (( $# )); do
     a=$1
     case "$a" in
@@ -216,16 +239,24 @@ cmd_resume() {
   hw_refuse_if_agent "resume $RUN"
   hw_refuse_campaign_direct resume
   hw_alive && die "this run is still going. See hawthorne status."
+  hw_sane_numbers
   hw_check_approved
   # Before the budget changes anything: a resume that's refused for the overlay adds no time.
   dir=$(hw_approved_dir) || exit 2
+  rcmd=$(hw_resume_cmd) || exit 2
   if [[ ! -e "$dir/settings.json" ]]; then
-    hw_write_approved resume || exit 2
+    if (( new_overlay )); then
+      hw_rule_diff /dev/null "$OVERLAY" || exit 2  # no old copy: every rule is new to the user
+      hw_write_approved "resume --new-overlay" || exit 2
+    else
+      hw_refuse_other_runs "$dir" "$rcmd"
+      hw_write_approved resume || exit 2
+    fi
   elif (( new_overlay )); then
     hw_rule_diff "$dir/settings.json" "$OVERLAY" || exit 2
     hw_write_approved "resume --new-overlay" || exit 2
   elif ! cmp -s "$OVERLAY" "$dir/settings.json"; then
-    die "the overlay was approved again at $(st -r '.approved.at'), but it isn't the copy this run was approved with ($dir/settings.json). If the change is meant: hawthorne resume $RUN --new-overlay"
+    die "$(hw_clean <<<"the overlay was approved again at $(st -r '.approved.at'), but it isn't the copy this run was approved with ($dir/settings.json). If the change is meant: $rcmd --new-overlay")"
   fi
   hw_check_probe
   hw_refuse_weakened
@@ -233,13 +264,17 @@ cmd_resume() {
     || die "nothing left to resume: every task is done or parked. Read the report, answer what's parked with /decide, then /hawthorne prep."
   if [[ -n "$add" ]]; then
     # Before the rewrite below, which would otherwise record a forged run file's scope as approved (D-2 A).
-    copy_msg=$(hw_check_copy) || die "$copy_msg. To accept the live overlay as it is: hawthorne approve, then hawthorne resume $RUN --new-overlay"
-    st_update '.budget_seconds += ($a | tonumber) | note("budget extended by \($a) seconds")' --arg a "$add"
-    # The user just typed this: the new budget is what they approved, and the overlay check above still ran.
-    st_update '.approved.sha = $h' --arg h "$(hw_approval_hash)"
-    hw_write_approved "resume --budget" || exit 2
+    copy_msg=$(hw_check_copy) || die "$(hw_clean <<<"$copy_msg. To accept the live overlay as it is: hawthorne approve, then $rcmd --new-overlay")"
+    # The user just typed this: the new budget is what they approved. The hash is over the copy that was just checked, never
+    # the live overlay, which could have been swapped since; the record goes first, so a record that can't be written adds no time.
+    tmp=$(mktemp "$HW_DIR/.tmp.XXXXXX") || die "can't write in $HW_DIR"
+    jq '.budget_seconds += ($a | tonumber)' --arg a "$add" "$RUN_JSON" > "$tmp" || { rm -f "$tmp"; die "couldn't work out the new approval hash"; }
+    ap=$(hw_approval_hash_of "$dir/settings.json" "$tmp") || { rm -f "$tmp"; die "couldn't work out the new approval hash"; }
+    rm -f "$tmp"
+    hw_write_record "$dir" "resume --budget" "$ap" || exit 2
+    st_update '.budget_seconds += ($a | tonumber) | .approved.sha = $h | note("budget extended by \($a) seconds")' --arg a "$add" --arg h "$ap"
   fi
-  copy_msg=$(hw_check_copy) || die "$copy_msg. To accept the live overlay as it is: hawthorne approve, then hawthorne resume $RUN --new-overlay"
+  copy_msg=$(hw_check_copy) || die "$(hw_clean <<<"$copy_msg. To accept the live overlay as it is: hawthorne approve, then $rcmd --new-overlay")"
   (( $(st -r '(.budget_seconds - .used_seconds) | floor') > 0 )) || die "the time budget is used up. Give it more: hawthorne resume $RUN --budget 2h"
   local dirty; dirty=$(hw_tree_dirty)
   [[ -z "$dirty" ]] || say "note: the tree isn't clean (the run may have stopped mid-step); the lead sees these: $(head -n 5 <<<"$dirty" | tr '\n' ' ')"
@@ -296,7 +331,9 @@ hw_segment() {  # one lead session; returns when it ends. A fresh session each t
     [[ ! -f "$HW_DIR/stop" && -n "$left" ]] && (( ${left%.*} <= 0 )) && printf 'budget\n' > "$HW_DIR/stop"
     if (( HW_TERM )) && [[ ! -f "$HW_DIR/stop" ]]; then printf 'stopped\n' > "$HW_DIR/stop"; printf '0\n' > "$HW_DIR/stop.grace"; fi
     if [[ -f "$HW_DIR/stop" ]]; then
-      grace=$(cat "$HW_DIR/stop.grace" 2>/dev/null); grace=${grace:-1200}
+      # The lead can write this file, and arithmetic evaluates text: only plain digits get that far.
+      grace=$(cat "$HW_DIR/stop.grace" 2>/dev/null)
+      if [[ "$grace" =~ ^[0-9]{1,9}$ ]]; then grace=$((10#$grace)); else grace=1200; fi
       if (( killed == 0 && $(date +%s) - $(hw_mtime "$HW_DIR/stop") >= grace )); then
         killed=1; term_at=$(date +%s)
         st_update 'note("the lead did not stop within the grace period, so it was stopped")'
@@ -308,6 +345,7 @@ hw_segment() {  # one lead session; returns when it ends. A fresh session each t
     if (( HB_EVERY > 0 && now - HB_LAST >= HB_EVERY )); then hw_heartbeat running; HB_LAST=$now; fi
   done
   wait "$cpid"; rc=$?
+  hw_sane_numbers  # the lead's session is over: nothing it wrote is read before this
   now=$(hw_now)
   st_update '.used_seconds += (($n | tonumber) - (.segment_started // ($n | tonumber))) | .segment_started = null | note("lead session ended, exit \($c)")' --arg n "$now" --arg c "$rc"
   hw_classify_end "$off" "$rc"
@@ -332,6 +370,7 @@ hw_restore_checkout() {  # prints one JSON object a repo: {repo, from, to} or {r
 }
 hw_finalize() {
   local base_now moved=false refs=false pushes=0 checkout
+  hw_sane_numbers  # the report below evaluates some of these
   checkout=$(hw_restore_checkout | jq -cs .)
   base_now=$(hw_base_shas || true)
   [[ "$base_now" == "$(st -r '.base_sha // ""')" ]] || moved=true
@@ -359,9 +398,11 @@ hw_supervise() {
   unset CLAUDECODE CLAUDE_CODE_ENTRYPOINT
   echo $$ > "$HW_DIR/pid"; hw_touch_alive
   HW_TERM=0; trap 'HW_TERM=1' TERM INT HUP
+  hw_sane_numbers
   HB_EVERY=$(st -r .heartbeat_seconds); HB_LAST=$(hw_now)
   local stalls=0 before prompt action n
   while :; do
+    hw_sane_numbers
     before=$(hw_progress)
     if (( $(st -r .restarts) > 0 )); then prompt="/hawthorne resume $RUN"; else prompt="/hawthorne run $RUN"; fi
     hw_segment "$prompt"
