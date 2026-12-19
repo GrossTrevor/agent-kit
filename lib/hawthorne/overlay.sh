@@ -432,13 +432,15 @@ cmd_overlay() {
   say "Also set: the gate hook (answers prompts from this list), the run guard hook, no sandbox escape, no bypass mode, worktrees from the ship branch,"
   say "and your settings files' sandbox block, merged, so excludedCommands reach the run: $(jq -c '.sandbox.excludedCommands // []' "$OVERLAY")."
   hw_probe_needed >/dev/null && say "hawthorne start first checks that under this overlay (one short model call); to check now, from your own shell: hawthorne probe"
+  hw_print_pins
   say "Ask the user. Once the user approves: hawthorne approve"
 }
 
 hw_approval_hash_of() {  # hw_approval_hash_of <overlay file> [<run file>]: exactly what the user approved: the overlay, the scope and the limits
   # A campaign stage's branches are part of its scope; a plain run's hash is what it always was.
   { cat "$1"; jq -S '{tasks: [.tasks[] | {slug, id}], budget_seconds, retries, max_usd, delegation}
-      + (if .campaign then {campaign, branches: [.specs[] | {slug, ship, from}]} else {} end)' "${2:-$RUN_JSON}"; } | sha256sum | cut -d' ' -f1
+      + (if .campaign then {campaign, branches: [.specs[] | {slug, ship, from}]} else {} end)
+      + (if ((.pinned // []) | length) > 0 then {pinned} else {} end)' "${2:-$RUN_JSON}"; } | sha256sum | cut -d' ' -f1
 }
 hw_approval_hash() { hw_approval_hash_of "$OVERLAY"; }
 cmd_approve() {
