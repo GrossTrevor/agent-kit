@@ -48,6 +48,17 @@ answer() {  # answer allow | answer deny <why>
 }
 PARK="Nobody can approve this tonight. Don't look for a way around it: park the task with hawthorne task <slug> <id> park --kind blocked, put this exact command in --command-file, and move on."
 
+# A run launched under its approved copy (C-32) answers from that file, never the live overlay the lead's sandbox may
+# have rewritten. "Set" means set even when empty, and an unusable copy denies everything.
+if [[ -n "${HAWTHORNE_APPROVED+x}" ]]; then
+  if [[ "$HAWTHORNE_APPROVED" == /* && -f "$HAWTHORNE_APPROVED" && -r "$HAWTHORNE_APPROVED" ]] \
+    && jq -se 'length == 1 and (.[0] | type) == "object"' "$HAWTHORNE_APPROVED" >/dev/null 2>&1; then
+    overlay=$HAWTHORNE_APPROVED
+  else
+    answer deny "HAWTHORNE_APPROVED doesn't name a readable approved copy holding one JSON object, so nothing can be checked against the approval. $PARK"
+  fi
+fi
+
 [[ "$tool" == Bash ]] || answer deny "$tool needs approval. $PARK"
 [[ "$nosb" != true ]] || answer deny "This run never leaves the sandbox. $PARK"
 [[ -f "$overlay" ]] || answer deny "This run has no overlay at $overlay. $PARK"

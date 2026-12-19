@@ -11,11 +11,11 @@
 #   moab checkin <campaign> --record --verdict on-track|at-risk|off-track --why <text>|--why-file <f> [--merged S1,S2]
 #   moab prep <campaign> [--stage <id>] [--stack]   prepare tonight's stage: Hawthorne preflight, init, dry run, overlay
 #   moab preflight <campaign> [--usage-reset]       the user, from their shell: every start check, without starting
-#   moab start <campaign> [--usage-reset]           the user, from their shell: preflight (pulls the base), then hawthorne start
+#   moab start <campaign> [--usage-reset] [--per-session N]  the user, from their shell: preflight, then hawthorne start
 # Any time:
 #   moab status <campaign> [--json|--line]          where it stands, and what's waiting on the user
 #   moab stop <campaign>        pause: the running stage finishes its step and checkpoints
-#   moab resume <campaign>      the user, from their shell: unpause, and continue a stage stopped mid-way
+#   moab resume <campaign> [--per-session N] [--new-overlay]  the user, from their shell: unpause; continue a stopped stage
 #   moab close <campaign>       final report, the journal's lessons proposed for the agent docs, and the archive
 # A stage's lead (inside the run):
 #   moab journal <campaign> [add decision|lesson|dead-end|quirk --text <t> | --file <f>]

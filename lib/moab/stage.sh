@@ -275,7 +275,16 @@ cmd_preflight() {
 # ---- start, stop, resume ---------------------------------------------------------------------------------------
 cmd_start() {
   mb_campaign "${1:-}"; mb_need_state; shift; mb_refuse_if_agent "start $C"
-  local reset=0; [[ "${1:-}" == --usage-reset ]] && reset=1
+  # Moab doesn't check N: hawthorne refuses a bad value in its own words.
+  local reset=0 hwf=()
+  while (( $# )); do
+    case "$1" in
+      --usage-reset) reset=1 ;;
+      --per-session) [[ $# -ge 2 ]] || die "--per-session needs a value"; hwf+=("$1" "$2"); shift ;;
+      -*) die "moab start: unknown flag $1" ;;
+    esac
+    shift
+  done
   mb_sync
   case "$(st -r .status)" in closed) die "campaign $C is closed" ;; draft) die "approve campaign.md first: moab approve $C" ;; paused) die "the campaign is paused: moab resume $C" ;; esac
   [[ "$(st -r .approved.sha)" == "$(mb_sha)" ]] || die "campaign.md changed since you approved it. Read the change, then: moab approve $C"
@@ -293,7 +302,7 @@ cmd_start() {
   if (( PF_BAD )); then say "preflight $s: FAIL. The stage doesn't start; the reasons are in the next check-in."; exit 1; fi
   local run; run=$(st -r --arg s "$s" '.stages[] | select(.id == $s) | .run')
   say "== hawthorne start $run"
-  MOAB_STAGE_RUN=$run HW start "$run" || die "hawthorne start refused (above). $s stays prepared."
+  MOAB_STAGE_RUN=$run HW start "$run" ${hwf[@]+"${hwf[@]}"} || die "hawthorne start refused (above). $s stays prepared."
   mb_update '(.stages[] | select(.id == $s)) |= (.status = "running" | .started_at = $now) | .started = (.started // $now) | .status = "running"
     | note("\($s) started: run \(.stages[] | select(.id == $s) | .run)")' --arg s "$s"
   say "moab: $C stage $s started. Tomorrow: /moab checkin $C"
@@ -310,17 +319,28 @@ cmd_stop() {
   else say "moab: $C paused. Nothing was running. Continue with: moab resume $C"; fi
 }
 cmd_resume() {
-  mb_campaign "${1:-}"; mb_need_state; mb_refuse_if_agent "resume $C"; mb_sync
+  mb_campaign "${1:-}"; mb_need_state; shift; mb_refuse_if_agent "resume $C"
+  local hwf=()
+  while (( $# )); do
+    case "$1" in
+      --new-overlay) hwf+=("$1") ;;
+      --per-session) [[ $# -ge 2 ]] || die "--per-session needs a value"; hwf+=("$1" "$2"); shift ;;
+      -*) die "moab resume: unknown flag $1" ;;
+    esac
+    shift
+  done
+  mb_sync
   [[ "$(st -r .status)" != closed ]] || die "campaign $C is closed"
   [[ -z "$(st -r '[.stages[] | select(.status == "running")] | first | .id // empty')" ]] || die "$(st -r '[.stages[] | select(.status == "running")] | first | .id') is still stopping. Wait for it: moab status $C"
   local s run; s=$(st -r '[.stages[] | select(.status == "stopped")] | first | .id // empty')
   if [[ -z "$s" ]]; then
+    (( ${#hwf[@]} )) && say "moab: ${hwf[*]} wasn't used: no stage was mid-way"
     mb_update '.status = (if .started then "running" else "approved" end) | .status = (if ([.stages[] | select(.status == "running")] | length) == 0 then "approved" else .status end) | note("resumed by the user")'
     say "moab: $C resumed. Nothing was mid-stage; the next stage starts after a check-in: /moab checkin $C"; return 0
   fi
   [[ "$(st -r .approved.sha)" == "$(mb_sha)" ]] || die "campaign.md changed since you approved it: moab approve $C"
   run=$(st -r --arg s "$s" '.stages[] | select(.id == $s) | .run')
-  MOAB_STAGE_RUN=$run HW resume "$run" || die "hawthorne couldn't resume run $run (above). The campaign stays paused."
+  MOAB_STAGE_RUN=$run HW resume "$run" ${hwf[@]+"${hwf[@]}"} || die "hawthorne couldn't resume run $run (above). The campaign stays paused."
   mb_update '(.stages[] | select(.id == $s)) |= (.status = "running") | .status = "running" | note("\($s) resumed by the user")' --arg s "$s"
   say "moab: $C resumed: $s continues (run $run)."
 }

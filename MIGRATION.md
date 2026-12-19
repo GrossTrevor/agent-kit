@@ -874,4 +874,22 @@ later acts on the field; an older one ignores it.
 The refusal reads "the overlay holds more than allow rules and the kit's own settings", with nothing after it: the
 message doesn't name the missing field.
 
+A run's sessions and its gate now work from a private copy of the approved overlay:
+- `hawthorne start` and `resume` write it to `~/.local/state/<KIT_NAME>/hawthorne/approved/<key>/<run>/` (directories
+  mode 700, files 600), and refuse when they can't, so `~/.local/state` must be writable in the user's own shell. If a
+  kit's settings let sandboxed commands write there, take that path out of the sandbox's write list.
+- After a re-approval that changed the overlay or the run's scope, `hawthorne resume` (and `moab resume`) refuses until it
+  is run with `--new-overlay`, which prints the allow rules added and removed. So does resuming a run that has no copy
+  (one 0.8.3 started) when a later run of the same repo has one.
+- A change to the overlay, the copy or the recorded approval during a run stops the run before its next session, with
+  stop reason `other` and the failed check in the report.
+- A script that edits `.agent/hawthorne/settings.json` while a run is going no longer changes what the gate allows.
+
+`hawthorne start` and `resume`, and `moab start` and `resume`, take `--per-session N` (off by default): a fresh lead
+session after every N tasks done or parked. The hawthorne skill's text tells the lead what to do at a checkpoint, so
+reinstall before using the flag.
+
+`hawthorne start`, `moab start` and `moab resume` now refuse a flag they don't know. They ignored it before, so a script
+that passes one must drop it.
+
 Stage S9 completes this section.

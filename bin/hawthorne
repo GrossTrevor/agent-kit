@@ -2,10 +2,10 @@
 # hawthorne — an overnight run that never stops to ask. /hawthorne prep sets it up; this script runs it.
 #
 # You:
-#   hawthorne start [run]       start the run in a detached session (Herdr tab, else tmux)
+#   hawthorne start [run] [--per-session N]       start the run in a detached session (Herdr tab, else tmux)
 #   hawthorne status [run]      running or not, the current task, the end of the run file
 #   hawthorne stop [--grace 20m] [--wait]   ask it to checkpoint and stop; killed only after the grace period
-#   hawthorne resume [run] [--budget 2h]    restart from the run file after a stop, crash or reboot
+#   hawthorne resume [run] [--budget 2h] [--per-session N] [--new-overlay]    restart from the run file after a stop, crash or reboot
 #   hawthorne report [run]      write and print .agent/hawthorne/report-<run>.md
 # /hawthorne prep (you at the keyboard, with your agent):
 #   hawthorne preflight <slug...>   specs approved, tree clean, right branch, the kit's verify passes on the base

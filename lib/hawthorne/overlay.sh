@@ -435,15 +435,17 @@ cmd_overlay() {
   say "Ask the user. Once the user approves: hawthorne approve"
 }
 
-hw_approval_hash() {  # exactly what the user approved: the overlay, the scope and the limits
+hw_approval_hash_of() {  # hw_approval_hash_of <overlay file> [<run file>]: exactly what the user approved: the overlay, the scope and the limits
   # A campaign stage's branches are part of its scope; a plain run's hash is what it always was.
-  { cat "$OVERLAY"; jq -S '{tasks: [.tasks[] | {slug, id}], budget_seconds, retries, max_usd, delegation}
-      + (if .campaign then {campaign, branches: [.specs[] | {slug, ship, from}]} else {} end)' "$RUN_JSON"; } | sha256sum | cut -d' ' -f1
+  { cat "$1"; jq -S '{tasks: [.tasks[] | {slug, id}], budget_seconds, retries, max_usd, delegation}
+      + (if .campaign then {campaign, branches: [.specs[] | {slug, ship, from}]} else {} end)' "${2:-$RUN_JSON}"; } | sha256sum | cut -d' ' -f1
 }
+hw_approval_hash() { hw_approval_hash_of "$OVERLAY"; }
 cmd_approve() {
   hw_run "${1:-}"
   ( cmd_lint_overlay "$OVERLAY" ) || die "refused: the overlay failed its check, above. Nothing is approved."
-  st_update '.approved = {sha: $h, at: $at} | note("approved by the user")' --arg h "$(hw_approval_hash)"
+  local in_cc=false; [[ -z "${CLAUDECODE:-}" ]] || in_cc=true
+  st_update '.approved = {sha: $h, at: $at, in_claude_code: $c} | note("approved by the user")' --arg h "$(hw_approval_hash)" --argjson c "$in_cc"
   say "approved: run $RUN, $(jq '.permissions.allow | length' "$OVERLAY") rules. Changing the overlay or scope cancels this."
   local c; c=$(st -r '.campaign.name // ""')
   if [[ -n "$c" ]]; then
@@ -464,6 +466,89 @@ hw_check_approved() {  # the run file was approved, the overlay is unchanged, an
   [[ -f "$OVERLAY" ]] || die "no overlay at ${OVERLAY#"$MAIN"/}: run hawthorne overlay"
   ( cmd_lint_overlay "$OVERLAY" >/dev/null ) || { ( cmd_lint_overlay "$OVERLAY" ) >&2; die "refused: the overlay failed its check, above. Fix it (hawthorne overlay), then approve again."; }
   [[ "$a" == "$(hw_approval_hash)" ]] || die "the overlay or scope changed after it was approved. Check them, then: hawthorne approve"
+}
+
+# ---- The approved copy (C-32): what a run launches under, kept where the lead's sandbox can't write -------------
+# $HOME/.local/state/<KIT_NAME>/hawthorne/approved/<key>/<run>/{settings.json,record.json}. XDG_STATE_HOME is not read:
+# tests give each run a throwaway HOME and leave the caller's XDG_* alone.
+hw_approved_dir() {  # prints the run's directory; fails, saying why, when HOME can't anchor it
+  local kn key phys
+  # An id like "." or empty would name a directory that exists already, which skips hw_refuse_other_runs.
+  [[ "$RUN" =~ ^[0-9]{8}T[0-9]{6}Z$ ]] || { echo "hawthorne: the run's id isn't one init makes, so it has no approved copy" >&2; return 1; }
+  [[ "${HOME:-}" == /* ]] || { echo "hawthorne: HOME is empty or not an absolute path, so the approved copy has nowhere safe to go" >&2; return 1; }
+  ka_val kn KIT_NAME || return 1
+  # The physical path: in a workspace $MAIN is the logical one, so one root reached through a symlink would get a second copy.
+  phys=$(cd "$MAIN" && pwd -P) || { echo "hawthorne: couldn't resolve $MAIN for the approved copy's path" >&2; return 1; }
+  key=$(printf '%s' "$phys" | sha256sum | cut -c1-16)
+  [[ "$key" =~ ^[0-9a-f]{16}$ ]] || { echo "hawthorne: couldn't hash $MAIN for the approved copy's path" >&2; return 1; }
+  printf '%s/.local/state/%s/hawthorne/approved/%s/%s\n' "$HOME" "$kn" "$key" "$RUN"
+}
+hw_put() {  # hw_put <dest>: stdin to a temp file beside it, then mv, so a reader never sees half a file
+  local t; t=$(mktemp "$1.XXXXXX") || return 1
+  { cat > "$t" && mv "$t" "$1"; } || { rm -f "$t"; return 1; }
+}
+hw_write_record() {  # hw_write_record <dir> <by> <approval hash>: the record for the copy already in <dir>; fails unless it reads back
+  local copy=$1/settings.json rec=$1/record.json sha
+  sha=$(sha256sum < "$copy") || die "couldn't hash $copy"; sha=${sha%% *}
+  [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || die "couldn't hash $copy"
+  jq -n --arg a "$3" --arg s "$sha" --arg at "$(hw_ts)" --arg by "$2" '{approval: $a, copy_sha: $s, written_at: $at, by: $by}' | hw_put "$rec" \
+    || die "couldn't write the approved copy's record $rec"
+  jq -e --arg a "$3" --arg s "$sha" '.approval == $a and .copy_sha == $s' "$rec" >/dev/null 2>&1 \
+    || die "the approved copy's record $rec doesn't read back as written. Nothing launches"
+}
+hw_write_approved() {  # hw_write_approved <by>: copy the live overlay and its record; fails unless both read back as written (R3 to R5)
+  (
+    umask 077  # in a subshell: new directories 700, files 600, and the caller keeps its umask
+    local by=$1 dir state p i copy ap want
+    local -a parts
+    dir=$(hw_approved_dir) || exit 2
+    state=$HOME/.local/state; p=$state
+    mkdir -p "$state" || die "can't create $state"
+    IFS=/ read -ra parts <<<"${dir#"$state/"}"
+    for i in "${!parts[@]}"; do
+      p+=/${parts[i]}
+      if [[ -L "$p" || ( -e "$p" && ! -d "$p" ) ]]; then die "$p is a symlink or not a directory, so the approved copy can't go there"
+      elif [[ -d "$p" ]]; then [[ -w "$p" && -x "$p" ]] || die "$p isn't writable, so the approved copy can't go there"
+      else mkdir "$p" || die "can't create $p for the approved copy"; fi
+      # Only the last three levels are ours to tighten: ~/.local/state and the kit's directory may be shared.
+      (( i < ${#parts[@]} - 3 )) || chmod 700 "$p" || die "can't tighten $p"
+    done
+    copy=$dir/settings.json
+    hw_put "$copy" < "$OVERLAY" || die "couldn't write the approved copy $copy"
+    cmp -s "$copy" "$OVERLAY" || die "the approved copy $copy doesn't read back as the live overlay $OVERLAY. Nothing launches"
+    ap=$(hw_approval_hash_of "$copy"); want=$(st -er '.approved.sha') || die "the run file has no approval"
+    [[ "$ap" =~ ^[0-9a-f]{64}$ && "$ap" == "$want" ]] \
+      || die "the approval hash over $copy isn't the one the run file recorded (live overlay $OVERLAY). Check them, then: hawthorne approve"
+    hw_write_record "$dir" "$by" "$ap"
+  )
+}
+hw_check_copy() {  # prints which check failed and returns 1; the copy is intact, was approved, and is the live overlay (R11)
+  local dir copy rec csha rsha rap want
+  dir=$(hw_approved_dir 2>&1) || { printf '%s\n' "$dir"; return 1; }
+  copy=$dir/settings.json rec=$dir/record.json
+  [[ -f "$copy" && -r "$copy" ]] || { echo "the approved copy $copy is missing or unreadable"; return 1; }
+  [[ -f "$rec" && -r "$rec" ]] || { echo "the approved copy's record $rec is missing or unreadable"; return 1; }
+  csha=$(sha256sum < "$copy") || { echo "couldn't hash the approved copy $copy"; return 1; }; csha=${csha%% *}
+  rsha=$(jq -er '.copy_sha | select(type == "string")' "$rec" 2>/dev/null) || { echo "the record $rec has no copy_sha"; return 1; }
+  rap=$(jq -er '.approval | select(type == "string")' "$rec" 2>/dev/null) || { echo "the record $rec has no approval"; return 1; }
+  want=$(st -er '.approved.sha | select(type == "string")' 2>/dev/null) || { echo "the run file has no approval hash"; return 1; }
+  [[ "$csha" =~ ^[0-9a-f]{64}$ && "$csha" == "$rsha" ]] || { echo "the approved copy $copy changed: its sha256 isn't the one in $rec"; return 1; }
+  [[ -n "$want" && "$rap" == "$want" ]] || { echo "the approval in $rec isn't the run file's approval hash"; return 1; }
+  { [[ -f "$OVERLAY" ]] && cmp -s "$OVERLAY" "$copy"; } || { echo "the live overlay $OVERLAY isn't the approved copy $copy"; return 1; }
+}
+hw_approval_line() {  # R2: when the approval was given, and where; a 0.8.3 approval has no place
+  local l; l=$(st -r '"approved " + .approved.at + (if .approved.in_claude_code == null then "" elif .approved.in_claude_code then ", inside Claude Code" else ", in your shell" end)' | hw_clean) || die "can't read the approval from $RUN_JSON"
+  say "$l"
+}
+hw_rule_diff() {  # hw_rule_diff <old copy> <new overlay>: allow rules only, as + and - lines (R7)
+  local o n plus minus
+  # An old copy that can't be read is what --new-overlay is there to replace, so it only loses the diff.
+  o=$(jq -r '.permissions.allow[]?' "$1" 2>/dev/null | LC_ALL=C sort -u)
+  n=$(jq -r '.permissions.allow[]?' "$2" | LC_ALL=C sort -u) || die "can't read the allow rules of $2"
+  plus=$(LC_ALL=C comm -13 <(printf '%s\n' "$o") <(printf '%s\n' "$n") | sed -e '/^$/d' -e 's/^/+ /') || die "can't compare the allow rules"
+  minus=$(LC_ALL=C comm -23 <(printf '%s\n' "$o") <(printf '%s\n' "$n") | sed -e '/^$/d' -e 's/^/- /') || die "can't compare the allow rules"
+  # The rules come from the checkout, and the diff is the only place the user sees what was added: no escapes.
+  printf '%s\n%s\n' "$plus" "$minus" | hw_clean | sed '/^$/d'
 }
 
 # ---- The probe: does a sandbox-excluded command really run outside the sandbox under this overlay? -------------
