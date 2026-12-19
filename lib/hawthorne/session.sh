@@ -126,13 +126,15 @@ hw_launch() {  # starts the supervisor detached; prints how to watch it
 hw_sane_numbers() {  # the lead can write the run file, and the supervisor's arithmetic evaluates a variable's text as code
   # A number in range keeps its value, so a normal run's file is unchanged. Otherwise: a safe default, 0 for the budget
   # (which stops the run). Failure ends the run: never go on with a file that wasn't cleaned.
+  # .segment_started is an epoch time (about 1.8e9), so it gets 1e11: under 1e9 it was nulled and used time never added up.
   st_update '
-    def n($d): if type == "number" and . >= 0 and . <= 1e9 then (if . > 0 and . < 0.001 then 0 else . end) else $d end;
+    def n($d; $hi): if type == "number" and . >= 0 and . <= $hi then (if . > 0 and . < 0.001 then 0 else . end) else $d end;
+    def n($d): n($d; 1e9);
     def whole($d): n($d) | if type == "number" then floor else . end;
     def fix(k; f; $nullok): if has(k) and (.[k] != null or ($nullok | not)) then .[k] |= f else . end;
     fix("heartbeat_seconds"; whole(0); false) | fix("restarts"; whole(0); false) | fix("gate_lines_at_start"; whole(0); false)
     | fix("budget_seconds"; n(0); false) | fix("used_seconds"; n(0); false) | fix("spent_usd"; n(0); false)
-    | fix("max_usd"; n(0); true) | fix("segment_started"; n(null); true) | fix("per_session"; whole(null); true)
+    | fix("max_usd"; n(0); true) | fix("segment_started"; n(null; 1e11); true) | fix("per_session"; whole(null); true)
     | fix("finished_at_launch"; whole(0); true)'
 }
 hw_per_session() {  # prints the number, base 10; 9 digits at most so bash arithmetic can't overflow
