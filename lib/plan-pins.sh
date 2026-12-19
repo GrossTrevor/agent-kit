@@ -100,3 +100,23 @@ pp_unflagged() {
   done
   return 0
 }
+
+# pp_pinned_ok <file as R1 writes it>: 0 only when pinned.json beside the run's approved copy names exactly that file.
+# Anything it can't read or doesn't trust is "not pinned" (R10, R11).
+pp_pinned_ok() {
+  local ap=${HAWTHORNE_APPROVED:-} kn="" pre real rpre pins size
+  [[ "$ap" == /* && "$ap" != *..* && "${HOME:-}" == /* ]] || return 1
+  ka_val kn KIT_NAME || return 1
+  [[ -n "$kn" ]] || return 1
+  pre="$HOME/.local/state/$kn/hawthorne/approved"
+  # Both sides resolved: ~/.local/state may itself be a symlink, and a link out of the directory is the lead's to write.
+  # pinned.json is read from the resolved directory, so what was checked is what is read.
+  real=$(realpath -e -- "$ap" 2>/dev/null) && rpre=$(realpath -e -- "$pre" 2>/dev/null) || return 1
+  [[ -n "$rpre" && "$real" == "$rpre"/* && -f "$real" ]] || return 1
+  pins=${real%/*}/pinned.json
+  [[ -f "$pins" && ! -L "$pins" && -r "$pins" ]] || return 1
+  size=$(stat -c %s -- "$pins" 2>/dev/null) && [[ "$size" =~ ^[0-9]+$ ]] && (( size <= 1048576 )) || return 1
+  # Slurped, so a file of several JSON documents is refused whole rather than judged by its last one.
+  jq -es --arg f "$1" 'length == 1 and (.[0] | type == "array" and all(.[]; type == "object" and (.file | type) == "string")
+    and any(.[]; .file == $f))' < "$pins" >/dev/null 2>&1 || return 1
+}
