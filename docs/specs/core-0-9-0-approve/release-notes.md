@@ -99,9 +99,11 @@ Check this list against the diff again after any fix round.
   0.8.3 (for the backlog).
 - The morning report (`lib/hawthorne/report.sh:74` and `:311`) still evaluates `.gate_lines_at_start` and
   `.budget_seconds` from the run file. The supervisor resets both just before its report, but a process the lead left
-  running can put a command back in between, and it then runs outside the sandbox. `hawthorne report` by hand, on a run
-  whose supervisor died, has no reset at all. report.sh belongs to stage S4, and 0.8.3 has this too (review r1 and r2,
-  for the backlog; fix it in S4).
+  running can put a command back in between, and it then runs outside the sandbox. `hawthorne report` by hand has no
+  reset at all, on any run. report.sh belongs to stage S4, and 0.8.3 has this too (review r1 to r3, for the backlog; fix
+  it in S4).
+- The supervisor doesn't look for a stop between two lead sessions, so a stop asked for in that pause (5 seconds by
+  default) starts one more session. After a checkpoint as after any session, as in 0.8.3 (review r3, for the backlog).
 - The run's hooks and supervisor write `gate.log` and other files in `.agent/hawthorne/` through a symlink the lead can
   make, as in 0.8.3 (review r1, for the backlog).
 - `--new-overlay`'s diff strips control characters, but not the C1 range (U+0080 to U+009F), which some terminals act on
