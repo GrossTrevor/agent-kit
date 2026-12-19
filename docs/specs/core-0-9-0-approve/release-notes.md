@@ -38,8 +38,9 @@ split into several lead sessions. With no new flag, these differ from 0.8.3:
 **Fixed: the supervisor no longer evaluates what the lead wrote (review r1, finding 1)**
 - A run's lead can write the files in `.agent/hawthorne/`. The supervisor put the text of `stop.grace`, and of numbers in
   the run file, into bash arithmetic, which runs a command hidden in them, outside the sandbox. 0.8.3 and earlier have
-  this too. Now `stop.grace` must be digits, and the supervisor resets a run-file number that isn't a number in range to
-  a safe default, before it or the report uses it. A budget that isn't a number becomes 0, which stops the run.
+  this too. Now `stop.grace` must be digits, and the supervisor checks each run-file number where it uses it. It also
+  resets one that is missing or out of range to a safe default, around each session and before the report. A budget that
+  isn't a number becomes 0, which stops the run. The report's own two lines are a known limit, below.
 
 **New: per-session checkpoints (C-39; R17 to R24)**
 - `hawthorne start --per-session N` starts a fresh lead session after every N tasks that end done or parked. It is off by
@@ -72,6 +73,7 @@ From `git diff --name-only main HEAD -- tests/`. New:
 - `tests/test-hawthorne-per-session.sh`
 - `tests/test-hawthorne-resume-budget-record.sh` (the lead's finding on T1: `--budget` recorded a forged approval)
 - `tests/test-hawthorne-approve-review-r1-0-9-0.sh` (review r1's findings 1 to 7)
+- `tests/test-hawthorne-approve-review-r2-0-9-0.sh` (review r2's findings 1 to 4)
 - `tests/test-hawthorne-session-time-0-9-0.sh` (the lead's finding on r1's fix round: it dropped each session's time)
 - `tests/test-moab-flags-0-9-0.sh`
 
@@ -95,9 +97,18 @@ Check this list against the diff again after any fix round.
   compared. The next `resume` refuses a changed scope (review r1, for the backlog).
 - A lead that writes a later `.segment_started` into the run file during its session can outlast the time budget, as in
   0.8.3 (for the backlog).
-- `hawthorne report`, run by hand on a run whose supervisor died, still evaluates `.gate_lines_at_start` and
-  `.budget_seconds` from the run file. `lib/hawthorne/report.sh` belongs to stage S4 (review r1, for the backlog).
+- The morning report (`lib/hawthorne/report.sh:74` and `:311`) still evaluates `.gate_lines_at_start` and
+  `.budget_seconds` from the run file. The supervisor resets both just before its report, but a process the lead left
+  running can put a command back in between, and it then runs outside the sandbox. `hawthorne report` by hand, on a run
+  whose supervisor died, has no reset at all. report.sh belongs to stage S4, and 0.8.3 has this too (review r1 and r2,
+  for the backlog; fix it in S4).
 - The run's hooks and supervisor write `gate.log` and other files in `.agent/hawthorne/` through a symlink the lead can
   make, as in 0.8.3 (review r1, for the backlog).
+- `--new-overlay`'s diff strips control characters, but not the C1 range (U+0080 to U+009F), which some terminals act on
+  (review r2, for the backlog).
+- A campaign stage whose time is used up is told to run `hawthorne resume <run> --budget 2h`, which refuses for a stage,
+  and `moab resume` has no `--budget`. 0.8.3 does the same (review r2, for the backlog).
+- `moab`'s preflight puts `.budget.days` from campaign.json into bash arithmetic (`lib/moab/stage.sh:222`). By reading
+  only, and 0.8.3 has it (review r2, for the backlog).
 - `start` trusts the approval in the run file it is given. A run file forged overnight under a new id is caught by
   `resume`, not by `start` (for the backlog).
