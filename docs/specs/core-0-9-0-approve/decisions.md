@@ -91,3 +91,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: wanting tonight's check-in limited to design.md's list.
   If it turns out wrong: the unset does nothing when the variable isn't set, so there is nothing to undo.
 **Timeline impact:** none for any option, until 0.9.0 is installed.
+
+### D-6: When a resumed run has no approved copy, does resume write one by itself?   [blocks: T1's fix round]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-12-18 by hawthorne · **Decided:** 2026-12-18
+**Answer (Hawthorne, review in the morning):** Option A. it only tightens resume, it keeps D-2 A's promise that a forged approval can't get through, and it costs one flag in a rare case
+  To reverse: delete the one condition in cmd_resume (lib/hawthorne/session.sh) that looks for another run's copy, and its test cases (cost: a few lines and one new test file's cases; no state or file format changes)
+**Unblocked:** T1's fix round
+**Why it matters now:** R9 lets a run forged overnight through plain `resume`, which D-2 A says can't happen. The fix narrows R9.
+**Context:**
+- The lead can write a new run file, the overlay and `current`. Resume finds no copy for that id and writes one from the live overlay (`lib/hawthorne/session.sh:222`). Shown by `.agent/review/repro-0-9-0-approve-r1-forged-current.sh`.
+- The report tells the user to type `hawthorne resume` with no id (`lib/hawthorne/report.sh:56`). Moab takes the id from its own state file, also in `.agent/`.
+- R9 names two honest cases: a run started before 0.9.0, and a copy that was removed.
+**Options:**
+  A. When this repo's approved directory holds another run's copy but has no directory for this run, refuse unless `--new-overlay` is given. Otherwise do as R9 says. A few lines. A run 0.8.3 started needs the flag if a 0.9.0 run came after it.
+  B. Keep R9, print that no copy existed, and list it as a known limit.
+**Recommendation:** A, because it keeps D-2 A's promise at the cost of one flag in a rare case. Confidence: medium.
+  What would change it: resuming old runs after newer ones turning out to be common.
+  If it turns out wrong: the refusal names the flag, and removing the check is one condition.
+**Timeline impact:** A: none, it fits in this fix round. B: none.
