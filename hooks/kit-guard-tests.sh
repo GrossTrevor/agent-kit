@@ -4,7 +4,8 @@
 #  - existing tests on the base branch (and snapshots, TLA+ configs): blocked; new tests are fine. PROTECTED_TESTS
 #    replaces the built-in and the kit's globs; kit_test_globs adds to either (a crash there refuses every edit).
 #  - an agent whose agent_type is the adapter's AGENT_IMPLEMENTER also can't touch tests committed at HEAD.
-# Human override for one task: touch .agent/allow-test-edits  (delete it afterwards)
+# Human override for one task: touch .agent/allow-test-edits  (delete it afterwards). A run (HAWTHORNE_APPROVED set)
+# ignores it and unlocks only the files pinned.json beside its approved copy names.
 # Fails closed: exit 2, ending in kit-info health, when jq or git is missing, the adapter or a library won't load, the
 # payload isn't JSON, or anything inside the hook errors. Exit 2 also blocks an edit of a protected test.
 set -uo pipefail
@@ -74,9 +75,18 @@ if [[ -n "$impl" && "$agent_type" == "$impl" ]] && git -C "$root" cat-file -e "H
   base=HEAD; where="HEAD (committed by the test-writer)"
 fi
 if git -C "$root" cat-file -e "$base:$rel" 2>/dev/null; then
+  hint=" The user can allow it with: touch .agent/allow-test-edits" unpinned=""
+  if [[ -n "${HAWTHORNE_APPROVED:-}" ]]; then
+    pin=$rel
+    if kc_multi; then pin="$(kc_repo_name "$(main_root "$root")" "$KS_CFG")/$rel"; fi
+    # shellcheck source=/dev/null
+    if . "$CORE_HOME/lib/plan-pins.sh" 2>/dev/null && pp_pinned_ok "$pin"; then exit 0; fi
+    hint="" unpinned="It isn't pinned for this run: plan.md's ## Pinned locked edits names the files a run may change."
+  fi
   {
     echo "Blocked: $rel is an existing test on $where. Tests encode the spec; change the code, not the test."
-    echo "If the test is wrong, stop and explain why (cite the requirement). The user can allow it with: touch .agent/allow-test-edits"
+    echo "If the test is wrong, stop and explain why (cite the requirement).$hint"
+    [[ -z "$unpinned" ]] || echo "$unpinned"
   } >&2
   exit 2
 fi
