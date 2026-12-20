@@ -104,8 +104,16 @@ No locked test, fixture, render sum or pinned source changed. Check this list ag
 - The guard checks that the approved copy is under `approved/`, not that it belongs to this checkout or this run. Only
   the launcher sets the path, and a lead can't write there (for the backlog).
 - The guard blocks a pinned file when it can't be sure of the repo's name as plan.md writes it: in a workspace reached
-  through a symlink, in one that sits inside another enabled workspace, when a kit marker file lies between the root and
-  the repo, and for a repo at the workspace's own root (review r1 and r2, for the backlog).
+  through a symlink, in one that sits inside another enabled workspace, when a kit marker file lies anywhere below the
+  root on the way to the file (the repo's own marker included), and for a repo at the workspace's own root (review r1 to
+  r3, for the backlog).
+- A lead can still take a test out of the lock without a pin, as in 0.8.3 (review r3, for the backlog): by moving,
+  removing or hiding the kit's own directory, by making a new git repo inside the tests directory, or, in a workspace, by
+  an edit through a link that sits outside it. The repros ran the hooks only, so whether a run's sandbox stops the first
+  isn't known.
+- Three odd layouts open an unpinned locked test through a pin (review r3, for the backlog): a repo whose `.git` was
+  replaced by a file that names the pinned repo; a marker above the workspace with a linked worktree beside it and a
+  pinned repo named like the workspace's directory; and a file whose name is the pinned one plus a newline.
 - `hawthorne start` doesn't print the pinned rows. A process that can write the checkout between `approve` and `start`
   can add a row to plan.md and the run file and record the new hash, and no command shows it. The overlay's allow rules
   have the same gap, as in 0.8.3 (review r2, for the backlog).
