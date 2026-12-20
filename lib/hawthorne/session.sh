@@ -79,7 +79,21 @@ hw_refuse_weakened() {  # a run never starts with a guard already switched off (
     f=${e%%|*}; [[ -n "$f" ]] || continue
     [[ ! -e "$MAIN/$f" ]] || die "refused: $f exists, which ${e#*|}. Delete it."
   done < <(ka_get WEAKENED_FILES)
+  hw_refuse_override  # last, so a kit that lists the override keeps its own words (R16)
   return 0
+}
+hw_check_pins() {  # R6: plan.md's table, read where init read it, is still the one that was approved
+  local slugs s ship got want
+  slugs=$(st -r '.specs[].slug') || die "can't read the run's specs from $RUN_JSON"
+  while IFS= read -r s; do
+    [[ -n "$s" ]] || continue
+    ship=$(st -r --arg s "$s" '.specs[] | select(.slug == $s) | .ship // ""') || die "can't read $s from $RUN_JSON"
+    want=$(st -c --arg s "$s" '[(.pinned // [])[] | select(.slug == $s)]') || die "can't read the pinned locked edits from $RUN_JSON"
+    got=$(hw_plan_pins "$s" "$ship" 2>/dev/null) \
+      && got=$(jq -Rnc --arg s "$s" '[inputs | select(. != "") | split("\t") | {slug: $s, file: .[0], task: .[1], change: .[2]}]' <<<"$got") || got=unreadable
+    [[ "$got" == "$want" ]] \
+      || die "refused: plan.md's pinned locked edits for $s changed after the run was prepared. Prepare it again: /hawthorne prep $(st -r '[.specs[].slug] | join(" ")')"
+  done <<<"$slugs"
 }
 hw_weakened_vars() { ka_get WEAKENED_ENV | cut -d'|' -f1 | grep -E '^[A-Za-z_][A-Za-z0-9_]*$'; }
 hw_backend() {
@@ -159,6 +173,7 @@ cmd_start() {
   [[ "$(st -r '.finished_at // ""')" == "" && "$(st -r '.segment_started // ""')" == "" && "$(st '.used_seconds')" == 0 ]] \
     || die "run $RUN has already been started. To continue it: hawthorne resume $RUN"
   hw_check_approved
+  hw_check_pins
   hw_write_approved start || exit 2
   hw_refuse_weakened
   local dirty; dirty=$(hw_tree_dirty)
@@ -244,6 +259,7 @@ cmd_resume() {
   hw_alive && die "this run is still going. See hawthorne status."
   hw_sane_numbers
   hw_check_approved
+  hw_check_pins
   # Before the budget changes anything: a resume that's refused for the overlay adds no time.
   dir=$(hw_approved_dir) || exit 2
   rcmd=$(hw_resume_cmd) || exit 2
