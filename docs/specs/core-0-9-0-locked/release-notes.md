@@ -79,6 +79,7 @@ From `git diff --name-only main HEAD -- tests/`. New:
 - `tests/test-hawthorne-pinned-run.sh` (`pinned.json`, the check before each session, `start`, `resume`, `preflight`)
 - `tests/test-plan-pins-flag.sh` (`questions` and `--check`)
 - `tests/test-plan-pins-review-r1-0-9-0.sh` (review r1's findings 1 to 8)
+- `tests/test-plan-pins-review-r2-0-9-0.sh` (review r2's finding 9)
 
 No locked test, fixture, render sum or pinned source changed. Check this list against the diff again after any fix round.
 
@@ -102,12 +103,21 @@ No locked test, fixture, render sum or pinned source changed. Check this list ag
   it, isn't listed (for the backlog).
 - The guard checks that the approved copy is under `approved/`, not that it belongs to this checkout or this run. Only
   the launcher sets the path, and a lead can't write there (for the backlog).
-- In a workspace reached through a symlink, the guard can't name the repo the way plan.md does, so it treats the file as
-  not pinned and blocks it, even when the table names it. It never opens through another repo's pin (review r1; for the
-  backlog).
+- The guard blocks a pinned file when it can't be sure of the repo's name as plan.md writes it: in a workspace reached
+  through a symlink, in one that sits inside another enabled workspace, when a kit marker file lies between the root and
+  the repo, and for a repo at the workspace's own root (review r1 and r2, for the backlog).
+- `hawthorne start` doesn't print the pinned rows. A process that can write the checkout between `approve` and `start`
+  can add a row to plan.md and the run file and record the new hash, and no command shows it. The overlay's allow rules
+  have the same gap, as in 0.8.3 (review r2, for the backlog).
+- In a workspace, a marker file an agent writes below the root, holding `PROTECTED_TESTS=none`, switches the test lock
+  off for the repos under it, as in 0.8.3 (review r2, for the backlog).
+- Some spellings of the table are still read as nothing pinned, and the night blocks on the edit: two spaces after `##`,
+  `###`, a heading indented by a space, and rows without a leading `|`. A table quoted in a code fence counts as the real
+  one, and `init` shows it (review r2, for the backlog).
 - The test guard misses an edit through a link that sits in another git repo inside the checkout, as in 0.8.3 (review r1,
   for the backlog).
 - `init` accepts a pin that can never match, such as `./tests/a.sh` or a file that doesn't exist, and the night then
   blocks on the edit (review r1, for the backlog).
 - A table over 1 MiB passes `start` and unlocks nothing: only the guard has the size cap (review r1, for the backlog).
-- Two-byte C1 control characters (U+0080 to U+009F) aren't stripped from printed rows (review r1, for the backlog).
+- Two-byte C1 control characters (U+0080 to U+009F) and Unicode direction marks aren't stripped from printed rows (review
+  r1 and r2, for the backlog).

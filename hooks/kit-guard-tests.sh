@@ -80,8 +80,10 @@ if git -C "$root" cat-file -e "$base:$rel" 2>/dev/null; then
     pin=$rel
     if kc_multi; then
       # A workspace reached through a symlink has a logical path here and git a physical one: no name then, so no pin.
+      # A marker file an agent writes between the workspace root and a repo shortens the name to another repo's, so an
+      # enabled root above the one found means no name either.
       pin=$(main_root "$root")
-      if [[ "$pin" == "$KS_CFG"/* ]]; then pin="${pin#"$KS_CFG"/}/$rel"; else pin=""; fi
+      if [[ "$pin" == "$KS_CFG"/* ]] && ! kc_find_root "${KS_CFG%/*}/" >/dev/null; then pin="${pin#"$KS_CFG"/}/$rel"; else pin=""; fi
     fi
     # shellcheck source=/dev/null
     if [[ -n "$pin" ]] && . "$CORE_HOME/lib/plan-pins.sh" 2>/dev/null && pp_pinned_ok "$pin"; then exit 0; fi
