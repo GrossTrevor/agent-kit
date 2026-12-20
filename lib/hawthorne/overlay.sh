@@ -446,9 +446,13 @@ hw_approval_hash() { hw_approval_hash_of "$OVERLAY"; }
 cmd_approve() {
   hw_run "${1:-}"
   ( cmd_lint_overlay "$OVERLAY" ) || die "refused: the overlay failed its check, above. Nothing is approved."
-  local in_cc=false; [[ -z "${CLAUDECODE:-}" ]] || in_cc=true
-  st_update '.approved = {sha: $h, at: $at, in_claude_code: $c} | note("approved by the user")' --arg h "$(hw_approval_hash)" --argjson c "$in_cc"
+  local in_cc=false snap h; [[ -z "${CLAUDECODE:-}" ]] || in_cc=true
+  # One read serves the hash and the rows shown, so what is approved is what the user saw.
+  snap=$(cat "$RUN_JSON") || die "can't read $RUN_JSON"
+  h=$(hw_approval_hash_of "$OVERLAY" <(printf '%s' "$snap"))
+  st_update '.approved = {sha: $h, at: $at, in_claude_code: $c} | note("approved by the user")' --arg h "$h" --argjson c "$in_cc"
   say "approved: run $RUN, $(jq '.permissions.allow | length' "$OVERLAY") rules. Changing the overlay or scope cancels this."
+  hw_print_pins <(printf '%s' "$snap")
   local c; c=$(st -r '.campaign.name // ""')
   if [[ -n "$c" ]]; then
     say "This is stage $(st -r '.campaign.stage') of the Moab campaign $c. From your own shell: moab start $c (or moab resume $c if it was stopped)"
@@ -525,11 +529,12 @@ hw_write_approved() {  # hw_write_approved <by>: copy the live overlay and its r
     copy=$dir/settings.json
     hw_put "$copy" < "$OVERLAY" || die "couldn't write the approved copy $copy"
     cmp -s "$copy" "$OVERLAY" || die "the approved copy $copy doesn't read back as the live overlay $OVERLAY. Nothing launches"
-    ap=$(hw_approval_hash_of "$copy"); want=$(st -er '.approved.sha') || die "the run file has no approval"
+    local snap; snap=$(cat "$RUN_JSON") || die "can't read $RUN_JSON"
+    ap=$(hw_approval_hash_of "$copy" <(printf '%s' "$snap")); want=$(jq -er '.approved.sha' <<<"$snap") || die "the run file has no approval"
     [[ "$ap" =~ ^[0-9a-f]{64}$ && "$ap" == "$want" ]] \
       || die "the approval hash over $copy isn't the one the run file recorded (live overlay $OVERLAY). Check them, then: hawthorne approve"
     local pins=$dir/pinned.json rows
-    rows=$(st -c '.pinned // []') || die "can't read the pinned locked edits from $RUN_JSON"
+    rows=$(jq -c '.pinned // []' <<<"$snap") || die "can't read the pinned locked edits from $RUN_JSON"
     if [[ "$rows" == '[]' ]]; then
       rm -f -- "$pins" || die "$pins is in the way: this run pins nothing"
     else

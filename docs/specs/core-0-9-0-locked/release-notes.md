@@ -27,9 +27,13 @@ override `.agent/allow-test-edits` no longer works in a run. With no table in pl
   ```
 
 - `hawthorne init` reads the table from the same plan.md as the verify commands, stores it as `.pinned` in the run file,
-  and prints the rows. `hawthorne overlay` prints them again before it asks for approval. `init` refuses, and writes no
-  run file, when a row has an empty cell, a `file` that is absolute or holds `..`, a glob character or a control
-  character, or a task the plan doesn't have.
+  and prints the rows. `hawthorne overlay` prints them again before it asks for approval, `hawthorne approve` prints
+  them after its "approved:" line, and `resume --new-overlay` prints the rows it wrote to `pinned.json`. Control
+  characters in a printed row show as `?`. `init` refuses, and writes no run file, when a row has an empty cell, a `file`
+  that is absolute or holds `..`, a glob character or a control character, a `change` holding a control character (a tab
+  is fine), or a task the plan doesn't have. It also refuses a table it would otherwise read only in part: a heading
+  that begins `## Pinned locked edits` but isn't exactly it, an indented `|` line in the section, a CRLF plan.md that
+  holds the section, and a plan.md with a NUL byte that holds the section.
 - The approval hash covers the rows. With nothing pinned the hash is what it was in 0.8.3.
 - `hawthorne start` and `resume` read the table again and refuse when it isn't the one that was approved:
   `refused: plan.md's pinned locked edits for <slug> changed after the run was prepared. Prepare it again: /hawthorne prep <slugs>`.
@@ -74,6 +78,7 @@ From `git diff --name-only main HEAD -- tests/`. New:
 - `tests/test-kit-guard-tests-pinned.sh` (the two guards in a run, with the property case)
 - `tests/test-hawthorne-pinned-run.sh` (`pinned.json`, the check before each session, `start`, `resume`, `preflight`)
 - `tests/test-plan-pins-flag.sh` (`questions` and `--check`)
+- `tests/test-plan-pins-review-r1-0-9-0.sh` (review r1's findings 1 to 8)
 
 No locked test, fixture, render sum or pinned source changed. Check this list against the diff again after any fix round.
 
@@ -97,5 +102,12 @@ No locked test, fixture, render sum or pinned source changed. Check this list ag
   it, isn't listed (for the backlog).
 - The guard checks that the approved copy is under `approved/`, not that it belongs to this checkout or this run. Only
   the launcher sets the path, and a lead can't write there (for the backlog).
-- In a workspace reached through a symlink, a repo's name can fall back to its directory's name, so a file pinned as
-  `src/<repo>/…` stays blocked. Read from the code, not tested (for the backlog).
+- In a workspace reached through a symlink, the guard can't name the repo the way plan.md does, so it treats the file as
+  not pinned and blocks it, even when the table names it. It never opens through another repo's pin (review r1; for the
+  backlog).
+- The test guard misses an edit through a link that sits in another git repo inside the checkout, as in 0.8.3 (review r1,
+  for the backlog).
+- `init` accepts a pin that can never match, such as `./tests/a.sh` or a file that doesn't exist, and the night then
+  blocks on the edit (review r1, for the backlog).
+- A table over 1 MiB passes `start` and unlocks nothing: only the guard has the size cap (review r1, for the backlog).
+- Two-byte C1 control characters (U+0080 to U+009F) aren't stripped from printed rows (review r1, for the backlog).

@@ -78,9 +78,13 @@ if git -C "$root" cat-file -e "$base:$rel" 2>/dev/null; then
   hint=" The user can allow it with: touch .agent/allow-test-edits" unpinned=""
   if [[ -n "${HAWTHORNE_APPROVED:-}" ]]; then
     pin=$rel
-    if kc_multi; then pin="$(kc_repo_name "$(main_root "$root")" "$KS_CFG")/$rel"; fi
+    if kc_multi; then
+      # A workspace reached through a symlink has a logical path here and git a physical one: no name then, so no pin.
+      pin=$(main_root "$root")
+      if [[ "$pin" == "$KS_CFG"/* ]]; then pin="${pin#"$KS_CFG"/}/$rel"; else pin=""; fi
+    fi
     # shellcheck source=/dev/null
-    if . "$CORE_HOME/lib/plan-pins.sh" 2>/dev/null && pp_pinned_ok "$pin"; then exit 0; fi
+    if [[ -n "$pin" ]] && . "$CORE_HOME/lib/plan-pins.sh" 2>/dev/null && pp_pinned_ok "$pin"; then exit 0; fi
     hint="" unpinned="It isn't pinned for this run: plan.md's ## Pinned locked edits names the files a run may change."
   fi
   {
