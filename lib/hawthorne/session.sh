@@ -311,6 +311,7 @@ cmd_resume() {
   st_update '.stop_reason = null | .stop_detail = null | .finished_at = null | .segment_started = null | .safety = null | .restarts += 1 | note("resumed")'
   printf '%s\n' "$RUN" > "$HW_DIR/current"
   hw_approval_line
+  if (( new_overlay )) && [[ -f "$dir/pinned.json" ]]; then hw_print_pins "$dir/pinned.json"; fi  # what the guard will read
   hw_launch
   say "hawthorne: run $RUN resumed. $(hw_counts)."
 }

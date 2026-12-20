@@ -199,6 +199,8 @@ hw_refs_hash() {
 # ---- prep ---------------------------------------------------------------------------------------------
 cmd_preflight() {
   (( $# )) || die "usage: hawthorne preflight <slug...>"
+  # Moab passes on only ok, FAIL and note lines, so the refusal below wouldn't reach its user.
+  [[ ! -e "$MAIN/.agent/allow-test-edits" ]] || say "note  .agent/allow-test-edits exists: delete it, and pin the locked edits in plan.md"
   hw_refuse_override
   local bad=0 slug j phase dirty help cur r b lab onbase=1
   check() { if [[ "$1" == ok ]]; then say "ok    $2"; else say "FAIL  $2"; bad=1; fi; }
@@ -370,18 +372,28 @@ hw_plan_verifies() {  # hw_plan_verifies <slug> <ids, space separated> [<ship>] 
 # hw_plan_pins <slug> [<ship>]: pp_table over the plan.md that hw_plan_verifies reads. A read that fails refuses, so it
 # can't pass as "nothing pinned"; a spec with no plan.md at the source has no table (0.8.1: init still goes ahead).
 hw_plan_pins() {
-  local plan
-  plan=$(hw_spec_cat "$1" plan.md "${2:-}" 2>/dev/null) || { echo "plan.md can't be read" >&2; return 1; }
+  local plan n tmp
+  # bash drops a NUL, so a cell would be read as another one. Only a plan with the section can be misread that way.
+  # One read into a file, so the count and the text come from the same bytes and a failed read still refuses.
+  tmp=$(mktemp) || { echo "plan.md can't be read" >&2; return 1; }
+  if ! hw_spec_cat "$1" plan.md "${2:-}" >"$tmp" 2>/dev/null; then rm -f -- "$tmp"; echo "plan.md can't be read" >&2; return 1; fi
+  n=$(LC_ALL=C tr -dc '\000' <"$tmp" | wc -c) || { rm -f -- "$tmp"; echo "plan.md can't be read" >&2; return 1; }
+  plan=$(LC_ALL=C tr -d '\000' <"$tmp") || { rm -f -- "$tmp"; echo "plan.md can't be read" >&2; return 1; }
+  rm -f -- "$tmp"
+  if [[ "$n" =~ ^[0-9]+$ ]] && (( n > 0 )) && grep -qi '^## pinned locked edits' <<<"$plan"; then
+    echo "plan.md holds a NUL byte, so its ## Pinned locked edits can't be read" >&2; return 1
+  fi
   pp_table <<<"$plan"
 }
 hw_refuse_override() {
   [[ ! -e "$MAIN/.agent/allow-test-edits" ]] || die "refused: .agent/allow-test-edits exists, which unlocks every existing test. Delete it, and pin the locked edits in plan.md's ## Pinned locked edits instead."
 }
-hw_print_pins() {  # init and overlay show the rows the user approves; nothing pinned prints nothing
-  local n; n=$(jq '(.pinned // []) | length' "$RUN_JSON") || return 1
-  [[ "$n" =~ ^[0-9]+$ ]] && (( n > 0 )) || return 0
-  say "pinned locked edits (the test guard unlocks these files for this run only):"
-  jq -r '.pinned[] | "  \(.slug) \(.task)  \(.file)  (\(.change))"' "$RUN_JSON"
+hw_print_pins() {  # hw_print_pins [<run file or pinned.json>]: the rows the user approves; nothing pinned prints nothing
+  # The lead can write the run file, so no control character reaches the terminal, a newline in a field included.
+  jq -r 'def clean: tostring | gsub("[\u0000-\u001f\u007f]"; "?");
+    (if type == "array" then . else .pinned // [] end) | select(length > 0)
+    | "pinned locked edits (the test guard unlocks these files for this run only):",
+      (.[] | map_values(clean) | "  \(.slug) \(.task)  \(.file)  (\(.change))")' "${1:-$RUN_JSON}"
 }
 
 # hw_recorded <campaign> <repo> <branch> <start>: 0 when a tip that a merged stage of the campaign recorded in this repo
@@ -496,7 +508,8 @@ cmd_init() {
     [[ "$(jq '[.tasks[] | select(.source != "tasks.md")] | length' <<<"$j")" -gt 0 ]] || die "$slug has no plan with a ## Task index: run $(ka_get AGENT_PLANNER) during prep"
     verifies=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
     pins=$(hw_plan_pins "$slug" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" 2>&1) || die "refused: $slug: $pins"
-    pinned=$(jq -Rnc --arg s "$slug" --argjson p "$pinned" '$p + [inputs | select(. != "") | split("\t") | {slug: $s, file: .[0], task: .[1], change: .[2]}]' <<<"$pins") || die "$slug: couldn't read the pinned locked edits"
+    # A process substitution, not --argjson: one argument holds 128 KiB at most.
+    pinned=$(jq -Rnc --arg s "$slug" --slurpfile p <(printf '%s' "$pinned") '$p[0] + [inputs | select(. != "") | split("\t") | {slug: $s, file: .[0], task: .[1], change: .[2]}]' <<<"$pins") || die "$slug: couldn't read the pinned locked edits"
     hw_unmerged_done "$slug" "$j" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$froms")" "$(jq -r '.name // empty' <<<"$campaign")"
     local o; o=$(jq -c --arg s "$slug" '.[$s] // null' <<<"$only")
     [[ "$o" == null ]] || for a in $(jq -r '.[]' <<<"$o"); do
@@ -522,11 +535,11 @@ cmd_init() {
   [[ ! -e "$RUN_JSON" ]] || die "a run called $RUN already exists"
   jq -n --arg id "$id" --arg at "$(hw_ts "$now")" --arg base "$BASE" --argjson secs "$secs" --argjson retries "$retries" \
     --argjson max "${max_usd:-null}" --argjson hb "$hb" --rawfile deleg "$delegation" --argjson specs "$specs" --argjson tasks "$tasks" \
-    --argjson campaign "$campaign" --argjson pinned "$pinned" '
+    --argjson campaign "$campaign" --slurpfile pinned <(printf '%s' "$pinned") '
     {schema: 1, id: $id, created: $at, base: $base, base_sha: null, refs_sha: null, approved: null, campaign: $campaign,
      budget_seconds: $secs, used_seconds: 0, retries: $retries, max_usd: $max, spent_usd: 0, heartbeat_seconds: $hb, delegation: $deleg,
-     specs: $specs, tasks: $tasks, pinned: $pinned, decisions: [], stop_reason: null, stop_detail: null, finished_at: null, segment_started: null,
-     session: null, restarts: 0, safety: null, log: [{at: $at, text: "run created"}]}' > "$RUN_JSON" || die "couldn't write $RUN_JSON"
+     specs: $specs, tasks: $tasks, pinned: $pinned[0], decisions: [], stop_reason: null, stop_detail: null, finished_at: null, segment_started: null,
+     session: null, restarts: 0, safety: null, log: [{at: $at, text: "run created"}]}' > "$RUN_JSON" || { rm -f "$RUN_JSON"; die "couldn't write $RUN_JSON"; }
   printf '%s\n' "$RUN" > "$HW_DIR/current"
   hw_render
   say "run $RUN: $(jq '.tasks | length' "$RUN_JSON") tasks, $(jq '[.tasks[] | select(.status == "parked")] | length' "$RUN_JSON") already waiting on a decision"

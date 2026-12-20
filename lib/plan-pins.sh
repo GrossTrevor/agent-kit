@@ -15,6 +15,12 @@ pp_table() {
     on && /^[ \t]*\|/ { if (hdr) { hdr = 0; next }
       split($0, c, "|"); gsub(/^[ \t]+|[ \t]+$/, "", c[2]); if (c[2] !~ /^:?-+:?$/) print c[2] }' <<<"$plan") || return 1
   rows=$(awk '/^## /{on = (tolower($0) ~ /^## pinned locked edits[ \t]*$/); next} on && /^\|/' <<<"$plan") || return 1
+  l=$(awk '/^## /{h = tolower($0); on = (h ~ /^## pinned locked edits/); if (on && h !~ /^## pinned locked edits[ \t]*$/) print; next}
+    on && /^[ \t]+\|/' <<<"$plan") || return 1
+  if [[ -n "$l" ]]; then
+    printf 'plan.md ## Pinned locked edits: this line would be skipped: %s\n' "$(head -n1 <<<"$l" | tr -d '\000-\010\013-\037\177')" >&2
+    return 1
+  fi
   while IFS= read -r l; do
     [[ -n "$l" ]] || continue
     [[ "$l" =~ ^\|[[:space:]:|-]+$ && "$l" == *---* ]] && continue
@@ -32,6 +38,7 @@ pp_table() {
     elif [[ "$file" == *..* ]]; then why="a file holding .."
     elif [[ "$file" == *[*?[]* ]]; then why="a glob character in file"
     elif [[ "$file" == *[[:cntrl:]]* ]]; then why="a control character in file"
+    elif [[ "${change//$'\t'/ }" == *[[:cntrl:]]* ]]; then why="a control character in change"
     elif ! grep -qxF -- "$task" <<<"$ids"; then why="a task that isn't in ## Task index"; fi
     if [[ -n "$why" ]]; then
       printf 'plan.md ## Pinned locked edits: %s in the row: %s\n' "$why" "$(printf '%s' "$l" | tr -d '\000-\010\013-\037\177')" >&2
