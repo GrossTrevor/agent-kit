@@ -51,6 +51,8 @@ SLIB="$CORE_HOME/lib/status"
 . "$CORE_HOME/lib/common.sh"
 # shellcheck source-path=SCRIPTDIR source=../lib/steps.sh
 . "$CORE_HOME/lib/steps.sh"
+# shellcheck source-path=SCRIPTDIR source=../lib/plan-pins.sh
+. "$CORE_HOME/lib/plan-pins.sh"
 for m in store write decisions backlog render check report campaign handoff; do
   # shellcheck source=/dev/null
   . "$SLIB/$m.sh"
