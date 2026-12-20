@@ -298,7 +298,7 @@ cmd_preflight() {
 
 cmd_questions() {
   (( $# )) || die "usage: hawthorne questions <slug...>"
-  local slug s found=0 txt f j v
+  local slug s found=0 txt f j v plan ids src ct
   section() { found=$((found + 1)); printf '\n### %s\n%s\n' "$1" "$2"; }
   txt=$(hw_kit decision list repo --open 2>/dev/null | grep -v '^no decisions' || true)
   [[ -z "$txt" ]] || section "Open decisions, repo log" "$txt"
@@ -316,10 +316,30 @@ cmd_questions() {
       v=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" | jq -Rn '[inputs | split("\t") | select(.[1] != null and .[1] != "") | .[0]]') || v='[]'
       txt=$(jq -r --argjson v "$v" '[.tasks[] | select(.eff != "done" and (.id as $i | $v | index($i) | not)) | .id] | join(", ")' <<<"$j") || txt=""
       [[ -z "$txt" ]] || section "$slug: tasks with no verify command in plan.md" "$txt"
+      plan=$(hw_spec_cat "$slug" plan.md 2>/dev/null) || plan=""
+      ids=$(jq -r '[.tasks[] | select(.eff != "done") | .id] | join(" ")' <<<"$j") || ids=""
+      txt=$(pp_unflagged "$slug" "$plan" "$MAIN" "$MAIN" "$ids") || txt=""
+      [[ -z "$txt" ]] || section "$slug: tasks that own a locked file plan.md doesn't pin" "${txt//$'\t'/: }"
       txt=$(jq -r '.tasks[] | select(.eff == "blocked" or (.eff != "done" and ((.waiting // []) | length) > 0))
         | "\(.id) — " + (if ((.waiting // []) | length) > 0 then "waiting on \(.waiting | join(", "))" else (.reason // "blocked") end)' <<<"$j") || txt=""
       [[ -z "$txt" ]] || section "$slug: tasks already blocked" "$txt"
     fi
+    # R18. A source that is the working tree or nothing has no last commit to compare with, and a workspace's specs
+    # aren't in git. +1 s keeps a test added in plan.md's own commit out of the list.
+    txt=""; src=$(hw_spec_src "$slug" plan.md)
+    if ! kc_multi && [[ -n "$src" && "$src" != "the working tree" ]]; then
+      ct=$(git -C "$MAIN" log -1 --format=%ct "$src" -- "$SPECS/$slug/plan.md" 2>/dev/null) || ct=""
+      if [[ "$ct" =~ ^[0-9]+$ ]]; then
+        # A failed git log must not read as "none added": it ends the stream with a record no path can equal.
+        while IFS= read -r -d '' f; do
+          [[ "$f" != //failed ]] || { txt=""; break; }
+          [[ -n "$f" && $'\n'"$txt" != *$'\n'"$f"$'\n'* ]] || continue
+          pp_locked "$MAIN" "$f" "$MAIN" && txt+=$f$'\n'
+        done < <(git -C "$MAIN" log --no-renames --diff-filter=A --format= --name-only -z --since="@$((ct + 1))" "$BASE" -- 2>/dev/null \
+                 || printf '//failed\0')
+      fi
+    fi
+    [[ -z "$txt" ]] || section "$slug: tests locked since plan.md was last committed" "${txt%$'\n'}"
     for f in "$MAIN/$SPECS/$slug"/questions-*.md; do
       [[ -f "$f" ]] && section "$slug: unfiled question from a test-writer: ${f#"$MAIN"/}" "$(cat "$f")"
     done

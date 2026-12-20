@@ -114,6 +114,14 @@ check_tasks() {  # check_tasks <slug> <view file>
   [[ -n "$unticked" ]] && cnote "done but unticked in tasks.md:$unticked (normal for pipeline tasks: only Kiro ticks boxes)"
   while read -r why; do [[ -n "$why" ]] && cnote "$why no longer appears in plan.md's ## Task index, but has already started"; done < <(jq -r '.tasks[] | select(.removed_from_plan) | .id' "$v")
   local n; n=$(jq -r .counts.unmatched_ticked "$v"); (( n > 0 )) && cnote "$n ticked box(es) in tasks.md match no plan task"
+  # Notes only (R19): an unreadable plan reads as nothing to flag, and --check's exit code stays what it was.
+  local plan ids rows tid tf
+  plan=$(spec_cat "$slug" plan.md 2>/dev/null) || plan=""
+  ids=$(jq -r '[.tasks[] | select(.eff != "done") | .id] | join(" ")' "$v") || ids=""
+  rows=$(pp_unflagged "$slug" "$plan" "$MAIN" "$MAIN" "$ids") || rows=""
+  while IFS=$'\t' read -r tid tf; do
+    [[ -z "$tid" ]] || cnote "$tid owns $tf, a locked test plan.md doesn't pin"
+  done <<<"$rows"
   return 0
 }
 check_sources() {  # the committed tables vs. what was imported
