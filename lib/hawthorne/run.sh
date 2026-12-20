@@ -199,6 +199,7 @@ hw_refs_hash() {
 # ---- prep ---------------------------------------------------------------------------------------------
 cmd_preflight() {
   (( $# )) || die "usage: hawthorne preflight <slug...>"
+  hw_refuse_override
   local bad=0 slug j phase dirty help cur r b lab onbase=1
   check() { if [[ "$1" == ok ]]; then say "ok    $2"; else say "FAIL  $2"; bad=1; fi; }
   help=$(claude --help 2>&1 || true)
