@@ -154,15 +154,20 @@ steps_end() {
 # fails the checks) or the validated lines, `<unit>TAB<repo>TAB<branch>TAB<onto>TAB<title>`. <repos> is a line each.
 # shellcheck disable=SC2016  # the single quotes hold the child bash's body
 steps_review_units() {  # steps_review_units <slug> <ship> <base> <repos>
-  local o rc l r b on f n LC_ALL=C
+  local o rc l r b on f n tmp LC_ALL=C
   if declare -F ka_has >/dev/null; then ka_has kit_review_units || { echo undefined; return 0; }; else echo undefined; return 0; fi
-  o=$(MAIN="${MAIN:-}" KIT_ADAPTER="${KA_FILE:-${KIT_ADAPTER:-}}" timeout 10 bash -c '. "$1/adapter.sh" >/dev/null 2>&1 || exit 98; shift; ka_call "$@"' \
-    _ "${BASH_SOURCE[0]%/*}" kit_review_units "$1" "$2" "$3" </dev/null 2>/dev/null); rc=$?
-  case $rc in 3|127) echo undefined; return 0 ;; 0) ;; *) echo bad; return 0 ;; esac
+  # Output goes to a file, not a pipe: a TERM-ignoring child that outlives the kill would hold a pipe open and the
+  # substitution would wait for it (uutils timeout doesn't kill descendants).
+  tmp=$(mktemp) || { echo bad; return 0; }
+  MAIN="${MAIN:-}" KIT_ADAPTER="${KA_FILE:-${KIT_ADAPTER:-}}" timeout -k 2 10 bash -c '. "$1/adapter.sh" >/dev/null 2>&1 || exit 98; shift; ka_call "$@"' \
+    _ "${BASH_SOURCE[0]%/*}" kit_review_units "$1" "$2" "$3" </dev/null >"$tmp" 2>/dev/null; rc=$?
+  o=$(cat -- "$tmp"); rm -f -- "$tmp"
+  case $rc in 3) echo undefined; return 0 ;; 0) ;; *) echo bad; return 0 ;; esac
   [[ -n "$o" ]] || { echo none; return 0; }
   while IFS= read -r l; do
     n=${l//[!$'\t']/}; (( ${#n} == 4 )) || { echo bad; return 0; }
     f=${l//$'\t'/}; [[ "$f" != *[[:cntrl:]]* ]] || { echo bad; return 0; }
+    [[ "$f" != *$'\xc2'[$'\x80'-$'\x9f']* ]] || { echo bad; return 0; }
     IFS=$'\x1f' read -r _ r b on _ <<<"${l//$'\t'/$'\x1f'}"
     [[ -n "${l%%$'\t'*}" && -n "$r" && -n "$b" && -n "$on" ]] || { echo bad; return 0; }
     grep -qxF -- "$r" <<<"$4" || { echo bad; return 0; }
@@ -174,7 +179,9 @@ steps_review_units() {  # steps_review_units <slug> <ship> <base> <repos>
 steps_from_template() {
   local tpl=${1-} slug=${2-} ship=${4-} base=${5-} ev=${6-} repo=${7-} unit=${8-} notes=${9-} units=${10:-undefined} pass=${11:-all}
   local t evq="" dflt line title h buf="" open=0 prose=0 rec nk nv q kind res rest
-  local raw lvl nlvl hdr ui uv un ur ub uo ut tl_i x
+  local raw lvl nlvl hdr ui uv un ur ub uo ut tl_i x lead
+  # A substituted note or step line that would open a rule, fence, heading or quote the linter doesn't see.
+  local nre='^(note:|step:)[[:space:]]*(-{3,}[[:space:]]*|(~~~|#|>).*)$'
   local -a _sft_held=() _sft_blk=() _sft_exp=() _sft_ulines=() _sft_tl=()
   local -A nset=()
   [[ -f "$tpl" && -r "$tpl" ]] || return 2
@@ -188,10 +195,14 @@ steps_from_template() {
     raw=${_sft_tl[tl_i]-}; hdr=0; nlvl=$lvl
     if (( tl_i == ${#_sft_tl[@]} )); then hdr=1
     else
-      case "$raw" in
-        "step:"*) hdr=1; nlvl=repo ;;
-        "spec-step:"*) hdr=1; nlvl=spec; [[ $units != undefined ]] || nlvl=repo; raw="step:${raw#spec-step:}" ;;
-        "unit-step:"*) hdr=1; nlvl=unit; case $units in undefined|none|bad) nlvl=skip ;; esac; raw="step:${raw#unit-step:}" ;;
+      # The {{?...}}/{{!...}} prefixes stay on the line (the per-line pass below decides whether it's kept); they are
+      # looked past only to see what kind of header it is. A prefixed step: is not a header here, as before.
+      lead=""; rest=$raw
+      while [[ "$rest" =~ ^(\{\{[?!](EVIDENCE|NOTE_[A-Z][A-Z0-9_]{0,31})\}\})(.*)$ ]]; do lead+=${BASH_REMATCH[1]}; rest=${BASH_REMATCH[3]}; done
+      case "$rest" in
+        "step:"*) [[ -n "$lead" ]] || { hdr=1; nlvl=repo; } ;;
+        "spec-step:"*) hdr=1; nlvl=spec; [[ $units != undefined ]] || nlvl=repo; raw="${lead}step:${rest#spec-step:}" ;;
+        "unit-step:"*) hdr=1; nlvl=unit; case $units in undefined|none|bad) nlvl=skip ;; esac; raw="${lead}step:${rest#unit-step:}" ;;
       esac
     fi
     if (( hdr && ${#_sft_blk[@]} )); then
@@ -262,11 +273,11 @@ steps_from_template() {
         else res+="{{NOTE_"; fi
       done
       line=$res$rest
-      if [[ "$kind" != cmd && "$line" =~ ^(note:|step:)[[:space:]]*-{3,}[[:space:]]*$ ]]; then line="${BASH_REMATCH[1]} (${line#*:})"; fi
+      if [[ "$kind" != cmd && "$line" =~ $nre ]]; then line="${BASH_REMATCH[1]} (${line#*:})"; fi
     fi
     if [[ "$ui" != - ]]; then
       line=${line//$'\x01'/}
-      if [[ "$kind" != cmd && "$line" =~ ^(note:|step:)[[:space:]]*-{3,}[[:space:]]*$ ]]; then line="${BASH_REMATCH[1]} (${line#*:})"; fi
+      if [[ "$kind" != cmd && "$line" =~ $nre ]]; then line="${BASH_REMATCH[1]} (${line#*:})"; fi
     fi
     case "$kind" in
       step)

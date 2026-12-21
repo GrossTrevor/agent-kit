@@ -324,9 +324,12 @@ hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing wh
 # glob is used (noglob turns it off). A file whose name holds a control character is skipped: the records are
 # tab- and newline-delimited, and such a name can't be a step title.
 hw_action_records() {
-  local start ad r plan act b wtp base gone d f line spec slugs repos
+  local start ad r plan act b wtp base gone d f line spec slugs repos fin newer=()
   start=$(st -r '[(.log // [])[] | select(.text == "started")][0].at // empty | try fromdate catch empty' 2>/dev/null) || return 0
   [[ "$start" =~ ^[0-9]{1,10}$ ]] || return 0
+  fin=$(st -r '.finished_at // empty | try fromdate catch empty' 2>/dev/null) || fin=""
+  # A finished run's report is rebuilt on every read: scripts written after the end are not the night's.
+  if [[ "$fin" =~ ^[0-9]{1,10}$ ]]; then newer=(! -newermt "@$((fin + 1))"); fi
   ad=$(ka_get ACTIONS_DIR); [[ -n "$ad" && "$ad" != /* ]] || return 0
   slugs=$(st -r '.specs[].slug') || return 0
   repos=$(hw_repos) || return 0
@@ -343,7 +346,7 @@ hw_action_records() {
   for b in "${bases[@]}"; do
     base=${b%%$'\t'*} gone=${b#*$'\t'}; d="$base/$ad"
     [[ -d "$d" && ! -L "$d" ]] || continue
-    files=(); mapfile -d '' files < <(find "$d" -maxdepth 1 -type f -newermt "@$start" -print0 2>/dev/null)
+    files=(); mapfile -d '' files < <(find "$d" -maxdepth 1 -type f -newermt "@$start" ${newer[@]+"${newer[@]}"} -print0 2>/dev/null)
     for f in "${files[@]+"${files[@]}"}"; do
       [[ -f "$f" && ! -L "$f" && "$f" != *[[:cntrl:]]* ]] || continue
       spec=-
