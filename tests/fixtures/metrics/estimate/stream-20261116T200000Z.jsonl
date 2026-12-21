@@ -1,0 +1,4 @@
+{"type":"system","subtype":"init","session_id":"sess-e3","model":"model-small-1","uuid":"uuid-e301"}
+{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"seven_day":{"utilization":0.5}}},"uuid":"uuid-e302"}
+{"type":"rate_limit_event","rate_limit_info":{"unifiedWindows":{"seven_day":{"utilization":0.2}}},"uuid":"uuid-e303"}
+{"type":"result","subtype":"success","session_id":"sess-e3","total_cost_usd":4.0,"result":"a synthetic result","modelUsage":{"model-small-1":{"inputTokens":500,"outputTokens":50,"cacheReadInputTokens":1500,"cacheCreationInputTokens":500,"costUSD":4.0}},"uuid":"uuid-e304"}
