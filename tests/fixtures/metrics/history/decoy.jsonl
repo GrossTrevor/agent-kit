@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"sess-d1","uuid":"uuid-1601","message":{"role":"user","content":"a synthetic prompt that belongs elsewhere"}}
+{"type":"cost-state","sessionId":"sess-d1","startTime":1795262400000,"totalCostUSD":9.99,"modelUsage":{"model-large-1":{"inputTokens":9,"outputTokens":9,"cacheReadInputTokens":9,"cacheCreationInputTokens":9,"costUSD":9.99}}}

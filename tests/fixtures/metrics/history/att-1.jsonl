@@ -1,0 +1,7 @@
+{"type":"user","sessionId":"sess-t1","uuid":"uuid-1001","cwd":"/work/demo","gitBranch":"main","message":{"role":"user","content":"a synthetic prompt"}}
+{"type":"assistant","sessionId":"sess-t1","uuid":"uuid-1002","message":{"role":"assistant","model":"model-large-1","content":[{"type":"text","text":"a synthetic answer"},{"type":"tool_use","name":"Read","input":{"file_path":"/work/demo/README.md"}}]}}
+{"type":"cost-state","sessionId":"sess-t1","startTime":1795262400000,"totalCostUSD":1.5,"modelUsage":{"model-large-1":{"inputTokens":200,"outputTokens":20,"cacheReadInputTokens":2000,"cacheCreationInputTokens":40,"costUSD":1.5}}}
+{"type":"user","sessionId":"sess-t1","uuid":"uuid-1003","message":{"role":"user","content":[{"type":"tool_result","content":"synthetic tool output"}]}}
+{"type":"summary","summary":"a synthetic title","leafUuid":"uuid-1003"}
+{"type":"cost-state","sessionId":"sess-t1","startTime":1795262400000,"totalCostUSD":4.0,"modelUsage":{"model-large-1":{"inputTokens":500,"outputTokens":50,"cacheReadInputTokens":5000,"cacheCreationInputTokens":100,"costUSD":3.0},"model-small-1":{"inputTokens":50,"outputTokens":5,"cacheReadInputTokens":0,"cacheCreationInputTokens":0,"costUSD":1.0}}}
+{"type":"assistant","sessionId":"sess-t1","uuid":"uuid-1004","message":{"role":"assistant","model":"model-large-1","content":[{"type":"text","text":"a synthetic closing line"}]}}

@@ -1,0 +1,4 @@
+date,spec,branch,commits,files,added,removed,change_level,review_findings_confirmed,review_minutes,escaped_defects
+2026-11-12,old-spec,ship/old-spec,2,3,10,1,LOW,1,,
+2026-11-22,demo,ship/demo,5,8,120,30,RISK,3,,
+2026-11-25,beta,ship/beta,1,1,4,0,NONE,0,30,0
