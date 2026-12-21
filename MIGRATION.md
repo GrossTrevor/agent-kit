@@ -899,4 +899,29 @@ reinstall before using the flag.
 `hawthorne start`, `moab start` and `moab resume` now refuse a flag they don't know. They ignored it before, so a script
 that passes one must drop it.
 
+No new adapter key. `kit_review_units` is a new optional function (see "New adapter.sh functions").
+
+`hawthorne` has two new verbs, both on lines `--help` already had:
+- `hawthorne spec <slug> note <KEY> --text <t>|--text-file <f>` records a note on a spec (key `[A-Z][A-Z0-9_]{0,31}`, up to
+  200 characters after cleaning, at most 20 notes a spec). The report lists a spec's notes under its morning actions.
+- `hawthorne task <slug> <id> park ... --branch <b>` records the branch holding a parked task's unfinished work. It refuses a
+  branch that doesn't exist in a repo of the run, or that is the ship or a base branch. The report shows the branch and its
+  commits ahead of the ship branch, and its cleanup step keeps that branch and its worktree.
+
+Morning-actions and handoff templates have new prefixes and variables: `unit-step:` and `spec-step:` lines, `{{UNIT}}`,
+`{{UNIT_REPO}}`, `{{UNIT_BRANCH}}`, `{{UNIT_ONTO}}`, `{{UNIT_TITLE}}`, and `{{NOTE_<KEY>}}` with its `{{?NOTE_<KEY>}}` and
+`{{!NOTE_<KEY>}}` forms (ADAPTER.md, Reviews). A template without them prints as 0.8.3's did, except that a line starting
+`unit-step:` or `spec-step:` is no longer a command line. Don't quote a `{{NOTE_<KEY>}}` or `{{UNIT*}}` value on a command
+line: it is quoted already.
+
+The run file gains `specs[].notes`, `tasks[].parked.branch` and `.repo`, `sessions` (one entry a session: its number,
+outcome, summary and tasks, or `none`) and `json_schema` (`on` or `off`). A 0.8.3 run file without them reads as before.
+
+The launcher passes `--json-schema` with the lead's result schema when the CLI's `--help` lists it, and otherwise starts the
+session as 0.8.3 did and records `json_schema: "off"` (D-1 A). The result is recorded and shown in the report's Timeline
+only; the run file stays the only authority on what happens next.
+
+The report reads its run-file numbers through `hw_int` (a value that isn't 1 to 10 digits counts as 0), and `hw_duration`
+prints `?` for anything but whole seconds.
+
 Stage S9 completes this section.
