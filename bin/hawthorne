@@ -21,7 +21,7 @@
 # /hawthorne run (the lead, unattended):
 #   hawthorne next [run]        JSON: the next task, a spec to wrap up, or stop and why
 #   hawthorne task <slug> <id> start | done --branch <b> --verify-line <line>
-#                               | fail --log <path> [--infra <kind>] | park --kind question|blocked|decision ...
+#                               | fail --log <path> [--infra <kind>] | park --kind question|blocked|decision ... [--branch <b>]
 #   hawthorne decide <slug> --brief-file <f> --answer-file <f> --risk low|medium|high [--task <id>]
 #   hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial]
 #   hawthorne halt verify-broken|same-failure|context|usage|other [--detail <text>]

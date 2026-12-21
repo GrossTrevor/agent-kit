@@ -22,15 +22,23 @@ hw_blocks_of() {  # hw_blocks_of <slug> <id>: everything in this run that can't 
       (down([$i]) - [$i]) | if length == 0 then "nothing else in this run" else join(", ") end'
 }
 hw_section_needs() {
-  local n=0 slug id goal kind d waiting cmd log
+  local n=0 slug id goal kind d waiting cmd log wb wrepo wr wn wship
   say "## Needs you"; say ""
-  while IFS=$'\t' read -r slug id goal kind d waiting cmd log; do
+  while IFS=$'\t' read -r slug id goal kind d waiting cmd log wb wrepo; do
     [[ -n "$slug" ]] || continue
     n=$((n + 1))
     say "### $slug $id: $goal"
     say "- **Parked because:** $(case "$kind" in retries) echo "it failed the retry limit" ;; blocked) echo "a guard or the sandbox blocked a command" ;; hand) hw_hand_reason "$slug" "$id" "$waiting" ;; *) echo "it needs a decision outside the rules" ;; esac)"
     say "- **Waiting on:** $waiting"
     say "- **Blocks:** $(hw_blocks_of "$slug" "$id")"
+    if [[ "$wb" != - ]]; then
+      wr=$MAIN; [[ "$wrepo" == . || "$wrepo" == - ]] || wr="$MAIN/$wrepo"
+      wship=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .ship')
+      # A missing ship branch or repo is "?", never a guess; only digits reach the line.
+      wn=$(git -C "$wr" rev-list --count "refs/heads/$wship..refs/heads/$wb" 2>/dev/null) || wn="?"
+      [[ "$wn" =~ ^[0-9]{1,10}$ ]] || wn="?"
+      say "- **Unfinished work:** \`$wb\`$(if kc_multi; then echo " ($wrepo)"; fi), $wn commits ahead of \`$wship\`" | hw_clean
+    fi
     [[ "$log" == - ]] || say "- **Last failure log:** \`$log\`"
     # Read straight from the run file: through @tsv it came back double-escaped, a literal \n, cut at the first quote.
     # It's the whole command file (the command, then # lines with what was seen), so it goes in a fence as it is.
@@ -41,7 +49,7 @@ hw_section_needs() {
     fi
     if [[ "$d" != - ]]; then say ""; hw_kit decision show "$slug" "$d" 2>/dev/null | hw_clean; fi
     say ""
-  done < <(st -r '.tasks[] | select(.status == "parked") | [.slug, .id, (.goal | gsub("\t"; " ")), .parked.kind, (.parked.d // "-"), (.parked.waiting // "-"), (if .parked.command then 1 else "-" end), (.parked.log // "-")] | @tsv')
+  done < <(st -r '.tasks[] | select(.status == "parked") | [.slug, .id, (.goal | gsub("\t"; " ")), .parked.kind, (.parked.d // "-"), (.parked.waiting // "-"), (if .parked.command then 1 else "-" end), (.parked.log // "-"), (.parked.branch // "-"), (.parked.repo // "-")] | @tsv')
   # Anything denied in the night that no parked task accounts for: the user sees it either way.
   local denied parked_cmds unaccounted
   parked_cmds=$(st -r '[.tasks[] | select(.parked.command) | .parked.command] | join("\n")')
@@ -237,9 +245,11 @@ hw_section_actions() {
 # the run file; the rest are worktrees inside the repo (where Claude Code puts its agents') whose branch the ship branch
 # holds, such as a test-writer's or a review fix's. A branch checked out in a worktree can't be deleted, so the worktree
 # goes first. One holding files git doesn't track needs --force, and the report names them so they're read first.
-hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing when there's nothing to clean
-  local r=$1 g ships b wt path dirty names rel del="" kept="" k
-  if kc_multi; then g="git -C $(printf '%q' "$(kc_repo_name "$r" "$MAIN")")"; else g=git; fi
+# One copy of the cleanup's rules, read by hw_cleanup_lines and by anything that must know which worktrees go. One record
+# per candidate branch, tab-separated: delete|keep-unmerged|keep-wip, the branch, its worktree's absolute path ("-" if none).
+hw_cleanup_plan() {  # hw_cleanup_plan <repo>
+  local r=$1 ships b wt path k wips
+  wips=$(st -r '.tasks[] | select(.status == "parked") | .parked.branch // empty')
   ships=$(st -r '[.specs[].ship] | unique | .[]' | while IFS= read -r b; do git -C "$r" rev-parse --verify -q "refs/heads/$b" >/dev/null && echo "$b"; done)
   local -A wt_of=()
   # The first entry is the main checkout, never a candidate.
@@ -253,11 +263,26 @@ hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing wh
     git -C "$r" rev-parse --verify -q "refs/heads/$b" >/dev/null || continue
     grep -qxF -- "$b" <<<"$ships" && continue
     [[ "$b" == "$(if kc_multi; then hw_base_of "$r"; else st -r .base; fi)" ]] && continue
+    # A parked task's unfinished work outlives the night, merged into a ship branch or not (R14).
+    if grep -qxF -- "$b" <<<"$wips"; then printf 'keep-wip\t%s\t%s\n' "$b" "${wt_of[$b]:--}"; continue; fi
     k=0; while IFS= read -r wt; do [[ -n "$wt" ]] && git -C "$r" merge-base --is-ancestor "$b" "$wt" 2>/dev/null && { k=1; break; }; done <<<"$ships"  # wt: a ship branch
-    if (( ! k )); then kept+=" $b"; continue; fi
-    if [[ -n "${wt_of[$b]:-}" ]]; then
-      path=${wt_of[$b]}; rel=${path#"$r"/}; [[ "$rel" == "$path" ]] || path=$rel
-      dirty=$(git -C "${wt_of[$b]}" status --porcelain --untracked-files=all 2>/dev/null)
+    if (( ! k )); then printf 'keep-unmerged\t%s\t%s\n' "$b" "${wt_of[$b]:--}"; continue; fi
+    printf 'delete\t%s\t%s\n' "$b" "${wt_of[$b]:--}"
+  done
+}
+hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing when there's nothing to clean
+  local r=$1 g act b wtp path dirty names rel del="" kept="" wkept="" plan
+  if kc_multi; then g="git -C $(printf '%q' "$(kc_repo_name "$r" "$MAIN")")"; else g=git; fi
+  plan=$(hw_cleanup_plan "$r") || return 1
+  while IFS=$'\t' read -r act b wtp; do
+    [[ -n "$act" ]] || continue
+    case "$act" in
+      keep-unmerged) kept+=" $b"; continue ;;
+      keep-wip) wkept+=" $b"; continue ;;
+    esac
+    if [[ "$wtp" != - ]]; then
+      path=$wtp; rel=${path#"$r"/}; [[ "$rel" == "$path" ]] || path=$rel
+      dirty=$(git -C "$wtp" status --porcelain --untracked-files=all 2>/dev/null)
       if [[ -n "$dirty" ]]; then
         names=$(cut -c4- <<<"$dirty" | head -n 3 | paste -sd' '); (( $(wc -l <<<"$dirty") > 3 )) && names+=" ..."
         say "# $path holds files git doesn't have ($names): read them, then"
@@ -265,9 +290,10 @@ hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing wh
       else say "$g worktree remove $(printf '%q' "$path")"; fi
     fi
     del+=" $b"
-  done
+  done <<<"$plan"
   [[ -z "$del" ]] || say "$g worktree prune && $g branch -D${del}"
   [[ -z "$kept" ]] || say "# kept, because no ship branch holds them yet:${kept}"
+  [[ -z "$wkept" ]] || say "# kept, because each is a parked task's unfinished work:${wkept}"
 }
 hw_section_evidence() {
   say "## Evidence"; say ""
