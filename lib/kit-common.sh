@@ -38,6 +38,8 @@ kit_config_dir() {  # kit_config_dir <root>: <root>/<directory of ENABLE_MARKER>
 }
 
 kit_test_edits_allowed() {  # kit_test_edits_allowed <root>: the human override, in the root or its main checkout
+  # A run ignores it: the run's lead can write .agent/, so only plan.md's pinned edits open a locked test (R9).
+  [[ -z "${HAWTHORNE_APPROVED:-}" ]] || return 1
   [[ -f "$1/.agent/allow-test-edits" || -f "$(kc_main "$1")/.agent/allow-test-edits" ]]
 }
 

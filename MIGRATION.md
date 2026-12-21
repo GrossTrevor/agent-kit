@@ -892,4 +892,14 @@ reinstall before using the flag.
 `hawthorne start`, `moab start` and `moab resume` now refuse a flag they don't know. They ignored it before, so a script
 that passes one must drop it.
 
+A plan whose night must change an existing test now pins the file, instead of you creating `.agent/allow-test-edits`:
+- Add a `## Pinned locked edits` table to plan.md, with the columns `file`, `task` and `change`, before `hawthorne init`.
+  `init` and `overlay` show the rows, and the approval covers them. In the run, the test guard unlocks those files only.
+- `hawthorne preflight` and `init` now refuse while `.agent/allow-test-edits` exists in the main checkout, and so does
+  `moab prep`, through preflight. `start` and `resume` refuse it even when the kit's `WEAKENED_FILES` doesn't list it.
+  Delete the file first. A script that created it before a run must stop doing so.
+- A run ignores the file if it appears later, in the test guard and in the shell guard's snapshot rule. Outside a run it
+  works as before.
+- After `init`, a change to the table makes `start` and `resume` refuse until the run is prepared again.
+
 Stage S9 completes this section.

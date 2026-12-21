@@ -37,6 +37,8 @@ HLIB="$CORE_HOME/lib/hawthorne"
 . "$CORE_HOME/lib/adapter.sh"
 # shellcheck source=../lib/common.sh
 . "$CORE_HOME/lib/common.sh"
+# shellcheck source=../lib/plan-pins.sh
+. "$CORE_HOME/lib/plan-pins.sh"
 # shellcheck source=../lib/hawthorne/policy.sh
 . "$HLIB/policy.sh"
 # shellcheck source=../lib/hawthorne/run.sh
