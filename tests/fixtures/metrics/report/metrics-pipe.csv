@@ -1,0 +1,3 @@
+date,spec,branch,commits,files,added,removed,change_level,review_findings_confirmed,review_minutes,escaped_defects
+2026-12-11,bad|spec,ship/x,1,1,1,1,LOW,2,,
+2026-12-11,good-spec,ship/good-spec,1,1,1,1,LOW,1,5,0

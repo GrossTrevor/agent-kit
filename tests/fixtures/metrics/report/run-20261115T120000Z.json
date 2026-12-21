@@ -1,0 +1,17 @@
+{"schema": 1, "id": "20261115T120000Z", "created": "2026-11-15T12:00:00Z", "base": "main", "approved": null,
+ "campaign": {"name": "camp-a", "stage": "S1"},
+ "budget_seconds": 28800, "used_seconds": 5400, "retries": 3, "max_usd": null, "spent_usd": 12.0, "heartbeat_seconds": 7200,
+ "specs": [{"slug": "demo", "title": "Demo spec", "ship": "ship/demo", "finished": false}],
+ "tasks": [
+  {"slug": "demo", "id": "T4", "goal": "a synthetic goal", "size": "S", "deps": [], "verify": null, "status": "done", "attempts": 0,
+   "failures": [], "parked": null, "branch": "task/t4", "verify_line": "ok", "started": "2026-11-15T12:00:00Z", "finished": "2026-11-15T12:40:00Z"},
+  {"slug": "demo", "id": "T5", "goal": "a synthetic goal", "size": "M", "deps": [], "verify": null, "status": "done", "attempts": 0,
+   "failures": [], "parked": null, "branch": "task/t5", "verify_line": "ok", "started": "2026-11-15T12:40:00Z", "finished": "2026-11-15T14:10:00Z"},
+  {"slug": "demo", "id": "T6", "goal": "a synthetic goal", "size": "L", "deps": [], "verify": null, "status": "done", "attempts": 1,
+   "failures": [], "parked": null, "branch": "task/t6", "verify_line": "ok", "started": "2026-11-15T14:10:00Z", "finished": "2026-11-15T16:10:00Z"},
+  {"slug": "demo", "id": "T7", "goal": "a synthetic goal", "size": "L", "deps": [], "verify": null, "status": "parked", "attempts": 3,
+   "failures": [], "parked": {"kind": "retries", "d": null, "waiting": "You: read the log", "command": null, "log": null, "attempts": 3},
+   "branch": "task/t7", "verify_line": null, "started": "2026-11-15T16:10:00Z", "finished": null}
+ ],
+ "decisions": [], "stop_reason": null, "stop_detail": null, "finished_at": "2026-11-15T17:00:00Z", "segment_started": null,
+ "session": null, "restarts": 0, "safety": null, "log": []}
