@@ -121,6 +121,15 @@ hw_render() {
     "## Scope", "",
     "| spec | task | status | tries | branch | goal |", "|---|---|---|---|---|---|",
     (.tasks[] | "| \(.slug) | \(.id) | \(.status) | \(.attempts) | \(.branch // "-") | \(.goal | clean | gsub("\\|"; "/")) |"), "",
+    (if any(.specs[]; (.notes | type) == "object" and (.notes | length) > 0) then
+      ("## Notes", "", (.specs[] | .slug as $s | select((.notes | type) == "object") | .notes | to_entries[]
+        | "- \($s): \(.key | clean): \(.value | clean)"), "")
+     else empty end),
+    # type checks: a lead-written value of another type must not stop the whole file from rendering
+    (if any(.tasks[]; (.parked | type) == "object" and (.parked.branch | type) == "string") then
+      ("## Wip branches", "", (.tasks[] | select((.parked | type) == "object" and (.parked.branch | type) == "string")
+        | "- \(.slug)/\(.id): `\(.parked.branch | clean)`"), "")
+     else empty end),
     (if any(.specs[]; ((.folds // []) | length) > 0) then
       ("## Folds", "",
        (.specs[] | .slug as $s | (.folds // [])[]
@@ -906,8 +915,44 @@ hw_review_path() {
   printf '%s\n' "$first"
 }
 
+hw_note_clean() {  # stdin to stdout: control, C1 and direction characters become spaces, one line, trimmed
+  jq -Rrs 'gsub("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"; " ") | sub("^ +"; "") | sub(" +$"; "")'
+}
+hw_spec_note() {  # hw_spec_note <slug> <key> (--text <t> | --text-file <f>)
+  local slug=$1 key=${2-} text="" file="" ht=0 hf=0 clean n size
+  shift 2 2>/dev/null || die "usage: hawthorne spec <slug> note <KEY> --text <t>|--text-file <f>"
+  while (( $# )); do
+    case "$1" in
+      --text) (( $# >= 2 )) || die "--text needs text"; text=$2; ht=$((ht + 1)); shift 2 ;;
+      --text-file) (( $# >= 2 )) || die "--text-file needs a path"; file=$2; hf=$((hf + 1)); shift 2 ;;
+      *) die "unknown argument: $1" ;;
+    esac
+  done
+  [[ "$key" =~ ^[A-Z][A-Z0-9_]{0,31}$ ]] || die "a note's key is [A-Z][A-Z0-9_]{0,31}"
+  (( ht + hf == 1 )) || die "give exactly one of --text and --text-file"
+  if (( hf )); then
+    [[ -f "$file" && -r "$file" ]] || die "--text-file must be a readable file: $file"
+    size=$(wc -c < "$file") || die "can't read $file"
+    (( size <= 4096 )) || die "--text-file is over 4096 bytes"
+    clean=$(hw_note_clean < "$file") || die "can't clean the note"
+  else
+    clean=$(printf '%s' "$text" | hw_note_clean) || die "can't clean the note"
+  fi
+  [[ -n "$clean" ]] || die "the note is empty"
+  n=$(jq -rn --arg t "$clean" '$t | length')
+  [[ "$n" =~ ^[0-9]+$ ]] && (( n <= 200 )) || die "the note is over 200 characters"
+  require_main_checkout; hw_run ""
+  st -e --arg s "$slug" 'any(.specs[]; .slug == $s)' >/dev/null || die "this run has no spec $slug"
+  st -e --arg s "$slug" --arg k "$key" '.specs[] | select(.slug == $s) | (.notes // {}) | if type == "object" then has($k) or length < 20 else true end' >/dev/null \
+    || die "$slug already has 20 notes"
+  st_update '.specs |= map(if .slug == $s then .notes = ((if (.notes | type) == "object" then .notes else {} end) + {($k): $t}) else . end) | note("\($s): note \($k) recorded")' \
+    --arg s "$slug" --arg k "$key" --arg t "$clean"
+  say "$slug: note $key recorded."
+}
+
 cmd_spec() {
-  local slug=${1:-} what=${2:-} line="" ev="" partial=false; [[ -n "$slug" && "$what" == "done" ]] || die "usage: hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial]"
+  if [[ "${2:-}" == note && -n "${1:-}" ]]; then hw_spec_note "$1" "${@:3}"; return; fi
+  local slug=${1:-} what=${2:-} line="" ev="" partial=false; [[ -n "$slug" && "$what" == "done" ]] || die "usage: hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial] | note <KEY> --text <t>|--text-file <f>"
   shift 2
   while (( $# )); do
     case "$1" in
