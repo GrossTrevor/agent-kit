@@ -656,7 +656,7 @@ task_fail() {
   fi
 }
 task_park() {
-  local slug=$1 id=$2 kind="" waiting="" brief="" d="" cfile="" log="" cmd=null; shift 2
+  local slug=$1 id=$2 kind="" waiting="" brief="" d="" cfile="" log="" cmd=null wb="" hasb=0 wrepo=""; shift 2
   while (( $# )); do
     case "$1" in
       --kind) kind=${2:-}; shift 2 || die "--kind needs a value" ;;
@@ -665,9 +665,12 @@ task_park() {
       --d) d=${2:-}; shift 2 || die "--d needs a decision id" ;;
       --command-file) cfile=${2:-}; shift 2 || die "--command-file needs a path" ;;
       --log) log=${2:-}; shift 2 || die "--log needs a path" ;;
+      --branch) wb=${2-}; hasb=1; shift 2 || die "--branch needs a branch name" ;;
       *) die "unknown argument: $1" ;;
     esac
   done
+  # Before hw_file_brief: a refusal must leave the run file and decisions.md as they were.
+  if (( hasb )); then wrepo=$(hw_wip_branch "$slug" "$wb") || exit 2; fi
   case "$kind" in
     question|decision)
       if [[ -n "$brief" ]]; then
@@ -682,8 +685,20 @@ task_park() {
       waiting=${waiting:-"You: run it yourself, or say how else to do this"} ;;
     *) die "--kind must be question, decision or blocked" ;;
   esac
-  hw_park "$slug" "$id" "$(jq -cn --arg k "$kind" --arg d "$d" --arg w "$waiting" --arg l "$log" --argjson c "$cmd" '{kind: $k, d: (if $d == "" then null else $d end), waiting: $w, command: $c, log: (if $l == "" then null else $l end)}')" "$waiting"
+  hw_park "$slug" "$id" "$(jq -cn --arg k "$kind" --arg d "$d" --arg w "$waiting" --arg l "$log" --argjson c "$cmd" --arg b "$wb" --arg r "$wrepo" '{kind: $k, d: (if $d == "" then null else $d end), waiting: $w, command: $c, log: (if $l == "" then null else $l end)} + (if $r == "" then {} else {branch: $b, repo: $r} end)')" "$waiting"
   say "$slug/$id parked. Move on: hawthorne next"
+}
+hw_wip_branch() {  # hw_wip_branch <slug> <branch>: R12's checks; prints the repo holding the branch ("." in one repo), or dies
+  local b=$2 r x ship
+  [[ "$b" != -* ]] && git check-ref-format --branch "$b" >/dev/null 2>&1 || die "--branch: '$b' isn't a valid branch name"
+  r=$(hw_repo_with_branch "$b") || die "--branch: no repo of this run has a branch $b"
+  ship=$(st -r --arg s "$1" '.specs[] | select(.slug == $s) | .ship'); ship=${ship:-$PREFIX$1}
+  [[ "$b" != "$ship" ]] || die "--branch: $b is the spec's ship branch; name the branch the unfinished work is on"
+  [[ "$b" != "$(st -r .base)" ]] || die "--branch: $b is the run's base"
+  if kc_multi; then
+    while IFS= read -r x; do [[ "$b" != "$(hw_base_of "$x")" ]] || die "--branch: $b is $(kc_repo_name "$x" "$MAIN")'s base"; done < <(hw_repos)
+    kc_repo_name "$r" "$MAIN"
+  else echo .; fi
 }
 
 # ---- Decisions the run may make ------------------------------------------------------------------------
