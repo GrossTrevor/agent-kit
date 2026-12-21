@@ -1842,3 +1842,147 @@ During S3 the run guard refused a command that only read a git config value, tre
 - **Revisit when:** none
 
 S3 T1: a Python heredoc that only edited a test file was refused because its text held a git call with a variable as its directory option. It was text, not a command. Workaround: edit test files with the file tools only (S3 journal, 2026-12-19).
+
+### B-212: A NUL byte in kit_review_units output is dropped before the control-character check
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report review r2
+- **Revisit when:** none
+
+Bash's command substitution drops a NUL before the control-character check, so `feat/ab<NUL>cd` reads as branch `feat/abcd` (pre-existing at 00905bb; repro `.agent/review/ship/core-0-9-0-s4-core-0-9-0-report-r2/repro-units-nul.sh`). Refuse output holding a NUL, for example by checking `tr -d '\0' <file | cmp -s - file` before the read.
+
+### B-213: Review-unit fields accept direction overrides, U+2028/U+2029 and lone C1 bytes
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report reviews r1 and r2
+- **Revisit when:** none
+
+Unit fields from kit_review_units still accept Unicode direction overrides, U+2028/U+2029 and a lone 0x80-0x9f byte (invalid UTF-8); notes replace them (R6), unit fields don't. Strip or refuse them in unit fields. Related: B-201, B-186.
+
+### B-214: The steps block splitter and the per-line pass disagree on prefix order
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report review r3
+- **Revisit when:** none
+
+Since S4's r2 fix the splitter treats `{{?NOTE_K}}{{?EVIDENCE}}step:` as a unit-block boundary while the per-line pass prints it as a command. Make both accept the same forms, or have `steps_lint` and `kit-info render` refuse a mis-ordered prefix.
+
+### B-215: A note or unit value of === on a note line turns the line above into a heading
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report review r1
+- **Revisit when:** none
+
+A value of `===` (a setext underline) substituted into a `note:` line turns the line above it into a heading. Add `=+` to the substituted-line wrap (`nre` in lib/steps.sh), and teach `steps_lint --generated` setext headings and `~~~` fences.
+
+### B-216: The report's Unfinished work line joins .parked.repo onto the main checkout
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report review r1
+- **Revisit when:** none
+
+`hw_section_needs` joins `.parked.repo` onto the main checkout instead of matching it to a repo of the run, so in a workspace the path can be wrong. Match it to one of the run's repos.
+
+### B-217: The supervisor's one-time --help read of the CLI has no timeout
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report review r1
+- **Revisit when:** none
+
+The Hawthorne supervisor reads the CLI's `--help` once (to see whether `--json-schema` is offered) with no timeout; preflight's read has none either. A hung CLI hangs the supervisor's start. Bound both reads.
+
+### B-218: Where --json-schema puts the lead's structured result in a stream-json event is unprobed
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report release-notes.md Known limits
+- **Revisit when:** none
+
+The recorder reads `.structured_output`, else `.result` parsed as an object. Neither placement has been probed against the real CLI; the probe is `.agent/actions/40-probe-json-schema.sh`, for the user's shell.
+
+### B-219: Under uutils timeout a kit_review_units that ignores TERM leaves its children running
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report review r2
+- **Revisit when:** none
+
+On a machine whose `timeout` is uutils (this one), a `kit_review_units` that ignores TERM leaves its children running after the 10 s bound. The call returns, but the orphan runs to its own end. GNU timeout signals the group.
+
+### B-220: test-review-r2-0-9-0-report.sh's unlinked-file case races a background cleaner
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report review r3
+- **Revisit when:** none
+
+Part 2 of tests/test-review-r2-0-9-0-report.sh depends on a background cleaner ticking within the stub's 1 s window. It has about 4.5x headroom at load 10.5 on 8 cores (`.agent/review/ship/core-0-9-0-s4-core-0-9-0-report-r3/repro-cleaner-race-under-load.sh`); a stall of a second or more fails it, never hangs it. If it ever flakes, unlink the file from inside the stub instead.
+
+### B-221: Template note lines starting #, > or ~~~ are wrapped inside unit blocks
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report review r2
+- **Revisit when:** none
+
+`nre` wraps template-authored `note:` lines that start `#`, `>` or `~~~` inside unit blocks, and any `note:` line naming a note, in parentheses. Cosmetic, but a kit template can't put a quote or heading there.
+
+### B-222: Action scripts are listed in the morning report by mtime
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report release-notes.md Known limits
+- **Revisit when:** none
+
+The report selects the night's action scripts by mtime, so one whose mtime the night set back isn't listed.
+
+### B-223: A CLI that lists --json-schema but rejects it fails the session at launch
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report release-notes.md Known limits
+- **Revisit when:** none
+
+The supervisor trusts `--help`: a CLI that lists `--json-schema` but rejects it fails the session at launch, and `--help` is read again only on the next supervisor start.
+
+### B-224: A spec's run notes show in the morning report only with a Morning actions section
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report release-notes.md Known limits
+- **Revisit when:** none
+
+A spec's notes appear in the morning report only when the spec has a Morning actions section; the run file's `.md` always shows them.
+
+### B-225: unit-step and spec-step template lines print as commands on 0.8.3
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report release-notes.md Known limits
+- **Revisit when:** none
+
+R20's byte-identical report holds only for templates without `unit-step:` or `spec-step:` lines: 0.8.3 printed those lines as commands, so a kit template using them needs core 0.9.0.
+
+### B-226: The structured-result recorder caps a task id at 200 characters
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report release-notes.md Known limits
+- **Revisit when:** none
+
+The recorder caps a task id at 200 characters, stricter than the schema, which sets no per-id length.
+
+### B-227: Parse the stream's last result event once, not twice
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report release-notes.md Known limits
+- **Revisit when:** none
+
+`hw_classify_end` and `hw_record_session` each read the stream's last result event; a later change could parse it once and share it.
+
+### B-228: kit-info render leaves a lower-case NOTE placeholder as text and exits 0
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report release-notes.md Known limits
+- **Revisit when:** none
+
+S4 T2's R9 said a `{{NOTE_lower}}` placeholder exits 2, but `kit-info render` leaves it as literal text and exits 0, because render's regex only catches upper-case names. Either refuse it or correct the spec's wording.
+
+### B-229: steps_review_units reads the units file before checking exit 3, so a lost file reads as bad
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-report review r3
+- **Revisit when:** none
+
+`steps_review_units` (lib/steps.sh:166) reads the units temp file before it checks the exit status, and a failed read returns `bad` at once. So when `kit_review_units` exits 3 (R20: 0.8.3's steps, `undefined`) and a TMPDIR cleaner unlinks the output file first, the report says the units couldn't be read (R24) and leaves out 0.8.3's steps. Fix: decide on the exit status first and read the file only on exit 0 (`case $rc in 3) rm -f -- "$tmp"; echo undefined; return 0 ;; 0) ;; *) rm -f -- "$tmp"; echo bad; return 0 ;; esac` before the read), with an exit-3-plus-cleaner case in a new test file. Repro: `.agent/review/ship/core-0-9-0-s4-core-0-9-0-report-r3/repro-exit3-lost-file.sh`. The user chose to fix it in S8 at the 2026-12-21 check-in.

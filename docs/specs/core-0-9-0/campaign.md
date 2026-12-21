@@ -141,11 +141,13 @@ still falls on 2026-12-26 at the earliest. The target is 2026-12-29, the twelfth
   - no commit on the stage branch changes a locked test, a fixture, a render sum or a pinned source, unless the user made it at the check-in
   - core-0-9-0-gate has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or filed in the backlog, and the gate's fix round has its own review before the merge
 
-### S8: The small fixes (B-137, B-124, B-139, B-57, B-67, B-73, B-51)
+### S8: The small fixes (B-137, B-124, B-139, B-57, B-67, B-73, B-51, B-229)
 <!-- B-51 joined at the 2026-12-19 check-in (core-0-9-0-locked D-1 B): it bounds a pinned row of S3's table to
      recomputed sum lines, so S8 now depends on S3. -->
+<!-- B-229 joined at the 2026-12-21 check-in, by the user: S4's open review r3 finding in lib/steps.sh, so S8 now
+     also depends on S4. -->
 - Covers: core-0-9-0-fixes
-- Depends on: S3
+- Depends on: S3, S4
 - Exit criteria:
   - every core-0-9-0-fixes task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
   - the second-opinion default never reads stdin and runs at a workspace root that isn't a git repo, with its MIGRATION.md line (B-124, B-137)
