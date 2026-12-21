@@ -71,7 +71,7 @@ hw_section_needs() {
 }
 hw_denied_commands() {  # from the gate log and the stream's permission denials, this run only
   {
-    tail -n +"$(( $(st -r '.gate_lines_at_start // 0') + 1 ))" "$HW_DIR/gate.log" 2>/dev/null | awk -F'\t' '$2 == "deny" || $2 == "block" { print $4 }'
+    tail -n +"$(( $(hw_int '.gate_lines_at_start // 0') + 1 ))" "$HW_DIR/gate.log" 2>/dev/null | awk -F'\t' '$2 == "deny" || $2 == "block" { print $4 }'
     jq -R -r 'fromjson? | select(.type == "result") | (.permission_denials // [])[] | (.tool_input.command // empty | gsub("[\n\t]"; " ") | .[:300])' "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null
   } | sort -u
 }
@@ -306,9 +306,9 @@ hw_section_evidence() {
 }
 hw_section_timeline() {
   local used done_n slug j
-  used=$(st -r '.used_seconds | floor'); done_n=$(st '[.tasks[] | select(.status == "done")] | length')
+  used=$(hw_int '.used_seconds | floor'); done_n=$(st '[.tasks[] | select(.status == "done")] | length')
   say "## Timeline"; say ""
-  say "- **Time used:** $(hw_duration "$used") of $(hw_duration "$(st -r .budget_seconds)")"
+  say "- **Time used:** $(hw_duration "$used") of $(hw_duration "$(hw_int '.budget_seconds | floor')")"
   say "- **Tasks per hour:** $(jq -n --argjson d "$done_n" --argjson u "$used" 'if $u < 60 then "not enough time to say" else (($d / ($u / 3600) * 10 | round) / 10 | tostring) end' -r)"
   say "- **Spend:** $(st -r '"$\(.spent_usd * 100 | round / 100)" + (if .max_usd then " of a $\(.max_usd) cap" else "" end)'), as Claude Code estimates it"
   say "- **Lead sessions restarted:** $(st -r .restarts)"

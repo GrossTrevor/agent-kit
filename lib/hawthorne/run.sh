@@ -69,7 +69,9 @@ hw_seconds() {  # 8h, 90m, 1h30m, 45s, or plain seconds
   echo "$total"
 }
 hw_duration() {  # seconds → 1h 05m
-  local s=${1%.*}; printf '%dh %02dm' "$((s / 3600))" "$(((s % 3600) / 60))"
+  # Callers pass whole seconds; anything else (run-file text) never reaches bash arithmetic unchecked (B-180)
+  [[ "${1-}" =~ ^[0-9]{1,10}$ ]] || { printf '?'; return; }
+  local s=$((10#$1)); printf '%dh %02dm' "$((s / 3600))" "$(((s % 3600) / 60))"
 }
 hw_kit() { ( cd "$MAIN" && "$CORE_HOME/bin/kit-status" "$@" ); }
 hw_verify() { ( cd "$MAIN" && "${HW_VERIFY[@]}" "$@" ); }
