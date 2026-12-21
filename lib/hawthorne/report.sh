@@ -170,7 +170,7 @@ hw_fold_actions() {  # hw_fold_actions <slug>
   done
 }
 hw_section_actions() {
-  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto loc nr
+  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto loc nr as_shown=""
   camp=$(st -r '.campaign.name // ""')
   steps_reset
   say "## Morning actions"; say ""
@@ -208,6 +208,7 @@ hw_section_actions() {
     else
       loc=0; hw_actions_for "$slug" "$title" "$ship" "${from:-$(st -r .base)}" "$ev" .
     fi
+    hw_action_scripts "$slug"; as_shown+=" $slug"
     # A campaign stage that covers only part of a spec doesn't finish it: the check-in records the merge instead.
     if [[ -n "$camp" ]] && [[ "$scoped" == true || "$partial" != false ]]; then
       steps_step "Once it's merged, the next check-in picks it up" "The check-in (\`moab checkin $camp\`) sees the merge."
@@ -229,6 +230,7 @@ hw_section_actions() {
     steps_end; hw_tpl_missing
   done < <(st -r '.specs[] | [.slug, .title, .ship, .partial, (.evidence // "-"), (.from // "-"), (.scoped // false)] | @tsv')
   (( any )) || { say "Nothing finished, so there's nothing to push."; say ""; }
+  hw_action_scripts --rest "$as_shown"
   local r out="" lines
   while IFS= read -r r; do
     lines=$(hw_cleanup_lines "$r") || continue
@@ -294,6 +296,66 @@ hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing wh
   [[ -z "$del" ]] || say "$g worktree prune && $g branch -D${del}"
   [[ -z "$kept" ]] || say "# kept, because no ship branch holds them yet:${kept}"
   [[ -z "$wkept" ]] || say "# kept, because each is a parked task's unfinished work:${wkept}"
+}
+# The scripts the night wrote into ACTIONS_DIR, one record each: <spec or -><TAB><abs path><TAB><worktree the cleanup
+# removes, or ->. Files are only listed and their first 20 lines read: nothing here runs, sources or copies one, and no
+# glob is used (noglob turns it off). A file whose name holds a control character is skipped: the records are
+# tab- and newline-delimited, and such a name can't be a step title.
+hw_action_records() {
+  local start ad r plan act b wtp base gone d f line spec slugs repos
+  start=$(st -r '[(.log // [])[] | select(.text == "started")][0].at // empty | try fromdate catch empty' 2>/dev/null) || return 0
+  [[ "$start" =~ ^[0-9]{1,10}$ ]] || return 0
+  ad=$(ka_get ACTIONS_DIR); [[ -n "$ad" && "$ad" != /* ]] || return 0
+  slugs=$(st -r '.specs[].slug') || return 0
+  repos=$(hw_repos) || return 0
+  local -a bases=("$MAIN"$'\t'-) files=()
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    bases+=("$r"$'\t'-)
+    plan=$(hw_cleanup_plan "$r") || continue
+    while IFS=$'\t' read -r act b wtp; do
+      [[ -n "$act" && "$wtp" != - ]] || continue
+      if [[ "$act" == delete ]]; then bases+=("$wtp"$'\t'"$wtp"); else bases+=("$wtp"$'\t'-); fi
+    done <<<"$plan"
+  done <<<"$repos"
+  for b in "${bases[@]}"; do
+    base=${b%%$'\t'*} gone=${b#*$'\t'}; d="$base/$ad"
+    [[ -d "$d" && ! -L "$d" ]] || continue
+    files=(); mapfile -d '' files < <(find "$d" -maxdepth 1 -type f -newermt "@$start" -print0 2>/dev/null)
+    for f in "${files[@]+"${files[@]}"}"; do
+      [[ -f "$f" && ! -L "$f" && "$f" != *[[:cntrl:]]* ]] || continue
+      spec=-
+      while IFS= read -r line; do
+        if [[ "$line" =~ ^#\ spec:\ ([^[:space:]]+)[[:space:]]*$ ]] && grep -qxF -- "${BASH_REMATCH[1]}" <<<"$slugs"; then spec=${BASH_REMATCH[1]}; break; fi
+      done < <(head -n 20 -- "$f")
+      printf '%s\t%s\t%s\n' "$spec" "$f" "$gone"
+    done
+  done | sort -u -t$'\t' -k2,2
+}
+hw_action_scripts() {  # hw_action_scripts <slug> | --rest <shown slugs>: the night's action scripts as steps (R15-R18)
+  local want=$1 shown=${2:-} recs spec f gone line i any=0
+  local -a pr=()
+  recs=$(hw_action_records)
+  while IFS=$'\t' read -r spec f gone; do
+    [[ -n "$f" ]] || continue
+    if [[ "$want" == --rest ]]; then [[ "$spec" == - || " $shown " != *" $spec "* ]] || continue
+    else [[ "$spec" == "$want" ]] || continue; fi
+    if [[ "$want" == --rest ]] && (( ! any )); then say "### Action scripts the night wrote"; fi
+    any=1
+    pr=("The night wrote this: read it before you run it.") i=0
+    while IFS= read -r line; do
+      i=$((i + 1))
+      if (( i == 1 )) && [[ "$line" == '#!'* ]]; then continue; fi
+      [[ "$line" == '#'* ]] || break
+      (( ${#pr[@]} < 6 )) || break
+      line=${line#\#}; line=${line# }
+      pr+=("> $(hw_clean <<<"$line")")
+    done < <(head -n 20 -- "$f")
+    [[ "$gone" == - ]] || pr+=("It's in $(hw_clean <<<"$gone"), which the cleanup step removes: copy it out first, or it's lost.")
+    hw_cmd_step "Run $(hw_clean <<<"$(basename -- "$f")")" "bash $(printf '%q' "$f")" "${pr[@]}"
+  done <<<"$recs"
+  if [[ "$want" == --rest ]] && (( any )); then steps_end; fi
+  return 0
 }
 hw_section_evidence() {
   say "## Evidence"; say ""
