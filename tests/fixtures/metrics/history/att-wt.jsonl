@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"sess-w1","uuid":"uuid-1401","message":{"role":"user","content":"a synthetic prompt in a worktree"}}
+{"type":"cost-state","sessionId":"sess-w1","startTime":1795435200000,"totalCostUSD":0.6,"modelUsage":{"model-small-1":{"inputTokens":6,"outputTokens":1,"cacheReadInputTokens":60,"cacheCreationInputTokens":0,"costUSD":0.6}}}
