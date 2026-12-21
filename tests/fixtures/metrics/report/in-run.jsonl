@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"sess-r2","uuid":"uuid-a601","message":{"role":"user","content":"/hawthorne run synthetic"}}
+{"type":"cost-state","sessionId":"sess-r2","startTime":1795176000000,"totalCostUSD":50.0,"modelUsage":{"model-large-1":{"inputTokens":9000,"outputTokens":900,"cacheReadInputTokens":0,"cacheCreationInputTokens":0,"costUSD":50.0}}}

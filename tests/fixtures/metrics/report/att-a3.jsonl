@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"sess-a3","uuid":"uuid-a301","message":{"role":"user","content":"a synthetic prompt"}}
+{"type":"cost-state","sessionId":"sess-a3","startTime":1796299200000,"totalCostUSD":1.0,"modelUsage":{"model.v2:mini":{"inputTokens":100,"outputTokens":10,"cacheReadInputTokens":800,"cacheCreationInputTokens":100,"costUSD":1.0}}}
