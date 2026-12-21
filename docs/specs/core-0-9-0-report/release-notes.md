@@ -67,7 +67,8 @@ file's new fields and the `--json-schema` use. ADAPTER.md has the `kit_review_un
 
 New: `tests/test-hawthorne-report-numbers.sh`, `tests/test-hawthorne-wip-branch.sh`,
 `tests/test-hawthorne-report-actions.sh`, `tests/test-hawthorne-notes.sh`, `tests/test-review-units.sh`,
-`tests/test-hawthorne-lead-result.sh`.
+`tests/test-hawthorne-lead-result.sh`, and the review fix rounds' `tests/test-review-r1-0-9-0-report.sh` and
+`tests/test-review-r2-0-9-0-report.sh`.
 
 Mock additions (one function appended each): `tests/mocks/web/kit/adapter.sh`, `tests/mocks/workspace/kit/adapter.sh`.
 
@@ -86,4 +87,25 @@ Mock additions (one function appended each): `tests/mocks/web/kit/adapter.sh`, `
   catches upper-case names). Unchanged.
 - Where `--json-schema`'s result sits in a stream-json event is unprobed: the recorder reads `.structured_output`, else
   `.result` parsed as an object.
-- The review's open findings will be added by the lead.
+- **Open review finding (r3, low, not fixed: the night's budget ran out).** `steps_review_units` (`lib/steps.sh`) reads
+  the units file before it checks the exit status, so when `kit_review_units` exits 3 and a TMPDIR cleaner deletes the
+  output file first, the result is `bad` (R24's "couldn't be read") instead of `undefined` (R20). The fix: check the
+  exit status first and read the file only on exit 0. Repro: `.agent/review/ship/core-0-9-0-s4-core-0-9-0-report-r3/`.
+- `tests/test-review-r2-0-9-0-report.sh`'s unlinked-file case races a background cleaner against a 1 s stub (about 4.5x
+  headroom under load, review r3). If it flakes, delete the file from inside the stub instead.
+- Under uutils `timeout`, a `kit_review_units` that ignores TERM leaves its child running after the 10 s bound; the call
+  itself returns.
+- A template `note:` line starting `#`, `>` or `~~~` is wrapped in parentheses inside unit blocks (cosmetic).
+
+## Backlog for the check-in to file
+
+From reviews r1 to r3 (`kit-status` isn't in a run's overlay):
+- follow-up: a NUL byte in `kit_review_units` output is dropped by bash before the control-character check.
+- follow-up: unit fields accept Unicode direction overrides, U+2028/U+2029 and a lone 0x80-0x9f byte; notes replace them (R6).
+- follow-up: the block splitter and the per-line pass disagree on prefix order (`{{?NOTE_K}}{{?EVIDENCE}}step:` ends a
+  block but prints as a command).
+- follow-up: a note or unit value of `===` turns the line above it into a heading; `steps_lint --generated` doesn't know
+  setext headings or `~~~` fences.
+- follow-up: the report's "Unfinished work" line joins `.parked.repo` onto the main checkout instead of matching it to a
+  repo of the run.
+- idea: the supervisor's one-time `--help` read has no timeout (preflight's doesn't either).
