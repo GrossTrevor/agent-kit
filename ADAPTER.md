@@ -305,6 +305,18 @@ repo a step works in. This isn't a boundary:
   never follows a closed block). Any other line is a command line of the current step, and a step with no command
   lines and no note is one the user does by hand: it gets the line "Do this by hand." A template with no `step:` line is one step with the default title.
   The prefixes aren't `{{...}}` so that `kit-info render` doesn't see an unknown key.
+- A line starting `unit-step: <title>` opens a step like `step:` that repeats once per review unit `kit_review_units` printed, with
+  `{{UNIT}}`, `{{UNIT_REPO}}`, `{{UNIT_BRANCH}}`, `{{UNIT_ONTO}}` and `{{UNIT_TITLE}}` filled from that unit. A line starting
+  `spec-step: <title>` opens a step printed once per spec. In a workspace the order is the per-repo steps (each repo's `step:`
+  blocks), then "Go back to the workspace root", then the spec pass: the `spec-step:` and `unit-step:` blocks, once per spec,
+  never once per repo. With `kit_review_units` undefined or exiting 3, `unit-step:` blocks are dropped and `spec-step:` reads
+  as `step:`; with no units left the report says so, and with units that couldn't be read it prints the steps without the unit
+  steps and says that. The `UNIT*` values are shell-quoted on a command line, like notes, and cleaned on a `step:` or `note:` line.
+- `{{NOTE_<KEY>}}` (`KEY` is `[A-Z][A-Z0-9_]{0,31}`) is the text of the note the lead recorded on the spec with
+  `hawthorne spec <slug> note <KEY>`. A line starting `{{?NOTE_<KEY>}}` stays only when the note is set and `{{!NOTE_<KEY>}}`
+  only when it isn't; a line naming a note the spec doesn't have is left out. On a command line the text is already
+  `printf %q`-quoted, so don't quote it again in the template; on a `step:` or `note:` line quotes, `$`, backquotes and
+  backslashes are removed, as for `{{TITLE}}`. `kit-info render` accepts these names and renders them as an unset note.
 
 The `kit-status mark` lines that follow are the core's.
 
@@ -683,6 +695,7 @@ airtight.
 | `kit_isolation <root>` | says where a task that changes the repo at `<root>` runs, for `AGENT_ISOLATION=caller` (`kit-info isolation` calls it; no other value does): exit 0 printing `worktree` or `none` is that answer, and exit 3 means `worktree`. Anything else, or other output, means `none` with a warning on stderr (in place can't lose the test guard's HEAD lock), and `kit-info health` FAILs. Undefined: `worktree`, and health FAILs `caller` |
 | `kit_tool_hint <tool>` | prints one line saying how to install a missing tool the kit's modules need, and exits 3 for a tool that isn't the kit's. Undefined: the core prints a generic line |
 | `kit_overlay_candidates` | prints `rule body<TAB>example command<TAB>why` lines for this repo, such as its package manager's test commands. They go through the same checks as every other rule |
+| `kit_review_units <slug> <ship> <base>` | prints the review units a spec still has to open, one a line: `<unit><TAB><repo><TAB><branch><TAB><onto><TAB><title>`, the first four non-empty, `<repo>` a repo of the run (`.` in a single repo), `<branch>` and `<onto>` valid branch names, no control characters. Runs under a 10 s timeout. Exit 0 with lines: those are the units; exit 0 with no lines: none is left to open. Exit 3 or undefined: 0.8.3's steps, unchanged (`unit-step:` blocks aren't printed, `spec-step:` reads as `step:`). Any other exit, a line in another shape or the timeout: the units "couldn't be read", and the report says so |
 
 Moab's preflight always checks Claude's own login too (`claude auth status`), whatever the kit says.
 

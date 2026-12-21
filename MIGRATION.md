@@ -161,6 +161,13 @@ install or hint applies.
   `AGENT_ISOLATION=caller`. Exit 0 printing `worktree` or `none` is the answer; exit 3 means `worktree`; any other exit
   or output means `none`, with a warning, and `kit-info health` FAILs. Under `caller` with no `kit_isolation`:
   `worktree`, and health FAILs.
+- `kit_review_units <slug> <ship> <base>` (0.9.0): prints the review units still to open for a spec, one a
+  line with five tab-separated fields: `<unit> <repo> <branch> <onto> <title>`, the first four non-empty, `<repo>` a repo
+  of the run (`.` in a single repo) and `<branch>` and `<onto>` valid branch names. The morning report and
+  `kit-status handoff` repeat a template's `unit-step:` block for each (`{{UNIT}}`, `{{UNIT_REPO}}`, `{{UNIT_BRANCH}}`,
+  `{{UNIT_ONTO}}`, `{{UNIT_TITLE}}`) and print `spec-step:` blocks once per spec. It runs under a 10 s timeout. Exit 3 or
+  undefined gives 0.8.3's steps unchanged (`unit-step:` blocks aren't printed, `spec-step:` reads as `step:`); no lines
+  says no unit is left; any other exit, a malformed line or a timeout says the units couldn't be read.
 
 ## Renamed commands
 The core's agents and skills now install under generic names. A kit that set one of these keys to keep its old,
@@ -891,5 +898,15 @@ reinstall before using the flag.
 
 `hawthorne start`, `moab start` and `moab resume` now refuse a flag they don't know. They ignored it before, so a script
 that passes one must drop it.
+
+A plan whose night must change an existing test now pins the file, instead of you creating `.agent/allow-test-edits`:
+- Add a `## Pinned locked edits` table to plan.md, with the columns `file`, `task` and `change`, before `hawthorne init`.
+  `init` and `overlay` show the rows, and the approval covers them. In the run, the test guard unlocks those files only.
+- `hawthorne preflight` and `init` now refuse while `.agent/allow-test-edits` exists in the main checkout, and so does
+  `moab prep`, through preflight. `start` and `resume` refuse it even when the kit's `WEAKENED_FILES` doesn't list it.
+  Delete the file first. A script that created it before a run must stop doing so.
+- A run ignores the file if it appears later, in the test guard and in the shell guard's snapshot rule. Outside a run it
+  works as before.
+- After `init`, a change to the table makes `start` and `resume` refuse until the run is prepared again.
 
 Stage S9 completes this section.

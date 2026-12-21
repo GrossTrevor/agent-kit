@@ -69,7 +69,9 @@ hw_seconds() {  # 8h, 90m, 1h30m, 45s, or plain seconds
   echo "$total"
 }
 hw_duration() {  # seconds → 1h 05m
-  local s=${1%.*}; printf '%dh %02dm' "$((s / 3600))" "$(((s % 3600) / 60))"
+  # Callers pass whole seconds; anything else (run-file text) never reaches bash arithmetic unchecked (B-180)
+  [[ "${1-}" =~ ^[0-9]{1,10}$ ]] || { printf '?'; return; }
+  local s=$((10#$1)); printf '%dh %02dm' "$((s / 3600))" "$(((s % 3600) / 60))"
 }
 hw_kit() { ( cd "$MAIN" && "$CORE_HOME/bin/kit-status" "$@" ); }
 hw_verify() { ( cd "$MAIN" && "${HW_VERIFY[@]}" "$@" ); }
@@ -119,6 +121,15 @@ hw_render() {
     "## Scope", "",
     "| spec | task | status | tries | branch | goal |", "|---|---|---|---|---|---|",
     (.tasks[] | "| \(.slug) | \(.id) | \(.status) | \(.attempts) | \(.branch // "-") | \(.goal | clean | gsub("\\|"; "/")) |"), "",
+    (if any(.specs[]; (.notes | type) == "object" and (.notes | length) > 0) then
+      ("## Notes", "", (.specs[] | .slug as $s | select((.notes | type) == "object") | .notes | to_entries[]
+        | "- \($s): \(.key | clean): \(.value | clean)"), "")
+     else empty end),
+    # type checks: a lead-written value of another type must not stop the whole file from rendering
+    (if any(.tasks[]; (.parked | type) == "object" and (.parked.branch | type) == "string") then
+      ("## Wip branches", "", (.tasks[] | select((.parked | type) == "object" and (.parked.branch | type) == "string")
+        | "- \(.slug)/\(.id): `\(.parked.branch | clean)`"), "")
+     else empty end),
     (if any(.specs[]; ((.folds // []) | length) > 0) then
       ("## Folds", "",
        (.specs[] | .slug as $s | (.folds // [])[]
@@ -199,6 +210,9 @@ hw_refs_hash() {
 # ---- prep ---------------------------------------------------------------------------------------------
 cmd_preflight() {
   (( $# )) || die "usage: hawthorne preflight <slug...>"
+  # Moab passes on only ok, FAIL and note lines, so the refusal below wouldn't reach its user.
+  [[ ! -e "$MAIN/.agent/allow-test-edits" ]] || say "note  .agent/allow-test-edits exists: delete it, and pin the locked edits in plan.md"
+  hw_refuse_override
   local bad=0 slug j phase dirty help cur r b lab onbase=1
   check() { if [[ "$1" == ok ]]; then say "ok    $2"; else say "FAIL  $2"; bad=1; fi; }
   help=$(claude --help 2>&1 || true)
@@ -297,7 +311,7 @@ cmd_preflight() {
 
 cmd_questions() {
   (( $# )) || die "usage: hawthorne questions <slug...>"
-  local slug s found=0 txt f j v
+  local slug s found=0 txt f j v plan ids src ct
   section() { found=$((found + 1)); printf '\n### %s\n%s\n' "$1" "$2"; }
   txt=$(hw_kit decision list repo --open 2>/dev/null | grep -v '^no decisions' || true)
   [[ -z "$txt" ]] || section "Open decisions, repo log" "$txt"
@@ -315,10 +329,30 @@ cmd_questions() {
       v=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" | jq -Rn '[inputs | split("\t") | select(.[1] != null and .[1] != "") | .[0]]') || v='[]'
       txt=$(jq -r --argjson v "$v" '[.tasks[] | select(.eff != "done" and (.id as $i | $v | index($i) | not)) | .id] | join(", ")' <<<"$j") || txt=""
       [[ -z "$txt" ]] || section "$slug: tasks with no verify command in plan.md" "$txt"
+      plan=$(hw_spec_cat "$slug" plan.md 2>/dev/null) || plan=""
+      ids=$(jq -r '[.tasks[] | select(.eff != "done") | .id] | join(" ")' <<<"$j") || ids=""
+      txt=$(pp_unflagged "$slug" "$plan" "$MAIN" "$MAIN" "$ids") || txt=""
+      [[ -z "$txt" ]] || section "$slug: tasks that own a locked file plan.md doesn't pin" "${txt//$'\t'/: }"
       txt=$(jq -r '.tasks[] | select(.eff == "blocked" or (.eff != "done" and ((.waiting // []) | length) > 0))
         | "\(.id) — " + (if ((.waiting // []) | length) > 0 then "waiting on \(.waiting | join(", "))" else (.reason // "blocked") end)' <<<"$j") || txt=""
       [[ -z "$txt" ]] || section "$slug: tasks already blocked" "$txt"
     fi
+    # R18. A source that is the working tree or nothing has no last commit to compare with, and a workspace's specs
+    # aren't in git. +1 s keeps a test added in plan.md's own commit out of the list.
+    txt=""; src=$(hw_spec_src "$slug" plan.md)
+    if ! kc_multi && [[ -n "$src" && "$src" != "the working tree" ]]; then
+      ct=$(git -C "$MAIN" log -1 --format=%ct "$src" -- "$SPECS/$slug/plan.md" 2>/dev/null) || ct=""
+      if [[ "$ct" =~ ^[0-9]+$ ]]; then
+        # A failed git log must not read as "none added": it ends the stream with a record no path can equal.
+        while IFS= read -r -d '' f; do
+          [[ "$f" != //failed ]] || { txt=""; break; }
+          [[ -n "$f" && $'\n'"$txt" != *$'\n'"$f"$'\n'* ]] || continue
+          pp_locked "$MAIN" "$f" "$MAIN" && txt+=$f$'\n'
+        done < <(git -C "$MAIN" log --no-renames --diff-filter=A --format= --name-only -z --since="@$((ct + 1))" "$BASE" -- 2>/dev/null \
+                 || printf '//failed\0')
+      fi
+    fi
+    [[ -z "$txt" ]] || section "$slug: tests locked since plan.md was last committed" "${txt%$'\n'}"
     for f in "$MAIN/$SPECS/$slug"/questions-*.md; do
       [[ -f "$f" ]] && section "$slug: unfiled question from a test-writer: ${f#"$MAIN"/}" "$(cat "$f")"
     done
@@ -344,6 +378,33 @@ hw_plan_verifies() {  # hw_plan_verifies <slug> <ids, space separated> [<ship>] 
       if (match(v, /`[^`]+`/)) v = substr(v, RSTART + 1, RLENGTH - 2)
       gsub(/\t/, " ", v); if (v != "") print cur "\t" v
     }'
+}
+
+# hw_plan_pins <slug> [<ship>]: pp_table over the plan.md that hw_plan_verifies reads. A read that fails refuses, so it
+# can't pass as "nothing pinned"; a spec with no plan.md at the source has no table (0.8.1: init still goes ahead).
+hw_plan_pins() {
+  local plan n tmp
+  # bash drops a NUL, so a cell would be read as another one. Only a plan with the section can be misread that way.
+  # One read into a file, so the count and the text come from the same bytes and a failed read still refuses.
+  tmp=$(mktemp) || { echo "plan.md can't be read" >&2; return 1; }
+  if ! hw_spec_cat "$1" plan.md "${2:-}" >"$tmp" 2>/dev/null; then rm -f -- "$tmp"; echo "plan.md can't be read" >&2; return 1; fi
+  n=$(LC_ALL=C tr -dc '\000' <"$tmp" | wc -c) || { rm -f -- "$tmp"; echo "plan.md can't be read" >&2; return 1; }
+  plan=$(LC_ALL=C tr -d '\000' <"$tmp") || { rm -f -- "$tmp"; echo "plan.md can't be read" >&2; return 1; }
+  rm -f -- "$tmp"
+  if [[ "$n" =~ ^[0-9]+$ ]] && (( n > 0 )) && grep -qi '^## pinned locked edits' <<<"$plan"; then
+    echo "plan.md holds a NUL byte, so its ## Pinned locked edits can't be read" >&2; return 1
+  fi
+  pp_table <<<"$plan"
+}
+hw_refuse_override() {
+  [[ ! -e "$MAIN/.agent/allow-test-edits" ]] || die "refused: .agent/allow-test-edits exists, which unlocks every existing test. Delete it, and pin the locked edits in plan.md's ## Pinned locked edits instead."
+}
+hw_print_pins() {  # hw_print_pins [<run file or pinned.json>]: the rows the user approves; nothing pinned prints nothing
+  # The lead can write the run file, so no control character reaches the terminal, a newline in a field included.
+  jq -r 'def clean: tostring | gsub("[\u0000-\u001f\u007f]"; "?");
+    (if type == "array" then . else .pinned // [] end) | select(length > 0)
+    | "pinned locked edits (the test guard unlocks these files for this run only):",
+      (.[] | map_values(clean) | "  \(.slug) \(.task)  \(.file)  (\(.change))")' "${1:-$RUN_JSON}"
 }
 
 # hw_recorded <campaign> <repo> <branch> <start>: 0 when a tip that a merged stage of the campaign recorded in this repo
@@ -387,6 +448,7 @@ A branch squash-merged or rebased into the start counts as merged, unless the co
 }
 
 cmd_init() {
+  hw_refuse_override
   local budget="" retries=3 max_usd="" hb=7200 delegation="" a kv only='{}' ships='{}' froms='{}' campaign=null; local -a slugs=()
   # --only, --ship and --from take <slug>=<value>: a Moab stage covers some of a spec's tasks, on its own branch,
   # stacked on another branch if the user chose that. Without them a run is exactly as before.
@@ -451,11 +513,14 @@ cmd_init() {
     printf '%s\n' "${slugs[@]}" | grep -qxF -- "$s" || die "--only, --ship and --from name $s, which isn't in this run"
   done
 
-  local slug j verifies tasks='[]' specs='[]' scoped
+  local slug j verifies tasks='[]' specs='[]' scoped pinned='[]' pins
   for slug in "${slugs[@]}"; do
     j=$(hw_kit "$slug" --json) || die "$slug has no status file: kit-status init $slug && kit-status sync $slug"
     [[ "$(jq '[.tasks[] | select(.source != "tasks.md")] | length' <<<"$j")" -gt 0 ]] || die "$slug has no plan with a ## Task index: run $(ka_get AGENT_PLANNER) during prep"
     verifies=$(hw_plan_verifies "$slug" "$(jq -r '[.tasks[].id] | join(" ")' <<<"$j")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}')
+    pins=$(hw_plan_pins "$slug" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" 2>&1) || die "refused: $slug: $pins"
+    # A process substitution, not --argjson: one argument holds 128 KiB at most.
+    pinned=$(jq -Rnc --arg s "$slug" --slurpfile p <(printf '%s' "$pinned") '$p[0] + [inputs | select(. != "") | split("\t") | {slug: $s, file: .[0], task: .[1], change: .[2]}]' <<<"$pins") || die "$slug: couldn't read the pinned locked edits"
     hw_unmerged_done "$slug" "$j" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$ships")" "$(jq -r --arg s "$slug" '.[$s] // empty' <<<"$froms")" "$(jq -r '.name // empty' <<<"$campaign")"
     local o; o=$(jq -c --arg s "$slug" '.[$s] // null' <<<"$only")
     [[ "$o" == null ]] || for a in $(jq -r '.[]' <<<"$o"); do
@@ -481,17 +546,18 @@ cmd_init() {
   [[ ! -e "$RUN_JSON" ]] || die "a run called $RUN already exists"
   jq -n --arg id "$id" --arg at "$(hw_ts "$now")" --arg base "$BASE" --argjson secs "$secs" --argjson retries "$retries" \
     --argjson max "${max_usd:-null}" --argjson hb "$hb" --rawfile deleg "$delegation" --argjson specs "$specs" --argjson tasks "$tasks" \
-    --argjson campaign "$campaign" '
+    --argjson campaign "$campaign" --slurpfile pinned <(printf '%s' "$pinned") '
     {schema: 1, id: $id, created: $at, base: $base, base_sha: null, refs_sha: null, approved: null, campaign: $campaign,
      budget_seconds: $secs, used_seconds: 0, retries: $retries, max_usd: $max, spent_usd: 0, heartbeat_seconds: $hb, delegation: $deleg,
-     specs: $specs, tasks: $tasks, decisions: [], stop_reason: null, stop_detail: null, finished_at: null, segment_started: null,
-     session: null, restarts: 0, safety: null, log: [{at: $at, text: "run created"}]}' > "$RUN_JSON" || die "couldn't write $RUN_JSON"
+     specs: $specs, tasks: $tasks, pinned: $pinned[0], decisions: [], stop_reason: null, stop_detail: null, finished_at: null, segment_started: null,
+     session: null, restarts: 0, safety: null, log: [{at: $at, text: "run created"}]}' > "$RUN_JSON" || { rm -f "$RUN_JSON"; die "couldn't write $RUN_JSON"; }
   printf '%s\n' "$RUN" > "$HW_DIR/current"
   hw_render
   say "run $RUN: $(jq '.tasks | length' "$RUN_JSON") tasks, $(jq '[.tasks[] | select(.status == "parked")] | length' "$RUN_JSON") already waiting on a decision"
   say "run file: ${RUN_MD#"$MAIN"/}"
   hw_warn_notifier
   hw_warn_no_verify
+  hw_print_pins
 }
 
 # A task with no verify command can't be checked by the run. Said once per spec, after the run file exists, so init's
@@ -654,7 +720,7 @@ task_fail() {
   fi
 }
 task_park() {
-  local slug=$1 id=$2 kind="" waiting="" brief="" d="" cfile="" log="" cmd=null; shift 2
+  local slug=$1 id=$2 kind="" waiting="" brief="" d="" cfile="" log="" cmd=null wb="" hasb=0 wrepo=""; shift 2
   while (( $# )); do
     case "$1" in
       --kind) kind=${2:-}; shift 2 || die "--kind needs a value" ;;
@@ -663,9 +729,12 @@ task_park() {
       --d) d=${2:-}; shift 2 || die "--d needs a decision id" ;;
       --command-file) cfile=${2:-}; shift 2 || die "--command-file needs a path" ;;
       --log) log=${2:-}; shift 2 || die "--log needs a path" ;;
+      --branch) wb=${2-}; hasb=1; shift 2 || die "--branch needs a branch name" ;;
       *) die "unknown argument: $1" ;;
     esac
   done
+  # Before hw_file_brief: a refusal must leave the run file and decisions.md as they were.
+  if (( hasb )); then wrepo=$(hw_wip_branch "$slug" "$wb") || exit 2; fi
   case "$kind" in
     question|decision)
       if [[ -n "$brief" ]]; then
@@ -680,8 +749,20 @@ task_park() {
       waiting=${waiting:-"You: run it yourself, or say how else to do this"} ;;
     *) die "--kind must be question, decision or blocked" ;;
   esac
-  hw_park "$slug" "$id" "$(jq -cn --arg k "$kind" --arg d "$d" --arg w "$waiting" --arg l "$log" --argjson c "$cmd" '{kind: $k, d: (if $d == "" then null else $d end), waiting: $w, command: $c, log: (if $l == "" then null else $l end)}')" "$waiting"
+  hw_park "$slug" "$id" "$(jq -cn --arg k "$kind" --arg d "$d" --arg w "$waiting" --arg l "$log" --argjson c "$cmd" --arg b "$wb" --arg r "$wrepo" '{kind: $k, d: (if $d == "" then null else $d end), waiting: $w, command: $c, log: (if $l == "" then null else $l end)} + (if $r == "" then {} else {branch: $b, repo: $r} end)')" "$waiting"
   say "$slug/$id parked. Move on: hawthorne next"
+}
+hw_wip_branch() {  # hw_wip_branch <slug> <branch>: R12's checks; prints the repo holding the branch ("." in one repo), or dies
+  local b=$2 r x ship
+  [[ "$b" != -* ]] && git check-ref-format --branch "$b" >/dev/null 2>&1 || die "--branch: '$b' isn't a valid branch name"
+  r=$(hw_repo_with_branch "$b") || die "--branch: no repo of this run has a branch $b"
+  ship=$(st -r --arg s "$1" '.specs[] | select(.slug == $s) | .ship'); ship=${ship:-$PREFIX$1}
+  [[ "$b" != "$ship" ]] || die "--branch: $b is the spec's ship branch; name the branch the unfinished work is on"
+  [[ "$b" != "$(st -r .base)" ]] || die "--branch: $b is the run's base"
+  if kc_multi; then
+    while IFS= read -r x; do [[ "$b" != "$(hw_base_of "$x")" ]] || die "--branch: $b is $(kc_repo_name "$x" "$MAIN")'s base"; done < <(hw_repos)
+    kc_repo_name "$r" "$MAIN"
+  else echo .; fi
 }
 
 # ---- Decisions the run may make ------------------------------------------------------------------------
@@ -889,8 +970,44 @@ hw_review_path() {
   printf '%s\n' "$first"
 }
 
+hw_note_clean() {  # stdin to stdout: control, C1 and direction characters become spaces, one line, trimmed
+  jq -Rrs 'gsub("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"; " ") | sub("^ +"; "") | sub(" +$"; "")'
+}
+hw_spec_note() {  # hw_spec_note <slug> <key> (--text <t> | --text-file <f>)
+  local slug=$1 key=${2-} text="" file="" ht=0 hf=0 clean n size
+  shift 2 2>/dev/null || die "usage: hawthorne spec <slug> note <KEY> --text <t>|--text-file <f>"
+  while (( $# )); do
+    case "$1" in
+      --text) (( $# >= 2 )) || die "--text needs text"; text=$2; ht=$((ht + 1)); shift 2 ;;
+      --text-file) (( $# >= 2 )) || die "--text-file needs a path"; file=$2; hf=$((hf + 1)); shift 2 ;;
+      *) die "unknown argument: $1" ;;
+    esac
+  done
+  [[ "$key" =~ ^[A-Z][A-Z0-9_]{0,31}$ ]] || die "a note's key is [A-Z][A-Z0-9_]{0,31}"
+  (( ht + hf == 1 )) || die "give exactly one of --text and --text-file"
+  if (( hf )); then
+    [[ -f "$file" && -r "$file" ]] || die "--text-file must be a readable file: $file"
+    size=$(wc -c < "$file") || die "can't read $file"
+    (( size <= 4096 )) || die "--text-file is over 4096 bytes"
+    clean=$(hw_note_clean < "$file") || die "can't clean the note"
+  else
+    clean=$(printf '%s' "$text" | hw_note_clean) || die "can't clean the note"
+  fi
+  [[ -n "$clean" ]] || die "the note is empty"
+  n=$(jq -rn --arg t "$clean" '$t | length')
+  [[ "$n" =~ ^[0-9]+$ ]] && (( n <= 200 )) || die "the note is over 200 characters"
+  require_main_checkout; hw_run ""
+  st -e --arg s "$slug" 'any(.specs[]; .slug == $s)' >/dev/null || die "this run has no spec $slug"
+  st -e --arg s "$slug" --arg k "$key" '.specs[] | select(.slug == $s) | (.notes // {}) | if type == "object" then has($k) or length < 20 else true end' >/dev/null \
+    || die "$slug already has 20 notes"
+  st_update '.specs |= map(if .slug == $s then .notes = ((if (.notes | type) == "object" then .notes else {} end) + {($k): $t}) else . end) | note("\($s): note \($k) recorded")' \
+    --arg s "$slug" --arg k "$key" --arg t "$clean"
+  say "$slug: note $key recorded."
+}
+
 cmd_spec() {
-  local slug=${1:-} what=${2:-} line="" ev="" partial=false; [[ -n "$slug" && "$what" == "done" ]] || die "usage: hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial]"
+  if [[ "${2:-}" == note && -n "${1:-}" ]]; then hw_spec_note "$1" "${@:3}"; return; fi
+  local slug=${1:-} what=${2:-} line="" ev="" partial=false; [[ -n "$slug" && "$what" == "done" ]] || die "usage: hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial] | note <KEY> --text <t>|--text-file <f>"
   shift 2
   while (( $# )); do
     case "$1" in

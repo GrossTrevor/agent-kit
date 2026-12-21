@@ -9,6 +9,9 @@
 # shellcheck source=../redact.sh
 . "$CORE_HOME/lib/redact.sh"
 
+HW_NOTES_JQ='[.specs[] | select(.slug == $s) | (.notes // {}) | if type == "object" then to_entries[] else empty end
+  | select(.key | test("^[A-Z][A-Z0-9_]{0,31}$"))
+  | .value |= (tostring | gsub("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"; " "))]'
 hw_clean() { LC_ALL=C sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | LC_ALL=C tr -d '\000-\010\013-\037\177'; }
 hw_hand_reason() {  # hw_hand_reason <slug> <id> <waiting>: the reason alone, from init's "You: <reason>; then kit-status set <slug> task <id> unblock"
   local r=${3#"You: "}; r=${r%"; then kit-status set $1 task $2 unblock"}
@@ -22,15 +25,23 @@ hw_blocks_of() {  # hw_blocks_of <slug> <id>: everything in this run that can't 
       (down([$i]) - [$i]) | if length == 0 then "nothing else in this run" else join(", ") end'
 }
 hw_section_needs() {
-  local n=0 slug id goal kind d waiting cmd log
+  local n=0 slug id goal kind d waiting cmd log wb wrepo wr wn wship
   say "## Needs you"; say ""
-  while IFS=$'\t' read -r slug id goal kind d waiting cmd log; do
+  while IFS=$'\t' read -r slug id goal kind d waiting cmd log wb wrepo; do
     [[ -n "$slug" ]] || continue
     n=$((n + 1))
     say "### $slug $id: $goal"
     say "- **Parked because:** $(case "$kind" in retries) echo "it failed the retry limit" ;; blocked) echo "a guard or the sandbox blocked a command" ;; hand) hw_hand_reason "$slug" "$id" "$waiting" ;; *) echo "it needs a decision outside the rules" ;; esac)"
     say "- **Waiting on:** $waiting"
     say "- **Blocks:** $(hw_blocks_of "$slug" "$id")"
+    if [[ "$wb" != - ]]; then
+      wr=$MAIN; [[ "$wrepo" == . || "$wrepo" == - ]] || wr="$MAIN/$wrepo"
+      wship=$(st -r --arg s "$slug" '.specs[] | select(.slug == $s) | .ship')
+      # A missing ship branch or repo is "?", never a guess; only digits reach the line.
+      wn=$(git -C "$wr" rev-list --count "refs/heads/$wship..refs/heads/$wb" 2>/dev/null) || wn="?"
+      [[ "$wn" =~ ^[0-9]{1,10}$ ]] || wn="?"
+      say "- **Unfinished work:** \`$wb\`$(if kc_multi; then echo " ($wrepo)"; fi), $wn commits ahead of \`$wship\`" | hw_clean
+    fi
     [[ "$log" == - ]] || say "- **Last failure log:** \`$log\`"
     # Read straight from the run file: through @tsv it came back double-escaped, a literal \n, cut at the first quote.
     # It's the whole command file (the command, then # lines with what was seen), so it goes in a fence as it is.
@@ -41,7 +52,7 @@ hw_section_needs() {
     fi
     if [[ "$d" != - ]]; then say ""; hw_kit decision show "$slug" "$d" 2>/dev/null | hw_clean; fi
     say ""
-  done < <(st -r '.tasks[] | select(.status == "parked") | [.slug, .id, (.goal | gsub("\t"; " ")), .parked.kind, (.parked.d // "-"), (.parked.waiting // "-"), (if .parked.command then 1 else "-" end), (.parked.log // "-")] | @tsv')
+  done < <(st -r '.tasks[] | select(.status == "parked") | [.slug, .id, (.goal | gsub("\t"; " ")), .parked.kind, (.parked.d // "-"), (.parked.waiting // "-"), (if .parked.command then 1 else "-" end), (.parked.log // "-"), (.parked.branch // "-"), (.parked.repo // "-")] | @tsv')
   # Anything denied in the night that no parked task accounts for: the user sees it either way.
   local denied parked_cmds unaccounted
   parked_cmds=$(st -r '[.tasks[] | select(.parked.command) | .parked.command] | join("\n")')
@@ -71,7 +82,7 @@ hw_section_needs() {
 }
 hw_denied_commands() {  # from the gate log and the stream's permission denials, this run only
   {
-    tail -n +"$(( $(st -r '.gate_lines_at_start // 0') + 1 ))" "$HW_DIR/gate.log" 2>/dev/null | awk -F'\t' '$2 == "deny" || $2 == "block" { print $4 }'
+    tail -n +"$(( $(hw_int '.gate_lines_at_start // 0') + 1 ))" "$HW_DIR/gate.log" 2>/dev/null | awk -F'\t' '$2 == "deny" || $2 == "block" { print $4 }'
     jq -R -r 'fromjson? | select(.type == "result") | (.permission_denials // [])[] | (.tool_input.command // empty | gsub("[\n\t]"; " ") | .[:300])' "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null
   } | sort -u
 }
@@ -83,11 +94,18 @@ hw_section_decided() {
 }
 # The kit's morning-actions template, filled in, as steps (steps_from_template, lib/steps.sh, which kit-status handoff
 # shares). Text for the user to read; nothing ever runs it. Called in the current shell, so STEPS_N survives.
-hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -> <repo>
-  local tpl t
+hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -> <repo> [<units> <pass>]
+  local tpl t notes
   tpl=$(ka_get MORNING_ACTIONS_TEMPLATE); t=$(hw_clean <<<"$2")
-  steps_from_template "$tpl" "$1" "$t" "$3" "$4" "$5" "$6" "$(ka_get REVIEW_UNIT)" || HW_TPL_MISSING=$tpl
+  notes=$(st -r --arg s "$1" "$HW_NOTES_JQ"' | map("\(.key)\u001f\(.value)") | join("\u001e")') || notes=""
+  steps_from_template "$tpl" "$1" "$t" "$3" "$4" "$5" "$6" "$(ka_get REVIEW_UNIT)" "$notes" "${7:-undefined}" "${8:-all}" || HW_TPL_MISSING=$tpl
   return 0
+}
+# The kit's review units for a spec (steps_review_units, lib/steps.sh), given the run's repos and base.
+hw_review_units() {  # hw_review_units <slug> <ship>
+  local repos r
+  if kc_multi; then repos=$(while IFS= read -r r; do kc_repo_name "$r" "$MAIN"; done < <(hw_repos)); else repos=.; fi
+  steps_review_units "$1" "$2" "$(st -r .base)" "$repos"
 }
 hw_cmd_step() {  # hw_cmd_step [--suffix <text>] <title> <command> [<prose>...]: one step with one command line
   local -a opt=(); local title cmd
@@ -162,7 +180,7 @@ hw_fold_actions() {  # hw_fold_actions <slug>
   done
 }
 hw_section_actions() {
-  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto loc nr
+  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto loc nr as_shown="" units uses
   camp=$(st -r '.campaign.name // ""')
   steps_reset
   say "## Morning actions"; say ""
@@ -183,7 +201,18 @@ hw_section_actions() {
     [[ "$partial" == false ]] || say "Partial: some tasks are parked. Push this only if you want an early review."
     [[ -z "$from" ]] || say "Stacked: it starts from \`$from\`, so review it onto that branch, after that one."
     [[ "$ev" == - ]] || say "Evidence: \`$ev\`"
+    st -r --arg s "$slug" "$HW_NOTES_JQ"' | .[] | "- \(.key): \(.value)"' 2>/dev/null
     hw_fold_actions "$slug"
+    units=undefined uses=0
+    if kc_multi; then
+      while IFS= read -r r; do
+        git -C "$r" rev-parse --verify -q "refs/heads/$ship" >/dev/null && ! hw_no_remote "$r" && uses=1
+      done < <(hw_repos)
+    else hw_no_remote "$MAIN" || uses=1; fi
+    # The spec pass and the units exist only where the template runs: a repo with a remote (R22).
+    if (( uses )); then units=$(hw_review_units "$slug" "$ship"); fi
+    [[ "$units" != none ]] || say "The kit lists no review unit left to open for this spec."
+    [[ "$units" != bad ]] || say "The kit's review units couldn't be read, so there's no step to open them."
     if kc_multi; then
       # Each repo the spec touched has its own ship branch, and each needs its own review.
       loc=1
@@ -192,14 +221,16 @@ hw_section_actions() {
         hw_cmd_step "Go to $(kc_repo_name "$r" "$MAIN")" "cd $(printf '%q' "$r")"
         onto=${from:-$(hw_base_of "$r")}; git -C "$r" rev-parse --verify -q "refs/heads/$onto" >/dev/null || onto=$(hw_base_of "$r")
         if hw_no_remote "$r"; then hw_local_actions "$ship" "$onto" "$ev"
-        else loc=0; hw_actions_for "$slug" "$title" "$ship" "$onto" "$ev" "$(kc_repo_name "$r" "$MAIN")"; fi
+        else loc=0; hw_actions_for "$slug" "$title" "$ship" "$onto" "$ev" "$(kc_repo_name "$r" "$MAIN")" "$units" repo; fi
       done < <(hw_repos)
       hw_cmd_step "Go back to the workspace root" "cd $(printf '%q' "$MAIN")"
+      (( ! uses )) || hw_actions_for "$slug" "$title" "$ship" "${from:-$(st -r .base)}" "$ev" . "$units" spec
     elif hw_no_remote "$MAIN"; then
       loc=1; hw_local_actions "$ship" "${from:-$(st -r .base)}" "$ev"
     else
-      loc=0; hw_actions_for "$slug" "$title" "$ship" "${from:-$(st -r .base)}" "$ev" .
+      loc=0; hw_actions_for "$slug" "$title" "$ship" "${from:-$(st -r .base)}" "$ev" . "$units" all
     fi
+    hw_action_scripts "$slug"; as_shown+=" $slug"
     # A campaign stage that covers only part of a spec doesn't finish it: the check-in records the merge instead.
     if [[ -n "$camp" ]] && [[ "$scoped" == true || "$partial" != false ]]; then
       steps_step "Once it's merged, the next check-in picks it up" "The check-in (\`moab checkin $camp\`) sees the merge."
@@ -221,6 +252,7 @@ hw_section_actions() {
     steps_end; hw_tpl_missing
   done < <(st -r '.specs[] | [.slug, .title, .ship, .partial, (.evidence // "-"), (.from // "-"), (.scoped // false)] | @tsv')
   (( any )) || { say "Nothing finished, so there's nothing to push."; say ""; }
+  hw_action_scripts --rest "$as_shown"
   local r out="" lines
   while IFS= read -r r; do
     lines=$(hw_cleanup_lines "$r") || continue
@@ -237,9 +269,11 @@ hw_section_actions() {
 # the run file; the rest are worktrees inside the repo (where Claude Code puts its agents') whose branch the ship branch
 # holds, such as a test-writer's or a review fix's. A branch checked out in a worktree can't be deleted, so the worktree
 # goes first. One holding files git doesn't track needs --force, and the report names them so they're read first.
-hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing when there's nothing to clean
-  local r=$1 g ships b wt path dirty names rel del="" kept="" k
-  if kc_multi; then g="git -C $(printf '%q' "$(kc_repo_name "$r" "$MAIN")")"; else g=git; fi
+# One copy of the cleanup's rules, read by hw_cleanup_lines and by anything that must know which worktrees go. One record
+# per candidate branch, tab-separated: delete|keep-unmerged|keep-wip, the branch, its worktree's absolute path ("-" if none).
+hw_cleanup_plan() {  # hw_cleanup_plan <repo>
+  local r=$1 ships b wt path k wips
+  wips=$(st -r '.tasks[] | select(.status == "parked") | .parked.branch // empty')
   ships=$(st -r '[.specs[].ship] | unique | .[]' | while IFS= read -r b; do git -C "$r" rev-parse --verify -q "refs/heads/$b" >/dev/null && echo "$b"; done)
   local -A wt_of=()
   # The first entry is the main checkout, never a candidate.
@@ -253,11 +287,26 @@ hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing wh
     git -C "$r" rev-parse --verify -q "refs/heads/$b" >/dev/null || continue
     grep -qxF -- "$b" <<<"$ships" && continue
     [[ "$b" == "$(if kc_multi; then hw_base_of "$r"; else st -r .base; fi)" ]] && continue
+    # A parked task's unfinished work outlives the night, merged into a ship branch or not (R14).
+    if grep -qxF -- "$b" <<<"$wips"; then printf 'keep-wip\t%s\t%s\n' "$b" "${wt_of[$b]:--}"; continue; fi
     k=0; while IFS= read -r wt; do [[ -n "$wt" ]] && git -C "$r" merge-base --is-ancestor "$b" "$wt" 2>/dev/null && { k=1; break; }; done <<<"$ships"  # wt: a ship branch
-    if (( ! k )); then kept+=" $b"; continue; fi
-    if [[ -n "${wt_of[$b]:-}" ]]; then
-      path=${wt_of[$b]}; rel=${path#"$r"/}; [[ "$rel" == "$path" ]] || path=$rel
-      dirty=$(git -C "${wt_of[$b]}" status --porcelain --untracked-files=all 2>/dev/null)
+    if (( ! k )); then printf 'keep-unmerged\t%s\t%s\n' "$b" "${wt_of[$b]:--}"; continue; fi
+    printf 'delete\t%s\t%s\n' "$b" "${wt_of[$b]:--}"
+  done
+}
+hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing when there's nothing to clean
+  local r=$1 g act b wtp path dirty names rel del="" kept="" wkept="" plan
+  if kc_multi; then g="git -C $(printf '%q' "$(kc_repo_name "$r" "$MAIN")")"; else g=git; fi
+  plan=$(hw_cleanup_plan "$r") || return 1
+  while IFS=$'\t' read -r act b wtp; do
+    [[ -n "$act" ]] || continue
+    case "$act" in
+      keep-unmerged) kept+=" $b"; continue ;;
+      keep-wip) wkept+=" $b"; continue ;;
+    esac
+    if [[ "$wtp" != - ]]; then
+      path=$wtp; rel=${path#"$r"/}; [[ "$rel" == "$path" ]] || path=$rel
+      dirty=$(git -C "$wtp" status --porcelain --untracked-files=all 2>/dev/null)
       if [[ -n "$dirty" ]]; then
         names=$(cut -c4- <<<"$dirty" | head -n 3 | paste -sd' '); (( $(wc -l <<<"$dirty") > 3 )) && names+=" ..."
         say "# $path holds files git doesn't have ($names): read them, then"
@@ -265,9 +314,73 @@ hw_cleanup_lines() {  # hw_cleanup_lines <repo>: prints the commands, nothing wh
       else say "$g worktree remove $(printf '%q' "$path")"; fi
     fi
     del+=" $b"
-  done
+  done <<<"$plan"
   [[ -z "$del" ]] || say "$g worktree prune && $g branch -D${del}"
   [[ -z "$kept" ]] || say "# kept, because no ship branch holds them yet:${kept}"
+  [[ -z "$wkept" ]] || say "# kept, because each is a parked task's unfinished work:${wkept}"
+}
+# The scripts the night wrote into ACTIONS_DIR, one record each: <spec or -><TAB><abs path><TAB><worktree the cleanup
+# removes, or ->. Files are only listed and their first 20 lines read: nothing here runs, sources or copies one, and no
+# glob is used (noglob turns it off). A file whose name holds a control character is skipped: the records are
+# tab- and newline-delimited, and such a name can't be a step title.
+hw_action_records() {
+  local start ad r plan act b wtp base gone d f line spec slugs repos fin newer=()
+  start=$(st -r '[(.log // [])[] | select(.text == "started")][0].at // empty | try fromdate catch empty' 2>/dev/null) || return 0
+  [[ "$start" =~ ^[0-9]{1,10}$ ]] || return 0
+  fin=$(st -r '.finished_at // empty | try fromdate catch empty' 2>/dev/null) || fin=""
+  # A finished run's report is rebuilt on every read: scripts written after the end are not the night's.
+  if [[ "$fin" =~ ^[0-9]{1,10}$ ]]; then newer=(! -newermt "@$((fin + 1))"); fi
+  ad=$(ka_get ACTIONS_DIR); [[ -n "$ad" && "$ad" != /* ]] || return 0
+  slugs=$(st -r '.specs[].slug') || return 0
+  repos=$(hw_repos) || return 0
+  local -a bases=("$MAIN"$'\t'-) files=()
+  while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
+    bases+=("$r"$'\t'-)
+    plan=$(hw_cleanup_plan "$r") || continue
+    while IFS=$'\t' read -r act b wtp; do
+      [[ -n "$act" && "$wtp" != - ]] || continue
+      if [[ "$act" == delete ]]; then bases+=("$wtp"$'\t'"$wtp"); else bases+=("$wtp"$'\t'-); fi
+    done <<<"$plan"
+  done <<<"$repos"
+  for b in "${bases[@]}"; do
+    base=${b%%$'\t'*} gone=${b#*$'\t'}; d="$base/$ad"
+    [[ -d "$d" && ! -L "$d" ]] || continue
+    files=(); mapfile -d '' files < <(find "$d" -maxdepth 1 -type f -newermt "@$start" ${newer[@]+"${newer[@]}"} -print0 2>/dev/null)
+    for f in "${files[@]+"${files[@]}"}"; do
+      [[ -f "$f" && ! -L "$f" && "$f" != *[[:cntrl:]]* ]] || continue
+      spec=-
+      while IFS= read -r line; do
+        if [[ "$line" =~ ^#\ spec:\ ([^[:space:]]+)[[:space:]]*$ ]] && grep -qxF -- "${BASH_REMATCH[1]}" <<<"$slugs"; then spec=${BASH_REMATCH[1]}; break; fi
+      done < <(head -n 20 -- "$f")
+      printf '%s\t%s\t%s\n' "$spec" "$f" "$gone"
+    done
+  done | sort -u -t$'\t' -k2,2
+}
+hw_action_scripts() {  # hw_action_scripts <slug> | --rest <shown slugs>: the night's action scripts as steps (R15-R18)
+  local want=$1 shown=${2:-} recs spec f gone line i any=0
+  local -a pr=()
+  recs=$(hw_action_records)
+  while IFS=$'\t' read -r spec f gone; do
+    [[ -n "$f" ]] || continue
+    if [[ "$want" == --rest ]]; then [[ "$spec" == - || " $shown " != *" $spec "* ]] || continue
+    else [[ "$spec" == "$want" ]] || continue; fi
+    if [[ "$want" == --rest ]] && (( ! any )); then say "### Action scripts the night wrote"; fi
+    any=1
+    pr=("The night wrote this: read it before you run it.") i=0
+    while IFS= read -r line; do
+      i=$((i + 1))
+      if (( i == 1 )) && [[ "$line" == '#!'* ]]; then continue; fi
+      [[ "$line" == '#'* ]] || break
+      (( ${#pr[@]} < 6 )) || break
+      line=${line#\#}; line=${line# }
+      pr+=("> $(hw_clean <<<"$line")")
+    done < <(head -n 20 -- "$f")
+    [[ "$gone" == - ]] || pr+=("It's in $(hw_clean <<<"$gone"), which the cleanup step removes: copy it out first, or it's lost.")
+    hw_cmd_step "Run $(hw_clean <<<"$(basename -- "$f")")" "bash $(printf '%q' "$f")" "${pr[@]}"
+  done <<<"$recs"
+  if [[ "$want" == --rest ]] && (( any )); then steps_end; fi
+  return 0
 }
 hw_section_evidence() {
   say "## Evidence"; say ""
@@ -306,12 +419,23 @@ hw_section_evidence() {
 }
 hw_section_timeline() {
   local used done_n slug j
-  used=$(st -r '.used_seconds | floor'); done_n=$(st '[.tasks[] | select(.status == "done")] | length')
+  used=$(hw_int '.used_seconds | floor'); done_n=$(st '[.tasks[] | select(.status == "done")] | length')
   say "## Timeline"; say ""
-  say "- **Time used:** $(hw_duration "$used") of $(hw_duration "$(st -r .budget_seconds)")"
+  say "- **Time used:** $(hw_duration "$used") of $(hw_duration "$(hw_int '.budget_seconds | floor')")"
   say "- **Tasks per hour:** $(jq -n --argjson d "$done_n" --argjson u "$used" 'if $u < 60 then "not enough time to say" else (($d / ($u / 3600) * 10 | round) / 10 | tostring) end' -r)"
   say "- **Spend:** $(st -r '"$\(.spent_usd * 100 | round / 100)" + (if .max_usd then " of a $\(.max_usd) cap" else "" end)'), as Claude Code estimates it"
   say "- **Lead sessions restarted:** $(st -r .restarts)"
+  if [[ "$(st -r '.json_schema // ""')" == on ]]; then
+    # The run file is the lead's to write: only known outcomes and whole numbers print, each text on one line.
+    local ls; ls=$(st -r 'def one: tostring | gsub("[\n\r\u2028\u2029]"; " ");
+      (.sessions // []) | if type == "array" then . else [] end
+      | map(select(type == "object" and (.n | type == "number" and . == floor and . >= 0)
+          and (.outcome | IN("none", "stop-said", "checkpoint", "halted", "context", "other"))))
+      | select(any(.[]; .outcome != "none")) | "- **Lead sessions:**",
+        (.[] | "  - \(.n): \(.outcome)" + (if .outcome == "none" then "" else ", \(.summary // "" | one)" end)
+          + (if (.differs | type) == "string" then "; differs from the run file: \(.differs | one)" else "" end))' 2>/dev/null | hw_clean) || ls=""
+    [[ -z "$ls" ]] || say "$ls"
+  fi
   for slug in $(st -r '.specs[].slug'); do
     j=$(hw_kit "$slug" --json 2>/dev/null) || continue
     say "- **$slug:** $(jq -r '.throughput.note' <<<"$j")"

@@ -79,7 +79,21 @@ hw_refuse_weakened() {  # a run never starts with a guard already switched off (
     f=${e%%|*}; [[ -n "$f" ]] || continue
     [[ ! -e "$MAIN/$f" ]] || die "refused: $f exists, which ${e#*|}. Delete it."
   done < <(ka_get WEAKENED_FILES)
+  hw_refuse_override  # last, so a kit that lists the override keeps its own words (R16)
   return 0
+}
+hw_check_pins() {  # R6: plan.md's table, read where init read it, is still the one that was approved
+  local slugs s ship got want
+  slugs=$(st -r '.specs[].slug') || die "can't read the run's specs from $RUN_JSON"
+  while IFS= read -r s; do
+    [[ -n "$s" ]] || continue
+    ship=$(st -r --arg s "$s" '.specs[] | select(.slug == $s) | .ship // ""') || die "can't read $s from $RUN_JSON"
+    want=$(st -c --arg s "$s" '[(.pinned // [])[] | select(.slug == $s)]') || die "can't read the pinned locked edits from $RUN_JSON"
+    got=$(hw_plan_pins "$s" "$ship" 2>/dev/null) \
+      && got=$(jq -Rnc --arg s "$s" '[inputs | select(. != "") | split("\t") | {slug: $s, file: .[0], task: .[1], change: .[2]}]' <<<"$got") || got=unreadable
+    [[ "$got" == "$want" ]] \
+      || die "refused: plan.md's pinned locked edits for $s changed after the run was prepared. Prepare it again: /hawthorne prep $(st -r '[.specs[].slug] | join(" ")')"
+  done <<<"$slugs"
 }
 hw_weakened_vars() { ka_get WEAKENED_ENV | cut -d'|' -f1 | grep -E '^[A-Za-z_][A-Za-z0-9_]*$'; }
 hw_backend() {
@@ -159,6 +173,7 @@ cmd_start() {
   [[ "$(st -r '.finished_at // ""')" == "" && "$(st -r '.segment_started // ""')" == "" && "$(st '.used_seconds')" == 0 ]] \
     || die "run $RUN has already been started. To continue it: hawthorne resume $RUN"
   hw_check_approved
+  hw_check_pins
   hw_write_approved start || exit 2
   hw_refuse_weakened
   local dirty; dirty=$(hw_tree_dirty)
@@ -244,6 +259,7 @@ cmd_resume() {
   hw_alive && die "this run is still going. See hawthorne status."
   hw_sane_numbers
   hw_check_approved
+  hw_check_pins
   # Before the budget changes anything: a resume that's refused for the overlay adds no time.
   dir=$(hw_approved_dir) || exit 2
   rcmd=$(hw_resume_cmd) || exit 2
@@ -295,6 +311,7 @@ cmd_resume() {
   st_update '.stop_reason = null | .stop_detail = null | .finished_at = null | .segment_started = null | .safety = null | .restarts += 1 | note("resumed")'
   printf '%s\n' "$RUN" > "$HW_DIR/current"
   hw_approval_line
+  if (( new_overlay )) && [[ -f "$dir/pinned.json" ]]; then hw_print_pins "$dir/pinned.json"; fi  # what the guard will read
   hw_launch
   say "hawthorne: run $RUN resumed. $(hw_counts)."
 }
@@ -330,6 +347,16 @@ hw_segment() {  # one lead session; returns when it ends. A fresh session each t
     (( $(jq -n --argjson m "$max_left" 'if $m > 0 then 1 else 0 end') )) || { st_update '.stop_reason = (.stop_reason // "spend-cap") | note("the spend cap was reached")'; return 0; }
     args+=(--max-budget-usd "$max_left")
   fi
+  if [[ -z "${HW_JSON_SCHEMA:-}" ]]; then
+    local help; help=$(claude --help 2>/dev/null </dev/null) || help=""
+    HW_JSON_SCHEMA=off HW_SCHEMA_ARG=""
+    if grep -q -- '--json-schema' <<<"$help" && HW_SCHEMA_ARG=$(jq -c . "$CORE_HOME/lib/hawthorne/lead-result.schema.json" 2>/dev/null) && [[ -n "$HW_SCHEMA_ARG" ]]; then
+      HW_JSON_SCHEMA=on
+    fi
+    st_update '.json_schema = $j' --arg j "$HW_JSON_SCHEMA"
+  fi
+  [[ "$HW_JSON_SCHEMA" != on ]] || args+=(--json-schema "$HW_SCHEMA_ARG")
+  local sn; sn=$(( $(hw_int .restarts) + 1 ))
   now=$(hw_now)
   st_update "$HW_CHECKPOINT_JQ"'.segment_started = ($n | tonumber) | .finished_at_launch = hw_finished' --arg n "$now"
   off=$(wc -l < "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null || echo 0)
@@ -361,6 +388,40 @@ hw_segment() {  # one lead session; returns when it ends. A fresh session each t
   now=$(hw_now)
   st_update '.used_seconds += (($n | tonumber) - (.segment_started // ($n | tonumber))) | .segment_started = null | note("lead session ended, exit \($c)")' --arg n "$now" --arg c "$rc"
   hw_classify_end "$off" "$rc"
+  ( hw_record_session "$off" "$sn" ) || true
+}
+# The stream is the lead's to write and the CLI may not enforce the schema: this re-checks the shape (R28). A task id is
+# capped at 200 characters so the record can't outgrow one argument.
+HW_LEAD_RESULT_JQ='
+  def ok_result: type == "object" and (keys == ["outcome", "summary", "tasks"])
+    and (.outcome | type == "string" and IN("stop-said", "checkpoint", "halted", "context", "other"))
+    and (.summary | type == "string" and length <= 500)
+    and (.tasks | type == "array" and length <= 50 and all(.[]; type == "string" and length <= 200 and test("\\A[a-z0-9][a-z0-9-]*/T[0-9]+\\z")));'
+hw_record_session() {  # hw_record_session <lines to skip> <session number>: records the lead's result; never decides anything
+  local off=$1 n=$2 r sum stop="" why
+  r=$(tail -n +"$((off + 1))" "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null | jq -R -c 'fromjson? | select(type == "object" and .type == "result")' 2>/dev/null | tail -n 1 \
+    | jq -c "$HW_LEAD_RESULT_JQ"'(if .structured_output != null then .structured_output
+        elif (.result | type) == "string" then (.result | try fromjson catch null) else null end) as $o
+        | if ($o | ok_result) then $o else null end' 2>/dev/null) || r=null
+  [[ -n "$r" ]] || r=null
+  if [[ "$r" == null ]]; then
+    st_update '.sessions = ((.sessions | if type == "array" then . else [] end) + [{n: ($n | tonumber), ended: $at, outcome: "none"}])' --arg n "$n"
+    return 0
+  fi
+  sum=$(jq -r .summary <<<"$r" | hw_note_clean)
+  [[ -f "$HW_DIR/stop" ]] && stop=1
+  why=$(jq -r --argjson r "$r" --arg stop "$stop" '
+    ([.tasks[] | select(.status == "done") | "\(.slug)/\(.id)"]) as $done | . as $f
+    | ([.tasks[] | select(.status == "done" or .status == "parked") | "\(.slug)/\(.id)"]) as $closed
+    | (if .stop_reason or $stop != "" then false
+       else any(.specs[] | select(.finished | not); . as $s | any($f.tasks[]; .slug == $s.slug
+         and (.status == "running" or (.status == "pending" and all(.deps[]?; . as $d | "\($s.slug)/\($d)" | IN($done[])))))) end) as $ready
+    | [(if $r.outcome == "stop-said" and $ready then "a task was ready" else empty end),
+       ($r.tasks | map(select(IN($closed[]) | not)) | if length > 0 then "not done or parked: \(join(", "))" else empty end)]
+    | join("; ")' "$RUN_JSON" 2>/dev/null) || why=""
+  st_update '.sessions = ((.sessions | if type == "array" then . else [] end)
+    + [{n: ($n | tonumber), ended: $at, outcome: $r.outcome, summary: ($s | .[:500]), tasks: $r.tasks, differs: (if $w == "" then null else $w end)}])' \
+    --arg n "$n" --argjson r "$r" --arg s "$sum" --arg w "$why"
 }
 # The lead works on the ship branch in the main checkout. Leave the user where they started, on the base, unless
 # something is uncommitted there: the ship branch is the review, and nothing on it is lost by switching away.
