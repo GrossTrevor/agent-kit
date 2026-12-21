@@ -1986,3 +1986,19 @@ S4 T2's R9 said a `{{NOTE_lower}}` placeholder exits 2, but `kit-info render` le
 - **Revisit when:** none
 
 `steps_review_units` (lib/steps.sh:166) reads the units temp file before it checks the exit status, and a failed read returns `bad` at once. So when `kit_review_units` exits 3 (R20: 0.8.3's steps, `undefined`) and a TMPDIR cleaner unlinks the output file first, the report says the units couldn't be read (R24) and leaves out 0.8.3's steps. Fix: decide on the exit status first and read the file only on exit 0 (`case $rc in 3) rm -f -- "$tmp"; echo undefined; return 0 ;; 0) ;; *) rm -f -- "$tmp"; echo bad; return 0 ;; esac` before the read), with an exit-3-plus-cleaner case in a new test file. Repro: `.agent/review/ship/core-0-9-0-s4-core-0-9-0-report-r3/repro-exit3-lost-file.sh`. The user chose to fix it in S8 at the 2026-12-21 check-in.
+
+### B-230: Call kit-status estimate from the planner and the prep and campaign skills
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.10.0
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-metrics spec, Out of scope
+- **Revisit when:** none
+
+kit-status estimate (core-0-9-0-metrics, S5) is standalone. Call it from the planner's last step, from Hawthorne's prep skill (pre-filling --budget and --max-usd for the user to confirm) and from Moab's planning skill, as INBOX-2 10 proposed. These are pinned skill and agent sources, so the edit is the user's at a check-in, with its render sums. It fits IB-8 (mode entry).
+
+### B-231: kit-status estimate: fall back to other repos' history when this repo has too little
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Source:** core-0-9-0-metrics D-3 A
+- **Revisit when:** none
+
+kit-status estimate reads only this repo's history (core-0-9-0-metrics D-3 A), so a repo with no Hawthorne runs gets "too little history". INBOX-2 10's default was a fallback to the whole machine, labelled. It needs a way to find other repos' run files: a setting, or transcript directory names.
