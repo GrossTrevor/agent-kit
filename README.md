@@ -14,7 +14,7 @@ What it holds:
   tonight. Preflight before every stage pulls the base and checks the budget, the Claude login and the kit's
   credentials, and a FAIL means the stage doesn't start. The `moab` launcher only wraps `hawthorne start`.
 - **kit-status** (`bin/kit-status`, `skills/status/`): where each spec stands, computed from files and git, with a
-  forecast labelled as an estimate; the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks; and the backlog of work found but not done, `kit-status backlog`.
+  forecast labelled as an estimate; `kit-status estimate <slug>`, which turns the repo's own history into time, cost and seven-day-limit ranges per run mode with a recommendation; the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks; and the backlog of work found but not done, `kit-status backlog`.
 - **kit-metrics** (`bin/kit-metrics`, `lib/metrics/`): `log` and `show` keep one row per shipped spec; `report` reads run files,
   streams, that file and transcripts and prints runs, tasks by size, tokens by model, attended sessions and reviews as
   markdown or `--json`. It writes nothing, and exits 3 when a source isn't recognised.
