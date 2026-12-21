@@ -175,18 +175,18 @@ steps_from_template() {
   local tpl=${1-} slug=${2-} ship=${4-} base=${5-} ev=${6-} repo=${7-} unit=${8-} notes=${9-} units=${10:-undefined} pass=${11:-all}
   local t evq="" dflt line title h buf="" open=0 prose=0 rec nk nv q kind res rest
   local raw lvl nlvl hdr ui uv un ur ub uo ut tl_i x
-  local -a held=() blk=() exp=() ulines=() tl=()
+  local -a _sft_held=() _sft_blk=() _sft_exp=() _sft_ulines=() _sft_tl=()
   local -A nset=()
   [[ -f "$tpl" && -r "$tpl" ]] || return 2
-  case $units in undefined|none|bad) ;; *) mapfile -t ulines <<<"$units" ;; esac
+  case $units in undefined|none|bad) ;; *) mapfile -t _sft_ulines <<<"$units" ;; esac
   # A step:, spec-step: or unit-step: line starts a block; the pass picks the blocks, and a unit block repeats per unit.
   # With no usable units a spec-step: reads as step: and a unit-step: is dropped. Inline, not a helper function:
   # sourcing and calling must leave no name behind.
-  mapfile -t tl < "$tpl"
+  mapfile -t _sft_tl < "$tpl"
   lvl=repo
-  for ((tl_i = 0; tl_i <= ${#tl[@]}; tl_i++)); do
-    raw=${tl[tl_i]-}; hdr=0; nlvl=$lvl
-    if (( tl_i == ${#tl[@]} )); then hdr=1
+  for ((tl_i = 0; tl_i <= ${#_sft_tl[@]}; tl_i++)); do
+    raw=${_sft_tl[tl_i]-}; hdr=0; nlvl=$lvl
+    if (( tl_i == ${#_sft_tl[@]} )); then hdr=1
     else
       case "$raw" in
         "step:"*) hdr=1; nlvl=repo ;;
@@ -194,16 +194,16 @@ steps_from_template() {
         "unit-step:"*) hdr=1; nlvl=unit; case $units in undefined|none|bad) nlvl=skip ;; esac; raw="step:${raw#unit-step:}" ;;
       esac
     fi
-    if (( hdr && ${#blk[@]} )); then
+    if (( hdr && ${#_sft_blk[@]} )); then
       case $pass:$lvl in
         *:skip) ;;
-        all:unit|spec:unit) for ui in "${!ulines[@]}"; do for x in "${blk[@]}"; do exp+=("$ui"$'\x1f'"$x"); done; done ;;
-        all:*|repo:repo|spec:spec) for x in "${blk[@]}"; do exp+=("-"$'\x1f'"$x"); done ;;
+        all:unit|spec:unit) for ui in "${!_sft_ulines[@]}"; do for x in "${_sft_blk[@]}"; do _sft_exp+=("$ui"$'\x1f'"$x"); done; done ;;
+        all:*|repo:repo|spec:spec) for x in "${_sft_blk[@]}"; do _sft_exp+=("-"$'\x1f'"$x"); done ;;
       esac
-      blk=()
+      _sft_blk=()
     fi
     lvl=$nlvl
-    (( tl_i == ${#tl[@]} )) || blk+=("$raw")
+    (( tl_i == ${#_sft_tl[@]} )) || _sft_blk+=("$raw")
   done
   if [[ -n "$notes" ]]; then
     while IFS= read -r -d $'\x1e' rec; do
@@ -214,7 +214,7 @@ steps_from_template() {
   fi
   t=$(printf '%s' "${3-}" | tr -d '\042\044\140\134'); [[ "$ev" == - ]] || printf -v evq '%q' "$ev"
   if [[ "$repo" == . ]]; then dflt="Send $ship for review"; else dflt="Send $ship in $repo for review"; fi
-  for rec in ${exp[@]+"${exp[@]}"}; do
+  for rec in ${_sft_exp[@]+"${_sft_exp[@]}"}; do
     ui=${rec%%$'\x1f'*}; line=${rec#*$'\x1f'}
     case "$line" in
       "{{?EVIDENCE}}"*) [[ "$ev" != - ]] || continue; line=${line#"{{?EVIDENCE}}"} ;;
@@ -232,7 +232,7 @@ steps_from_template() {
     # Unit fields are scanned once, left to right, and their braces defused until the note pass is done, so a value
     # can't name another placeholder.
     if [[ "$ui" != - && "$line" == *"{{UNIT"* ]]; then
-      IFS=$'\x1f' read -r un ur ub uo ut <<<"${ulines[$ui]//$'\t'/$'\x1f'}"
+      IFS=$'\x1f' read -r un ur ub uo ut <<<"${_sft_ulines[$ui]//$'\t'/$'\x1f'}"
       res="" rest=$line
       while [[ "$rest" == *"{{UNIT"* ]]; do
         res+=${rest%%"{{UNIT"*}; rest=${rest#*"{{UNIT"}
@@ -276,21 +276,21 @@ steps_from_template() {
         buf=""
         title=${line#step:}; title=${title# }; [[ -n "$title" ]] || title=$dflt
         steps_step "$title"; open=1; prose=0
-        for h in ${held[@]+"${held[@]}"}; do printf '%s\n' "$h"; prose=1; done; held=() ;;
+        for h in ${_sft_held[@]+"${_sft_held[@]}"}; do printf '%s\n' "$h"; prose=1; done; _sft_held=() ;;
       note) title=${line#note:}; title=${title# }
         if (( open )); then printf '%s\n' "$title"; prose=1
-        elif [[ "$repo" == . ]]; then printf '%s\n' "$title"; else held+=("$title"); fi ;;
+        elif [[ "$repo" == . ]]; then printf '%s\n' "$title"; else _sft_held+=("$title"); fi ;;
       *) [[ -n "${line//[[:space:]]/}" ]] || continue
         if (( ! open )); then
           steps_step "$dflt"; open=1
-          for h in ${held[@]+"${held[@]}"}; do printf '%s\n' "$h"; prose=1; done; held=()
+          for h in ${_sft_held[@]+"${_sft_held[@]}"}; do printf '%s\n' "$h"; prose=1; done; _sft_held=()
         fi
         buf+="$line"$'\n' ;;
     esac
   done
-  if (( ! open && ${#held[@]} )); then
+  if (( ! open && ${#_sft_held[@]} )); then
     steps_step "$dflt"; open=1
-    for h in "${held[@]}"; do printf '%s\n' "$h"; prose=1; done
+    for h in "${_sft_held[@]}"; do printf '%s\n' "$h"; prose=1; done
   fi
   if [[ -n "$buf" ]]; then steps_body bash <<<"${buf%$'\n'}"
   elif (( open && !prose )); then printf '%s\n' "Do this by hand."; fi
