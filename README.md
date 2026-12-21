@@ -15,6 +15,9 @@ What it holds:
   credentials, and a FAIL means the stage doesn't start. The `moab` launcher only wraps `hawthorne start`.
 - **kit-status** (`bin/kit-status`, `skills/status/`): where each spec stands, computed from files and git, with a
   forecast labelled as an estimate; the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks; and the backlog of work found but not done, `kit-status backlog`.
+- **kit-metrics** (`bin/kit-metrics`, `lib/metrics/`): `log` and `show` keep one row per shipped spec; `report` reads run files,
+  streams, that file and transcripts and prints runs, tasks by size, tokens by model, attended sessions and reviews as
+  markdown or `--json`. It writes nothing, and exits 3 when a source isn't recognised.
 - **The pipeline** (`agents/`, `skills/{spec,ship,verify,onboard,formal-model}/`, `rules/WORKFLOW-RULES.md`): the five
   agents, the five skills (the pipeline skill is installed as `/overstreet`
   unless the kit's `SKILL_SHIP` says otherwise) and the workflow rules, as templates a kit renders with its adapter.
@@ -30,7 +33,7 @@ hooks/      the run's two hooks: the gate (PermissionRequest) and the guard (Pre
             kit-*.sh  the kit's four hooks (Bash guard, test guard, verify-stamp Stop gate, format-and-lint)
             kit-format-and-lint.sh  formats and lints a file after an edit
             kit-hooks.json  their registry
-lib/        adapter.sh  common.sh  steps.sh  redact.sh  kit-common.sh  kit-rules.sh  slots.sh  slots/  hawthorne/  status/  moab/  result/
+lib/        adapter.sh  common.sh  steps.sh  redact.sh  kit-common.sh  kit-rules.sh  slots.sh  slots/  hawthorne/  status/  metrics/  moab/  result/
             verify/  the agent-verify modes   stacks/  one module per language stack
             install/  the installer's steps (place, hooks, settings, rules block, tools)
 agents/     planner.md  test-writer.md  implementer.md  reviewer.md  verifier.md  (templates)
