@@ -432,21 +432,27 @@ cmd_overlay() {
   say "Also set: the gate hook (answers prompts from this list), the run guard hook, no sandbox escape, no bypass mode, worktrees from the ship branch,"
   say "and your settings files' sandbox block, merged, so excludedCommands reach the run: $(jq -c '.sandbox.excludedCommands // []' "$OVERLAY")."
   hw_probe_needed >/dev/null && say "hawthorne start first checks that under this overlay (one short model call); to check now, from your own shell: hawthorne probe"
+  hw_print_pins
   say "Ask the user. Once the user approves: hawthorne approve"
 }
 
 hw_approval_hash_of() {  # hw_approval_hash_of <overlay file> [<run file>]: exactly what the user approved: the overlay, the scope and the limits
   # A campaign stage's branches are part of its scope; a plain run's hash is what it always was.
   { cat "$1"; jq -S '{tasks: [.tasks[] | {slug, id}], budget_seconds, retries, max_usd, delegation}
-      + (if .campaign then {campaign, branches: [.specs[] | {slug, ship, from}]} else {} end)' "${2:-$RUN_JSON}"; } | sha256sum | cut -d' ' -f1
+      + (if .campaign then {campaign, branches: [.specs[] | {slug, ship, from}]} else {} end)
+      + (if ((.pinned // []) | length) > 0 then {pinned} else {} end)' "${2:-$RUN_JSON}"; } | sha256sum | cut -d' ' -f1
 }
 hw_approval_hash() { hw_approval_hash_of "$OVERLAY"; }
 cmd_approve() {
   hw_run "${1:-}"
   ( cmd_lint_overlay "$OVERLAY" ) || die "refused: the overlay failed its check, above. Nothing is approved."
-  local in_cc=false; [[ -z "${CLAUDECODE:-}" ]] || in_cc=true
-  st_update '.approved = {sha: $h, at: $at, in_claude_code: $c} | note("approved by the user")' --arg h "$(hw_approval_hash)" --argjson c "$in_cc"
+  local in_cc=false snap h; [[ -z "${CLAUDECODE:-}" ]] || in_cc=true
+  # One read serves the hash and the rows shown, so what is approved is what the user saw.
+  snap=$(cat "$RUN_JSON") || die "can't read $RUN_JSON"
+  h=$(hw_approval_hash_of "$OVERLAY" <(printf '%s' "$snap"))
+  st_update '.approved = {sha: $h, at: $at, in_claude_code: $c} | note("approved by the user")' --arg h "$h" --argjson c "$in_cc"
   say "approved: run $RUN, $(jq '.permissions.allow | length' "$OVERLAY") rules. Changing the overlay or scope cancels this."
+  hw_print_pins <(printf '%s' "$snap")
   local c; c=$(st -r '.campaign.name // ""')
   if [[ -n "$c" ]]; then
     say "This is stage $(st -r '.campaign.stage') of the Moab campaign $c. From your own shell: moab start $c (or moab resume $c if it was stopped)"
@@ -488,12 +494,19 @@ hw_put() {  # hw_put <dest>: stdin to a temp file beside it, then mv, so a reade
   { cat > "$t" && mv "$t" "$1"; } || { rm -f "$t"; return 1; }
 }
 hw_write_record() {  # hw_write_record <dir> <by> <approval hash>: the record for the copy already in <dir>; fails unless it reads back
-  local copy=$1/settings.json rec=$1/record.json sha
+  local copy=$1/settings.json rec=$1/record.json pins=$1/pinned.json sha psha=""
   sha=$(sha256sum < "$copy") || die "couldn't hash $copy"; sha=${sha%% *}
   [[ "$sha" =~ ^[0-9a-f]{64}$ ]] || die "couldn't hash $copy"
-  jq -n --arg a "$3" --arg s "$sha" --arg at "$(hw_ts)" --arg by "$2" '{approval: $a, copy_sha: $s, written_at: $at, by: $by}' | hw_put "$rec" \
+  # From the file beside the record, which was just written or just checked, never from the run file.
+  if [[ -e "$pins" || -L "$pins" ]]; then
+    [[ -f "$pins" && ! -L "$pins" && -r "$pins" ]] || die "$pins isn't a readable regular file"
+    psha=$(sha256sum < "$pins") || die "couldn't hash $pins"; psha=${psha%% *}
+    [[ "$psha" =~ ^[0-9a-f]{64}$ ]] || die "couldn't hash $pins"
+  fi
+  jq -n --arg a "$3" --arg s "$sha" --arg p "$psha" --arg at "$(hw_ts)" --arg by "$2" '{approval: $a, copy_sha: $s, written_at: $at, by: $by}
+      + (if $p == "" then {} else {pinned_sha: $p} end)' | hw_put "$rec" \
     || die "couldn't write the approved copy's record $rec"
-  jq -e --arg a "$3" --arg s "$sha" '.approval == $a and .copy_sha == $s' "$rec" >/dev/null 2>&1 \
+  jq -e --arg a "$3" --arg s "$sha" --arg p "$psha" '.approval == $a and .copy_sha == $s and (.pinned_sha // "") == $p' "$rec" >/dev/null 2>&1 \
     || die "the approved copy's record $rec doesn't read back as written. Nothing launches"
 }
 hw_write_approved() {  # hw_write_approved <by>: copy the live overlay and its record; fails unless both read back as written (R3 to R5)
@@ -516,9 +529,18 @@ hw_write_approved() {  # hw_write_approved <by>: copy the live overlay and its r
     copy=$dir/settings.json
     hw_put "$copy" < "$OVERLAY" || die "couldn't write the approved copy $copy"
     cmp -s "$copy" "$OVERLAY" || die "the approved copy $copy doesn't read back as the live overlay $OVERLAY. Nothing launches"
-    ap=$(hw_approval_hash_of "$copy"); want=$(st -er '.approved.sha') || die "the run file has no approval"
+    local snap; snap=$(cat "$RUN_JSON") || die "can't read $RUN_JSON"
+    ap=$(hw_approval_hash_of "$copy" <(printf '%s' "$snap")); want=$(jq -er '.approved.sha' <<<"$snap") || die "the run file has no approval"
     [[ "$ap" =~ ^[0-9a-f]{64}$ && "$ap" == "$want" ]] \
       || die "the approval hash over $copy isn't the one the run file recorded (live overlay $OVERLAY). Check them, then: hawthorne approve"
+    local pins=$dir/pinned.json rows
+    rows=$(jq -c '.pinned // []' <<<"$snap") || die "can't read the pinned locked edits from $RUN_JSON"
+    if [[ "$rows" == '[]' ]]; then
+      rm -f -- "$pins" || die "$pins is in the way: this run pins nothing"
+    else
+      printf '%s\n' "$rows" | hw_put "$pins" || die "couldn't write the pinned locked edits $pins"
+      printf '%s\n' "$rows" | cmp -s - "$pins" || die "the pinned locked edits $pins don't read back as written. Nothing launches"
+    fi
     hw_write_record "$dir" "$by" "$ap"
   )
 }
@@ -535,6 +557,19 @@ hw_check_copy() {  # prints which check failed and returns 1; the copy is intact
   [[ "$csha" =~ ^[0-9a-f]{64}$ && "$csha" == "$rsha" ]] || { echo "the approved copy $copy changed: its sha256 isn't the one in $rec"; return 1; }
   [[ -n "$want" && "$rap" == "$want" ]] || { echo "the approval in $rec isn't the run file's approval hash"; return 1; }
   { [[ -f "$OVERLAY" ]] && cmp -s "$OVERLAY" "$copy"; } || { echo "the live overlay $OVERLAY isn't the approved copy $copy"; return 1; }
+  # Keyed on the record, which the lead can't write, never on the run file's .pinned (D-2 B).
+  local pins=$dir/pinned.json psha sha
+  # A pinned_sha that is present but empty or not a hash is a forged record, not "nothing pinned": "none" is only a missing key.
+  psha=$(jq -r 'if has("pinned_sha") then (.pinned_sha | if type == "string" and test("^[0-9a-f]{64}$") then . else "bad" end) else "none" end' "$rec" 2>/dev/null) \
+    || { echo "the record $rec can't be read for $pins"; return 1; }
+  [[ "$psha" != bad ]] || { echo "the record $rec has a pinned_sha that isn't a sha256, so $pins can't be checked"; return 1; }
+  if [[ "$psha" == none ]]; then
+    [[ ! -e "$pins" && ! -L "$pins" ]] || { echo "$pins is there, but the record $rec names no pinned_sha"; return 1; }
+    return 0
+  fi
+  [[ -f "$pins" && ! -L "$pins" && -r "$pins" ]] || { echo "the pinned locked edits $pins are missing or not a readable regular file"; return 1; }
+  sha=$(sha256sum < "$pins") || { echo "couldn't hash $pins"; return 1; }
+  [[ "${sha%% *}" == "$psha" ]] || { echo "the pinned locked edits $pins changed: their sha256 isn't the one in $rec"; return 1; }
 }
 hw_approval_line() {  # R2: when the approval was given, and where; a 0.8.3 approval has no place
   local l; l=$(st -r '"approved " + .approved.at + (if .approved.in_claude_code == null then "" elif .approved.in_claude_code then ", inside Claude Code" else ", in your shell" end)' | hw_clean) || die "can't read the approval from $RUN_JSON"
