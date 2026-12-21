@@ -1696,3 +1696,149 @@ Nothing checks whether the user's own sandbox write list reaches `~/.local/state
 - **Revisit when:** none
 
 Old approved copies are never removed. Each holds only rule bodies and settings the repo's `.agent/` holds too; `kit-info tidy` could list them (core-0-9-0-approve release-notes.md Known limits).
+
+### B-194: The run guard lets a lead move, remove or hide the kit's own directory, switching the test lock off
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r3
+- **Revisit when:** none
+
+A lead can take a test out of the lock without a pin by moving, removing or hiding the kit's own directory; main (0.8.3) has the same gap. The repros ran the hooks only, so whether a run's sandbox stops it isn't known (core-0-9-0-locked release-notes.md Known limits, evidence.md item 3).
+
+### B-195: A new git repo inside the tests directory takes its files out of the test lock
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r3
+- **Revisit when:** none
+
+Making a new git repo inside the tests directory takes its files out of the lock, as in 0.8.3 (core-0-9-0-locked release-notes.md Known limits).
+
+### B-196: The test guard misses an edit through a link in another git repo inside the checkout, or outside a workspace
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r1 and r3
+- **Revisit when:** none
+
+The test guard misses an edit through a link that sits in another git repo inside the checkout, or, in a workspace, through a link outside it, as in 0.8.3 (core-0-9-0-locked release-notes.md Known limits).
+
+### B-197: In a workspace, a nested marker file setting PROTECTED_TESTS to none switches the test lock off
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r2
+- **Revisit when:** none
+
+In a workspace, a marker file an agent writes below the root, holding PROTECTED_TESTS=none, switches the test lock off for the repos under it, as in 0.8.3 (core-0-9-0-locked release-notes.md Known limits).
+
+### B-198: hawthorne start doesn't print the pinned rows, and trusts the approval in the run file
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r2
+- **Revisit when:** none
+
+A process that can write the checkout between approve and start can add a row to plan.md and the run file and record the new hash, and no command shows it. The overlay's allow rules have the same gap, as in 0.8.3. Related: B-185 (start trusts a forged run file) (core-0-9-0-locked release-notes.md Known limits).
+
+### B-199: Bind the pinned unlock to this checkout and run
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r3
+- **Revisit when:** none
+
+The test guard checks that the approved copy is under approved/, not that it belongs to this checkout or this run. Only the launcher sets the path, and a lead can't write there. The fix needs a locked edit of tests/test-kit-guard-tests-pinned.sh, made by the user at a check-in (core-0-9-0-locked release-notes.md Known limits, evidence.md).
+
+### B-200: R18's tests-locked-since-plan.md section is left out when plan.md is read from the working tree
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked S3 journal and evidence.md item 4
+- **Revisit when:** none
+
+"Tests locked since plan.md was last committed" prints only when plan.md is read from a branch such as ship/<slug>. At a usual prep, with the base branch checked out, plan.md is read from the working tree and the section is left out even when plan.md is committed (plan.md's Defaults). Proposed: use the base's commit when the working copy matches it. A workspace never gets the section (core-0-9-0-locked release-notes.md Known limits).
+
+### B-201: Printed pinned rows keep C1 control characters and Unicode direction marks
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r1 and r2
+- **Revisit when:** none
+
+Two-byte C1 control characters (U+0080 to U+009F) and Unicode direction marks aren't stripped from printed pinned rows. Related: B-186 (hw_clean lets C1 through) (core-0-9-0-locked release-notes.md Known limits).
+
+### B-202: agents/planner.md should write the pinned table
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked release notes
+- **Revisit when:** none
+
+The planner doesn't write the pinned table yet; until it does, the lead writes it at prep. agents/planner.md is a pinned source, so the change is the user's, made attended with its render sums (core-0-9-0-locked release-notes.md Known limits).
+
+### B-203: The shell guard's snapshot message still offers the test-edit override inside a run
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked release notes
+- **Revisit when:** none
+
+The shell guard's message for a refused snapshot rewrite (hooks/kit-guard-bash.sh:567) still says the user can touch .agent/allow-test-edits, which a run now ignores (core-0-9-0-locked release-notes.md Known limits).
+
+### B-204: A marker above the workspace, or a repo whose .git names another repo, can match another repo's pin
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r3
+- **Revisit when:** none
+
+Odd layouts that open an unpinned locked test through a pin: a repo whose .git was replaced by a file that names the pinned repo; a marker above the workspace with a linked worktree beside it and a pinned repo named like the workspace's directory (core-0-9-0-locked release-notes.md Known limits).
+
+### B-205: A pin also opens a locked file of the same name ending in a newline
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r3
+- **Revisit when:** none
+
+A file whose name is the pinned one plus a trailing newline is opened by the pin (core-0-9-0-locked release-notes.md Known limits).
+
+### B-206: A repo at the workspace's root, or one with its own marker file, can't have a pinned test
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r1 to r3
+- **Revisit when:** none
+
+The guard blocks a pinned file when it can't be sure of the repo's name as plan.md writes it: in a workspace reached through a symlink, in one inside another enabled workspace, when a kit marker file lies below the root on the way to the file (the repo's own marker included), and for a repo at the workspace's own root (core-0-9-0-locked release-notes.md Known limits).
+
+### B-207: init accepts a pin that can never match, and a table over 1 MiB passes start and unlocks nothing
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r1
+- **Revisit when:** none
+
+init accepts a pin such as ./tests/a.sh or a file that doesn't exist, and the night then blocks on the edit. A table over 1 MiB passes start and unlocks nothing: only the guard has the size cap (core-0-9-0-locked release-notes.md Known limits).
+
+### B-208: Some spellings of the pinned table read as nothing pinned, and a table in a code fence counts
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked review r2
+- **Revisit when:** none
+
+Two spaces after ##, ###, a heading indented by a space, and rows without a leading | are read as nothing pinned, and the night blocks on the edit. A table quoted in a code fence counts as the real one, and init shows it (core-0-9-0-locked release-notes.md Known limits).
+
+### B-209: R18 compares commit dates, so a test merged late from a side branch isn't listed
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Source:** core-0-9-0-locked release notes
+- **Revisit when:** none
+
+A test committed on a side branch before plan.md's last commit, and merged after it, isn't listed among tests locked since plan.md (core-0-9-0-locked release-notes.md Known limits).
+
+### B-210: The run guard refuses reading one git setting as if it changed it
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Versions:** core 0.8.3, web-agent-kit 2026.11.25
+- **Source:** core-0-9-0-locked S3 night
+- **Revisit when:** none
+
+During S3 the run guard refused a command that only read a git config value, treating it as a change to git's settings (core-0-9-0-locked evidence.md).
+
+### B-211: The run guard refuses a heredoc that only edits a file when its text holds a git call with a variable directory
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-20 by lead
+- **Versions:** core 0.8.3, web-agent-kit 2026.11.25
+- **Source:** core-0-9-0-locked S3 journal
+- **Revisit when:** none
+
+S3 T1: a Python heredoc that only edited a test file was refused because its text held a git call with a variable as its directory option. It was text, not a command. Workaround: edit test files with the file tools only (S3 journal, 2026-12-19).
