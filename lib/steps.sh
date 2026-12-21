@@ -158,10 +158,12 @@ steps_review_units() {  # steps_review_units <slug> <ship> <base> <repos>
   if declare -F ka_has >/dev/null; then ka_has kit_review_units || { echo undefined; return 0; }; else echo undefined; return 0; fi
   # Output goes to a file, not a pipe: a TERM-ignoring child that outlives the kill would hold a pipe open and the
   # substitution would wait for it (uutils timeout doesn't kill descendants).
-  tmp=$(mktemp) || { echo bad; return 0; }
+  tmp=$(mktemp 2>/dev/null) || { echo bad; return 0; }
   MAIN="${MAIN:-}" KIT_ADAPTER="${KA_FILE:-${KIT_ADAPTER:-}}" timeout -k 2 10 bash -c '. "$1/adapter.sh" >/dev/null 2>&1 || exit 98; shift; ka_call "$@"' \
     _ "${BASH_SOURCE[0]%/*}" kit_review_units "$1" "$2" "$3" </dev/null >"$tmp" 2>/dev/null; rc=$?
-  o=$(cat -- "$tmp"); rm -f -- "$tmp"
+  # A cleaner may unlink the file before the read: that is a lost output, not an empty one.
+  o=$(cat -- "$tmp" 2>/dev/null) || { rm -f -- "$tmp"; echo bad; return 0; }
+  rm -f -- "$tmp"
   case $rc in 3) echo undefined; return 0 ;; 0) ;; *) echo bad; return 0 ;; esac
   [[ -n "$o" ]] || { echo none; return 0; }
   while IFS= read -r l; do
@@ -196,11 +198,11 @@ steps_from_template() {
     if (( tl_i == ${#_sft_tl[@]} )); then hdr=1
     else
       # The {{?...}}/{{!...}} prefixes stay on the line (the per-line pass below decides whether it's kept); they are
-      # looked past only to see what kind of header it is. A prefixed step: is not a header here, as before.
+      # looked past only to see what kind of header it is. A prefixed step: ends a block like a bare one (R21).
       lead=""; rest=$raw
       while [[ "$rest" =~ ^(\{\{[?!](EVIDENCE|NOTE_[A-Z][A-Z0-9_]{0,31})\}\})(.*)$ ]]; do lead+=${BASH_REMATCH[1]}; rest=${BASH_REMATCH[3]}; done
       case "$rest" in
-        "step:"*) [[ -n "$lead" ]] || { hdr=1; nlvl=repo; } ;;
+        "step:"*) hdr=1; nlvl=repo ;;
         "spec-step:"*) hdr=1; nlvl=spec; [[ $units != undefined ]] || nlvl=repo; raw="${lead}step:${rest#spec-step:}" ;;
         "unit-step:"*) hdr=1; nlvl=unit; case $units in undefined|none|bad) nlvl=skip ;; esac; raw="${lead}step:${rest#unit-step:}" ;;
       esac
