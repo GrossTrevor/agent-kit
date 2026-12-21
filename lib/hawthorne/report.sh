@@ -94,12 +94,18 @@ hw_section_decided() {
 }
 # The kit's morning-actions template, filled in, as steps (steps_from_template, lib/steps.sh, which kit-status handoff
 # shares). Text for the user to read; nothing ever runs it. Called in the current shell, so STEPS_N survives.
-hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -> <repo>
+hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -> <repo> [<units> <pass>]
   local tpl t notes
   tpl=$(ka_get MORNING_ACTIONS_TEMPLATE); t=$(hw_clean <<<"$2")
   notes=$(st -r --arg s "$1" "$HW_NOTES_JQ"' | map("\(.key)\u001f\(.value)") | join("\u001e")') || notes=""
-  steps_from_template "$tpl" "$1" "$t" "$3" "$4" "$5" "$6" "$(ka_get REVIEW_UNIT)" "$notes" || HW_TPL_MISSING=$tpl
+  steps_from_template "$tpl" "$1" "$t" "$3" "$4" "$5" "$6" "$(ka_get REVIEW_UNIT)" "$notes" "${7:-undefined}" "${8:-all}" || HW_TPL_MISSING=$tpl
   return 0
+}
+# The kit's review units for a spec (steps_review_units, lib/steps.sh), given the run's repos and base.
+hw_review_units() {  # hw_review_units <slug> <ship>
+  local repos r
+  if kc_multi; then repos=$(while IFS= read -r r; do kc_repo_name "$r" "$MAIN"; done < <(hw_repos)); else repos=.; fi
+  steps_review_units "$1" "$2" "$(st -r .base)" "$repos"
 }
 hw_cmd_step() {  # hw_cmd_step [--suffix <text>] <title> <command> [<prose>...]: one step with one command line
   local -a opt=(); local title cmd
@@ -174,7 +180,7 @@ hw_fold_actions() {  # hw_fold_actions <slug>
   done
 }
 hw_section_actions() {
-  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto loc nr as_shown=""
+  local slug title ship partial ev done_n stages b any=0 r from scoped camp onto loc nr as_shown="" units uses
   camp=$(st -r '.campaign.name // ""')
   steps_reset
   say "## Morning actions"; say ""
@@ -197,6 +203,16 @@ hw_section_actions() {
     [[ "$ev" == - ]] || say "Evidence: \`$ev\`"
     st -r --arg s "$slug" "$HW_NOTES_JQ"' | .[] | "- \(.key): \(.value)"' 2>/dev/null
     hw_fold_actions "$slug"
+    units=undefined uses=0
+    if kc_multi; then
+      while IFS= read -r r; do
+        git -C "$r" rev-parse --verify -q "refs/heads/$ship" >/dev/null && ! hw_no_remote "$r" && uses=1
+      done < <(hw_repos)
+    else hw_no_remote "$MAIN" || uses=1; fi
+    # The spec pass and the units exist only where the template runs: a repo with a remote (R22).
+    if (( uses )); then units=$(hw_review_units "$slug" "$ship"); fi
+    [[ "$units" != none ]] || say "The kit lists no review unit left to open for this spec."
+    [[ "$units" != bad ]] || say "The kit's review units couldn't be read, so there's no step to open them."
     if kc_multi; then
       # Each repo the spec touched has its own ship branch, and each needs its own review.
       loc=1
@@ -205,13 +221,14 @@ hw_section_actions() {
         hw_cmd_step "Go to $(kc_repo_name "$r" "$MAIN")" "cd $(printf '%q' "$r")"
         onto=${from:-$(hw_base_of "$r")}; git -C "$r" rev-parse --verify -q "refs/heads/$onto" >/dev/null || onto=$(hw_base_of "$r")
         if hw_no_remote "$r"; then hw_local_actions "$ship" "$onto" "$ev"
-        else loc=0; hw_actions_for "$slug" "$title" "$ship" "$onto" "$ev" "$(kc_repo_name "$r" "$MAIN")"; fi
+        else loc=0; hw_actions_for "$slug" "$title" "$ship" "$onto" "$ev" "$(kc_repo_name "$r" "$MAIN")" "$units" repo; fi
       done < <(hw_repos)
       hw_cmd_step "Go back to the workspace root" "cd $(printf '%q' "$MAIN")"
+      (( ! uses )) || hw_actions_for "$slug" "$title" "$ship" "${from:-$(st -r .base)}" "$ev" . "$units" spec
     elif hw_no_remote "$MAIN"; then
       loc=1; hw_local_actions "$ship" "${from:-$(st -r .base)}" "$ev"
     else
-      loc=0; hw_actions_for "$slug" "$title" "$ship" "${from:-$(st -r .base)}" "$ev" .
+      loc=0; hw_actions_for "$slug" "$title" "$ship" "${from:-$(st -r .base)}" "$ev" . "$units" all
     fi
     hw_action_scripts "$slug"; as_shown+=" $slug"
     # A campaign stage that covers only part of a spec doesn't finish it: the check-in records the merge instead.

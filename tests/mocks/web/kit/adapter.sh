@@ -31,3 +31,9 @@ kit_install_tool() {  # installs the synthetic mockinst into INSTALL_BIN; MOCK_I
   [[ -n "${INSTALL_BIN:-}" && -d "$INSTALL_BIN" ]] || { echo "mockinst: INSTALL_BIN isn't a directory"; return 1; }
   printf '#!/bin/sh\necho "mockinst 1.0.0"\n' > "$INSTALL_BIN/mockinst" && chmod 755 "$INSTALL_BIN/mockinst"
 }
+
+kit_review_units() {  # kit_review_units <slug> <ship> <base>: the file MOCK_REVIEW_UNITS names, exiting MOCK_REVIEW_UNITS_EXIT; 3 when neither is set
+  [[ -n "${MOCK_REVIEW_UNITS:-}${MOCK_REVIEW_UNITS_EXIT:-}" ]] || return 3
+  [[ -z "${MOCK_REVIEW_UNITS:-}" ]] || cat "$MOCK_REVIEW_UNITS"
+  return "${MOCK_REVIEW_UNITS_EXIT:-0}"
+}

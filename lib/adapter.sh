@@ -129,6 +129,7 @@ KA_KEYS=(
 KA_FUNCTIONS=(kit_health kit_credentials_ok_for kit_list_repos kit_overlay_candidates kit_tool_hint kit_probe_tool kit_install_tool kit_project_name)
 KA_FUNCTIONS+=(kit_config_file kit_test_globs)  # 0.4.0
 KA_FUNCTIONS+=(kit_isolation)  # 0.5.0
+KA_FUNCTIONS+=(kit_review_units)  # 0.9.0
 
 declare -A KA=() KA_KIND=() KA_DEFAULT=() KA_DOC=() KA_FROM=() KA_CACHE=() KA_FILLING=() KA_FNS=()
 KA_PROBED=""; KA_SH_FAIL=0; KA_TEXT=""; KA_UNREAD=0

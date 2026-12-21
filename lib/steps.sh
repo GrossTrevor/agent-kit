@@ -140,17 +140,71 @@ steps_end() {
 # the caller's section's), and any other line is a command line of the current step. A step with no commands and no
 # note gets a line saying to do it by hand. A template with no `step:` line is one step with the default title.
 # The caller strips ANSI sequences from <title>; quotes, $, backticks and backslashes go here.
-# Usage: steps_from_template <tpl> <slug> <title> <ship> <base> <evidence or -> <repo> <review unit> [<notes>]
+# Usage: steps_from_template <tpl> <slug> <title> <ship> <base> <evidence or -> <repo> <review unit> [<notes> [<units>
+#   [<pass>]]]
 # <notes> is the run's notes, `KEY<US>text` records joined by <RS>; missing means none. {{NOTE_KEY}} is the text,
 # `printf %q`'d on a command line and stripped of quotes, $, backticks, backslashes and * on a step or note line (the
 # line's type is decided first, so a value can't change it). A line naming an unset note is dropped; a leading
 # {{?NOTE_KEY}} keeps the line only when the note is set, {{!NOTE_KEY}} only when it isn't.
+# <units> is steps_review_units' output (missing: undefined) and <pass> is all, repo or spec (missing: all). A unit-step:
+# block repeats per unit with {{UNIT}}, {{UNIT_REPO}}, {{UNIT_BRANCH}}, {{UNIT_ONTO}} and {{UNIT_TITLE}}, quoted like notes;
+# the repo pass skips spec-step: and unit-step: blocks, the spec pass keeps only those.
+# The kit's review units (kit_review_units <slug> <ship> <base>, ADAPTER.md), read once for the callers: prints
+# `undefined` (no function, or exit 3: 0.8.3's steps), `none` (nothing to open), `bad` (a crash, a timeout or a line that
+# fails the checks) or the validated lines, `<unit>TAB<repo>TAB<branch>TAB<onto>TAB<title>`. <repos> is a line each.
+# shellcheck disable=SC2016  # the single quotes hold the child bash's body
+steps_review_units() {  # steps_review_units <slug> <ship> <base> <repos>
+  local o rc l r b on f n LC_ALL=C
+  if declare -F ka_has >/dev/null; then ka_has kit_review_units || { echo undefined; return 0; }; else echo undefined; return 0; fi
+  o=$(MAIN="${MAIN:-}" KIT_ADAPTER="${KA_FILE:-${KIT_ADAPTER:-}}" timeout 10 bash -c '. "$1/adapter.sh" >/dev/null 2>&1 || exit 98; shift; ka_call "$@"' \
+    _ "${BASH_SOURCE[0]%/*}" kit_review_units "$1" "$2" "$3" </dev/null 2>/dev/null); rc=$?
+  case $rc in 3|127) echo undefined; return 0 ;; 0) ;; *) echo bad; return 0 ;; esac
+  [[ -n "$o" ]] || { echo none; return 0; }
+  while IFS= read -r l; do
+    n=${l//[!$'\t']/}; (( ${#n} == 4 )) || { echo bad; return 0; }
+    f=${l//$'\t'/}; [[ "$f" != *[[:cntrl:]]* ]] || { echo bad; return 0; }
+    IFS=$'\x1f' read -r _ r b on _ <<<"${l//$'\t'/$'\x1f'}"
+    [[ -n "${l%%$'\t'*}" && -n "$r" && -n "$b" && -n "$on" ]] || { echo bad; return 0; }
+    grep -qxF -- "$r" <<<"$4" || { echo bad; return 0; }
+    git check-ref-format --branch "$b" >/dev/null 2>&1 || { echo bad; return 0; }
+    git check-ref-format --branch "$on" >/dev/null 2>&1 || { echo bad; return 0; }
+  done <<<"$o"
+  printf '%s\n' "$o"
+}
 steps_from_template() {
-  local tpl=${1-} slug=${2-} ship=${4-} base=${5-} ev=${6-} repo=${7-} unit=${8-} notes=${9-}
+  local tpl=${1-} slug=${2-} ship=${4-} base=${5-} ev=${6-} repo=${7-} unit=${8-} notes=${9-} units=${10:-undefined} pass=${11:-all}
   local t evq="" dflt line title h buf="" open=0 prose=0 rec nk nv q kind res rest
-  local -a held=()
+  local raw lvl nlvl hdr ui uv un ur ub uo ut tl_i x
+  local -a held=() blk=() exp=() ulines=() tl=()
   local -A nset=()
   [[ -f "$tpl" && -r "$tpl" ]] || return 2
+  case $units in undefined|none|bad) ;; *) mapfile -t ulines <<<"$units" ;; esac
+  # A step:, spec-step: or unit-step: line starts a block; the pass picks the blocks, and a unit block repeats per unit.
+  # With no usable units a spec-step: reads as step: and a unit-step: is dropped. Inline, not a helper function:
+  # sourcing and calling must leave no name behind.
+  mapfile -t tl < "$tpl"
+  lvl=repo
+  for ((tl_i = 0; tl_i <= ${#tl[@]}; tl_i++)); do
+    raw=${tl[tl_i]-}; hdr=0; nlvl=$lvl
+    if (( tl_i == ${#tl[@]} )); then hdr=1
+    else
+      case "$raw" in
+        "step:"*) hdr=1; nlvl=repo ;;
+        "spec-step:"*) hdr=1; nlvl=spec; [[ $units != undefined ]] || nlvl=repo; raw="step:${raw#spec-step:}" ;;
+        "unit-step:"*) hdr=1; nlvl=unit; case $units in undefined|none|bad) nlvl=skip ;; esac; raw="step:${raw#unit-step:}" ;;
+      esac
+    fi
+    if (( hdr && ${#blk[@]} )); then
+      case $pass:$lvl in
+        *:skip) ;;
+        all:unit|spec:unit) for ui in "${!ulines[@]}"; do for x in "${blk[@]}"; do exp+=("$ui"$'\x1f'"$x"); done; done ;;
+        all:*|repo:repo|spec:spec) for x in "${blk[@]}"; do exp+=("-"$'\x1f'"$x"); done ;;
+      esac
+      blk=()
+    fi
+    lvl=$nlvl
+    (( tl_i == ${#tl[@]} )) || blk+=("$raw")
+  done
   if [[ -n "$notes" ]]; then
     while IFS= read -r -d $'\x1e' rec; do
       [[ "$rec" == *$'\x1f'* ]] || continue
@@ -160,7 +214,8 @@ steps_from_template() {
   fi
   t=$(printf '%s' "${3-}" | tr -d '\042\044\140\134'); [[ "$ev" == - ]] || printf -v evq '%q' "$ev"
   if [[ "$repo" == . ]]; then dflt="Send $ship for review"; else dflt="Send $ship in $repo for review"; fi
-  while IFS= read -r line || [[ -n "$line" ]]; do
+  for rec in ${exp[@]+"${exp[@]}"}; do
+    ui=${rec%%$'\x1f'*}; line=${rec#*$'\x1f'}
     case "$line" in
       "{{?EVIDENCE}}"*) [[ "$ev" != - ]] || continue; line=${line#"{{?EVIDENCE}}"} ;;
       "{{!EVIDENCE}}"*) [[ "$ev" == - ]] || continue; line=${line#"{{!EVIDENCE}}"} ;;
@@ -174,6 +229,26 @@ steps_from_template() {
       line=${BASH_REMATCH[3]}
     done
     case "$line" in "step:"*) kind=step ;; "note:"*) kind=note ;; *) kind=cmd ;; esac
+    # Unit fields are scanned once, left to right, and their braces defused until the note pass is done, so a value
+    # can't name another placeholder.
+    if [[ "$ui" != - && "$line" == *"{{UNIT"* ]]; then
+      IFS=$'\x1f' read -r un ur ub uo ut <<<"${ulines[$ui]//$'\t'/$'\x1f'}"
+      res="" rest=$line
+      while [[ "$rest" == *"{{UNIT"* ]]; do
+        res+=${rest%%"{{UNIT"*}; rest=${rest#*"{{UNIT"}
+        case "$rest" in
+          "_REPO}}"*) uv=$ur; rest=${rest#"_REPO}}"} ;;
+          "_BRANCH}}"*) uv=$ub; rest=${rest#"_BRANCH}}"} ;;
+          "_ONTO}}"*) uv=$uo; rest=${rest#"_ONTO}}"} ;;
+          "_TITLE}}"*) uv=$ut; rest=${rest#"_TITLE}}"} ;;
+          "}}"*) uv=$un; rest=${rest#"}}"} ;;
+          *) res+="{{UNIT"; continue ;;
+        esac
+        if [[ "$kind" == cmd ]]; then printf -v q '%q' "$uv"; else q=${uv//[\"\$\`\\\*]/}; fi
+        res+=${q//"{{"/"{"$'\x01'"{"}
+      done
+      line=$res$rest
+    fi
     if [[ "$line" == *"{{NOTE_"* ]]; then
       res="" rest=$line
       while [[ "$rest" == *"{{NOTE_"* ]]; do
@@ -187,6 +262,10 @@ steps_from_template() {
         else res+="{{NOTE_"; fi
       done
       line=$res$rest
+      if [[ "$kind" != cmd && "$line" =~ ^(note:|step:)[[:space:]]*-{3,}[[:space:]]*$ ]]; then line="${BASH_REMATCH[1]} (${line#*:})"; fi
+    fi
+    if [[ "$ui" != - ]]; then
+      line=${line//$'\x01'/}
       if [[ "$kind" != cmd && "$line" =~ ^(note:|step:)[[:space:]]*-{3,}[[:space:]]*$ ]]; then line="${BASH_REMATCH[1]} (${line#*:})"; fi
     fi
     case "$kind" in
@@ -208,7 +287,7 @@ steps_from_template() {
         fi
         buf+="$line"$'\n' ;;
     esac
-  done < "$tpl"
+  done
   if (( ! open && ${#held[@]} )); then
     steps_step "$dflt"; open=1
     for h in "${held[@]}"; do printf '%s\n' "$h"; prose=1; done
