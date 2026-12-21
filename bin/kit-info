@@ -943,13 +943,14 @@ is_derived() {
   [[ "$1" == NOTE_[A-Z]* && ${#1} -le 37 && "${1#NOTE_}" != *[!A-Z0-9_]* ]] && return 0
   case "$1" in
     CORE_VERSION|WORKSPACE|REVIEW_PATH|EVIDENCE_PATH|DENY_COMMANDS_FILE|ALLOW_COMMANDS_FILE) return 0 ;;
+    UNIT|UNIT_REPO|UNIT_BRANCH|UNIT_ONTO|UNIT_TITLE) return 0 ;;
     AGENT_IN_WORKTREE|AGENT_IN_PLACE|AGENT_BY_PLACE|SPECS_UNTRACKED|FOLD_FIXUPS|NOTES_IN_AGENTS) return 0 ;;
     *) return 1 ;;
   esac
 }
 render_value() {
   case "$1" in
-    NOTE_*) ;;
+    NOTE_*|UNIT|UNIT_*) ;;
     CORE_VERSION) echo "$CORE_VERSION" ;;
     WORKSPACE) if kc_multi; then echo yes; fi ;;  # for {{?WORKSPACE}} lines: set only in a multi-repo workspace
     REVIEW_PATH) ka_get REVIEW_PATHS | head -n1 ;;
