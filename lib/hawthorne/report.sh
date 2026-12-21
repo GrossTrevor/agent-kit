@@ -422,6 +422,17 @@ hw_section_timeline() {
   say "- **Tasks per hour:** $(jq -n --argjson d "$done_n" --argjson u "$used" 'if $u < 60 then "not enough time to say" else (($d / ($u / 3600) * 10 | round) / 10 | tostring) end' -r)"
   say "- **Spend:** $(st -r '"$\(.spent_usd * 100 | round / 100)" + (if .max_usd then " of a $\(.max_usd) cap" else "" end)'), as Claude Code estimates it"
   say "- **Lead sessions restarted:** $(st -r .restarts)"
+  if [[ "$(st -r '.json_schema // ""')" == on ]]; then
+    # The run file is the lead's to write: only known outcomes and whole numbers print, each text on one line.
+    local ls; ls=$(st -r 'def one: tostring | gsub("[\n\r\u2028\u2029]"; " ");
+      (.sessions // []) | if type == "array" then . else [] end
+      | map(select(type == "object" and (.n | type == "number" and . == floor and . >= 0)
+          and (.outcome | IN("none", "stop-said", "checkpoint", "halted", "context", "other"))))
+      | select(any(.[]; .outcome != "none")) | "- **Lead sessions:**",
+        (.[] | "  - \(.n): \(.outcome)" + (if .outcome == "none" then "" else ", \(.summary // "" | one)" end)
+          + (if (.differs | type) == "string" then "; differs from the run file: \(.differs | one)" else "" end))' 2>/dev/null | hw_clean) || ls=""
+    [[ -z "$ls" ]] || say "$ls"
+  fi
   for slug in $(st -r '.specs[].slug'); do
     j=$(hw_kit "$slug" --json 2>/dev/null) || continue
     say "- **$slug:** $(jq -r '.throughput.note' <<<"$j")"
