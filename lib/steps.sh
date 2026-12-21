@@ -140,11 +140,24 @@ steps_end() {
 # the caller's section's), and any other line is a command line of the current step. A step with no commands and no
 # note gets a line saying to do it by hand. A template with no `step:` line is one step with the default title.
 # The caller strips ANSI sequences from <title>; quotes, $, backticks and backslashes go here.
+# Usage: steps_from_template <tpl> <slug> <title> <ship> <base> <evidence or -> <repo> <review unit> [<notes>]
+# <notes> is the run's notes, `KEY<US>text` records joined by <RS>; missing means none. {{NOTE_KEY}} is the text,
+# `printf %q`'d on a command line and stripped of quotes, $, backticks, backslashes and * on a step or note line (the
+# line's type is decided first, so a value can't change it). A line naming an unset note is dropped; a leading
+# {{?NOTE_KEY}} keeps the line only when the note is set, {{!NOTE_KEY}} only when it isn't.
 steps_from_template() {
-  local tpl=${1-} slug=${2-} ship=${4-} base=${5-} ev=${6-} repo=${7-} unit=${8-}
-  local t evq="" dflt line title h buf="" open=0 prose=0
+  local tpl=${1-} slug=${2-} ship=${4-} base=${5-} ev=${6-} repo=${7-} unit=${8-} notes=${9-}
+  local t evq="" dflt line title h buf="" open=0 prose=0 rec nk nv q kind res rest
   local -a held=()
+  local -A nset=()
   [[ -f "$tpl" && -r "$tpl" ]] || return 2
+  if [[ -n "$notes" ]]; then
+    while IFS= read -r -d $'\x1e' rec; do
+      [[ "$rec" == *$'\x1f'* ]] || continue
+      nk=${rec%%$'\x1f'*}; nv=${rec#*$'\x1f'}
+      [[ "$nk" =~ ^[A-Z][A-Z0-9_]{0,31}$ ]] && nset[$nk]=$nv
+    done <<<"$notes"$'\x1e'
+  fi
   t=$(printf '%s' "${3-}" | tr -d '\042\044\140\134'); [[ "$ev" == - ]] || printf -v evq '%q' "$ev"
   if [[ "$repo" == . ]]; then dflt="Send $ship for review"; else dflt="Send $ship in $repo for review"; fi
   while IFS= read -r line || [[ -n "$line" ]]; do
@@ -155,8 +168,29 @@ steps_from_template() {
     line=${line//"{{SHIP}}"/"$ship"}; line=${line//"{{BASE}}"/"$base"}; line=${line//"{{SLUG}}"/"$slug"}
     line=${line//"{{TITLE}}"/"$t"}; line=${line//"{{EVIDENCE_Q}}"/"$evq"}; line=${line//"{{EVIDENCE}}"/"${ev#-}"}
     line=${line//"{{REPO}}"/"$repo"}; line=${line//"{{REVIEW_UNIT}}"/"$unit"}
-    case "$line" in
-      "step:"*)
+    while [[ "$line" =~ ^\{\{([?!])NOTE_([A-Z][A-Z0-9_]{0,31})\}\}(.*)$ ]]; do
+      if [[ "${BASH_REMATCH[1]}" == '?' ]]; then [[ -n "${nset[${BASH_REMATCH[2]}]+x}" ]] || continue 2
+      else [[ -z "${nset[${BASH_REMATCH[2]}]+x}" ]] || continue 2; fi
+      line=${BASH_REMATCH[3]}
+    done
+    case "$line" in "step:"*) kind=step ;; "note:"*) kind=note ;; *) kind=cmd ;; esac
+    if [[ "$line" == *"{{NOTE_"* ]]; then
+      res="" rest=$line
+      while [[ "$rest" == *"{{NOTE_"* ]]; do
+        res+=${rest%%"{{NOTE_"*}; rest=${rest#*"{{NOTE_"}
+        if [[ "$rest" =~ ^([A-Z][A-Z0-9_]{0,31})\}\}(.*)$ ]]; then
+          nk=${BASH_REMATCH[1]}; rest=${BASH_REMATCH[2]}
+          [[ -n "${nset[$nk]+x}" ]] || continue 2
+          nv=${nset[$nk]}
+          if [[ "$kind" == cmd ]]; then printf -v q '%q' "$nv"; else q=${nv//[\"\$\`\\\*]/}; fi
+          res+=$q
+        else res+="{{NOTE_"; fi
+      done
+      line=$res$rest
+      if [[ "$kind" != cmd && "$line" =~ ^(note:|step:)[[:space:]]*-{3,}[[:space:]]*$ ]]; then line="${BASH_REMATCH[1]} (${line#*:})"; fi
+    fi
+    case "$kind" in
+      step)
         # Close the open step: its commands as a block, or the by-hand line.
         if [[ -n "$buf" ]]; then steps_body bash <<<"${buf%$'\n'}"
         elif (( open && !prose )); then printf '%s\n' "Do this by hand."; fi
@@ -164,7 +198,7 @@ steps_from_template() {
         title=${line#step:}; title=${title# }; [[ -n "$title" ]] || title=$dflt
         steps_step "$title"; open=1; prose=0
         for h in ${held[@]+"${held[@]}"}; do printf '%s\n' "$h"; prose=1; done; held=() ;;
-      "note:"*) title=${line#note:}; title=${title# }
+      note) title=${line#note:}; title=${title# }
         if (( open )); then printf '%s\n' "$title"; prose=1
         elif [[ "$repo" == . ]]; then printf '%s\n' "$title"; else held+=("$title"); fi ;;
       *) [[ -n "${line//[[:space:]]/}" ]] || continue

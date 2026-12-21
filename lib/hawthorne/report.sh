@@ -9,6 +9,9 @@
 # shellcheck source=../redact.sh
 . "$CORE_HOME/lib/redact.sh"
 
+HW_NOTES_JQ='[.specs[] | select(.slug == $s) | (.notes // {}) | if type == "object" then to_entries[] else empty end
+  | select(.key | test("^[A-Z][A-Z0-9_]{0,31}$"))
+  | .value |= (tostring | gsub("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"; " "))]'
 hw_clean() { LC_ALL=C sed -E 's/\x1b\[[0-9;]*[A-Za-z]//g' | LC_ALL=C tr -d '\000-\010\013-\037\177'; }
 hw_hand_reason() {  # hw_hand_reason <slug> <id> <waiting>: the reason alone, from init's "You: <reason>; then kit-status set <slug> task <id> unblock"
   local r=${3#"You: "}; r=${r%"; then kit-status set $1 task $2 unblock"}
@@ -92,9 +95,10 @@ hw_section_decided() {
 # The kit's morning-actions template, filled in, as steps (steps_from_template, lib/steps.sh, which kit-status handoff
 # shares). Text for the user to read; nothing ever runs it. Called in the current shell, so STEPS_N survives.
 hw_actions_for() {  # hw_actions_for <slug> <title> <ship> <base> <evidence or -> <repo>
-  local tpl t
+  local tpl t notes
   tpl=$(ka_get MORNING_ACTIONS_TEMPLATE); t=$(hw_clean <<<"$2")
-  steps_from_template "$tpl" "$1" "$t" "$3" "$4" "$5" "$6" "$(ka_get REVIEW_UNIT)" || HW_TPL_MISSING=$tpl
+  notes=$(st -r --arg s "$1" "$HW_NOTES_JQ"' | map("\(.key)\u001f\(.value)") | join("\u001e")') || notes=""
+  steps_from_template "$tpl" "$1" "$t" "$3" "$4" "$5" "$6" "$(ka_get REVIEW_UNIT)" "$notes" || HW_TPL_MISSING=$tpl
   return 0
 }
 hw_cmd_step() {  # hw_cmd_step [--suffix <text>] <title> <command> [<prose>...]: one step with one command line
@@ -191,6 +195,7 @@ hw_section_actions() {
     [[ "$partial" == false ]] || say "Partial: some tasks are parked. Push this only if you want an early review."
     [[ -z "$from" ]] || say "Stacked: it starts from \`$from\`, so review it onto that branch, after that one."
     [[ "$ev" == - ]] || say "Evidence: \`$ev\`"
+    st -r --arg s "$slug" "$HW_NOTES_JQ"' | .[] | "- \(.key): \(.value)"' 2>/dev/null
     hw_fold_actions "$slug"
     if kc_multi; then
       # Each repo the spec touched has its own ship branch, and each needs its own review.
