@@ -69,7 +69,9 @@ hw_seconds() {  # 8h, 90m, 1h30m, 45s, or plain seconds
   echo "$total"
 }
 hw_duration() {  # seconds → 1h 05m
-  local s=${1%.*}; printf '%dh %02dm' "$((s / 3600))" "$(((s % 3600) / 60))"
+  # Callers pass whole seconds; anything else (run-file text) never reaches bash arithmetic unchecked (B-180)
+  [[ "${1-}" =~ ^[0-9]{1,10}$ ]] || { printf '?'; return; }
+  local s=$((10#$1)); printf '%dh %02dm' "$((s / 3600))" "$(((s % 3600) / 60))"
 }
 hw_kit() { ( cd "$MAIN" && "$CORE_HOME/bin/kit-status" "$@" ); }
 hw_verify() { ( cd "$MAIN" && "${HW_VERIFY[@]}" "$@" ); }
@@ -119,6 +121,15 @@ hw_render() {
     "## Scope", "",
     "| spec | task | status | tries | branch | goal |", "|---|---|---|---|---|---|",
     (.tasks[] | "| \(.slug) | \(.id) | \(.status) | \(.attempts) | \(.branch // "-") | \(.goal | clean | gsub("\\|"; "/")) |"), "",
+    (if any(.specs[]; (.notes | type) == "object" and (.notes | length) > 0) then
+      ("## Notes", "", (.specs[] | .slug as $s | select((.notes | type) == "object") | .notes | to_entries[]
+        | "- \($s): \(.key | clean): \(.value | clean)"), "")
+     else empty end),
+    # type checks: a lead-written value of another type must not stop the whole file from rendering
+    (if any(.tasks[]; (.parked | type) == "object" and (.parked.branch | type) == "string") then
+      ("## Wip branches", "", (.tasks[] | select((.parked | type) == "object" and (.parked.branch | type) == "string")
+        | "- \(.slug)/\(.id): `\(.parked.branch | clean)`"), "")
+     else empty end),
     (if any(.specs[]; ((.folds // []) | length) > 0) then
       ("## Folds", "",
        (.specs[] | .slug as $s | (.folds // [])[]
@@ -709,7 +720,7 @@ task_fail() {
   fi
 }
 task_park() {
-  local slug=$1 id=$2 kind="" waiting="" brief="" d="" cfile="" log="" cmd=null; shift 2
+  local slug=$1 id=$2 kind="" waiting="" brief="" d="" cfile="" log="" cmd=null wb="" hasb=0 wrepo=""; shift 2
   while (( $# )); do
     case "$1" in
       --kind) kind=${2:-}; shift 2 || die "--kind needs a value" ;;
@@ -718,9 +729,12 @@ task_park() {
       --d) d=${2:-}; shift 2 || die "--d needs a decision id" ;;
       --command-file) cfile=${2:-}; shift 2 || die "--command-file needs a path" ;;
       --log) log=${2:-}; shift 2 || die "--log needs a path" ;;
+      --branch) wb=${2-}; hasb=1; shift 2 || die "--branch needs a branch name" ;;
       *) die "unknown argument: $1" ;;
     esac
   done
+  # Before hw_file_brief: a refusal must leave the run file and decisions.md as they were.
+  if (( hasb )); then wrepo=$(hw_wip_branch "$slug" "$wb") || exit 2; fi
   case "$kind" in
     question|decision)
       if [[ -n "$brief" ]]; then
@@ -735,8 +749,20 @@ task_park() {
       waiting=${waiting:-"You: run it yourself, or say how else to do this"} ;;
     *) die "--kind must be question, decision or blocked" ;;
   esac
-  hw_park "$slug" "$id" "$(jq -cn --arg k "$kind" --arg d "$d" --arg w "$waiting" --arg l "$log" --argjson c "$cmd" '{kind: $k, d: (if $d == "" then null else $d end), waiting: $w, command: $c, log: (if $l == "" then null else $l end)}')" "$waiting"
+  hw_park "$slug" "$id" "$(jq -cn --arg k "$kind" --arg d "$d" --arg w "$waiting" --arg l "$log" --argjson c "$cmd" --arg b "$wb" --arg r "$wrepo" '{kind: $k, d: (if $d == "" then null else $d end), waiting: $w, command: $c, log: (if $l == "" then null else $l end)} + (if $r == "" then {} else {branch: $b, repo: $r} end)')" "$waiting"
   say "$slug/$id parked. Move on: hawthorne next"
+}
+hw_wip_branch() {  # hw_wip_branch <slug> <branch>: R12's checks; prints the repo holding the branch ("." in one repo), or dies
+  local b=$2 r x ship
+  [[ "$b" != -* ]] && git check-ref-format --branch "$b" >/dev/null 2>&1 || die "--branch: '$b' isn't a valid branch name"
+  r=$(hw_repo_with_branch "$b") || die "--branch: no repo of this run has a branch $b"
+  ship=$(st -r --arg s "$1" '.specs[] | select(.slug == $s) | .ship'); ship=${ship:-$PREFIX$1}
+  [[ "$b" != "$ship" ]] || die "--branch: $b is the spec's ship branch; name the branch the unfinished work is on"
+  [[ "$b" != "$(st -r .base)" ]] || die "--branch: $b is the run's base"
+  if kc_multi; then
+    while IFS= read -r x; do [[ "$b" != "$(hw_base_of "$x")" ]] || die "--branch: $b is $(kc_repo_name "$x" "$MAIN")'s base"; done < <(hw_repos)
+    kc_repo_name "$r" "$MAIN"
+  else echo .; fi
 }
 
 # ---- Decisions the run may make ------------------------------------------------------------------------
@@ -944,8 +970,44 @@ hw_review_path() {
   printf '%s\n' "$first"
 }
 
+hw_note_clean() {  # stdin to stdout: control, C1 and direction characters become spaces, one line, trimmed
+  jq -Rrs 'gsub("[\u0000-\u001f\u007f-\u009f\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]"; " ") | sub("^ +"; "") | sub(" +$"; "")'
+}
+hw_spec_note() {  # hw_spec_note <slug> <key> (--text <t> | --text-file <f>)
+  local slug=$1 key=${2-} text="" file="" ht=0 hf=0 clean n size
+  shift 2 2>/dev/null || die "usage: hawthorne spec <slug> note <KEY> --text <t>|--text-file <f>"
+  while (( $# )); do
+    case "$1" in
+      --text) (( $# >= 2 )) || die "--text needs text"; text=$2; ht=$((ht + 1)); shift 2 ;;
+      --text-file) (( $# >= 2 )) || die "--text-file needs a path"; file=$2; hf=$((hf + 1)); shift 2 ;;
+      *) die "unknown argument: $1" ;;
+    esac
+  done
+  [[ "$key" =~ ^[A-Z][A-Z0-9_]{0,31}$ ]] || die "a note's key is [A-Z][A-Z0-9_]{0,31}"
+  (( ht + hf == 1 )) || die "give exactly one of --text and --text-file"
+  if (( hf )); then
+    [[ -f "$file" && -r "$file" ]] || die "--text-file must be a readable file: $file"
+    size=$(wc -c < "$file") || die "can't read $file"
+    (( size <= 4096 )) || die "--text-file is over 4096 bytes"
+    clean=$(hw_note_clean < "$file") || die "can't clean the note"
+  else
+    clean=$(printf '%s' "$text" | hw_note_clean) || die "can't clean the note"
+  fi
+  [[ -n "$clean" ]] || die "the note is empty"
+  n=$(jq -rn --arg t "$clean" '$t | length')
+  [[ "$n" =~ ^[0-9]+$ ]] && (( n <= 200 )) || die "the note is over 200 characters"
+  require_main_checkout; hw_run ""
+  st -e --arg s "$slug" 'any(.specs[]; .slug == $s)' >/dev/null || die "this run has no spec $slug"
+  st -e --arg s "$slug" --arg k "$key" '.specs[] | select(.slug == $s) | (.notes // {}) | if type == "object" then has($k) or length < 20 else true end' >/dev/null \
+    || die "$slug already has 20 notes"
+  st_update '.specs |= map(if .slug == $s then .notes = ((if (.notes | type) == "object" then .notes else {} end) + {($k): $t}) else . end) | note("\($s): note \($k) recorded")' \
+    --arg s "$slug" --arg k "$key" --arg t "$clean"
+  say "$slug: note $key recorded."
+}
+
 cmd_spec() {
-  local slug=${1:-} what=${2:-} line="" ev="" partial=false; [[ -n "$slug" && "$what" == "done" ]] || die "usage: hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial]"
+  if [[ "${2:-}" == note && -n "${1:-}" ]]; then hw_spec_note "$1" "${@:3}"; return; fi
+  local slug=${1:-} what=${2:-} line="" ev="" partial=false; [[ -n "$slug" && "$what" == "done" ]] || die "usage: hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial] | note <KEY> --text <t>|--text-file <f>"
   shift 2
   while (( $# )); do
     case "$1" in

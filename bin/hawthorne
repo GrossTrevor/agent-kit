@@ -21,9 +21,9 @@
 # /hawthorne run (the lead, unattended):
 #   hawthorne next [run]        JSON: the next task, a spec to wrap up, or stop and why
 #   hawthorne task <slug> <id> start | done --branch <b> --verify-line <line>
-#                               | fail --log <path> [--infra <kind>] | park --kind question|blocked|decision ...
+#                               | fail --log <path> [--infra <kind>] | park --kind question|blocked|decision ... [--branch <b>]
 #   hawthorne decide <slug> --brief-file <f> --answer-file <f> --risk low|medium|high [--task <id>]
-#   hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial]
+#   hawthorne spec <slug> done --verify-line <line> [--evidence <path>] [--partial] | note <KEY> --text <t>|--text-file <f>
 #   hawthorne halt verify-broken|same-failure|context|usage|other [--detail <text>]
 #   hawthorne fold <slug> [--repo <r>]   with RUN_FOLD_FIXUPS=on: fold the night's fixup! commits into what they fix
 # State: .agent/hawthorne/run-<ts>.json, rendered to run-<ts>.md after every change. Exit: 0 fine, 2 refused,

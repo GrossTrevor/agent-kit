@@ -55,3 +55,9 @@ kit_isolation() {  # kit_isolation <root>
   if [[ -e "${1:-}/.demo/in-place" ]]; then echo none; else echo worktree; fi
   return 0
 }
+
+kit_review_units() {  # kit_review_units <slug> <ship> <base>: the file MOCK_REVIEW_UNITS names, exiting MOCK_REVIEW_UNITS_EXIT; 3 when neither is set
+  [[ -n "${MOCK_REVIEW_UNITS:-}${MOCK_REVIEW_UNITS_EXIT:-}" ]] || return 3
+  [[ -z "${MOCK_REVIEW_UNITS:-}" ]] || cat "$MOCK_REVIEW_UNITS"
+  return "${MOCK_REVIEW_UNITS_EXIT:-0}"
+}

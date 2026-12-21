@@ -161,6 +161,13 @@ install or hint applies.
   `AGENT_ISOLATION=caller`. Exit 0 printing `worktree` or `none` is the answer; exit 3 means `worktree`; any other exit
   or output means `none`, with a warning, and `kit-info health` FAILs. Under `caller` with no `kit_isolation`:
   `worktree`, and health FAILs.
+- `kit_review_units <slug> <ship> <base>` (0.9.0): prints the review units still to open for a spec, one a
+  line with five tab-separated fields: `<unit> <repo> <branch> <onto> <title>`, the first four non-empty, `<repo>` a repo
+  of the run (`.` in a single repo) and `<branch>` and `<onto>` valid branch names. The morning report and
+  `kit-status handoff` repeat a template's `unit-step:` block for each (`{{UNIT}}`, `{{UNIT_REPO}}`, `{{UNIT_BRANCH}}`,
+  `{{UNIT_ONTO}}`, `{{UNIT_TITLE}}`) and print `spec-step:` blocks once per spec. It runs under a 10 s timeout. Exit 3 or
+  undefined gives 0.8.3's steps unchanged (`unit-step:` blocks aren't printed, `spec-step:` reads as `step:`); no lines
+  says no unit is left; any other exit, a malformed line or a timeout says the units couldn't be read.
 
 ## Renamed commands
 The core's agents and skills now install under generic names. A kit that set one of these keys to keep its old,
