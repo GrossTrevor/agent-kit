@@ -1,5 +1,5 @@
 # shellcheck shell=bash
-# shellcheck disable=SC2034  # KN_PATH, KN_WHY and KN_KEY are read by the callers
+# shellcheck disable=SC2034  # KN_PATH, KN_WHY, KN_KEY, KN_OUT and KN_RC are read by the callers
 # The notifier lookup and the send, shared by Hawthorne's heartbeat, `kit-info health` and `kit-info notify-test`.
 # Needs lib/adapter.sh (ka_get). Nothing here writes a run note or prints: the callers say what happened.
 
@@ -60,8 +60,10 @@ kn_action() {  # kn_action <approval|input|signin|halftime [done total parked]>:
       _kn_msg="Hawthorne halftime"; _kn_prio=min ;;
     *) return 2 ;;
   esac
+  KN_OUT=off; KN_RC=0
   ka_val _kn_key NOTIFY_ACTIONS || return 0
   [[ -n $_kn_key ]] || return 0
+  KN_OUT=none
   kn_resolve || return 0
   _kn_m=$(_kn_main); _kn_tag=$(kn_tag)
   _kn_msg="$_kn_msg [$_kn_tag]"
@@ -92,5 +94,6 @@ kn_action() {  # kn_action <approval|input|signin|halftime [done total parked]>:
     { printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$_kn_kind" "$_kn_out" >> "$_kn_log"; } 2>/dev/null || true
   fi
   [[ -z $_kn_lock ]] || rmdir "$_kn_lock" 2>/dev/null || true
+  KN_OUT=$_kn_out; KN_RC=$_kn_rc
   return 0
 }
