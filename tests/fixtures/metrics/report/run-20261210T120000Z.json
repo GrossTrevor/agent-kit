@@ -1,0 +1,11 @@
+{"schema": 1, "id": "20261210T120000Z", "created": "2026-12-10T12:00:00Z", "base": "main", "approved": null,
+ "campaign": {"name": "zq|zw", "stage": "S|2"},
+ "budget_seconds": 3600, "used_seconds": 600, "retries": 3, "max_usd": null, "spent_usd": 1.5, "heartbeat_seconds": 7200,
+ "specs": [{"slug": "demo", "title": "Demo spec", "ship": "ship/demo", "finished": false}],
+ "tasks": [
+  {"slug": "demo", "id": "T1", "goal": "a synthetic goal", "size": "S", "deps": [], "verify": null, "status": "parked", "attempts": 0,
+   "failures": [], "parked": {"kind": "decision", "d": "D-2", "waiting": "You: /decide demo D-2", "command": null, "log": null},
+   "branch": "task/t1", "verify_line": null, "started": "2026-12-10T12:00:00Z", "finished": null}
+ ],
+ "decisions": [], "stop_reason": null, "stop_detail": null, "finished_at": "2026-12-10T12:10:00Z", "segment_started": null,
+ "session": null, "restarts": 0, "safety": null, "log": []}

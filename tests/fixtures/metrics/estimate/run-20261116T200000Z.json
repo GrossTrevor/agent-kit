@@ -1,0 +1,11 @@
+{"schema": 1, "id": "20261116T200000Z", "created": "2026-11-16T20:00:00Z", "base": "main", "approved": null, "campaign": null,
+ "budget_seconds": 28800, "used_seconds": 0, "retries": 3, "max_usd": null, "spent_usd": 4.0, "heartbeat_seconds": 7200,
+ "specs": [{"slug": "past", "title": "A synthetic spec", "ship": "ship/past", "finished": false}],
+ "tasks": [
+  {"slug": "past", "id": "T7", "goal": "a synthetic goal", "size": "M", "deps": [], "verify": null, "status": "done", "attempts": 0,
+   "failures": [], "parked": null, "branch": "task/t7", "verify_line": "ok", "started": "2026-11-16T20:00:00Z", "finished": "2026-11-16T21:40:00Z"},
+  {"slug": "past", "id": "T8", "goal": "a synthetic goal", "size": "S", "deps": [], "verify": null, "status": "done", "attempts": 0,
+   "failures": [], "parked": null, "branch": "task/t8", "verify_line": "ok", "started": "2026-11-16T21:40:00Z", "finished": "2026-11-16T22:10:00Z"}
+ ],
+ "decisions": [], "stop_reason": "all-done", "stop_detail": null, "finished_at": "2026-11-16T22:10:00Z", "segment_started": null,
+ "session": null, "restarts": 0, "safety": null, "log": []}

@@ -2002,3 +2002,51 @@ kit-status estimate (core-0-9-0-metrics, S5) is standalone. Call it from the pla
 - **Revisit when:** none
 
 kit-status estimate reads only this repo's history (core-0-9-0-metrics D-3 A), so a repo with no Hawthorne runs gets "too little history". INBOX-2 10's default was a fallback to the whole machine, labelled. It needs a way to find other repos' run files: a setting, or transcript directory names.
+
+### B-232: Dead exit-code checks: code called with $rc as its want (S5 r1 test and three locked tests on main)
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21
+- **Source:** none
+- **Revisit when:** none
+
+S5 review (r2-r4): `tests/test-metrics-review-r1-0-9-0.sh` calls `code "<name>" "$rc" <want>` 20 times, but `tests/lib.sh`'s `code` takes `<name> <want>` and reads `$rc` itself, so each check compares `$rc` with itself and can never fail. The file is locked; `tests/test-metrics-review-r2-0-9-0.sh` now holds the same checks in a form that can fail. The same pattern is on main in locked files: `tests/test-enable-personal-review-s7b-r1.sh` (10 calls), `tests/test-enable-personal-review-s7b-health.sh` (2), `tests/test-verify-review-fixes.sh` (2). The user's edit at a check-in. Idea: make `code` refuse a third argument so a call written this way fails.
+
+### B-233: kit-status estimate: partly-timed runs bias the serial ratio low and the time ranges high
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21
+- **Source:** none
+- **Revisit when:** none
+
+S5 review (r3, r4): in a run where only some done tasks have start and finish times, each untimed done task counts as 0 minutes in the serial ratio (`lib/status/estimate.jq:29`). That lowers the ratio and inflates `kit-status estimate`'s Hawthorne and Moab time ranges. Runs with no timed task at all are already left out. A fix would count only timed tasks against a share of the night, which changes the estimate's arithmetic and needs a spec line.
+
+### B-234: km_history: count an unreadable .agent/hawthorne or transcript directory under Unreadable
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21
+- **Source:** none
+- **Revisit when:** none
+
+S5 review (r2-r4, `r2-repro-f-unreadable-dir.sh`): when `.agent/hawthorne` or a transcript directory exists but can't be read, `km_history` (`lib/metrics/history.sh`) treats it as empty: `kit-metrics report` prints no rows, `Unreadable: none`, and exits 0. R4 wants what can't be read counted. Count an unreadable directory under its source (and name it unrecognised when nothing else in that source was read). It behaved the same before the review rounds.
+
+### B-235: kit-metrics report: a live run stream with no events yet reads as streams not recognised, exit 3
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21
+- **Source:** none
+- **Revisit when:** none
+
+S5 review (r3, r4, `r3-repro-j-r2-edges.sh` j5): a stream that reads fine but has no result or rate-limit event yet (a run in progress, or one killed early) makes `streams` "not recognised" and `kit-metrics report` exit 3 when it is the only stream. That is R4's rule applied literally, but a live run isn't a format problem. Consider leaving a stream with no events out of `unrecognised`, or skipping the run file named `current`'s stream.
+
+### B-236: S5 tests: pooled per-point fallback, all-corrupt estimate and empty session id have no direct case
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** merged into B-237 · **Filed:** 2026-12-21
+- **Source:** none
+- **Revisit when:** none
+
+S5 tests leave three plan defaults without a direct case: `kit-status estimate`'s pooled per-point fallback when M has no history either; the estimate when every run file is corrupt (design.md says it prints "too little history" and names `runs`); and a transcript with an empty session id being excluded when a stream has that id (r4 showed the behaviour is right, by repro only). Add the cases in a new test file.
+
+### B-237: S5 tests: pooled per-point fallback and empty session id have no direct case
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by moab-checkin
+- **Source:** S5 evidence, B-236 narrowed
+- **Revisit when:** none
+
+S5 tests leave two plan defaults without a direct case: `kit-status estimate`'s pooled per-point fallback when M has no history either, and a transcript with an empty session id being excluded when a stream has that id (r4 showed the behaviour is right, by repro only). Add the cases in a new test file. (Narrows B-236, whose third case, the estimate when every run file is corrupt, `tests/test-metrics-review-r4-0-9-0.sh` covers since 68a0800.)

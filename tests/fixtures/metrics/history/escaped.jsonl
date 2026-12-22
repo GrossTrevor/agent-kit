@@ -1,0 +1,2 @@
+{"type":"user","sessionId":"sess-e1","startTime":1795262400000,"totalCostUSD":7.77,"modelUsage":{"model-large-1":{"inputTokens":7,"outputTokens":7,"cacheReadInputTokens":7,"cacheCreationInputTokens":7,"costUSD":7.77}},"message":{"role":"user","content":"{\"type\":\"cost-state\",\"sessionId\":\"sess-e2\",\"startTime\":1795262400000,\"totalCostUSD\":7.77,\"modelUsage\":{}}"}}
+{"type":"assistant","sessionId":"sess-e1","uuid":"uuid-1301","message":{"role":"assistant","content":[{"type":"text","text":"the text \"type\":\"cost-state\" quoted back"}]}}

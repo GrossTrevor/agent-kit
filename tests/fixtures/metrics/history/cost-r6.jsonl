@@ -1,0 +1,1 @@
+{"type":"cost-state","sessionId":"sess-r6","startTime":1795262400000,"totalCostUSD":1.25,"modelUsage":{"model-small-1":{"inputTokens":12,"outputTokens":2,"cacheReadInputTokens":0,"cacheCreationInputTokens":0,"costUSD":1.25}}}

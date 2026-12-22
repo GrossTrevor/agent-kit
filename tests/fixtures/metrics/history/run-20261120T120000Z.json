@@ -1,0 +1,17 @@
+{"schema": 1, "id": "20261120T120000Z", "created": "2026-11-20T12:00:00Z", "base": "main", "approved": null,
+ "campaign": {"name": "camp-a", "stage": "S1"},
+ "budget_seconds": 28800, "used_seconds": 7200, "retries": 3, "max_usd": null, "spent_usd": 3.25, "heartbeat_seconds": 7200,
+ "delegation": "synthetic delegation text", "specs": [{"slug": "demo", "title": "Demo spec", "ship": "ship/demo", "finished": false}],
+ "tasks": [
+  {"slug": "demo", "id": "T1", "goal": "first synthetic goal", "size": "M", "deps": [], "verify": null, "status": "done", "attempts": 0,
+   "failures": [], "parked": null, "branch": "task/t1", "verify_line": "ok", "started": "2026-11-20T12:10:00Z", "finished": "2026-11-20T12:55:00Z"},
+  {"slug": "demo", "id": "T2", "goal": "second synthetic goal", "size": "S", "deps": [], "verify": null, "status": "done", "attempts": 1,
+   "failures": ["one synthetic failure"], "parked": null, "branch": "task/t2", "verify_line": "ok", "started": "2026-11-20T13:00:00Z", "finished": "2026-11-20T13:20:00Z"},
+  {"slug": "demo", "id": "T3", "goal": "third synthetic goal", "size": "L", "deps": [], "verify": null, "status": "parked", "attempts": 0,
+   "failures": [], "parked": {"kind": "decision", "d": "D-1", "waiting": "You: /decide demo D-1", "command": null, "log": null},
+   "branch": null, "verify_line": null, "started": null, "finished": null},
+  {"slug": "demo", "id": "T4", "goal": "fourth synthetic goal", "size": "M", "deps": ["T3"], "verify": null, "status": "pending", "attempts": 0,
+   "failures": [], "parked": null, "branch": null, "verify_line": null, "started": null, "finished": null}
+ ],
+ "decisions": [], "stop_reason": null, "stop_detail": null, "finished_at": "2026-11-20T14:00:00Z", "segment_started": null,
+ "session": null, "restarts": 0, "safety": null, "log": [{"at": "2026-11-20T12:00:00Z", "text": "run created"}]}

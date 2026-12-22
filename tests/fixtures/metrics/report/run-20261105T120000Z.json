@@ -1,0 +1,14 @@
+{"schema": 1, "id": "20261105T120000Z", "created": "2026-11-05T12:00:00Z", "base": "main", "approved": null, "campaign": null,
+ "budget_seconds": 14400, "used_seconds": 7200, "retries": 3, "max_usd": null, "spent_usd": 6.4, "heartbeat_seconds": 7200,
+ "specs": [{"slug": "demo", "title": "Demo spec", "ship": "ship/demo", "finished": false}],
+ "tasks": [
+  {"slug": "demo", "id": "T1", "goal": "a synthetic goal", "size": "S", "deps": [], "verify": null, "status": "done", "attempts": 0,
+   "failures": [], "parked": null, "branch": "task/t1", "verify_line": "ok", "started": "2026-11-05T12:00:00Z", "finished": "2026-11-05T12:20:00Z"},
+  {"slug": "demo", "id": "T2", "goal": "a synthetic goal", "size": "M", "deps": [], "verify": null, "status": "done", "attempts": 1,
+   "failures": [], "parked": null, "branch": "task/t2", "verify_line": "ok", "started": "2026-11-05T12:20:00Z", "finished": "2026-11-05T13:20:00Z"},
+  {"slug": "demo", "id": "T3", "goal": "a synthetic goal", "size": "M", "deps": [], "verify": null, "status": "parked", "attempts": 2,
+   "failures": [], "parked": {"kind": "decision", "d": "D-1", "waiting": "You: /decide demo D-1", "command": null, "log": null},
+   "branch": "task/t3", "verify_line": null, "started": "2026-11-05T13:20:00Z", "finished": null}
+ ],
+ "decisions": [], "stop_reason": null, "stop_detail": null, "finished_at": "2026-11-05T14:00:00Z", "segment_started": null,
+ "session": null, "restarts": 0, "safety": null, "log": []}

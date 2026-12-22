@@ -1,0 +1,4 @@
+{"type":"user","sessionId":"sess-ZQMARK20","uuid":"uuid-ZQMARK21","cwd":"/work/ZQMARK22","gitBranch":"ZQMARK23","message":{"role":"user","content":"ZQMARK24 | a synthetic prompt"}}
+{"type":"assistant","sessionId":"sess-ZQMARK20","uuid":"uuid-ZQMARK32","message":{"role":"assistant","model":"model-small-1","content":[{"type":"text","text":"ZQMARK25"},{"type":"tool_use","name":"Bash","input":{"command":"echo ZQMARK26"}}]}}
+{"type":"summary","summary":"ZQMARK27 a synthetic title","leafUuid":"uuid-ZQMARK28"}
+{"type":"cost-state","sessionId":"sess-ZQMARK20","startTime":1796299200000,"totalCostUSD":0.9,"title_ZQMARK29":"ZQMARK30","modelUsage":{"model-small-1":{"inputTokens":20,"outputTokens":2,"cacheReadInputTokens":60,"cacheCreationInputTokens":20,"costUSD":0.6},"ZQMARK31|bad id":{"inputTokens":1,"outputTokens":1,"cacheReadInputTokens":0,"cacheCreationInputTokens":0,"costUSD":0.3}}}
