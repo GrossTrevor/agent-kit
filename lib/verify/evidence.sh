@@ -91,7 +91,7 @@ untested_account() {
     changed=$(kit_changed_source "$ROOT") || fail_now 'at "changed files"'
     if [[ -n "$changed" ]]; then
       warn "no stack module checks this repo: nothing was typechecked, linted or tested"
-      while IFS= read -r f; do
+      while IFS= LC_ALL=C read -r f; do
         [[ -n "$f" ]] || continue
         UNTESTED_ITEMS+=("file $f"); UNTESTED_FILES=$((UNTESTED_FILES + 1))
       done <<<"$changed"

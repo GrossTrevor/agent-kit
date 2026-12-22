@@ -45,9 +45,12 @@ av_ws_exclude() {  # av_ws_exclude <repo>: what the driver does for a checkout: 
 }
 
 av_ws_each() {
-  local ws=$ROOT r changed n i
+  local ws=$ROOT r changed n i av_repos
   if ! av_ws_active; then "$@"; return; fi
+  # Captured first: a cut-short list would leave repos unchecked under a stamp that covers them.
+  av_repos=$(kc_repos "$ws") || fail_now 'at "changed files"'
   while IFS= read -r r; do
+    [[ -n "$r" ]] || continue
     if (( ! ALL )); then
       changed=$(kit_changed_source "$r" "$ws") || fail_now 'at "changed files"'
       [[ -n "$changed" ]] || continue
@@ -63,7 +66,7 @@ av_ws_each() {
       UNTESTED_ITEMS[i]="${UNTESTED_ITEMS[i]%% *} $AV_REPO_LABEL/${UNTESTED_ITEMS[i]#* }"
     done
     ROOT=$ws; AV_REPO_LABEL=""
-  done < <(kc_repos "$ws")
+  done <<<"$av_repos"
 }
 
 # av_ws_root_plan <fast|full> (core-verify-kit R8-R11): at a workspace root, before av_ws_each, each VERIFY_STACKS
@@ -71,19 +74,19 @@ av_ws_each() {
 # with --all). Exit 3: the module has none. Exit 0: its plan is checked and run, dir relative to the workspace root.
 # Anything else, or a bad plan, fails at "<module> plan-root <mode>". In a repo or a linked worktree, nothing.
 av_ws_root_plan() {
-  local mode=$1 ws=$ROOT stacks e r changed any=0 mod name pf detail
+  local mode=$1 ws=$ROOT stacks e r changed any=0 mod name pf detail av_repos
   av_ws_active || return 0
   ka_val stacks VERIFY_STACKS
   [[ -n "$stacks" ]] || return 0
   if (( ALL )); then any=1
   else
-    # Read the list as av_ws_each does. A non-zero kc_repos status is a failed list (D-1), and is still ignored here.
-    # Each repo's own changed-files check fails closed.
+    # This list is read before av_ws_each's own: if only this one failed, the root plan would be skipped and fast pass.
+    av_repos=$(kc_repos "$ws") || fail_now 'at "changed files"'
     while IFS= read -r r; do
       [[ -n "$r" ]] || continue
       changed=$(kit_changed_source "$r" "$ws") || fail_now 'at "changed files"'
       if [[ -n "$changed" ]]; then any=1; break; fi
-    done < <(kc_repos "$ws")
+    done <<<"$av_repos"
   fi
   (( any )) || return 0
   while IFS= read -r e; do

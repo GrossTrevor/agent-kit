@@ -158,14 +158,18 @@ kc_repo_changed() {  # kc_repo_changed <repo> <cfgroot>
 # kit_changed_source <root> [<cfgroot>]: given a workspace root alone, each repo's files prefixed with its path; given
 # one repo (and its <cfgroot>, in a workspace), that repo's files unprefixed.
 kit_changed_source() {
-  local root=$1 marker r n f out
+  local root=$1 marker r n f out kc_cs_repos kc_cs_all=""
   ka_val marker ENABLE_MARKER
   if kc_multi && [[ -z "${2:-}" && -f "$root/$marker" ]]; then
-    while IFS= read -r r; do
+    # Captured first: a process substitution would hide a failed list, and the gate passes an empty one.
+    kc_cs_repos=$(kc_repos "$root") || return 1
+    while IFS= LC_ALL=C read -r r; do
+      [[ -n "$r" ]] || continue
       n=$(kc_repo_name "$r" "$root")
       out=$(kc_repo_changed "$r" "$root") || return 1
-      while IFS= read -r f; do [[ -z "$f" ]] || printf '%s/%s\n' "$n" "$f"; done <<<"$out"
-    done < <(kc_repos "$root")
+      while IFS= LC_ALL=C read -r f; do [[ -z "$f" ]] || kc_cs_all+="$n/$f"$'\n'; done <<<"$out"
+    done <<<"$kc_cs_repos"
+    printf '%s' "$kc_cs_all"
     return 0
   fi
   kc_repo_changed "$root" "${2:-$root}"

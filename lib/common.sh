@@ -407,10 +407,11 @@ kc_repos() {
   local main=$1 g d out globs
   if ! kc_multi; then echo "$main"; return 0; fi
   if out=$(cd "$main" && ka_call kit_list_repos); then
-    while IFS= read -r d; do
+    # read can drop a byte of a directory name in a UTF-8 locale, and the repo would be skipped.
+    while IFS= LC_ALL=C read -r d; do
       [[ -n "$d" ]] || continue
       [[ "$d" == /* ]] || d="$main/$d"
-      [[ -d "$d/.git" || -f "$d/.git" ]] && (cd "$d" && pwd)
+      if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || return 1; fi
     done <<<"$out"
     return 0
   fi
@@ -419,7 +420,9 @@ kc_repos() {
   ka_val globs WORKSPACE_REPOS
   while IFS= read -r g; do
     [[ -n "$g" ]] || continue
-    for d in "$main"/$g; do [[ -d "$d/.git" || -f "$d/.git" ]] && (cd "$d" && pwd); done
+    for d in "$main"/$g; do
+      if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || return 1; fi
+    done
   done <<<"$globs"
   return 0
 }
