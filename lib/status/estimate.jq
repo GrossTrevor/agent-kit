@@ -62,7 +62,7 @@ def estimate:
        "budget: \($i.budget) a night",
        "based on \($n) finished tasks over \($m) nights in this repo" + (if $m > 0 then ", \($basis.first) to \($basis.last)" else "" end), ""]
       + (if $tl then ["too little history: \($n) finished tasks (needs 5) and \($m) nights (needs 3); no time, cost or limit figures", ""]
-         else (if $hw == null then ["too little history for time: no finished task has start and finish times; no time figure", ""] else [] end)
+         else (if $hw == null then ["too little history for time: no run has finished tasks with start and finish times and a recorded night length; no time figure", ""] else [] end)
               + ["| mode | time | nights | cost | seven-day limit (lower bound) |", "|---|---|---|---|---|",
                "| Attended | not estimated: attended wall time isn't measured | - | \($usd | rng(usd)) | \(if $lm then ($lm | rng(pc)) else "-" end) |",
                "| Hawthorne | \(if $hw then ($hw | rng(hm)) else "too little history" end) | 1 | \($usd | rng(usd)) | \(if $l1 then ($l1 | rng(pc)) else "-" end) |",
