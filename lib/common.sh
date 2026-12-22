@@ -443,6 +443,9 @@ kc_exclude_ok() {
   esac
   return 1
 }
+# kc_exclude_z <pattern>: the NUL-separated names on stdin that <pattern> doesn't match. The one place FINGERPRINT_EXCLUDE
+# is applied, so the change list and the fingerprint can't disagree on a name (B-161). Run kc_exclude_ok first.
+kc_exclude_z() { local kc_xz_r=0; LC_ALL=C grep -zEv -e "$1" || kc_xz_r=$?; (( kc_xz_r <= 1 )); }
 # Content hash of every tracked + untracked (non-ignored) source file: "verified" = this exact tree passed.
 # In a workspace, each repo's files, prefixed with the repo's path, in one hash. A fingerprint that doesn't cover every
 # file is never printed: callers take an empty one for "no fingerprint", never for a match.
@@ -452,12 +455,12 @@ kc_repo_lines() {  # kc_repo_lines: "<sha256>  <path>" for each source file of t
   local -x LC_ALL=C
   local ex; ka_val ex FINGERPRINT_EXCLUDE
   kc_exclude_ok "$ex" || return 1
-  git ls-files -co --exclude-standard -z | grep -zEv -e "$ex" | regular_files_z | xargs -0 -r sha256sum 2>/dev/null
+  git ls-files -co --exclude-standard -z | kc_exclude_z "$ex" | regular_files_z | xargs -0 -r sha256sum 2>/dev/null
   # regular_files_z exits 1 when the last path isn't a regular file, and xargs exits 123 when a sha256sum call failed,
   # which an unreadable file causes: the file is left out on purpose. Any other status of either (a kill; xargs' 1 and
   # 124-127: missing, not runnable, killed) means the list is lost, so there is no fingerprint.
   local -a ps=("${PIPESTATUS[@]}")
-  (( ps[0] == 0 && ps[1] <= 1 && ps[2] <= 1 && (ps[3] == 0 || ps[3] == 123) ))
+  (( ps[0] == 0 && ps[1] == 0 && ps[2] <= 1 && (ps[3] == 0 || ps[3] == 123) ))
 }
 kc_repo_fingerprint() {  # kc_repo_fingerprint <repo>: the hash of one repo's source files, unprefixed
   local h
