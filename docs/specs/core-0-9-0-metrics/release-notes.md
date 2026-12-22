@@ -93,7 +93,8 @@ Under `## 0.8.3 to 0.9.0` in MIGRATION.md:
 
 New: `tests/test-metrics-history-0-9-0.sh` (14 fixture files), `tests/test-metrics-report-0-9-0.sh` (16) and
 `tests/test-status-estimate-0-9-0.sh` (11) and the review fix rounds' `tests/test-metrics-review-r1-0-9-0.sh`,
-`tests/test-metrics-review-r2-0-9-0.sh` and `tests/test-metrics-review-r3-0-9-0.sh` (no fixture files; they build their
+`tests/test-metrics-review-r2-0-9-0.sh`, `tests/test-metrics-review-r3-0-9-0.sh` and
+`tests/test-metrics-review-r4-0-9-0.sh` (no fixture files; they build their
 data; r2 also holds the exit-code checks r1's file wrote in a form that can't fail), with fixtures under `tests/fixtures/metrics/history/`,
 `tests/fixtures/metrics/report/` and `tests/fixtures/metrics/estimate/`. All fixtures are synthetic and hand-written.
 No mock changed.
@@ -107,15 +108,15 @@ No mock changed.
 - Codex sessions aren't read.
 - `review_minutes` and `escaped_defects` stay unfilled by anything but the user; the report shows `not recorded`.
 - The estimate isn't wired into the planner or `/hawthorne prep` (IB-8); it is a command to run.
-- Untested defaults: the pooled per-point fallback when M has no history either, and the estimate when every run file is
-  corrupt.
+- Untested default: the pooled per-point fallback when M has no history either. The estimate when every run file is
+  corrupt is tested (r4) and names the unrecognised source.
 - `kit-metrics` and `kit-status` on PATH are the installed release until the user installs 0.9.0, so the verbs run by path
   (`bash bin/kit-metrics report`) until then.
 
-Open after the review (four rounds; every confirmed finding in this branch was fixed, these are follow-ups and limits):
+Open after the review (five review rounds; every confirmed finding in this branch was fixed, these are follow-ups and limits):
 - B-232: `tests/test-metrics-review-r1-0-9-0.sh`'s 20 exit-code checks pass `$rc` as the wanted code and can't fail (the
   file is locked; r2's file holds the same checks correctly). Three locked tests on main share the pattern.
 - B-233: in a partly-timed run, an untimed done task counts as 0 minutes, which biases the estimate's time ranges high.
 - B-234: an unreadable `.agent/hawthorne` or transcript directory reads as empty, not as unreadable.
 - B-235: a live run's stream with no events yet makes `streams` "not recognised" (exit 3) when it is the only stream.
-- B-236: the pooled per-point fallback, the all-corrupt estimate and an empty session id have no direct test case.
+- B-236: the pooled per-point fallback and an empty session id have no direct test case.

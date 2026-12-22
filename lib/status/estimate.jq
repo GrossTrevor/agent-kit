@@ -38,17 +38,18 @@ def estimate:
      elif $hw.p75 * 60 <= $i.secs then {r: "hawthorne", s: null, why: "the Hawthorne time's p75 (\($hw.p75 | hm)) fits in the budget (\($i.budget))"}
      else {r: "moab", s: ($hw.p75 * 60 / $i.secs | ceil), why: "the Hawthorne time's p75 (\($hw.p75 | hm)) is over the budget (\($i.budget))"} end) as $rec
   | ([("S", "M", "L") | select($sizes[.] > 0 and $fig[.] != null and $fig[.].how != null)]) as $scaled
+  | ([($i.hist.unrecognised // [])[] | select(. == ("runs", "streams", "transcripts", "metrics"))]) as $unrec
   | if $count == 0 and ($i.json | not) then "nothing left to estimate for \($i.slug)"
     elif $count == 0 then
       {slug: $i.slug, budget: $i.budget, budget_seconds: $i.secs, nothing_left: true,
        tasks_left: {source: $i.source, count: 0, sizes: $sizes},
-       basis: $basis, too_little_history: $tl, thresholds: {tasks: 5, nights: 3}, scaled: [], modes: null,
+       basis: $basis, unrecognised: $unrec, too_little_history: $tl, thresholds: {tasks: 5, nights: 3}, scaled: [], modes: null,
        recommendation: null, stages: null, reason: null}
       | tojson
     elif $i.json then
       {slug: $i.slug, budget: $i.budget, budget_seconds: $i.secs,
        tasks_left: {source: $i.source, count: $count, sizes: $sizes},
-       basis: $basis, too_little_history: $tl, too_little_time_history: ($tl | not) and ($hw == null), thresholds: {tasks: 5, nights: 3},
+       basis: $basis, unrecognised: $unrec, too_little_history: $tl, too_little_time_history: ($tl | not) and ($hw == null), thresholds: {tasks: 5, nights: 3},
        scaled: (if $tl then [] else $scaled end),
        modes: (if $tl then null else
          {attended: {minutes: null, time: "not estimated: attended wall time isn't measured", usd: $usd, limit7: $lm, note: "from Hawthorne runs; attended work isn't measured per task; the limit share is a lower bound"},
@@ -60,7 +61,9 @@ def estimate:
       ["# Estimate: \($i.slug)", "",
        "tasks left: \($count) (S \($sizes.S), M \($sizes.M), L \($sizes.L)), from \($srctext)",
        "budget: \($i.budget) a night",
-       "based on \($n) finished tasks over \($m) nights in this repo" + (if $m > 0 then ", \($basis.first) to \($basis.last)" else "" end), ""]
+       "based on \($n) finished tasks over \($m) nights in this repo" + (if $m > 0 then ", \($basis.first) to \($basis.last)" else "" end)]
+      + (if ($unrec | length) > 0 then ["history not recognised: \($unrec | join(", ")) (see kit-metrics report)"] else [] end)
+      + [""]
       + (if $tl then ["too little history: \($n) finished tasks (needs 5) and \($m) nights (needs 3); no time, cost or limit figures", ""]
          else (if $hw == null then ["too little history for time: no run has finished tasks with a positive total of timed minutes and a recorded night length; no time figure", ""] else [] end)
               + ["| mode | time | nights | cost | seven-day limit (lower bound) |", "|---|---|---|---|---|",
