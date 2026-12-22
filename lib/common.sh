@@ -401,7 +401,8 @@ git_holds_rest() {
   return 1
 }
 
-# kc_repos <main>: the git repos the kit works on, absolute paths. Repo mode: the one repo.
+# kc_repos <main>: the git repos the kit works on, absolute paths. Repo mode: the one repo. A non-zero status is a
+# failed list, never a last match that isn't a repo (D-1).
 kc_repos() {
   local main=$1 g d out globs
   if ! kc_multi; then echo "$main"; return 0; fi
@@ -413,11 +414,14 @@ kc_repos() {
     done <<<"$out"
     return 0
   fi
+  # Under noglob the patterns can't be expanded: a failed list, not an empty one (D-2).
+  [[ $- != *f* ]] || return 1
   ka_val globs WORKSPACE_REPOS
   while IFS= read -r g; do
     [[ -n "$g" ]] || continue
     for d in "$main"/$g; do [[ -d "$d/.git" || -f "$d/.git" ]] && (cd "$d" && pwd); done
   done <<<"$globs"
+  return 0
 }
 kc_repo_name() { local r=${1#"$2"/}; [[ "$r" == "$1" ]] && r=$(basename "$1"); echo "$r"; }  # kc_repo_name <repo> <main>
 
@@ -450,10 +454,10 @@ kc_repo_lines() {  # kc_repo_lines: "<sha256>  <path>" for each source file of t
   kc_exclude_ok "$ex" || return 1
   git ls-files -co --exclude-standard -z | grep -zEv -e "$ex" | regular_files_z | xargs -0 -r sha256sum 2>/dev/null
   # regular_files_z exits 1 when the last path isn't a regular file, and xargs exits 123 when a sha256sum call failed,
-  # which an unreadable file causes: the file is left out on purpose. Any other xargs status (1, 124-127: missing,
-  # not runnable, killed) means the list is lost, so there is no fingerprint.
+  # which an unreadable file causes: the file is left out on purpose. Any other status of either (a kill; xargs' 1 and
+  # 124-127: missing, not runnable, killed) means the list is lost, so there is no fingerprint.
   local -a ps=("${PIPESTATUS[@]}")
-  (( ps[0] == 0 && ps[1] <= 1 && (ps[3] == 0 || ps[3] == 123) ))
+  (( ps[0] == 0 && ps[1] <= 1 && ps[2] <= 1 && (ps[3] == 0 || ps[3] == 123) ))
 }
 kc_repo_fingerprint() {  # kc_repo_fingerprint <repo>: the hash of one repo's source files, unprefixed
   local h
@@ -462,14 +466,24 @@ kc_repo_fingerprint() {  # kc_repo_fingerprint <repo>: the hash of one repo's so
        kc_repo_lines | sha256sum | cut -d' ' -f1 ) || return 1
   printf '%s\n' "$h"
 }
+kc_fp_prefix() {  # kc_fp_prefix <name>: kc_repo_lines' lines on stdin, with <name>/ put before each path
+  # Never through sed, awk -v or a regex: whoever can write to the workspace chooses a directory's name (B-162).
+  local -x LC_ALL=C
+  local kc_fp_l
+  while IFS= read -r kc_fp_l; do printf '%s  %s/%s\n' "${kc_fp_l%%  *}" "$1" "${kc_fp_l#*  }" || return 1; done
+}
 kit_fingerprint() {  # kit_fingerprint <main>
-  local main=$1 r h
+  local main=$1 r h kc_fp_repos
   if ! kc_multi; then kc_repo_fingerprint "$main"; return; fi
+  # Captured first: a process substitution would hide a failed list, and no repo at all hashes to a fixed value (B-159).
+  kc_fp_repos=$(kc_repos "$main") || return 1
+  [[ -n "$kc_fp_repos" ]] || return 1
   h=$( set -o pipefail
+       LC_ALL=C  # in this subshell only: read can drop a byte of a directory name, as in kc_repo_lines
        while IFS= read -r r; do
          ( cd "$r" || exit 1
-           kc_repo_lines | LC_ALL=C sed "s|  |  ${r#"$main"/}/|" ) || exit 1
-       done < <(kc_repos "$main") | sha256sum | cut -d' ' -f1 ) || return 1
+           kc_repo_lines | kc_fp_prefix "${r#"$main"/}" ) || exit 1
+       done <<<"$kc_fp_repos" | sha256sum | cut -d' ' -f1 ) || return 1
   printf '%s\n' "$h"
 }
 kc_approved_runs() {  # kc_approved_runs <main> <campaign.json>: the prepared stages' runs the user approved, as a JSON array

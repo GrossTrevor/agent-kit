@@ -60,7 +60,7 @@ case $precommit in hookspath|gitdir) ;; *) ki_die "ENABLE_PRECOMMIT is '$precomm
 if kc_multi; then
   multi=1
   root=$(cd "$dir" && pwd -P) || ki_die "can't enter $dir"
-  # kc_repos' status is its last glob match's test (a non-repo there makes it 1), so only its output counts.
+  # A non-zero kc_repos status is a failed list (D-1): only its output counts here, and an empty one stops below.
   repos=$(kc_repos "$root") || true
   [[ -n $repos ]] || ki_die "no repos in the workspace $root ($(ka_get WORKSPACE_REPOS | paste -sd' '))"
 else
