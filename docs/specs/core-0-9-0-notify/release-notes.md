@@ -39,7 +39,8 @@ nothing new is sent and nothing new runs (R11, R22).
 - The tag is the first line of `.agent/notify-tag` in the main checkout when it is 1 to 12 of `a-z`, `0-9` and `-`. Otherwise
   it is a word from a fixed list, chosen by the main checkout's path, so every worktree of a repo gets the same word.
 - The same kind from the same repo within 30 minutes is dropped. Every send, drop and failure is one line in
-  `.agent/notify/log`.
+  `.agent/notify/log`. A symlink at `.agent`, `.agent/notify`, the log or `.agent/notify-tag` counts as absent, so a cloned
+  repo can't make the hook write or read a file outside it: the push still goes, with the word tag and no log.
 
 **New: Hawthorne halftime (IA-14; R19)**
 - With `NOTIFY_ACTIONS` set, the supervisor sends "Hawthorne halftime [tag]: <done>/<total> done, <parked> parked" once, when
@@ -78,7 +79,8 @@ the JSON line's new fields. The behaviour changes above go under `## 0.8.3 to 0.
 ## Test files
 
 New, the night's: `tests/test-notify-actions-0-9-0.sh` (T3, 375 tests), `tests/test-hawthorne-halftime-0-9-0.sh` (T4, 246),
-`tests/test-status-approve-user-0-9-0.sh` (T1, 261) and `tests/test-moab-stack-0-9-0.sh` (T2, 354).
+`tests/test-status-approve-user-0-9-0.sh` (T1, 261) and `tests/test-moab-stack-0-9-0.sh` (T2, 354). From the r1 review's
+fix round: `tests/test-notify-review-r1b-0-9-0.sh` (38) and `tests/test-moab-stack-review-r1b-0-9-0.sh` (13).
 
 Mock addition (T3): `tests/mocks/web/kit/adapter.conf` gains `NOTIFY_ACTIONS=on`, so the web mock still installs every core
 hook. The workspace mock leaves it unset.
@@ -93,9 +95,15 @@ The user's locked edits, their commit 7ee6736 on the stage branch (D-3 A), not t
 - A read-only `.agent/notify/`, or a linked worktree's, sends without the dedupe or the log.
 - The lock is removed with `rmdir` after the send, not by a trap. A killed sender can leave `.agent/notify/lock`, after which
   later sends wait 2 s and go unlocked.
-- `.agent/notify/log` grows without bound. The dedupe reads only its last 500 lines.
+- `.agent/notify/log` grows without bound.
+- The hook runs wherever it is installed with `NOTIFY_ACTIONS` set, kit-enabled repo or not, and writes `.agent/notify/log`
+  there, which can leave an untracked `.agent/` in a repo that doesn't ignore it.
+- A second push of the same kind, while a sender slower than 2 s holds the lock, goes out unlocked and can duplicate
+  (design.md's stated failure mode).
+- `moab preflight` no longer creates the branch of a spec stacked on another spec of the same stage: the lead cuts it at
+  that spec's first task, from the other spec's branch (r1 review F2).
 - The Stop hook's "Your turn" push and the test guard's "Test edit needs your OK" push are 0.9.1's (D-1 A).
 - A `permission_prompt` Notification inside a Hawthorne run may push "Approval needed": the hook doesn't read
-  `HAWTHORNE_RUN`, and no hook is pinned to (`tests/test-hawthorne-session-env.sh:149-150`).
+  `HAWTHORNE_RUN`, and no hook may (`tests/test-hawthorne-session-env.sh:149-150` pins that).
 - `CLAUDECODE` is a hint, not a boundary: an agent can unset it. The refusal stops the honest path, as `moab approve` does.
 - Open review findings: none yet (the review runs after these notes; the lead updates this line).
