@@ -113,10 +113,12 @@ No mock changed.
 - `kit-metrics` and `kit-status` on PATH are the installed release until the user installs 0.9.0, so the verbs run by path
   (`bash bin/kit-metrics report`) until then.
 
-Open after the review (five review rounds; every confirmed finding in this branch was fixed, these are follow-ups and limits):
+Open after the review (six review rounds, the last an approve; every confirmed finding in this branch was fixed, these are
+follow-ups and limits):
 - B-232: `tests/test-metrics-review-r1-0-9-0.sh`'s 20 exit-code checks pass `$rc` as the wanted code and can't fail (the
   file is locked; r2's file holds the same checks correctly). Three locked tests on main share the pattern.
 - B-233: in a partly-timed run, an untimed done task counts as 0 minutes, which biases the estimate's time ranges high.
 - B-234: an unreadable `.agent/hawthorne` or transcript directory reads as empty, not as unreadable.
 - B-235: a live run's stream with no events yet makes `streams` "not recognised" (exit 3) when it is the only stream.
-- B-236: the pooled per-point fallback and an empty session id have no direct test case.
+- B-236: the pooled per-point fallback and an empty session id have no direct test case. (Its backlog body still lists
+  the all-corrupt estimate too, written before r4 tested and fixed it; narrow it at the check-in.)
