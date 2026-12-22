@@ -160,7 +160,7 @@ def next_action($s; $open; $theirs; $tasks; $ready; $files; $review; $evidence; 
       {owner: "you", action: "get \($theirs[0].id) answered by \($theirs[0].ask)", plain: "Waiting on \($theirs[0].ask) for \($theirs[0].id)."}
     elif $s.phase == "drafting" then
       (if ($files.requirements and $files.design and $files.tasks) then
-         {owner: "you", action: "read the spec and approve it (the agent then runs kit-status set \($slug) phase approved)", plain: "Spec is written and waiting on my approval."}
+         {owner: "you", action: "read the spec and approve it (then: kit-status mark \($slug) approved)", plain: "Spec is written and waiting on my approval."}
        else {owner: "agent", action: "/\($names.spec) \($slug) (finish the spec)", plain: "Finish writing the spec."} end)
     elif $s.phase == "approved" then {owner: "agent", action: "/\($names.ship) \($slug) (plan it)", plain: "Plan the work."}
     # A phase past in-progress with unfinished tasks is wrong (--check says so); the work still comes first.
