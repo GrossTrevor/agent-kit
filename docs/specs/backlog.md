@@ -2050,3 +2050,43 @@ S5 tests leave three plan defaults without a direct case: `kit-status estimate`'
 - **Revisit when:** none
 
 S5 tests leave two plan defaults without a direct case: `kit-status estimate`'s pooled per-point fallback when M has no history either, and a transcript with an empty session id being excluded when a stream has that id (r4 showed the behaviour is right, by repro only). Add the cases in a new test file. (Narrows B-236, whose third case, the estimate when every run file is corrupt, `tests/test-metrics-review-r4-0-9-0.sh` covers since 68a0800.)
+
+### B-238: Action notifier lock never expires
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-22
+- **Source:** none
+- **Revisit when:** none
+
+The action notifier's lock (`<main>/.agent/notify/lock`, lib/notify.sh kn_action) never expires. A sender killed between its `mkdir` and `rmdir` leaves the lock, and every later push waits 2 s and goes out unlocked. Removing a lock older than about 60 s would end that. From the S6 (core-0-9-0-notify) reviews r1 and r2.
+
+### B-239: Notification hook logs in non-kit repos
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-22
+- **Source:** none
+- **Revisit when:** none
+
+The Notification hook (hooks/kit-notify.sh) runs wherever it is installed with NOTIFY_ACTIONS set, kit-enabled repo or not, and writes `<main>/.agent/notify/log` there, leaving an untracked `.agent/` in a repo that doesn't ignore it. Decide whether non-kit sessions should log somewhere else (a user state dir keyed by the main checkout's hash) or not log at all. From the S6 (core-0-9-0-notify) reviews r1 and r2.
+
+### B-240: Drop a second push while a live sender holds the notify lock
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-22
+- **Source:** none
+- **Revisit when:** none
+
+Behind a notifier slower than 2 s, a second push of the same kind waits out the action notifier's lock and sends unlocked, so it can duplicate (design.md's stated failure mode; Codex in S6 review r1). One option: drop the second push while a live sender holds the lock.
+
+### B-241: Anchor the notify dedupe grep to whole lines
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-22
+- **Source:** none
+- **Revisit when:** none
+
+The action notifier's dedupe (lib/notify.sh, the grep before jq in kn_action) takes the last substring match of `<TAB><kind><TAB>sent` before jq checks the fields, so a malformed log line after a recent valid `sent` hides it. No writer produces such a line today (kn_action is the only writer). Anchor the grep to whole three-field lines, e.g. `^[^<TAB>]*<TAB><kind><TAB>sent$`. Also: kn_secs prints bash's "value too great for base" error to the caller's stderr for values like `08`. From S6 review r2 (Codex, both runs).
+
+### B-242: Approval-needed push may fire inside a Hawthorne run
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-22
+- **Source:** none
+- **Revisit when:** none
+
+Unknown whether Claude Code sends a `permission_prompt` Notification inside a Hawthorne run, whose gate answers prompts. If it does, an installed action-notify hook could push "Approval needed" overnight (at most one per 30 minutes per kind). The hook may not read HAWTHORNE_RUN (tests/test-hawthorne-session-env.sh pins that no hook does). Probe it on a real run with a stub notifier, then decide. From core-0-9-0-notify plan.md Needs attention 11.

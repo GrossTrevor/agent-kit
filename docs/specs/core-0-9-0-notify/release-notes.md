@@ -40,7 +40,8 @@ nothing new is sent and nothing new runs (R11, R22).
   it is a word from a fixed list, chosen by the main checkout's path, so every worktree of a repo gets the same word.
 - The same kind from the same repo within 30 minutes is dropped. Every send, drop and failure is one line in
   `.agent/notify/log`. A symlink at `.agent`, `.agent/notify`, the log or `.agent/notify-tag` counts as absent, so a cloned
-  repo can't make the hook write or read a file outside it: the push still goes, with the word tag and no log.
+  repo can't make the hook write or read a file outside it: the push still goes, without the log. A symlinked `.agent` or
+  `notify-tag` makes the tag the word from the list.
 
 **New: Hawthorne halftime (IA-14; R19)**
 - With `NOTIFY_ACTIONS` set, the supervisor sends "Hawthorne halftime [tag]: <done>/<total> done, <parked> parked" once, when
@@ -92,7 +93,8 @@ The user's locked edits, their commit 7ee6736 on the stage branch (D-3 A), not t
 
 ## Known limits
 
-- A read-only `.agent/notify/`, or a linked worktree's, sends without the dedupe or the log.
+- A read-only `.agent/notify/` sends without writing the log (it still dedupes when it can read one); one that can't be
+  created sends without the dedupe or the log.
 - The lock is removed with `rmdir` after the send, not by a trap. A killed sender can leave `.agent/notify/lock`, after which
   later sends wait 2 s and go unlocked.
 - `.agent/notify/log` grows without bound.
@@ -106,4 +108,5 @@ The user's locked edits, their commit 7ee6736 on the stage branch (D-3 A), not t
 - A `permission_prompt` Notification inside a Hawthorne run may push "Approval needed": the hook doesn't read
   `HAWTHORNE_RUN`, and no hook may (`tests/test-hawthorne-session-env.sh:149-150` pins that).
 - `CLAUDECODE` is a hint, not a boundary: an agent can unset it. The refusal stops the honest path, as `moab approve` does.
-- Open review findings: none yet (the review runs after these notes; the lead updates this line).
+- Open review findings: none. Review r1 found four (F1 to F4), all fixed in the r1 fix round; r2 approved the fixes. The
+  reviews' backlog lines are filed as B-238 to B-241, and Needs attention 11 as B-242.
