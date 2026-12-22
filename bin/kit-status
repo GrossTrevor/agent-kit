@@ -13,7 +13,7 @@
 #   kit-status handoff <slug>           the kit's hand-off steps (HANDOFF_TEMPLATE), numbered; per repo in a workspace
 #   kit-status estimate <slug> [--budget <duration>] [--json]   time, $ and seven-day-limit ranges per run mode
 # The user reports what agents never do:
-#   kit-status mark <slug> pr-open|merged|closed [--at <date>]
+#   kit-status mark <slug> approved|pr-open|merged|closed [--at <date>]
 #   kit-status mark <slug> deployed <stage> [--at <date>]
 #   kit-status mark <slug> milestone <id> [--at <date>]
 #   kit-status mark <slug> phase <phase>   correct a wrong mark
