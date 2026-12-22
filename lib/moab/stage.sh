@@ -253,7 +253,10 @@ mb_preflight() {  # mb_preflight <stage> <usage-reset 0|1>: sets PF_BAD and PF_L
     while IFS= read -r r; do mb_pull_base "$r"; done < <(mb_repos)
     while IFS=$'\t' read -r slug br from; do
       while IFS= read -r r; do mb_merge_base_into "$r" "$br" "${from#-}"; done < <(mb_repos)
-    done < <(st -r --arg s "$s" '.stages[] | select(.id == $s) | .branches[] | [.slug, .branch, (.from // "-")] | @tsv')
+    # A branch stacked on another branch of this stage is cut by the lead at its first task, from the tip that holds the
+    # night's work: creating it here would cut it from the other branch before that work exists.
+    done < <(st -r --arg s "$s" '.stages[] | select(.id == $s) | [.branches[].branch] as $own | .branches[]
+      | (.from // "-") as $f | [.slug, .branch, (if ($own | index($f)) != null then "-" else $f end)] | @tsv')
   fi
   if (( PF_BAD == 0 )); then
     local -a slugs; mapfile -t slugs < <(st -r --arg s "$s" '.stages[] | select(.id == $s) | .covers[].slug')

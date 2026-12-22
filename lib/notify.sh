@@ -42,7 +42,8 @@ _kn_main() {  # the main checkout: the parent of the git common dir, else the ph
 kn_tag() {  # the first line of <main>/.agent/notify-tag when it is 1 to 12 of a-z, 0-9 and -, else a word picked by the path
   local LC_ALL=C _kn_m _kn_t="" _kn_h
   _kn_m=$(_kn_main)
-  if [[ -f $_kn_m/.agent/notify-tag ]]; then IFS= read -r _kn_t < "$_kn_m/.agent/notify-tag" 2>/dev/null || true; fi
+  # A symlink (the repo's own, so not the user's nickname) counts as no tag file.
+  if [[ ! -L $_kn_m/.agent && ! -L $_kn_m/.agent/notify-tag && -f $_kn_m/.agent/notify-tag ]]; then IFS= read -r _kn_t < "$_kn_m/.agent/notify-tag" 2>/dev/null || true; fi
   if [[ $_kn_t =~ ^[a-z0-9-]{1,12}$ ]]; then printf '%s' "$_kn_t"; return 0; fi
   _kn_h=$(printf '%s' "$_kn_m" | sha256sum) || _kn_h=""
   _kn_h=${_kn_h:0:8}
@@ -50,7 +51,7 @@ kn_tag() {  # the first line of <main>/.agent/notify-tag when it is 1 to 12 of a
   printf '%s' "${_KN_WORDS[$((16#$_kn_h % ${#_KN_WORDS[@]}))]}"
 }
 kn_action() {  # kn_action <approval|input|signin|halftime [done total parked]>: returns 2 on a bad kind or count; sends nothing with NOTIFY_ACTIONS empty or no notifier
-  local LC_ALL=C _kn_kind=${1:-} _kn_msg _kn_prio _kn_tag _kn_m _kn_dir _kn_log _kn_lock="" _kn_i _kn_secs _kn_key="" _kn_out="" _kn_rc=0
+  local LC_ALL=C _kn_kind=${1:-} _kn_msg _kn_prio _kn_tag _kn_m _kn_dir _kn_log _kn_lock="" _kn_i _kn_secs _kn_key="" _kn_out="" _kn_rc=0 _kn_ok=0
   case $_kn_kind in
     approval) _kn_msg="Approval needed"; _kn_prio=high ;;
     input) _kn_msg="Input needed"; _kn_prio=high ;;
@@ -70,19 +71,22 @@ kn_action() {  # kn_action <approval|input|signin|halftime [done total parked]>:
   [[ $_kn_kind != halftime ]] || _kn_msg="$_kn_msg: $2/$3 done, $4 parked"
   _kn_secs=$(kn_secs)
   _kn_dir=$_kn_m/.agent/notify; _kn_log=$_kn_dir/log
-  # A read-only .agent/ only costs the log and the dedupe: the push still goes out.
-  if mkdir -p "$_kn_dir" 2>/dev/null; then
+  # A read-only .agent/ only costs the log and the dedupe: the push still goes out. So does a symlink anywhere on the
+  # way to the log: a cloned repo could commit one to make the hook write or read a file outside it.
+  if [[ ! -L $_kn_m/.agent && ! -L $_kn_dir && ! -L $_kn_log ]] && mkdir -p "$_kn_dir" 2>/dev/null; then
+    _kn_ok=1
     for (( _kn_i = 0; _kn_i < 10; _kn_i++ )); do
       if mkdir "$_kn_dir/lock" 2>/dev/null; then _kn_lock=$_kn_dir/lock; break; fi
       sleep 0.2
     done
+    # The log's text is only ever read by jq: no bash arithmetic or test sees it (B-180). grep picks this kind's sent
+    # lines from the whole log, so lines of other kinds can't push a recent one out of a window.
+    _kn_out=$(grep -aF -- "$(printf '\t%s\tsent' "$_kn_kind")" "$_kn_log" 2>/dev/null | tail -n 1 | jq -Rrn --arg k "$_kn_kind" '
+      [inputs | split("\t") | select(length == 3 and .[1] == $k and .[2] == "sent")] | last
+      | if . == null then false
+        else (try (.[0] | fromdateiso8601) catch null) as $t
+          | $t != null and ($t > now - 1800) and ($t <= now + 60) end' 2>/dev/null) || _kn_out=""
   fi
-  # The log's text is only ever read by jq: no bash arithmetic or test sees it (B-180).
-  _kn_out=$(tail -n 500 "$_kn_log" 2>/dev/null | jq -Rrn --arg k "$_kn_kind" '
-    [inputs | split("\t") | select(length == 3 and .[1] == $k and .[2] == "sent")] | last
-    | if . == null then false
-      else (try (.[0] | fromdateiso8601) catch null) as $t
-        | $t != null and ($t > now - 1800) and ($t <= now + 60) end' 2>/dev/null) || _kn_out=""
   if [[ $_kn_out == true ]]; then
     _kn_out=dropped
   else
@@ -90,7 +94,7 @@ kn_action() {  # kn_action <approval|input|signin|halftime [done total parked]>:
       | timeout -k 2 "$_kn_secs" "$KN_PATH" >/dev/null 2>&1 || _kn_rc=${PIPESTATUS[1]}
     if (( _kn_rc == 0 )); then _kn_out=sent; else _kn_out=failed; fi
   fi
-  if [[ -d $_kn_dir ]]; then
+  if (( _kn_ok )); then
     { printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$_kn_kind" "$_kn_out" >> "$_kn_log"; } 2>/dev/null || true
   fi
   [[ -z $_kn_lock ]] || rmdir "$_kn_lock" 2>/dev/null || true
