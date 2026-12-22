@@ -105,3 +105,21 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: another locked-test conflict found in T3 to T5's owned files before tonight.
   If it turns out wrong: S1b parks again; the next check-in re-plans, at the cost of one night.
 **Timeline impact:** A: one day, release 2026-12-28 inside the 12 days. B: the same one day. C: two days.
+
+### D-6: No spec exists for S6, S7 or S8: which stage gets its spec written and runs on the night of 2026-12-22?            [blocks: moab prep, tonight's stage]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-21 by moab-checkin · **Decided:** 2026-12-21
+**Answer (user):** B: write S6's spec (core-0-9-0-notify) this morning, apply FB-5's pinned text and its sums attended, and run S6 tonight. The campaign keeps its order.
+**Unblocked:** moab prep, tonight's stage
+**Why it matters now:** `moab prep` picks S6 next, but `docs/specs/core-0-9-0-notify/` doesn't exist, and a stage without an approved, planned spec doesn't start (campaign.md, Risks). Whichever spec is written this morning decides what runs tonight.
+**Context:**
+- S6 (IA-14, K-11, FB-5) depends on S4, which is merged (PR #49). FB-5 changes a skill source that is pinned in the render sums, so you'd apply its quoted text and sums by hand before the stage (campaign.md:37, :131). That's more work for you this morning.
+- S7 (B-159, B-161 to B-163, B-145, B-146) depends on nothing (campaign.md:136) and touches only the Stop gate, so it should have no pinned edit (a guess: the spec's recount would confirm it). `moab prep --stage S7` can pick it.
+- Day 5 of 12, 6 of 10 stages done, forecast 2026-12-26 against a 2026-12-29 target. Two holiday mornings (12-24, 12-25) may get no check-in.
+**Options:**
+  A. Write S7's spec now and run S7 tonight. S6 gets its spec and its FB-5 edit tomorrow. This is the quickest morning, and the order doesn't affect S8 or S9.
+  B. Write S6's spec now, apply FB-5's pinned text and its sums, and run S6 tonight. The campaign keeps its order, but this morning takes longer.
+  C. Defer: no stage tonight, and the campaign moves a night (one of the two spare days).
+**Recommendation:** A, because S7 needs no pinned edit and no other stage waits on it. Confidence: medium.
+  What would change it: if you have the time this morning for FB-5's attended edit, then B keeps the order.
+  If it turns out wrong: S7's spec recount finds a locked edit. We'd notice it this morning, and you'd make that edit before the stage.
+**Timeline impact:** A: none. B: none, if the edit is done this morning. C: the forecast moves to 2026-12-27.
