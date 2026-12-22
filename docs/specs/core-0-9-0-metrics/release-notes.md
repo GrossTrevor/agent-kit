@@ -1,6 +1,6 @@
 # core-0-9-0-metrics: release notes
 
-The CHANGELOG lines and MIGRATION text for release 0.9.0 (S9 owns CHANGELOG.md, VERSION, MIGRATION.md and README.md), the
+The CHANGELOG lines and MIGRATION text for release 0.9.0 (S9 owns CHANGELOG.md, VERSION and MIGRATION.md; this stage already changed seven lines of README.md for the two verbs), the
 test files and the known limits. Built from requirements.md (R1-R19), plan.md's "Defaults taken", D-1 A, D-2 A, D-3 A and
 the code on the stage branch. It closes IA-7 (B-21) and IB-10 (B-22).
 
@@ -20,12 +20,16 @@ writes anything. `kit-metrics log` and `show` are byte for byte as in 0.8.3 (R11
 - Only numbers and a few checked names reach the output (R2): model ids matching `^[A-Za-z0-9._:-]{1,80}$` (else `other`),
   campaign, stage and spec names matching `^[A-Za-z0-9._-]{1,64}$` (else `?`), and dates. Never prompt, message or tool text.
 - A value read from a file never reaches shell arithmetic, an array subscript or `eval` (R3). Only JSON numbers inside a
-  bound count; an unreadable record is skipped and counted under `## Unreadable`.
+  bound count. An unreadable record is skipped and counted under `## Unreadable`: a run file that is empty or not JSON, a
+  malformed `rate_limit_info`, a transcript `grep` can't read, a `METRICS_FILE` that can't be read, whose header isn't
+  `kit-metrics`' eleven fields or whose row has another field count. One bad record never drops another source's records.
+  A task `size` other than S, M or L reads as none (M in the estimate).
 
 **New: `kit-status estimate <slug> [--budget D] [--json]` (IB-10; R12 to R17)**
 - Prints time, dollar and seven-day-limit ranges for the tasks left, per run mode (attended, Hawthorne, Moab), under a basis
   line ("based on N finished tasks over M nights in this repo, first to last"), then a recommended mode and its reason.
-  `--budget` is a night's length (`8h` by default, `90m`, `1h30m`); the output names it. `--json` prints one object.
+  `--budget` is a night's length (`8h` by default, `90m`, `1h30m`); the output names it. `--json` prints one object, also when nothing is left (`"nothing_left": true`); markdown then prints
+  "nothing left to estimate".
 - Exit 0, including "too little history" and "nothing left to estimate". Exit 2 for an unknown spec, a bad `--budget`
   (0, `08h`, `x`, a group over 6 digits), an unknown flag or argument, or outside a kit repo.
 - `KIT_STATUS_NOW` fixes the clock, so the same input prints the same output twice (R17).
@@ -41,7 +45,7 @@ writes anything. `kit-metrics log` and `show` are byte for byte as in 0.8.3 (R11
   window rolled over mid-run (`last < first`) the run shows `reset` and is left out of the estimate's limit share. Every limit
   share is labelled a lower bound.
 - **Text kept** (R2): a model id that fails its pattern shows as `other`, a campaign, stage or spec name that fails its
-  pattern as `?`, so no value can add a `|` to a table.
+  pattern as `?`, and a parked kind that fails `^[A-Za-z0-9._-]{1,64}$` as `?`, so no value can add a `|` to a table.
 - **Per-size scaling.** A size with no finished task uses M's figures scaled by points (S is M/2, L is 2M), and the output
   says it was scaled. When M has no history either, the pooled per-point figure of every done task is used, and the output
   says so.
@@ -56,8 +60,10 @@ writes anything. `kit-metrics log` and `show` are byte for byte as in 0.8.3 (R11
   workspace root), of each linked worktree, of each repo in a workspace, and any directory named `<encoded path>--claude-worktrees-<name>`.
   `<encoded path>-old`, another repo's directory and a session's `subagents/` are not read. Run files in a linked
   worktree's `.agent/hawthorne/` aren't read either.
-- A transcript whose session is also in a run's stream is dropped from attended work: the stream's numbers count once, the
-  last result event per session.
+- A transcript whose session id appears in any result event of a run's stream, readable or not, is dropped from attended
+  work: the stream's numbers count once, the last readable result event per session.
+- **Time history.** The Hawthorne time uses runs whose done tasks have a positive total of minutes. With none, the
+  estimate says "too little history for time" and still prints cost and limit.
 - A missing `.agent/hawthorne` or transcripts root is empty, not unrecognised.
 - `KIT_METRICS_TRANSCRIPTS` sets the transcripts root (default `$HOME/.claude/projects`). It is an environment variable
   named in `kit-metrics --help`, not an adapter key.
@@ -84,7 +90,8 @@ Under `## 0.8.3 to 0.9.0` in MIGRATION.md:
 ## Test files
 
 New: `tests/test-metrics-history-0-9-0.sh` (14 fixture files), `tests/test-metrics-report-0-9-0.sh` (16) and
-`tests/test-status-estimate-0-9-0.sh` (11), with fixtures under `tests/fixtures/metrics/history/`,
+`tests/test-status-estimate-0-9-0.sh` (11) and the review fix round's `tests/test-metrics-review-r1-0-9-0.sh` (no
+fixture files; it builds its data), with fixtures under `tests/fixtures/metrics/history/`,
 `tests/fixtures/metrics/report/` and `tests/fixtures/metrics/estimate/`. All fixtures are synthetic and hand-written.
 No mock changed.
 
