@@ -77,8 +77,8 @@ av_ws_root_plan() {
   [[ -n "$stacks" ]] || return 0
   if (( ALL )); then any=1
   else
-    # Read the list as av_ws_each does: kc_repos returns the status of its last glob test (1 when the last match isn't a
-    # repo), which isn't a failure (R11, review S3 F2). Each repo's own changed-files check still fails closed.
+    # Read the list as av_ws_each does. A non-zero kc_repos status is a failed list (D-1), and is still ignored here.
+    # Each repo's own changed-files check fails closed.
     while IFS= read -r r; do
       [[ -n "$r" ]] || continue
       changed=$(kit_changed_source "$r" "$ws") || fail_now 'at "changed files"'
