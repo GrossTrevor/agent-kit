@@ -54,8 +54,14 @@ _kmh_runs() {
     s="$hw/stream-$id.jsonl"
     if [[ -f "$s" && ! -L "$s" ]]; then
       printf '{"k":"file","src":"streams"}\n'
-      jq -R -c --arg id "$id" 'fromjson? | select(type == "object" and (.type == "result" or .type == "rate_limit_event"))
-        | {k: "ev", id: $id, v: .}' 2>/dev/null < "$s"
+      # Every session id on any line (init, assistant, ...) is emitted, so a session killed before its result event is still
+      # known to the run (R5). The ids only feed the de-duplication and are never printed.
+      rec=$(jq -R -c --arg id "$id" 'fromjson? | select(type == "object")
+        | ((select(.session_id | type == "string") | {k: "sid", v: .session_id}),
+           (select(.type == "result" or .type == "rate_limit_event") | {k: "ev", id: $id, v: .}))' 2>/dev/null < "$s") && st=0 || st=1
+      [[ -z "$rec" ]] || printf '%s\n' "$rec"
+      # A stream that can't be read is one bad stream record.
+      if (( st != 0 )); then printf '{"k":"sbad"}\n'; fi
     fi
   done
 }
@@ -95,10 +101,11 @@ _kmh_metrics() {
   local csv=$1 out
   [[ -f "$csv" ]] || return 0
   printf '{"k":"file","src":"metrics"}\n'
-  out=$(jq -R -s -c 'split("\n") | map(sub("\r$"; "")) | map(select(length > 0)) | if length < 2 then empty else
+  out=$(jq -R -s -c 'split("\n") | map(sub("\r$"; "")) | map(select(length > 0)) | if length == 0 then empty else
     (.[0] | split(",")) as $h
     | ($h == ["date","spec","branch","commits","files","added","removed","change_level","review_findings_confirmed","review_minutes","escaped_defects"]) as $okh
-    | .[1:][] | split(",") | if ($okh | not) or length != ($h | length) then {k: "m", bad: true} else {k: "m", v: .} end end' \
+    | if length < 2 then (if $okh then empty else {k: "m", bad: true} end)
+      else .[1:][] | split(",") | if ($okh | not) or length != ($h | length) then {k: "m", bad: true} else {k: "m", v: .} end end end' \
     2>/dev/null < "$csv") || { printf '{"k":"m","bad":true}\n'; return 0; }
   [[ -z "$out" ]] || printf '%s\n' "$out"
 }
@@ -119,7 +126,7 @@ km_history() {
     def num($lo; $hi): type == "number" and (isnan | not) and (isinfinite | not) and . >= $lo and . <= $hi;
     def tok: num(0; 1e12);
     def usd: num(0; 1e6);
-    def mid: if test("^[A-Za-z0-9._:-]{1,80}$") then . else "other" end;
+    def mid: if test("\\A[A-Za-z0-9._:-]{1,80}\\z") then . else "other" end;
     def zero: {input_tokens: 0, output_tokens: 0, cache_read_tokens: 0, cache_write_tokens: 0, usd: 0};
     def addm($a; $b): {input_tokens: ($a.input_tokens + $b.input_tokens), output_tokens: ($a.output_tokens + $b.output_tokens),
       cache_read_tokens: ($a.cache_read_tokens + $b.cache_read_tokens), cache_write_tokens: ($a.cache_write_tokens + $b.cache_write_tokens),
@@ -141,6 +148,9 @@ km_history() {
       then (try (((.finished | fromdateiso8601) - (.started | fromdateiso8601)) / 60) catch null) | (if . != null and num(0; 1e6) then . else null end)
       else null end;
     def util: try .v.rate_limit_info.unifiedWindows.seven_day.utilization catch null;
+    # A window missing from the info is fine (a five-hour-only event); one that is present but unusable is not.
+    def badrl: (.v.rate_limit_info | type) != "object"
+      or ((try .v.rate_limit_info.unifiedWindows.seven_day.utilization catch "bad") as $u | $u != null and ($u | num(0; 1) | not));
     def okres: (.session_id | type) == "string" and (.total_cost_usd | usd) and (mu != null);
     def okcs: (.sessionId | type) == "string" and (.startTime | num(0; 1e14)) and (.totalCostUSD | usd) and (mu != null);
     def cell: if test("^[0-9]+(\\.[0-9]+)?$") then (tonumber | if num(0; 1e6) then . else "bad" end) else "bad" end;
@@ -148,7 +158,7 @@ km_history() {
     . as $all
     | [$all[] | select(.k == "file") | .src] as $files
     | [$all[] | select(.k == "ev" and .v.type == "result")] as $res
-    | ([$res[] | .v.session_id | strings]) as $streamsess
+    | [$all[] | select(.k == "sid") | .v] as $streamsess
     | [$all[] | select(.k == "run")] as $runrecs
     | [$runrecs[] | select((.bad // false | not) and (.v | okrun))] as $okruns
     | [$okruns[] | . as $r
@@ -157,7 +167,7 @@ km_history() {
         | [$all[] | select(.k == "ev" and .id == $r.id and .v.type == "rate_limit_event") | util | select(num(0; 1))] as $u
         | {id: $r.id, date: ($r.v.created[0:10]), campaign: ($r.v.campaign.name? // null), stage: ($r.v.campaign.stage? // null),
            tasks: [$r.v.tasks[] | {size: (.size | if . == "S" or . == "M" or . == "L" then . else null end), status, attempts,
-                      parked_kind: ((try .parked.kind catch null) | if . == null then null elif type == "string" and test("^[A-Za-z0-9._-]{1,64}$") then . else "?" end), minutes: mins}],
+                      parked_kind: ((try .parked.kind catch null) | if . == null then null elif type == "string" and test("\\A[A-Za-z0-9._-]{1,64}\\z") then . else "?" end), minutes: mins}],
            spent_usd: $r.v.spent_usd, used_seconds: $r.v.used_seconds,
            limit7: (if ($u | length) > 0 then {first: $u[0], last: $u[-1]} else null end),
            models: merge($ms)}] as $runs
@@ -173,7 +183,9 @@ km_history() {
        attended: [$okcs[] | select(.sessionId as $s | any($streamsess[]; . == $s) | not)
           | {date: ((.startTime / 1000 | floor | todate)[0:10]), usd: .totalCostUSD, models: mu} | select(keep(.date))],
        metrics: [$okm[] | select(keep(.date)) | {spec, findings, review_minutes, escaped_defects}],
-       skipped: {runs: (($runrecs | length) - ($okruns | length)), streams: ([$res[] | select(.v | okres | not)] | length),
+       skipped: {runs: (($runrecs | length) - ($okruns | length)), streams: ([$res[] | select(.v | okres | not)] | length)
+                   + ([$all[] | select(.k == "ev" and .v.type == "rate_limit_event" and badrl)] | length)
+                   + ([$all[] | select(.k == "sbad")] | length),
                  transcripts: ($tfiles - ($okcs | length)), metrics: (($m | length) - ($okm | length))},
        unrecognised: ([(if ($runrecs | length) > 0 and ($okruns | length) == 0 then "runs" else empty end),
                        (if ($files | index("streams")) and ([$res[] | select(.v | okres)] | length) == 0 and ([$all[] | select(.k == "ev" and .v.type == "rate_limit_event") | util | select(num(0; 1))] | length) == 0 then "streams" else empty end),

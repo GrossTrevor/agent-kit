@@ -1,5 +1,5 @@
 # Reads km_history's document on stdin; --arg json is "" (markdown) or "1" (one JSON object). Every number is computed here, never in bash.
-def kept: if type == "string" and test("^[A-Za-z0-9._-]{1,64}$") then . else "?" end;
+def kept: if type == "string" and test("\\A[A-Za-z0-9._-]{1,64}\\z") then . else "?" end;
 def r2: (. * 100 | round) / 100;
 def r1: (. * 10 | round) / 10;
 def pctile($p): sort | if length == 0 then null else .[(((($p / 100) * length) | ceil) - 1) | if . < 0 then 0 else . end] end;

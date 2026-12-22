@@ -21,7 +21,8 @@ writes anything. `kit-metrics log` and `show` are byte for byte as in 0.8.3 (R11
   campaign, stage and spec names matching `^[A-Za-z0-9._-]{1,64}$` (else `?`), and dates. Never prompt, message or tool text.
 - A value read from a file never reaches shell arithmetic, an array subscript or `eval` (R3). Only JSON numbers inside a
   bound count. An unreadable record is skipped and counted under `## Unreadable`: a run file that is empty or not JSON, a
-  malformed `rate_limit_info`, a transcript `grep` can't read, a `METRICS_FILE` that can't be read, whose header isn't
+  malformed `rate_limit_info` (not an object, or a seven-day `utilization` that is present but not a number from 0 to 1; one
+  without a seven-day window is fine), a stream file that can't be read, a transcript `grep` can't read, a `METRICS_FILE` that can't be read, whose header isn't
   `kit-metrics`' eleven fields or whose row has another field count. One bad record never drops another source's records.
   A task `size` other than S, M or L reads as none (M in the estimate).
 
@@ -60,10 +61,11 @@ writes anything. `kit-metrics log` and `show` are byte for byte as in 0.8.3 (R11
   workspace root), of each linked worktree, of each repo in a workspace, and any directory named `<encoded path>--claude-worktrees-<name>`.
   `<encoded path>-old`, another repo's directory and a session's `subagents/` are not read. Run files in a linked
   worktree's `.agent/hawthorne/` aren't read either.
-- A transcript whose session id appears in any result event of a run's stream, readable or not, is dropped from attended
-  work: the stream's numbers count once, the last readable result event per session.
-- **Time history.** The Hawthorne time uses runs whose done tasks have a positive total of minutes. With none, the
-  estimate says "too little history for time" and still prints cost and limit.
+- A transcript whose session id appears anywhere in a run's stream (on any line, readable result event or not), is dropped
+  from attended work: the stream's numbers count once, the last readable result event per session.
+- **Time history.** The Hawthorne time uses runs whose done tasks have a positive total of minutes and whose
+  `used_seconds` is above 0 (a run whose lead session never ended records 0). With none, the estimate says "too little
+  history for time" and still prints cost and limit.
 - A missing `.agent/hawthorne` or transcripts root is empty, not unrecognised.
 - `KIT_METRICS_TRANSCRIPTS` sets the transcripts root (default `$HOME/.claude/projects`). It is an environment variable
   named in `kit-metrics --help`, not an adapter key.
@@ -90,8 +92,9 @@ Under `## 0.8.3 to 0.9.0` in MIGRATION.md:
 ## Test files
 
 New: `tests/test-metrics-history-0-9-0.sh` (14 fixture files), `tests/test-metrics-report-0-9-0.sh` (16) and
-`tests/test-status-estimate-0-9-0.sh` (11) and the review fix round's `tests/test-metrics-review-r1-0-9-0.sh` (no
-fixture files; it builds its data), with fixtures under `tests/fixtures/metrics/history/`,
+`tests/test-status-estimate-0-9-0.sh` (11) and the review fix rounds' `tests/test-metrics-review-r1-0-9-0.sh` and
+`tests/test-metrics-review-r2-0-9-0.sh` (no fixture files; they build their data; r2 also holds the exit-code checks r1's
+file wrote in a form that can't fail), with fixtures under `tests/fixtures/metrics/history/`,
 `tests/fixtures/metrics/report/` and `tests/fixtures/metrics/estimate/`. All fixtures are synthetic and hand-written.
 No mock changed.
 
