@@ -9,8 +9,11 @@
 #                       findings are the "- [confirmed]" lines in the first REVIEW_PATHS file that exists. Without the
 #                       branch it logs zeros and warns.
 #   kit-metrics show    the file as a table, or "no metrics yet". It writes nothing.
+#   kit-metrics report [--since YYYY-MM-DD] [--json]
+#                       runs, tasks by size, tokens by model, attended sessions, reviews and what couldn't be read,
+#                       from run files, streams, METRICS_FILE and transcripts under KIT_METRICS_TRANSCRIPTS.
 # Fill in review minutes and escaped defects honestly: they're the numbers that say whether this works.
-# Exit: 0 fine, 1 not in a kit-enabled repo or workspace, 2 usage (a bad slug or number).
+# Exit: 0 fine, 1 not in a kit-enabled repo or workspace, 2 usage (a bad slug or number), 3 a source unrecognised.
 set -uo pipefail
 CORE_HOME=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)
 # shellcheck source=../lib/adapter.sh
@@ -21,11 +24,26 @@ ka_load
 
 HDR="date,spec,branch,commits,files,added,removed,change_level,review_findings_confirmed,review_minutes,escaped_defects"
 die() { printf 'kit-metrics: %s\n' "$*" >&2; exit 2; }
-usage="usage: kit-metrics log <slug> [review_minutes] [escaped_defects] | kit-metrics show (see kit-metrics --help)"
+usage="usage: kit-metrics log <slug> [review_minutes] [escaped_defects] | kit-metrics show | kit-metrics report [--since YYYY-MM-DD] [--json] (see kit-metrics --help)"
 
 cmd=${1:-}
 case "$cmd" in
-  -h|--help|help) sed -n '3,13p' "$0"; exit 0 ;;
+  -h|--help|help) sed -n '3,16p' "$0"; exit 0 ;;
+  report)
+    shift; since="" json=""
+    while (( $# )); do
+      case "$1" in
+        --since) [[ $# -ge 2 ]] || die "$usage"; since=$2; shift 2 ;;
+        --json) json=1; shift ;;
+        *) die "$usage" ;;
+      esac
+    done
+    if [[ -n "$since" ]]; then
+      if ! [[ "$since" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] \
+        || ! jq -en --arg d "$since" '$d | strptime("%Y-%m-%d") | mktime | strftime("%Y-%m-%d") == $d' >/dev/null 2>&1; then
+        die "'$since' isn't a date (YYYY-MM-DD)"
+      fi
+    fi ;;
   log)
     (( $# >= 2 && $# <= 4 )) || die "$usage"
     slug=$2 mins=${3:-} esc=${4:-}
@@ -44,6 +62,15 @@ root=$(kc_find_root "$PWD") || {
 }
 main=$(kc_main "$root")
 csv="$main/$(ka_get METRICS_FILE)"
+
+if [[ "$cmd" == report ]]; then
+  # shellcheck source=../lib/metrics/history.sh
+  . "$CORE_HOME/lib/metrics/history.sh"
+  hist=$(km_history "$main" "$since") || exit 2
+  printf '%s\n' "$hist" | jq -r --arg json "$json" -f "$CORE_HOME/lib/metrics/report.jq" || exit 2
+  jq -e '.unrecognised | length == 0' <<<"$hist" >/dev/null || exit 3
+  exit 0
+fi
 
 if [[ "$cmd" == show ]]; then
   [[ -s "$csv" ]] || { echo "no metrics yet"; exit 0; }
