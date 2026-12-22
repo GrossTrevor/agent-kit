@@ -41,7 +41,14 @@ cmd_estimate() {
   elif spec_has "$slug" plan.md; then
     local p rows hdr; p=$(spec_cat "$slug" plan.md)
     rows=$(md_table "Task index" <<<"$p"); hdr=$(md_header "Task index" <<<"$p")
-    tasks=$(task_rows "$hdr" <<<"$rows" | jq -c --argjson b "$boxes" '[.[] | .id as $id | select(any($b[]; .key == $id and .checked) | not) | {size}]')
+    # The done rule is view.jq's: a tasks_md array is done when every key is ticked, else a box keyed by the id is.
+    # The boxes go in on stdin, not --argjson: a big tasks.md overflows one argument.
+    tasks=$({ printf '%s\n' "$boxes"; task_rows "$hdr" <<<"$rows"; } | jq -c -s '
+      (.[0] | map(select(.key))) as $b
+      | [(.[1] // [])[] | . as $t
+          | (if ($t.tasks_md | type) == "array" then (($t.tasks_md | length) > 0 and ($t.tasks_md | all(. as $k | $b | any(.key == $k and .checked))))
+             else ($b | any(.key == $t.id and .checked)) end) as $ticked
+          | select($ticked | not) | {size}]')
     src=plan
   else
     tasks=$(jq -c '[.[] | select(.checked | not) | {size: "M"}]' <<<"$boxes"); src=tasks

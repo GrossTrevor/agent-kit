@@ -39,26 +39,30 @@ _kmh_encoded() {
 
 # One JSON record a line for the run files and streams under .agent/hawthorne.
 _kmh_runs() {
-  local hw=$1 f id s
+  local hw=$1 f id s rec st
   [[ -d "$hw" ]] || return 0
   find "$hw" -maxdepth 1 -type f ! -type l -name 'run-*.json' -print0 | while IFS= read -r -d '' f; do
     id=${f##*/run-}
     id=${id%.json}
     printf '{"k":"file","src":"runs"}\n'
-    jq -c --arg id "$id" '{k: "run", id: $id, v: .}' < "$f" 2>/dev/null \
-      || jq -cn --arg id "$id" '{k: "run", id: $id, bad: true}'
+    # An empty file makes jq print nothing and succeed; that is as unreadable as one that isn't JSON.
+    rec=$(jq -c --arg id "$id" '{k: "run", id: $id, v: .}' 2>/dev/null < "$f") && st=0 || st=1
+    [[ -z "$rec" ]] || printf '%s\n' "$rec"
+    if (( st != 0 )) || [[ -z "$rec" ]]; then
+      jq -cn --arg id "$id" '{k: "run", id: $id, bad: true}'
+    fi
     s="$hw/stream-$id.jsonl"
     if [[ -f "$s" && ! -L "$s" ]]; then
       printf '{"k":"file","src":"streams"}\n'
       jq -R -c --arg id "$id" 'fromjson? | select(type == "object" and (.type == "result" or .type == "rate_limit_event"))
-        | {k: "ev", id: $id, v: .}' < "$s" 2>/dev/null
+        | {k: "ev", id: $id, v: .}' 2>/dev/null < "$s"
     fi
   done
 }
 
 # The last cost-state record of each transcript directly inside the directories the encodings name.
 _kmh_transcripts() {
-  local troot=$1 encs=$2 e d f sel dirs
+  local troot=$1 encs=$2 e d f sel dirs grc
   [[ -d "$troot" ]] || return 0
   dirs=$(
     while IFS= read -r e; do
@@ -71,7 +75,13 @@ _kmh_transcripts() {
   while IFS= read -r d; do
     [[ -d "$d" && ! -L "$d" ]] || continue
     find "$d" -maxdepth 1 -type f ! -type l -name '*.jsonl' -print0 | while IFS= read -r -d '' f; do
-      sel=$(grep -F '"type":"cost-state"' "$f" 2>/dev/null) || continue
+      sel=$(grep -F '"type":"cost-state"' "$f" 2>/dev/null) && grc=0 || grc=$?
+      # grep exits 1 for no match (nothing to read) and 2 for a file it can't read, which counts as skipped.
+      case "$grc" in
+        0) ;;
+        1) continue ;;
+        *) printf '{"k":"file","src":"transcripts"}\n'; continue ;;
+      esac
       printf '{"k":"file","src":"transcripts"}\n'
       printf '%s\n' "$sel" | jq -R -c 'fromjson? | select(type == "object" and .type == "cost-state")' 2>/dev/null \
         | tail -n 1 | jq -c '{k: "cs", v: .}' 2>/dev/null
@@ -79,14 +89,18 @@ _kmh_transcripts() {
   done <<< "$(printf '%s\n' "$dirs" | sort -u)"
 }
 
-# METRICS_FILE's rows, split on commas in jq. A row with the wrong field count is marked bad.
+# METRICS_FILE's rows, split on commas in jq. A row is marked bad unless the header is kit-metrics' eleven fields and the
+# row has as many; a file that can't be read gives one bad record.
 _kmh_metrics() {
-  local csv=$1
+  local csv=$1 out
   [[ -f "$csv" ]] || return 0
   printf '{"k":"file","src":"metrics"}\n'
-  jq -R -s -c 'split("\n") | map(sub("\r$"; "")) | map(select(length > 0)) | if length < 2 then empty else
-    (.[0] | split(",") | length) as $n | .[1:][] | split(",") | if length != $n then {k: "m", bad: true} else {k: "m", v: .} end end' \
-    < "$csv" 2>/dev/null
+  out=$(jq -R -s -c 'split("\n") | map(sub("\r$"; "")) | map(select(length > 0)) | if length < 2 then empty else
+    (.[0] | split(",")) as $h
+    | ($h == ["date","spec","branch","commits","files","added","removed","change_level","review_findings_confirmed","review_minutes","escaped_defects"]) as $okh
+    | .[1:][] | split(",") | if ($okh | not) or length != ($h | length) then {k: "m", bad: true} else {k: "m", v: .} end end' \
+    2>/dev/null < "$csv") || { printf '{"k":"m","bad":true}\n'; return 0; }
+  [[ -z "$out" ]] || printf '%s\n' "$out"
 }
 
 km_history() {
@@ -95,11 +109,12 @@ km_history() {
   csv="$main/$(ka_get METRICS_FILE)"
   paths=$(_kmh_paths "$main")
   encs=$(_kmh_encoded "$paths")
+  # Each reader's failure stays its own: the others' records are kept.
   recs=$(
-    _kmh_runs "$main/.agent/hawthorne"
-    _kmh_transcripts "$troot" "$encs"
-    _kmh_metrics "$csv"
-  ) || recs=""
+    _kmh_runs "$main/.agent/hawthorne" || true
+    _kmh_transcripts "$troot" "$encs" || true
+    _kmh_metrics "$csv" || true
+  )
   printf '%s\n' "$recs" | jq -s -c --arg since "$since" '
     def num($lo; $hi): type == "number" and (isnan | not) and (isinfinite | not) and . >= $lo and . <= $hi;
     def tok: num(0; 1e12);
@@ -125,6 +140,7 @@ km_history() {
     def mins: if .status == "done" and (.started | type) == "string" and (.finished | type) == "string"
       then (try (((.finished | fromdateiso8601) - (.started | fromdateiso8601)) / 60) catch null) | (if . != null and num(0; 1e6) then . else null end)
       else null end;
+    def util: try .v.rate_limit_info.unifiedWindows.seven_day.utilization catch null;
     def okres: (.session_id | type) == "string" and (.total_cost_usd | usd) and (mu != null);
     def okcs: (.sessionId | type) == "string" and (.startTime | num(0; 1e14)) and (.totalCostUSD | usd) and (mu != null);
     def cell: if test("^[0-9]+(\\.[0-9]+)?$") then (tonumber | if num(0; 1e6) then . else "bad" end) else "bad" end;
@@ -132,15 +148,16 @@ km_history() {
     . as $all
     | [$all[] | select(.k == "file") | .src] as $files
     | [$all[] | select(.k == "ev" and .v.type == "result")] as $res
-    | ([$res[] | select(.v | okres) | .v.session_id]) as $streamsess
+    | ([$res[] | .v.session_id | strings]) as $streamsess
     | [$all[] | select(.k == "run")] as $runrecs
     | [$runrecs[] | select((.bad // false | not) and (.v | okrun))] as $okruns
     | [$okruns[] | . as $r
         | [$res[] | select(.id == $r.id) | .v | select(okres)] as $ok
         | ([$ok | group_by(.session_id)[] | last | mu]) as $ms
-        | [$all[] | select(.k == "ev" and .id == $r.id and .v.type == "rate_limit_event") | (.v.rate_limit_info.unifiedWindows.seven_day.utilization? // null) | select(num(0; 1))] as $u
+        | [$all[] | select(.k == "ev" and .id == $r.id and .v.type == "rate_limit_event") | util | select(num(0; 1))] as $u
         | {id: $r.id, date: ($r.v.created[0:10]), campaign: ($r.v.campaign.name? // null), stage: ($r.v.campaign.stage? // null),
-           tasks: [$r.v.tasks[] | {size, status, attempts, parked_kind: (.parked.kind? // null), minutes: mins}],
+           tasks: [$r.v.tasks[] | {size: (.size | if . == "S" or . == "M" or . == "L" then . else null end), status, attempts,
+                      parked_kind: ((try .parked.kind catch null) | if . == null then null elif type == "string" and test("^[A-Za-z0-9._-]{1,64}$") then . else "?" end), minutes: mins}],
            spent_usd: $r.v.spent_usd, used_seconds: $r.v.used_seconds,
            limit7: (if ($u | length) > 0 then {first: $u[0], last: $u[-1]} else null end),
            models: merge($ms)}] as $runs
@@ -159,7 +176,7 @@ km_history() {
        skipped: {runs: (($runrecs | length) - ($okruns | length)), streams: ([$res[] | select(.v | okres | not)] | length),
                  transcripts: ($tfiles - ($okcs | length)), metrics: (($m | length) - ($okm | length))},
        unrecognised: ([(if ($runrecs | length) > 0 and ($okruns | length) == 0 then "runs" else empty end),
-                       (if ($files | index("streams")) and ([$res[] | select(.v | okres)] | length) == 0 and ([$all[] | select(.k == "ev")] | length) == 0 then "streams" else empty end),
+                       (if ($files | index("streams")) and ([$res[] | select(.v | okres)] | length) == 0 and ([$all[] | select(.k == "ev" and .v.type == "rate_limit_event") | util | select(num(0; 1))] | length) == 0 then "streams" else empty end),
                        (if $tfiles > 0 and ($okcs | length) == 0 then "transcripts" else empty end),
                        (if ($m | length) > 0 and ($okm | length) == 0 then "metrics" else empty end)])}'
 }
