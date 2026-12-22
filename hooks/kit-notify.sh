@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Notification hook, kit-enabled checkouts with NOTIFY_ACTIONS set: pushes the user when Claude needs an action.
+# Notification hook, wherever it is installed and NOTIFY_ACTIONS is set (kit-enabled or not): pushes the user when Claude needs an action.
 # permission_prompt -> approval; elicitation_dialog and agent_needs_input -> input; auth_storage_failure -> signin.
 # Any other notification_type, or stdin it can't read as a JSON object (more than 65536 bytes included), sends nothing.
 # Only .notification_type is read: no message, path or cwd from the event ever reaches the notifier (R13).
@@ -29,7 +29,7 @@ case $kind in
 esac
 # The registry gives the hook 30 s: the send never takes more than 20, whatever HW_NOTIFY_SECS says.
 HW_NOTIFY_SECS=$(kn_secs)
-(( HW_NOTIFY_SECS <= 20 )) || HW_NOTIFY_SECS=20
+[[ $HW_NOTIFY_SECS =~ ^([1-9]|1[0-9]|20)$ ]] || HW_NOTIFY_SECS=20
 export HW_NOTIFY_SECS
 kn_action "$kind" >/dev/null
 exit 0
