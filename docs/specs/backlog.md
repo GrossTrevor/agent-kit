@@ -2037,8 +2037,16 @@ S5 review (r3, r4, `r3-repro-j-r2-edges.sh` j5): a stream that reads fine but ha
 
 ### B-236: S5 tests: pooled per-point fallback, all-corrupt estimate and empty session id have no direct case
 - **Kind:** follow-up · **Size:** ? · **Target:** none
-- **Status:** open · **Filed:** 2026-12-21
+- **Status:** merged into B-237 · **Filed:** 2026-12-21
 - **Source:** none
 - **Revisit when:** none
 
 S5 tests leave three plan defaults without a direct case: `kit-status estimate`'s pooled per-point fallback when M has no history either; the estimate when every run file is corrupt (design.md says it prints "too little history" and names `runs`); and a transcript with an empty session id being excluded when a stream has that id (r4 showed the behaviour is right, by repro only). Add the cases in a new test file.
+
+### B-237: S5 tests: pooled per-point fallback and empty session id have no direct case
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-21 by moab-checkin
+- **Source:** S5 evidence, B-236 narrowed
+- **Revisit when:** none
+
+S5 tests leave two plan defaults without a direct case: `kit-status estimate`'s pooled per-point fallback when M has no history either, and a transcript with an empty session id being excluded when a stream has that id (r4 showed the behaviour is right, by repro only). Add the cases in a new test file. (Narrows B-236, whose third case, the estimate when every run file is corrupt, `tests/test-metrics-review-r4-0-9-0.sh` covers since 68a0800.)
