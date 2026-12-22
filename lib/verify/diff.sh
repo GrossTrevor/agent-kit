@@ -65,10 +65,10 @@ diff_untested() {  # the untested lines (R17): the items when untested.txt's fin
   [[ -f "$f" ]] && IFS= read -r want < "$f"
   kit_scope "$ROOT" && fp=$(kit_scope_fingerprint "$ROOT")
   if [[ "$fp" =~ $KIT_HEX64 && "$fp" == "$want" ]]; then
-    while IFS= read -r line || [[ -n "$line" ]]; do
+    while IFS= LC_ALL=C read -r line || [[ -n "$line" ]]; do
       if (( first )); then first=0; continue; fi
       [[ -z "$lab" || "${line#* }" == "$lab/"* ]] || continue
-      [[ -z "$line" ]] || printf -- '- untested: %s\n' "$line"
+      [[ -z "$line" ]] || printf -- '- untested: %s\n' "$(kc_print_path <<<"$line")"
     done < "$f"
   else
     printf -- '%s\n' "- untested status is unknown until \`fast\` runs (its record is missing or doesn't match this tree)"
@@ -135,12 +135,13 @@ diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's 
   files=$(kc_changed_paths "$ROOT" ${mb:+"$mb"}) || fail_now 'at "changed files"'
   files=$(printf '%s\n' "$files" | kc_grep_v -v '^\.agent/' | kc_grep_v -Ev "$KIT_CACHE_EXCLUDE" | sort -u) \
     || fail_now 'at "changed files"'
-  while IFS= read -r f; do
+  # The rules see the exact name (LC_ALL=C: bash's read can drop a control byte, B-145); only what's printed is escaped.
+  while IFS= LC_ALL=C read -r f; do
     [[ -z "$f" ]] && continue
     n_files=$((n_files + 1))
-    if lab=$(risk_label "$f"); then attn+="- **$lab**: \`$f\`"$'\n'; n_risk=$((n_risk + 1)); fi
+    if lab=$(risk_label "$f"); then attn+="- **$lab**: \`$(kc_print_path <<<"$f")\`"$'\n'; n_risk=$((n_risk + 1)); fi
     if kit_vendored "$ROOT" "$f"; then
-      attn+="- **vendored code** (belongs upstream): \`$f\`"$'\n'; n_risk=$((n_risk + 1))
+      attn+="- **vendored code** (belongs upstream): \`$(kc_print_path <<<"$f")\`"$'\n'; n_risk=$((n_risk + 1))
     fi
   done <<<"$files"
 
@@ -192,7 +193,7 @@ diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's 
     fi
   fi
   removed=$(printf '%s\n' "$dl" | sort -u \
-    | while IFS= read -r f; do [[ -n "$f" ]] && kit_protected_test "$ROOT" "$f" && echo "- \`$f\`"; done)
+    | while IFS= LC_ALL=C read -r f; do [[ -n "$f" ]] && kit_protected_test "$ROOT" "$f" && echo "- \`$(kc_print_path <<<"$f")\`"; done)
   [[ -n "$removed" ]] && n_risk=$((n_risk + 1))
   [[ -n "$deps" ]] && n_risk=$((n_risk + 1))
 
@@ -227,7 +228,7 @@ diff_render() {  # diff_render <extra heading depth, "" or "#">: the report body
     echo "$p## DIFF_CMD"; echo '```'; run_in "$ROOT" "$DIFF_CMD" 2>&1 | head -n 200; echo '```'; echo
   fi
   echo "$p## Changed files"; echo
-  [[ -z "$files" ]] || printf -- '- %s\n' "${files//$'\n'/$'\n'- }"
+  [[ -z "$files" ]] || kc_print_path <<<"$files" | sed 's/^/- /'
   return 0
 }
 

@@ -111,6 +111,25 @@ kc_changed_paths() {
 # kc_grep_v <grep args...>: grep where no line left (exit 1) is fine, and any other failure is one.
 kc_grep_v() { local r=0; LC_ALL=C grep "$@" || r=$?; (( r <= 1 )); }
 
+# kc_print_path: the names on stdin, one a line, for a screen or a report: each byte 0x01-0x1f and 0x7f is written \xHH,
+# so a name can't send the terminal an escape sequence. Only for printing: whatever matches a name reads the exact one.
+kc_print_path() {
+  local -x LC_ALL=C  # as in kc_nul_paths
+  local kc_pp_l kc_pp_o kc_pp_c kc_pp_i
+  while IFS= read -r kc_pp_l || [[ -n "$kc_pp_l" ]]; do
+    if [[ "$kc_pp_l" == *[$'\x01'-$'\x1f\x7f']* ]]; then
+      kc_pp_o=""
+      for (( kc_pp_i = 0; kc_pp_i < ${#kc_pp_l}; kc_pp_i++ )); do
+        kc_pp_c=${kc_pp_l:kc_pp_i:1}
+        [[ "$kc_pp_c" != [$'\x01'-$'\x1f\x7f'] ]] || printf -v kc_pp_c '\\x%02x' "'$kc_pp_c"
+        kc_pp_o+=$kc_pp_c
+      done
+      kc_pp_l=$kc_pp_o
+    fi
+    printf '%s\n' "$kc_pp_l"
+  done
+}
+
 # kc_xz_names <pattern>: kc_changed_paths -z on stdin, without the names <pattern> matches, one a line with a newline
 # written \n. The pattern sees the real name, as in the fingerprint, and isn't checked when there's no name.
 kc_xz_names() {

@@ -61,7 +61,7 @@ if [[ -n "$risk" ]]; then more="$vcmd $full and $risk"; else more="$vcmd $full";
 {
   echo "Source changed since the last passing $vcmd run in $KS_ROOT, so this work isn't done yet."
   echo "Changed (first 5):"
-  head -n 5 <<<"$changed" | sed 's/^/  - /'
+  head -n 5 <<<"$changed" | kc_print_path | sed 's/^/  - /'
   echo "Run: $vcmd $fast   ($more before review)."
   tdir=""; ka_val tdir VERIFY_STAMP_TRUSTED
   [[ -z "$tdir" ]] || echo "A pass counts only from a bare \`$vcmd $fast\` run as a Bash tool call, with nothing around it (VERIFY_STAMP_TRUSTED)."
