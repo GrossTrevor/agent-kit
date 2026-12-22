@@ -79,6 +79,7 @@ GUARD_SNAPSHOT_RULES
 PROTECTED_TEST_GLOBS
 SANDBOX_PROBE_CMD
 NOTIFY_CMD
+NOTIFY_ACTIONS
 FINGERPRINT_EXCLUDE	^(\.agent/|docs/|\.claude/worktrees/)|\.md$
 REQUIRED_TOOLS	git jq claude
 INSTALL_HOME	~/.local/share/agent-kit

@@ -38,7 +38,7 @@ for f in "$CORE"/hooks/kit-*.sh; do
   if grep -qxF -- "$rel" <<<"$scripts"; then ok; else out=$scripts; bad "$rel has an entry"; fi
 done
 out=$(jq -r '.hooks[].event' "$J" 2>/dev/null)
-if [[ -n "$out" ]] && ! grep -qvxE 'PreToolUse|PostToolUse|Stop|SubagentStop' <<<"$out"; then ok; else bad "every event is PreToolUse, PostToolUse, Stop or SubagentStop"; fi
+if [[ -n "$out" ]] && ! grep -qvxE 'PreToolUse|PostToolUse|Stop|SubagentStop|Notification' <<<"$out"; then ok; else bad "every event is PreToolUse, PostToolUse, Stop, SubagentStop or Notification"; fi
 out=$scripts; hasnt "neither Hawthorne hook is registered" 'hawthorne-'
 
 # ---- R39 and R41, statically ---------------------------------------------------------------------------------

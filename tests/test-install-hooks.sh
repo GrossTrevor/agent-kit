@@ -246,7 +246,7 @@ J=$out; jt "control: and registered after the core's" \
 f=$(kitf t1 "$(ent k-t1 '"Notification"' null kit/hooks/ok.sh 1 '[]')"); hj "$KD_A" "$CORE" "$KD" "$IH" "$f"
 code "control: timeout 1 is a positive whole number" 0
 J=$out; jt "control: timeout 1 is kept as the number 1, no matcher key" \
-  '.hooks.Notification == [{hooks: [{type: "command", command: ($ih + "/kit/hooks/ok.sh"), timeout: 1}]}]'
+  '[.hooks.Notification[] | select(.hooks[0].command == $ih + "/kit/hooks/ok.sh")] == [{hooks: [{type: "command", command: ($ih + "/kit/hooks/ok.sh"), timeout: 1}]}]'
 
 rk "kit file with schema 2" 's2\.json' "$(rawf s2 "{\"schema\": 2, \"hooks\": [$GOOD]}")"
 rk "kit file with schema \"1\" (a string)" 's1s\.json' "$(rawf s1s "{\"schema\": \"1\", \"hooks\": [$GOOD]}")"
