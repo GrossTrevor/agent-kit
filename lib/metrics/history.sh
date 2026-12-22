@@ -158,7 +158,7 @@ km_history() {
     . as $all
     | [$all[] | select(.k == "file") | .src] as $files
     | [$all[] | select(.k == "ev" and .v.type == "result")] as $res
-    | [$all[] | select(.k == "sid") | .v] as $streamsess
+    | ([$all[] | select(.k == "sid") | {key: .v, value: true}] | from_entries) as $streamsess
     | [$all[] | select(.k == "run")] as $runrecs
     | [$runrecs[] | select((.bad // false | not) and (.v | okrun))] as $okruns
     | [$okruns[] | . as $r
@@ -180,7 +180,7 @@ km_history() {
         | select(.date | day) | select(.findings != "bad" and .review_minutes != "bad" and .escaped_defects != "bad" and all(.rest[]; . != "bad"))] as $okm
     | ($files | map(select(. == "transcripts")) | length) as $tfiles
     | {runs: [$runs[] | select(keep(.date))],
-       attended: [$okcs[] | select(.sessionId as $s | any($streamsess[]; . == $s) | not)
+       attended: [$okcs[] | select($streamsess[.sessionId] | not)
           | {date: ((.startTime / 1000 | floor | todate)[0:10]), usd: .totalCostUSD, models: mu} | select(keep(.date))],
        metrics: [$okm[] | select(keep(.date)) | {spec, findings, review_minutes, escaped_defects}],
        skipped: {runs: (($runrecs | length) - ($okruns | length)), streams: ([$res[] | select(.v | okres | not)] | length)
