@@ -36,61 +36,61 @@ _KN_WORDS=(acorn alder amber basalt birch bramble brook cedar clay cliff clover 
   pebble pine pond quartz reed ridge river sage shale slate spruce stone stream thistle tide timber trail tundra vale
   violet wren yarrow moor pasture)
 _kn_main() {  # the main checkout: the parent of the git common dir, else the physical working directory
-  local g
-  if g=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ -n $g ]]; then printf '%s' "${g%/*}"; else pwd -P; fi
+  local _kn_g
+  if _kn_g=$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null) && [[ -n $_kn_g ]]; then printf '%s' "${_kn_g%/*}"; else pwd -P; fi
 }
 kn_tag() {  # the first line of <main>/.agent/notify-tag when it is 1 to 12 of a-z, 0-9 and -, else a word picked by the path
-  local LC_ALL=C m t="" h
-  m=$(_kn_main)
-  if [[ -f $m/.agent/notify-tag ]]; then IFS= read -r t < "$m/.agent/notify-tag" 2>/dev/null || true; fi
-  if [[ $t =~ ^[a-z0-9-]{1,12}$ ]]; then printf '%s' "$t"; return 0; fi
-  h=$(printf '%s' "$m" | sha256sum) || h=""
-  h=${h:0:8}
-  [[ $h =~ ^[0-9a-f]{8}$ ]] || h=00000000
-  printf '%s' "${_KN_WORDS[$((16#$h % ${#_KN_WORDS[@]}))]}"
+  local LC_ALL=C _kn_m _kn_t="" _kn_h
+  _kn_m=$(_kn_main)
+  if [[ -f $_kn_m/.agent/notify-tag ]]; then IFS= read -r _kn_t < "$_kn_m/.agent/notify-tag" 2>/dev/null || true; fi
+  if [[ $_kn_t =~ ^[a-z0-9-]{1,12}$ ]]; then printf '%s' "$_kn_t"; return 0; fi
+  _kn_h=$(printf '%s' "$_kn_m" | sha256sum) || _kn_h=""
+  _kn_h=${_kn_h:0:8}
+  [[ $_kn_h =~ ^[0-9a-f]{8}$ ]] || _kn_h=00000000
+  printf '%s' "${_KN_WORDS[$((16#$_kn_h % ${#_KN_WORDS[@]}))]}"
 }
 kn_action() {  # kn_action <approval|input|signin|halftime [done total parked]>: returns 2 on a bad kind or count; sends nothing with NOTIFY_ACTIONS empty or no notifier
-  local LC_ALL=C kind=${1:-} msg prio tag main dir log lock="" i secs key="" out="" rc=0
-  case $kind in
-    approval) msg="Approval needed"; prio=high ;;
-    input) msg="Input needed"; prio=high ;;
-    signin) msg="Sign-in needed"; prio=high ;;
+  local LC_ALL=C _kn_kind=${1:-} _kn_msg _kn_prio _kn_tag _kn_m _kn_dir _kn_log _kn_lock="" _kn_i _kn_secs _kn_key="" _kn_out="" _kn_rc=0
+  case $_kn_kind in
+    approval) _kn_msg="Approval needed"; _kn_prio=high ;;
+    input) _kn_msg="Input needed"; _kn_prio=high ;;
+    signin) _kn_msg="Sign-in needed"; _kn_prio=high ;;
     halftime)
       [[ $# -eq 4 && ${2:-} =~ ^[0-9]{1,6}$ && ${3:-} =~ ^[0-9]{1,6}$ && ${4:-} =~ ^[0-9]{1,6}$ ]] || return 2
-      msg="Hawthorne halftime"; prio=min ;;
+      _kn_msg="Hawthorne halftime"; _kn_prio=min ;;
     *) return 2 ;;
   esac
-  ka_val key NOTIFY_ACTIONS || return 0
-  [[ -n $key ]] || return 0
+  ka_val _kn_key NOTIFY_ACTIONS || return 0
+  [[ -n $_kn_key ]] || return 0
   kn_resolve || return 0
-  main=$(_kn_main); tag=$(kn_tag)
-  msg="$msg [$tag]"
-  [[ $kind != halftime ]] || msg="$msg: $2/$3 done, $4 parked"
-  secs=$(kn_secs)
-  dir=$main/.agent/notify; log=$dir/log
+  _kn_m=$(_kn_main); _kn_tag=$(kn_tag)
+  _kn_msg="$_kn_msg [$_kn_tag]"
+  [[ $_kn_kind != halftime ]] || _kn_msg="$_kn_msg: $2/$3 done, $4 parked"
+  _kn_secs=$(kn_secs)
+  _kn_dir=$_kn_m/.agent/notify; _kn_log=$_kn_dir/log
   # A read-only .agent/ only costs the log and the dedupe: the push still goes out.
-  if mkdir -p "$dir" 2>/dev/null; then
-    for (( i = 0; i < 10; i++ )); do
-      if mkdir "$dir/lock" 2>/dev/null; then lock=$dir/lock; break; fi
+  if mkdir -p "$_kn_dir" 2>/dev/null; then
+    for (( _kn_i = 0; _kn_i < 10; _kn_i++ )); do
+      if mkdir "$_kn_dir/lock" 2>/dev/null; then _kn_lock=$_kn_dir/lock; break; fi
       sleep 0.2
     done
   fi
   # The log's text is only ever read by jq: no bash arithmetic or test sees it (B-180).
-  out=$(tail -n 500 "$log" 2>/dev/null | jq -Rrn --arg k "$kind" '
+  _kn_out=$(tail -n 500 "$_kn_log" 2>/dev/null | jq -Rrn --arg k "$_kn_kind" '
     [inputs | split("\t") | select(length == 3 and .[1] == $k and .[2] == "sent")] | last
     | if . == null then false
       else (try (.[0] | fromdateiso8601) catch null) as $t
-        | $t != null and ($t > now - 1800) and ($t <= now + 60) end' 2>/dev/null) || out=""
-  if [[ $out == true ]]; then
-    out=dropped
+        | $t != null and ($t > now - 1800) and ($t <= now + 60) end' 2>/dev/null) || _kn_out=""
+  if [[ $_kn_out == true ]]; then
+    _kn_out=dropped
   else
-    jq -cn --arg m "$msg" --arg c "/$tag" --arg k "$kind" --arg p "$prio" '{message: $m, cwd: $c, kind: $k, priority: $p}' \
-      | timeout -k 2 "$secs" "$KN_PATH" >/dev/null 2>&1 || rc=${PIPESTATUS[1]}
-    if (( rc == 0 )); then out=sent; else out=failed; fi
+    jq -cn --arg m "$_kn_msg" --arg c "/$_kn_tag" --arg k "$_kn_kind" --arg p "$_kn_prio" '{message: $m, cwd: $c, kind: $k, priority: $p}' \
+      | timeout -k 2 "$_kn_secs" "$KN_PATH" >/dev/null 2>&1 || _kn_rc=${PIPESTATUS[1]}
+    if (( _kn_rc == 0 )); then _kn_out=sent; else _kn_out=failed; fi
   fi
-  if [[ -d $dir ]]; then
-    { printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$kind" "$out" >> "$log"; } 2>/dev/null || true
+  if [[ -d $_kn_dir ]]; then
+    { printf '%s\t%s\t%s\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$_kn_kind" "$_kn_out" >> "$_kn_log"; } 2>/dev/null || true
   fi
-  [[ -z $lock ]] || rmdir "$lock" 2>/dev/null || true
+  [[ -z $_kn_lock ]] || rmdir "$_kn_lock" 2>/dev/null || true
   return 0
 }
