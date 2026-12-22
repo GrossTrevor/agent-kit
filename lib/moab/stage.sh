@@ -133,11 +133,15 @@ cmd_prep() {
     no\ *) die "${deps#no }" ;;
   esac
   # The stage's scope as Hawthorne flags: its specs, any task subset, its own branch, and the branch it stacks on.
-  local -a slugs=() args=(); local slug tasks b fb
+  local -a slugs=() args=(); local slug tasks b fb _mbs_stk _mbs_on
+  _mbs_stk=$(st -c --arg s "$s" '.stages[] | select(.id == $s) | .stack // []')
   while IFS=$'\t' read -r slug tasks; do
     slugs+=("$slug"); b=$(mb_branch_for "$s" "$slug"); args+=(--ship "$slug=$b")
     [[ "$tasks" == "-" ]] || args+=(--only "$slug=$tasks")
-    if [[ -n "$from_stage" ]]; then
+    _mbs_on=$(jq -r --arg sl "$slug" 'map(select(.slug == $sl)) | first | .on // empty' <<<"$_mbs_stk")
+    if [[ -n "$_mbs_on" ]]; then
+      args+=(--from "$slug=$(mb_branch_for "$s" "$_mbs_on")")
+    elif [[ -n "$from_stage" ]]; then
       fb=$(st -r --arg d "$from_stage" --arg sl "$slug" '.stages[] | select(.id == $d) | (.branches | map(select(.slug == $sl)) | first | .branch) // (if (.branches | length) == 1 then .branches[0].branch else empty end)')
       [[ -n "$fb" ]] || die "$from_stage has several branches and none for $slug: $s can't be stacked on it"
       args+=(--from "$slug=$fb")
