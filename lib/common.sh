@@ -407,11 +407,12 @@ kc_repos() {
   local main=$1 g d out globs
   if ! kc_multi; then echo "$main"; return 0; fi
   if out=$(cd "$main" && ka_call kit_list_repos); then
-    while IFS= read -r d; do
+    # read can drop a byte of a directory name in a UTF-8 locale, and the repo would be skipped.
+    while IFS= LC_ALL=C read -r d; do
       [[ -n "$d" ]] || continue
       [[ "$d" == /* ]] || d="$main/$d"
-      [[ -d "$d/.git" || -f "$d/.git" ]] && (cd "$d" && pwd)
-    done <<<"$out"
+      if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || return 1; fi
+    done <<<"$out" || return 1  # bash may fail to create a long here-string's temp file: the loop then never runs
     return 0
   fi
   # Under noglob the patterns can't be expanded: a failed list, not an empty one (D-2).
@@ -419,8 +420,10 @@ kc_repos() {
   ka_val globs WORKSPACE_REPOS
   while IFS= read -r g; do
     [[ -n "$g" ]] || continue
-    for d in "$main"/$g; do [[ -d "$d/.git" || -f "$d/.git" ]] && (cd "$d" && pwd); done
-  done <<<"$globs"
+    for d in "$main"/$g; do
+      if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || return 1; fi
+    done
+  done <<<"$globs" || return 1
   return 0
 }
 kc_repo_name() { local r=${1#"$2"/}; [[ "$r" == "$1" ]] && r=$(basename "$1"); echo "$r"; }  # kc_repo_name <repo> <main>

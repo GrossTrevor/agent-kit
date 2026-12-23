@@ -143,7 +143,7 @@ diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's 
     if kit_vendored "$ROOT" "$f"; then
       attn+="- **vendored code** (belongs upstream): \`$(kc_print_path <<<"$f")\`"$'\n'; n_risk=$((n_risk + 1))
     fi
-  done <<<"$files"
+  done <<<"$files" || fail_now 'at "changed files"'
 
   # Each applied module: its targets for the affected packages, and its dependency changes since the merge-base.
   ka_val stacks VERIFY_STACKS
@@ -193,7 +193,7 @@ diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's 
     fi
   fi
   removed=$(printf '%s\n' "$dl" | sort -u \
-    | while IFS= LC_ALL=C read -r f; do [[ -n "$f" ]] && kit_protected_test "$ROOT" "$f" && echo "- \`$(kc_print_path <<<"$f")\`"; done)
+    | while IFS= LC_ALL=C read -r f; do [[ -n "$f" ]] && kit_protected_test "$ROOT" "$f" && printf -- "- \`%s\`\\n" "$(kc_print_path <<<"$f")"; done)
   [[ -n "$removed" ]] && n_risk=$((n_risk + 1))
   [[ -n "$deps" ]] && n_risk=$((n_risk + 1))
 
@@ -215,7 +215,7 @@ diff_render() {  # diff_render <extra heading depth, "" or "#">: the report body
     echo "$p## Needs attention (put these first in the hand-off)"; echo
     [[ -n "$attn" ]] && printf '%s\n' "$attn"
     [[ -n "$deps" ]] && { echo "$p### Dependency changes"; echo "$deps"; echo; }
-    [[ -n "$removed" ]] && { echo "$p### Test files deleted"; echo "$removed"; echo; }
+    [[ -n "$removed" ]] && { echo "$p### Test files deleted"; printf '%s\n' "$removed"; echo; }
     [[ -n "$unt" ]] && { printf '%s\n' "$unt"; echo; }
     [[ -n "$hooks" ]] && { printf '%s\n' "$hooks"; echo; }
     [[ -n "$msec" ]] && printf '%s\n' "$msec" | sed "s/^$(printf '\001')/$p### /"
@@ -252,7 +252,7 @@ diff_slot_md() {  # the slot lines as a markdown list: the part before " — " i
 # In a workspace, per repo (diff_ws_one, through av_ws_each): a section for each repo with changes goes to $DW_BODY and
 # its summary lines, prefixed with the repo's name, to $DW_SUM; DW_LEVEL, DW_FILES and DW_RISK are the totals.
 diff_ws_one() {
-  local br
+  local br lab l
   diff_collect
   (( n_files || n_risk )) || [[ -n "$msec" ]] || return 0   # a module's section is shown even for a clean repo (R7)
   br=$(git symbolic-ref --short -q HEAD || echo detached)
@@ -261,8 +261,10 @@ diff_ws_one() {
     LOW) [[ "$DW_LEVEL" == RISK ]] || DW_LEVEL=LOW ;;
   esac
   DW_FILES=$((DW_FILES + n_files)); DW_RISK=$((DW_RISK + n_risk))
-  { printf '## %s (%s)\n\n' "$AV_REPO_LABEL" "$br"; diff_render '#'; echo; } >> "$DW_BODY" || fail_now 'at "write the report"'
-  diff_summary_lines | sed "s|^|$AV_REPO_LABEL: |" >> "$DW_SUM"
+  lab=$(kc_print_path <<<"$AV_REPO_LABEL")
+  { printf '## %s (%s)\n\n' "$lab" "$br"; diff_render '#'; echo; } >> "$DW_BODY" || fail_now 'at "write the report"'
+  # Never through sed: whoever can write to the workspace chooses the name, and sed would run it as a script (B-162).
+  diff_summary_lines | while IFS= LC_ALL=C read -r l; do printf '%s: %s\n' "$lab" "$l"; done >> "$DW_SUM"
 }
 
 mode_diff() {
