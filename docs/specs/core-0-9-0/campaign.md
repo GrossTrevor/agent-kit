@@ -27,12 +27,12 @@ still falls on 2026-12-26 at the earliest. The target is 2026-12-29, the twelfth
 - Every row and entry marked "+1 review" (C-31, C-32, C-33, C-44, B-71, B-58, B-136, the Stop gate entries, B-139, and any other guard, hook or installer change a spec names) had a review of its fix round before its stage merged.
 - `VERSION` on main is 0.9.0, CHANGELOG.md's first heading is `## 0.9.0 (<date>)` and names every behaviour change, and MIGRATION.md has a 0.8.3 to 0.9.0 section, including what an existing approved overlay needs (C-32, B-71).
 - `tools/release-check.sh` passed on the release commit, and `tools/make-release.sh` built the 0.9.0 tarball once, after the last review round.
-- The roadmap's v0.9.0 rows (C-31, C-32, C-33, C-34, C-39, C-44, IA-7, IB-10, K-11, FB-5, IA-14, REL-0.9.0) are ticked in `docs/specs/roadmap-1-0/tasks.md`, each naming where it landed, and their entries B-15 to B-24, B-27 and B-28 are `done` in the backlog, as are B-50, B-51, B-57, B-58, B-67, B-71, B-73, B-74, B-124, B-136 to B-139, B-145, B-146, B-159 and B-161 to B-163.
+- The roadmap's v0.9.0 rows (C-31, C-32, C-33, C-34, C-39, C-44, IA-7, IB-10, K-11, FB-5, IA-14, REL-0.9.0) are ticked in `docs/specs/roadmap-1-0/tasks.md`, each naming where it landed, and their entries B-15 to B-24, B-27 and B-28 are `done` in the backlog, as are B-50, B-51, B-57, B-58, B-67, B-71, B-73, B-74, B-136 to B-139, B-145, B-146, B-159 and B-161 to B-163.
 
 ## Scope limits
 - Write only in this repo. Read `~/kits/core-0.4.0-plan.md`, `~/kits/INBOX.md` and `~/kits/INBOX-2.md`; never write there.
 - Never sync a release into a kit, never run `tools/kit-install.sh` for real, and never tag, push or publish. `tools/release-check.sh` and `agent-verify fast` (about 15 to 20 minutes) run in the background.
-- Every new key's default keeps 0.8.3's behaviour, except a default a spec names as changing in this minor release (B-124 and B-137's second-opinion default), with its MIGRATION.md line. Guards stay fail-closed and kits only add to what's forbidden (AGENTS.md). A guard, hook, overlay or installer change happens only in a task its spec marks "+1 review".
+- Every new key's default keeps 0.8.3's behaviour, except a default a spec names as changing in this minor release (B-137's second-opinion ask default), with its MIGRATION.md line. Guards stay fail-closed and kits only add to what's forbidden (AGENTS.md). A guard, hook, overlay or installer change happens only in a task its spec marks "+1 review".
 - Test-suite files under `tests/` stay locked: new cases go in new test files, and mocks take additions only. A locked-test, fixture or render-sum edit is the user's, made at the check-in before the stage that needs it, as the stage's spec names it.
 - No night task edits an `agents/*.md` or `skills/*/SKILL.md` source (pinned in `tests/fixtures/render-0.4.0.sha256`): a spec that changes one (FB-5's spec skill, B-50's planner, any other a spec names) quotes the text, and the user applies it with its sums at the check-in before the stage.
 - IA-7's transcript and token readers run on synthetic fixtures only; no real transcript, or text from one, is committed. IA-14 never sends a real notification from a test or a night: every sender is stubbed.
@@ -144,13 +144,15 @@ still falls on 2026-12-26 at the earliest. The target is 2026-12-29, the twelfth
 ### S8: The small fixes (B-137, B-124, B-139, B-57, B-67, B-73, B-51, B-229)
 <!-- B-51 joined at the 2026-12-19 check-in (core-0-9-0-locked D-1 B): it bounds a pinned row of S3's table to
      recomputed sum lines, so S8 now depends on S3. -->
+<!-- B-124 left S8 at the 2026-12-23 check-in (core-0-9-0-fixes D-1 A): a redirect in the default takes codex out of
+     a kit's sandbox exclusion, so its stdin fix waits for a later minor. Exit criterion 2 now covers B-137 only. -->
 <!-- B-229 joined at the 2026-12-21 check-in, by the user: S4's open review r3 finding in lib/steps.sh, so S8 now
      also depends on S4. -->
 - Covers: core-0-9-0-fixes
 - Depends on: S3, S4
 - Exit criteria:
   - every core-0-9-0-fixes task is done, and `tests/run.sh` passes on the stage branch with shellcheck run
-  - the second-opinion default never reads stdin and runs at a workspace root that isn't a git repo, with its MIGRATION.md line (B-124, B-137)
+  - the default `SECOND_OPINION_ASK_CMD` runs at a workspace root that isn't a git repo and still matches a kit's `codex exec *` sandbox exclusion, with its MIGRATION.md line (B-137; B-124 back to the backlog, core-0-9-0-fixes D-1 A)
   - a second install after a local edit inside INSTALL_HOME keeps the edited copy and a diff under the pending directory and lists it (B-139)
   - a pinned row bounded to recomputed sum lines lets the run change only those lines, for the sources the row names, with refusal cases for another line and another source (B-51)
   - no commit on the stage branch changes a locked test, a fixture, a render sum or a pinned source, unless the user made it at the check-in
