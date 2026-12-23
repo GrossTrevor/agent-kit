@@ -20,6 +20,38 @@ hw_alive() {  # the pid may be in another namespace (a sandboxed `hawthorne stat
 hw_counts() {  # "<done>/<total> tasks done, <n> parked"
   jq -r '"\([.tasks[] | select(.status == "done")] | length)/\(.tasks | length) tasks done, \([.tasks[] | select(.status == "parked")] | length) parked"' "$RUN_JSON"
 }
+hw_halftime() {  # one push and one run note, on every outcome, so a run tries once. Counts go to kn_action, which checks them
+  local _hh_c _hh_d _hh_t _hh_p _hh_note _hh_secs _hh_why
+  _hh_c=$(jq -r '[([.tasks[] | select(.status == "done")] | length), (.tasks | length), ([.tasks[] | select(.status == "parked")] | length)] | map(tostring) | join(" ")' "$RUN_JSON" 2>/dev/null) || _hh_c=""
+  read -r _hh_d _hh_t _hh_p <<<"$_hh_c"
+  kn_action halftime "$_hh_d" "$_hh_t" "$_hh_p" || KN_OUT=none KN_WHY="the push was refused"
+  case $KN_OUT in
+    sent) _hh_note="halftime sent" ;;
+    dropped) _hh_note="halftime not sent: dropped" ;;
+    failed)
+      if [[ $KN_RC == 124 || $KN_RC == 137 ]]; then _hh_secs=$(kn_secs); _hh_note="halftime not sent: timed out after $_hh_secs s"
+      else _hh_note="halftime not sent: exited $KN_RC"; fi ;;
+    *) _hh_why=$(printf '%s' "${KN_WHY:-no notifier}" | tr -d '\000-\037\177'); _hh_note="halftime not sent: $_hh_why" ;;
+  esac
+  st_update '.halftime_sent = $at | note($n)' --arg n "$_hh_note"
+  return 0
+}
+hw_halftime_check() {  # hw_halftime_check time <now> | spend: the push, once, when half the time or half the spend is used
+  local _hh_key="" _hh_r
+  ka_val _hh_key NOTIFY_ACTIONS || return 0
+  [[ -n $_hh_key ]] || return 0
+  case ${1:-} in
+    time)
+      [[ ${2:-} =~ ^[0-9]{1,11}$ ]] || return 0
+      _hh_r=$(st -r --arg n "$2" '.halftime_sent == null and (.used_seconds | type) == "number" and (.segment_started | type) == "number" and (.budget_seconds | type) == "number"
+        and (.used_seconds + (($n | tonumber) - .segment_started) >= .budget_seconds / 2)' 2>/dev/null) || return 0 ;;
+    spend)
+      _hh_r=$(st -r '.halftime_sent == null and (.max_usd | type) == "number" and .max_usd > 0 and (.spent_usd | type) == "number" and .spent_usd >= .max_usd / 2' 2>/dev/null) || return 0 ;;
+    *) return 0 ;;
+  esac
+  [[ $_hh_r == true ]] || return 0
+  hw_halftime
+}
 hw_notifier() {  # sets HW_NOTIFY_PATH, or HW_NOTIFY_WHY (and returns 1): $HAWTHORNE_NOTIFY, else NOTIFY_CMD on PATH
   local rc=0
   kn_resolve || rc=1
@@ -150,7 +182,8 @@ hw_sane_numbers() {  # the lead can write the run file, and the supervisor's ari
     | fix("heartbeat_seconds"; whole(0); false) | fix("restarts"; whole(0); false) | fix("gate_lines_at_start"; whole(0); false)
     | fix("budget_seconds"; n(0); false) | fix("used_seconds"; n(0); false) | fix("spent_usd"; n(0); false)
     | fix("max_usd"; n(0); true) | fix("segment_started"; n(null; 1e11); true) | fix("per_session"; whole(null); true)
-    | fix("finished_at_launch"; whole(0); true)'
+    | fix("finished_at_launch"; whole(0); true)
+    | fix("halftime_sent"; if type == "string" then . else null end; true)'
 }
 hw_per_session() {  # prints the number, base 10; 9 digits at most so bash arithmetic can't overflow
   [[ "${1:-}" =~ ^[0-9]{1,9}$ ]] || die "--per-session: use a whole number of tasks, such as 3"
@@ -324,6 +357,7 @@ hw_classify_end() {  # hw_classify_end <lines to skip> <exit code>: sets .stop_r
   res=$(tail -n +"$((off + 1))" "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null | jq -R -c 'fromjson? | select(.type == "result")' 2>/dev/null | tail -n 1)
   spent=$(jq -R -s 'split("\n") | map(fromjson? | select(.type == "result" and .total_cost_usd)) | group_by(.session_id) | map(last.total_cost_usd) | add // 0' "$HW_DIR/stream-$RUN.jsonl" 2>/dev/null || echo 0)
   st_update '.spent_usd = $s' --argjson s "${spent:-0}"
+  hw_halftime_check spend
   err=$(tail -n 20 "$HW_DIR/stream-$RUN.err" 2>/dev/null)
   if [[ -n "$res" ]] && jq -e '.subtype == "error_max_budget_usd"' <<<"$res" >/dev/null; then
     st_update '.stop_reason = (.stop_reason // "spend-cap") | note("the spend cap was reached")'
@@ -382,6 +416,7 @@ hw_segment() {  # one lead session; returns when it ends. A fresh session each t
       fi
     fi
     if (( HB_EVERY > 0 && now - HB_LAST >= HB_EVERY )); then hw_heartbeat running; HB_LAST=$now; fi
+    hw_halftime_check time "$now"
   done
   wait "$cpid"; rc=$?
   hw_sane_numbers  # the lead's session is over: nothing it wrote is read before this

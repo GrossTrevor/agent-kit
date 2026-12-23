@@ -121,7 +121,8 @@ jt "workspace mock: the two guards still carry onFailure block, and nothing else
    == [[$ih + "/core/hooks/kit-guard-bash.sh", "block"], [$ih + "/core/hooks/kit-guard-tests.sh", "block"]]'
 jt "workspace mock: the gates and the formatter are still skipped by their needs, not by onFailure" \
   '[.skipped[].id] == ["stop-gate", "subagent-stop-gate", "format-and-lint", "record-verify"]
-   or [.skipped[].id] == ["stop-gate", "subagent-stop-gate", "format-and-lint"]'
+   or [.skipped[].id] == ["stop-gate", "subagent-stop-gate", "format-and-lint"]
+   or [.skipped[].id] == ["stop-gate", "subagent-stop-gate", "format-and-lint", "action-notify", "record-verify"]'
 
 # ================================================================================================================
 # R16: a bad onFailure refuses before anything is written (the library)
@@ -151,7 +152,7 @@ hj "$KD_A" "$CORE" "$KD" "$IH" "$(kitf of-null "$(ent k-null '"Notification"' nu
 code "control: a kit entry with onFailure null is accepted" 0
 J=$out
 jt "control: and registered without an onFailure key" \
-  '.hooks.Notification == [{hooks: [{type: "command", command: ($ih + "/kit/hooks/ok.sh")}]}]'
+  '[.hooks.Notification[] | select(.hooks[0].command == $ih + "/kit/hooks/ok.sh")] == [{hooks: [{type: "command", command: ($ih + "/kit/hooks/ok.sh")}]}]'
 CA='{"id": "c-ok", "event": "PreToolUse", "matcher": "Bash", "script": "hooks/a.sh", "timeout": null, "needs": []}'
 hj "$KD_A" "$(fcore blk "$CA" "$(ent c-blk '"PostToolUse"' '"Bash"' hooks/a.sh null '[]' '"block"')")" "$KD" "$IH"
 code 'control: a core entry with onFailure "block" is accepted' 0

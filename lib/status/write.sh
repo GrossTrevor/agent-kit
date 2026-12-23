@@ -128,6 +128,8 @@ set_phase() {
   [[ "$HUMAN_PHASES" != *" $p "* ]] || die "'$p' is the user's to report, because agents never open PRs, merge or deploy. Give the user the exact command: kit-status mark $slug $p"
   cur=$(store_load "$slug" | jq -r .phase)
   [[ "$HUMAN_PHASES" != *" $cur "* ]] || die "The user marked this spec '$cur'. Only the user can move it back (kit-status mark $slug phase $p)."
+  # Approval is the user's step (D-2 A). CLAUDECODE is a hint an agent session carries, not a boundary.
+  if [[ -n "${CLAUDECODE:-}" ]] && [[ "$p" == approved || ( "$cur" == drafting && "$p" != drafting ) ]]; then die "Approving a spec is the user's. Give the user the exact command: kit-status mark $slug approved"; fi
   if [[ "$p" == planned ]]; then
     sync_slug "$slug" >/dev/null
     [[ "$(store_load "$slug" | jq '.tasks | length')" -gt 0 ]] || die "can't mark '$slug' planned: plan.md has no ## Task index to import (columns: id | size | deps | milestones | goal)"
@@ -191,13 +193,13 @@ cmd_set() {
 
 # ---- mark: what only the user does ------------------------------------------------------------------
 cmd_mark() {
-  local slug=${1:-} what=${2:-} arg="" at; at=$(now_ts)
-  [[ -n "$slug" && -n "$what" ]] || die "usage: kit-status mark <slug> pr-open|merged|closed | deployed <stage> | milestone <id> | phase <phase> [--at <date>]"
+  local slug=${1:-} what=${2:-} arg="" cur at; at=$(now_ts)
+  [[ -n "$slug" && -n "$what" ]] || die "usage: kit-status mark <slug> approved|pr-open|merged|closed | deployed <stage> | milestone <id> | phase <phase> [--at <date>]"
   check_slug "$slug"; shift 2
   case "$what" in
     deployed|milestone|phase) arg=${1:-}; [[ -n "$arg" && "$arg" != --* ]] || die "kit-status mark $slug $what needs a value"; shift ;;
-    pr-open|merged|closed) ;;
-    *) die "unknown mark '$what' (pr-open, merged, deployed <stage>, closed, milestone <id>, phase <phase>)" ;;
+    approved|pr-open|merged|closed) ;;
+    *) die "unknown mark '$what' (approved, pr-open, merged, deployed <stage>, closed, milestone <id>, phase <phase>)" ;;
   esac
   while (( $# )); do
     case "$1" in
@@ -207,6 +209,11 @@ cmd_mark() {
   done
   require_writable; store_load "$slug" >/dev/null
   case "$what" in
+    approved)
+      cur=$(store_load "$slug" | jq -r .phase)
+      [[ "$cur" == drafting || "$cur" == approved ]] || die "$slug is already $cur; to correct it: kit-status mark $slug phase <phase you want>"
+      store_update "$slug" mark '.phase = "approved" | .history += [{at: $at, by: "mark", what: "phase", to: "approved"}]' --arg at "$at"
+      echo "$slug: marked approved" ;;
     pr-open|merged|closed)
       store_update "$slug" mark '.phase = $p | .history += [{at: $at, by: "mark", what: "phase", to: $p}]' --arg p "$what" --arg at "$at"
       echo "$slug: marked $what" ;;

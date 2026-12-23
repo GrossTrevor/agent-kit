@@ -332,9 +332,9 @@ jt "other keys take the layers' value (baseRef head); the user's own keys stay" 
 jt "PreToolUse: the layers' groups, then the user's others in order, the duplicate once; ours dropped in both forms" \
   '.hooks.PreToolUse == $l[0].hooks.PreToolUse + [$u[0].hooks.PreToolUse[0, 3, 4, 6]]'
 jt "Stop: the layers' groups only, the user's group under INSTALL_HOME (both forms) dropped" '.hooks.Stop == $l[0].hooks.Stop'
-jt "Notification, the user's only, is kept" '.hooks.Notification == $u[0].hooks.Notification'
+jt "Notification: the layers' group, then the user's, kept" '.hooks.Notification == $l[0].hooks.Notification + $u[0].hooks.Notification'
 jt "every other event is the layers' group for group" \
-  '. as $r | all($l[0].hooks | keys[] | select(. != "PreToolUse" and . != "Stop"); . as $e | $r.hooks[$e] == $l[0].hooks[$e])
+  '. as $r | all($l[0].hooks | keys[] | select(. != "PreToolUse" and . != "Stop" and . != "Notification"); . as $e | $r.hooks[$e] == $l[0].hooks[$e])
    and ((.hooks | keys) == (($l[0].hooks | keys) + ["Notification"] | unique))'
 if cmp -s "$USER" "$WORK/user.orig"; then ok; else bad "the merge leaves the user's file byte-identical"; fi
 eq "the merge adds and removes nothing beside the user's file" "$(ls -lA --time-style=+%s "$HOME/.claude")" "$before"

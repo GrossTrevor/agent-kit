@@ -100,6 +100,10 @@ mb_parse() {  # mb_parse < campaign.md → JSON
                         else {slug: ., tasks: null} end)),
              deps: ([$ls[] | select(test("^\\s*[-*]\\s*depends on\\s*:"; "i")) | sub("^\\s*[-*]\\s*depends on\\s*:\\s*"; ""; "i")] | first // ""
                     | [splits("[ ,]+")] | map(select(. != "" and (ascii_downcase != "none")))),
+             stack: [$ls[] | select(test("^[-*]\\s*stack\\s*:"; "i")) | sub("^[-*]\\s*stack\\s*:\\s*"; ""; "i") | trim | . as $t
+                     | [splits("\\s+")] as $w
+                     | if ($w | length) == 3 and $w[1] == "on" and ($w[0] | test("^[a-z0-9][a-z0-9._-]*$")) and ($w[2] | test("^[a-z0-9][a-z0-9._-]*$"))
+                       then {slug: $w[0], on: $w[2]} else {bad: $t} end],
              exit: (if $ex == null then [] else [$ls[($ex + 1):][] | select(test("^\\s{2,}[-*] ")) | sub("^\\s+[-*] +"; "") | trim] end)}]
       }'
 }
@@ -126,12 +130,32 @@ mb_lint_json() {  # stdin: mb_parse's JSON → one problem a line (empty: fine)
       | (if .id == null then "stage \"\(.title)\": its heading must be ### <id>: <title>" else empty end),
         (if (.covers | length) == 0 then "\(.id): needs \"- Covers: <spec>\" (or <spec>: T1 T2)" else empty end),
         (if (.exit | length) == 0 then "\(.id): needs \"- Exit criteria:\" with at least one indented bullet" else empty end),
-        (.deps[] as $d | if ([$c.stages[:$i][].id] | index($d)) == null then "\(.id) depends on \($d), which is not an earlier stage" else empty end))'
+        (.deps[] as $d | if ([$c.stages[:$i][].id] | index($d)) == null then "\(.id) depends on \($d), which is not an earlier stage" else empty end),
+        ([.covers[].slug] as $cv | .id as $sid | (.stack // []) as $st
+         | ($st | map(select(.bad == null)) | map({(.slug): .on}) | add // {}) as $on
+         | ($st | length) as $n
+         | $st | to_entries[] | .key as $k | .value as $e
+         | if $e.bad != null then "\($sid): Stack: \($e.bad): needs <spec> on <spec>"
+           else $e.slug as $a | $e.on as $b | "\($sid): Stack: \($a) on \($b): " as $p
+             | ($st[:$k] | map(.slug)) as $before
+             | ([$a, $b] | unique | .[] | select(. as $x | ($cv | index($x)) == null) | $p + "\(.) isn'"'"'t in Covers"),
+               (if $a == $b then $p + "a spec can'"'"'t stack on itself" else empty end),
+               (if ($before | index($a)) != null then $p + "\($a) is stacked twice" else empty end),
+               (if ($cv | index($a)) != null and ($cv | index($b)) != null and ($cv | index($b)) > ($cv | index($a))
+                then $p + "\($b) comes after \($a) in Covers" else empty end),
+               (if $a != $b then
+                  ([limit($n + 1; $a | recurse($on[.]; . != null))] | .[1:]) as $path
+                  | if ($path | index($a)) != null then
+                      ([$st | to_entries[] | select(.value.slug as $x | $x == $a or ($path | index($x)) != null) | .key] | min) as $first
+                      | if $first == $k then $p + "a cycle" else empty end
+                    else empty end
+                else empty end)
+           end))'
 }
 
 # ---- state -------------------------------------------------------------------------------------------------------
 mb_stage_fields() {  # stdin: parsed JSON → the stages as the state keeps them
-  jq -c '[.stages[] | {id, title, covers, deps, exit: [.exit | to_entries[] | {n: (.key + 1), text: .value, result: null, note: null}],
+  jq -c '[.stages[] | {id, title, covers, deps, stack: [(.stack // [])[] | {slug, on}], exit: [.exit | to_entries[] | {n: (.key + 1), text: .value, result: null, note: null}],
      status: "pending", run: null, from: null, branches: [], prepped_at: null, started_at: null, finished_at: null,
      merged_at: null, outcome: null, parked_resolved: false}]'
 }
@@ -176,13 +200,13 @@ cmd_approve() {
     | ($old | map(select(.status != "pending" and .status != "prepped")) | map({(.id): .}) | add // {}) as $kept
     | [$new[] | . as $n | ($kept[$n.id] // (($old[] | select(.id == $n.id)) // null)) as $o
        | if $kept[$n.id] then $kept[$n.id]
-         elif $o != null and ($o | {covers, deps, exit: [.exit[].text], title}) == ($n | {covers, deps, exit: [.exit[].text], title}) then $o
+         elif $o != null and ($o | {covers, deps, stack: (.stack // []), exit: [.exit[].text], title}) == ($n | {covers, deps, stack: (.stack // []), exit: [.exit[].text], title}) then $o
          else $n end]
     | . as $stages
     | {stages: $stages,
        dropped: [$old[] | select(.status != "pending" and .status != "prepped") | .id | select(([$stages[].id] | index(.)) == null)],
        changed: [$new[] | . as $n | select(any($old[]; .id == $n.id and .status != "pending" and .status != "prepped") | not)
-                 | select((any($old[]; .id == $n.id and (({covers, deps, exit: [.exit[].text], title}) == ($n | {covers, deps, exit: [.exit[].text], title})))) | not) | .id]}' "$STATE")
+                 | select((any($old[]; .id == $n.id and (({covers, deps, stack: (.stack // []), exit: [.exit[].text], title}) == ($n | {covers, deps, stack: (.stack // []), exit: [.exit[].text], title})))) | not) | .id]}' "$STATE")
   [[ "$(jq '.dropped | length' <<<"$merged")" == 0 ]] || die "campaign.md drops $(jq -r '.dropped | join(", ")' <<<"$merged"), which already ran: a stage's record stays"
   local was changed; was=$(st -r '.approved.sha // ""'); changed=$(jq -r '.changed | join(", ")' <<<"$merged")
   mb_update '.stages = $m.stages | .title = $p.title | .budget = $p.budget

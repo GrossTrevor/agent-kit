@@ -28,6 +28,7 @@
 ### S1: <title>
 - Covers: <spec slug>   (or <spec slug>: T1 T2 for some of its tasks; several specs separated by ;)
 - Depends on: none
+<!-- - Stack: <spec slug> on <spec slug>   (two specs in this stage that share files: the first starts from the second's branch) -->
 - Exit criteria:
   - <checkable at the end of the night: what passes, what exists>
 

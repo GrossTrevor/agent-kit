@@ -79,6 +79,7 @@ GUARD_SNAPSHOT_RULES
 PROTECTED_TEST_GLOBS
 SANDBOX_PROBE_CMD	demo probe
 NOTIFY_CMD	demo-notify
+NOTIFY_ACTIONS
 FINGERPRINT_EXCLUDE	^(\.agent/|notes/)
 REQUIRED_TOOLS	git jq claude ;; git
 INSTALL_HOME	~/.local/share/demo-kit

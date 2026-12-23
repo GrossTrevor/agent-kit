@@ -95,6 +95,7 @@ KA_KEYS=(
   "PROTECTED_TEST_GLOBS|a||globs of test files the guard protects, added to the built-in list"
   "SANDBOX_PROBE_CMD|s||a sandbox-excluded command whose result shows where it ran (empty: no probe)"
   "NOTIFY_CMD|s||reads one JSON line {message} on stdin and pushes it; content-free"
+  "NOTIFY_ACTIONS|s||set (any value, e.g. on) to push the user when Claude needs an action: approval, input, sign-in; also Hawthorne's halftime"
   "FINGERPRINT_EXCLUDE|s|^(\\.agent/|docs/|\\.claude/worktrees/)|\\.md\$|an ERE: paths that aren't source"
   "REQUIRED_TOOLS|a|git jq claude|tools health checks for"
   "INSTALL_HOME|s|~/.local/share/{{KIT_NAME}}|where the installer puts the kit; an earlier install of the same kit there is replaced"
