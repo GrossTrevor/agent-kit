@@ -31,8 +31,9 @@ ki_home_sums() {
   : > "$2" || return 1
   for ki_home_f in ${ki_home_all[@]+"${ki_home_all[@]}"}; do
     if [[ -L $1/$ki_home_f ]]; then
-      ki_home_t=$(readlink -- "$1/$ki_home_f") || return 1
-      ki_home_h=$(printf 'symlink:%s' "$ki_home_t" | "${ki_home_sha[@]}") || return 1
+      # The x keeps the target's own trailing newlines, which a command substitution would drop.
+      ki_home_t=$(readlink -n -- "$1/$ki_home_f" && printf x) || return 1
+      ki_home_h=$(printf 'symlink:%s' "${ki_home_t%x}" | "${ki_home_sha[@]}") || return 1
       ki_home_h=${ki_home_h%% *}
     else
       ki_home_h=${ki_home_hash[ki_home_i]-}
@@ -79,7 +80,7 @@ ki_home_carry() {
     ki_home_n=$ki_home_f ki_home_i=1
     while [[ -e $3/$ki_home_n || -L $3/$ki_home_n ]]; do
       if [[ -L $1/$ki_home_f && -L $3/$ki_home_n ]]; then
-        [[ $(readlink -- "$1/$ki_home_f") != "$(readlink -- "$3/$ki_home_n")" ]] || continue 2
+        [[ $(readlink -n -- "$1/$ki_home_f" && printf x) != "$(readlink -n -- "$3/$ki_home_n" && printf x)" ]] || continue 2
       elif [[ ! -L $1/$ki_home_f && ! -L $3/$ki_home_n ]] && cmp -s -- "$1/$ki_home_f" "$3/$ki_home_n"; then
         continue 2
       fi

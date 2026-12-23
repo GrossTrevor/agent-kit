@@ -81,6 +81,8 @@ kt_bounded() {
   local LC_ALL=C kt_max=1048576 kt_re='^[0-9a-f]{64}  (.+)$'
   local kt_tool kt_size kt_bsize kt_old kt_new kt_disk=/dev/null kt_i kt_s kt_name kt_hit kt_risk
   local -a kt_a=() kt_b=() kt_srcs=()
+  # bash takes it from BASHOPTS in the environment, and every comparison below would then ignore letter case.
+  shopt -u nocasematch
   [[ -n "$run_base" ]] || kt_no "The base branch isn't there to compare with"
   kt_bsize=$(git -C "$root" cat-file -s "$run_base:$rel" 2>/dev/null) && [[ "$kt_bsize" =~ ^[0-9]+$ ]] \
     || kt_no "The base branch's copy can't be read"
@@ -100,24 +102,32 @@ kt_bounded() {
   # The text the edit would leave, between a flag and an "x" that keeps its trailing newlines. Sizes are checked before a
   # replacement is built, and edits are counted, so the hook can't be run out of memory or time. The flag: Claude Code
   # can take the following newline too when new_string is empty, so what such a deletion leaves isn't certain.
+  # work and hits bound the time: each edit reads the whole text again, and every match costs a piece.
   kt_new=$(jq -j --argjson max "$kt_max" --argjson size "$kt_size" --rawfile disk "$kt_disk" '
     def str: if type == "string" and utf8bytelength <= $max and (split("\u0000") | length) <= 1 then . else error("str") end;
+    # jq'"'"'s join copies what it has built for each piece, so many pieces are joined in groups.
+    def glue($s): if length > 256 then [range(0; length; 256) as $i | .[$i:$i + 256] | join($s)] | glue($s) else join($s) end;
     def one($e): ($e.old_string | str) as $o | ($e.new_string | str) as $n | ($e.replace_all // false) as $all
-      | .t as $t | if $o == "" or ($all | type) != "boolean" then error("edit") else $t | split($o) end
+      | .t as $t | if $o == "" or ($all | type) != "boolean" then error("edit") else . end
+      | ($t | utf8bytelength) as $len | (.work + $len) as $work | (.hits + $len / ($o | utf8bytelength)) as $hits
+      | if $work > 16777216 or $hits > 262144 then error("work") else $t | split($o) end
       | if length < 2 then error("not found")
-        elif $all and ($t | utf8bytelength) + (length - 1) * (($n | utf8bytelength) - ($o | utf8bytelength)) > $max then error("size")
+        elif $all and $len + (length - 1) * (($n | utf8bytelength) - ($o | utf8bytelength)) > $max then error("size")
         else . end
-      | {t: ((if $all then join($n) else .[0] + $n + (.[1:] | join($o)) end) | str),
-         risk: ($n == "" and ($o | endswith("\n") | not) and ($t | split($o + "\n") | length) > 1)};
-    .tool_name as $tool | .tool_input as $in
-    | if $tool == "Write" then {t: ($in.content | str), risk: false}
-      elif ($disk | utf8bytelength) != $size then error("disk")
-      elif $tool == "Edit" then {t: ($disk | str)} | one($in)
-      elif $tool == "MultiEdit" and ($in.edits | type == "array" and length > 0 and length <= 100) then
-        reduce $in.edits[] as $e ({t: ($disk | str), risk: false}; .risk as $r | one($e) | .risk = (.risk or $r))
-      else error("tool") end
-    | (if .risk then "1" else "0" end) + .t + "x"' <<<"$input" 2>/dev/null) && [[ "$kt_new" == [01]*x ]] \
+      | {t: ((if $all then glue($n) else .[0] + $n + (.[1:] | glue($o)) end) | str),
+         risk: ($n == "" and ($o | endswith("\n") | not) and ($t | split($o + "\n") | length) > 1),
+         work: $work, hits: $hits};
+    try (.tool_name as $tool | .tool_input as $in
+      | if $tool == "Write" then {t: ($in.content | str), risk: false}
+        elif ($disk | utf8bytelength) != $size then error("disk")
+        elif $tool == "Edit" then {t: ($disk | str)} | one($in)
+        elif $tool == "MultiEdit" and ($in.edits | type == "array" and length > 0 and length <= 100) then
+          reduce $in.edits[] as $e ({t: ($disk | str), risk: false}; .risk as $r | one($e) | .risk = (.risk or $r))
+        else error("tool") end
+      | (if .risk then "1" else "0" end) + .t + "x")
+    catch if . == "work" then "W" else error end' <<<"$input" 2>/dev/null) && [[ "$kt_new" == W || "$kt_new" == [01]*x ]] \
     || kt_no "What this edit would leave can't be worked out: check that old_string is in the file as written; at most 100 edits and 1 MiB"
+  [[ "$kt_new" != W ]] || kt_no "This edit is too much work to check: use fewer edits, a longer old_string, or Write"
   kt_risk=${kt_new:0:1} kt_new=${kt_new:1:${#kt_new}-2}
 
   # Each read is checked: a here-string fails when bash can't make its temp file.

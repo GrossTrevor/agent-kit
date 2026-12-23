@@ -349,9 +349,11 @@ place() {  # place <src> <dest>
   esac
 }
 pend_keep() {  # pend_keep <dest>: the kit's version and a diff under $SCRATCH/pending, then the Kept item
-  local dest=$1 rel pc t='~' rc
-  rel=${dest#"$HOME"/}
-  pc=$SCRATCH/pending/$rel
+  local dest=$1 rel prel pc t='~' rc
+  rel=${dest#"$HOME"/} prel=$rel
+  # pending/install-home/ holds the saved edits. Adding .kit to every name of this shape keeps any two apart.
+  [[ ! $rel =~ ^(install-home(\.kit)*)(/.*)?$ ]] || prel=${BASH_REMATCH[1]}.kit${BASH_REMATCH[3]}
+  pc=$SCRATCH/pending/$prel
   mkdir -p -- "$(dirname -- "$pc")" || ki_die "step $step: can't write the scratch directory"
   cp -p -- "$OUT_SRC" "$pc" || ki_die "step $step: can't copy the kit's version of $dest"
   if [[ -f $dest ]]; then
@@ -360,7 +362,7 @@ pend_keep() {  # pend_keep <dest>: the kit's version and a diff under $SCRATCH/p
       rc=$?
       if (( rc > 1 )); then
         rm -f -- "$pc.diff"
-        ki_warn "diff failed on $(ki_tilde "$dest"): no diff for it, only the kit's version in $(ki_tilde "$CFG/pending/$rel")"
+        ki_warn "diff failed on $(ki_tilde "$dest"): no diff for it, only the kit's version in $(ki_tilde "$CFG/pending/$prel")"
       fi
     elif (( ! NO_DIFF_WARNED )); then
       NO_DIFF_WARNED=1
@@ -368,9 +370,9 @@ pend_keep() {  # pend_keep <dest>: the kit's version and a diff under $SCRATCH/p
     fi
   fi
   if [[ -f $pc.diff ]]; then
-    S_KEPT+=("$(ki_tilde "$dest"): edited, so not overwritten; the kit's version and a diff: $(ki_tilde "$CFG/pending/$rel").diff")
+    S_KEPT+=("$(ki_tilde "$dest"): edited, so not overwritten; the kit's version and a diff: $(ki_tilde "$CFG/pending/$prel").diff")
   else
-    S_KEPT+=("$(ki_tilde "$dest"): edited, so not overwritten; the kit's version: $(ki_tilde "$CFG/pending/$rel")")
+    S_KEPT+=("$(ki_tilde "$dest"): edited, so not overwritten; the kit's version: $(ki_tilde "$CFG/pending/$prel")")
   fi
 }
 for f in "$IH"/core/agents/*.md; do
