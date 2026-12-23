@@ -16,8 +16,8 @@ saying so. For ordinary names nothing moves: the fingerprint is byte-identical t
   fingerprint, so its edits passed the gate.
 - A killed `regular_files_z` gives no fingerprint; it used to give one that missed files.
 - `kc_repos` reads `kit_list_repos`' output in the C locale, so a repo whose name holds a control byte after an invalid UTF-8
-  byte is no longer skipped. It returns 1 when a repo can't be entered (the others are still listed) or its list can't be
-  read.
+  byte is no longer skipped. It returns 1 when a repo can't be entered (the others are still listed), when a
+  repo that `WORKSPACE_REPOS` matches has a newline in its path, or when its list can't be read.
 - `kc_repos` returns 0 whenever it finishes its list (D-1 A), so a non-zero status means a failed list. `kit-info tidy` and
   the other callers that read the status no longer fail when the last match of `WORKSPACE_REPOS` isn't a repo. Under
   `noglob` it returns 1, as in 0.8.3 (D-2 A).
@@ -68,7 +68,7 @@ red on the code before its task and green after it, on both mock kits where it a
 
 New: `tests/test-fingerprint-repos-0-9-0.sh` (T1), `tests/test-changed-exclude-0-9-0.sh` (T2) and
 `tests/test-path-print-0-9-0.sh` (T3), and the review fix rounds' `tests/test-gate-review-r1-0-9-0.sh`,
-`tests/test-gate-review-r1b-0-9-0.sh` and `tests/test-gate-review-r2-0-9-0.sh`.
+`tests/test-gate-review-r1b-0-9-0.sh`, `tests/test-gate-review-r2-0-9-0.sh` and `tests/test-gate-review-r3-0-9-0.sh`.
 
 Locked edit, the user's: `tests/test-verify-diff-paths-0-8-2.sh`.
 
@@ -85,15 +85,18 @@ To file in the backlog at the check-in (a run can't write it):
   `lib/status/store.sh`, `lib/hawthorne/policy.sh`, `lib/hawthorne/run.sh`, `lib/hawthorne/report.sh`, `lib/moab/stage.sh`,
   `lib/metrics/history.sh` and `av_ratchet_attention`.
 - Other loops still read repo names in the caller's locale: `av_ws_base_warnings` and `av_ws_cwd_repo`
-  (`lib/verify/workspace.sh`), the ratchet, `lib/status/store.sh`, `bin/kit-metrics`, `lib/slots/brief.sh` and
-  `lib/slots/surface.sh`. Read, not reproduced.
+  (`lib/verify/workspace.sh`), the ratchet, `lib/status/store.sh`, `lib/status/handoff.sh`, `lib/tidy.sh`, `bin/kit-metrics`,
+  `lib/slots/brief.sh` and `lib/slots/surface.sh`. Read, not reproduced.
 - `DIFF_CMD` inherits the workspace's repo list on stdin (`lib/verify/diff.sh`). A command that reads stdin would drop the
   remaining repos from the change report. Read, not reproduced; 0.8.3 has it too.
+- `diff_render` (`lib/verify/diff.sh`) ignores a file list it can't read back. A whole `agent-verify diff` fails earlier, at
+  the same list, so no report is lost today.
 - Step labels, `full`'s attention lines and warnings print a workspace repo's name as it is, control bytes included.
 - Bytes 0x80 to 0x9f aren't escaped (R12 stops at 0x7f), and some terminals act on them.
 
 By design:
 - Lines that stack modules write, and dependency lines, aren't escaped. Neither is a backtick or other markdown in a name.
-- `kc_repos` is line-based: a repo path that holds a newline, from `kit_list_repos`, isn't supported.
+- `kit_list_repos` prints one repo a line, so a repo path that holds a newline isn't supported there: its changes can pass
+  the Stop gate, as in 0.8.3.
 - git's own error messages in the change list are now in English, because git runs in the C locale there.
 - The pipeline status checks were run on bash 5.3 only; no older bash was available.
