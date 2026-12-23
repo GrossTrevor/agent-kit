@@ -5,10 +5,29 @@
 
 pp__trim() { local s=$1; s=${s#"${s%%[! $'\t']*}"}; s=${s%"${s##*[! $'\t']}"}; printf '%s' "$s"; }
 
+# A bounded row is one whose change starts `sum lines:`: in a run the test guard then lets the file change only in the
+# sums of the sources listed after it, so a locked sum fixture can be pinned without opening every line of it (B-51).
+
+# pp__b_why <the list after `sum lines:`>: what is wrong with its first bad source, or nothing.
+pp__b_why() {
+  local pp__b_rest="$1," pp__b_e
+  while [[ -n "$pp__b_rest" ]]; do
+    pp__b_e=$(pp__trim "${pp__b_rest%%,*}") || return 1
+    pp__b_rest=${pp__b_rest#*,}
+    if [[ -z "$pp__b_e" ]]; then printf 'an empty source'
+    elif [[ "$pp__b_e" == /* ]]; then printf 'an absolute source'
+    elif [[ "$pp__b_e" == *..* ]]; then printf 'a source holding ..'
+    elif [[ "$pp__b_e" == *[*?[]* ]]; then printf 'a glob character in a source'
+    elif [[ "$pp__b_e" == *[[:cntrl:]]* ]]; then printf 'a control character in a source'
+    else continue; fi
+    return 0
+  done
+}
+
 # pp_table: the plan on stdin; prints file<TAB>task<TAB>change per row. Exit 1 and the bad row on stderr: a plan that
 # can't be read must never look like "nothing pinned".
 pp_table() {
-  local plan ids rows l rest file task change seen=$'\n' out="" why
+  local plan ids rows l rest file task change seen=$'\n' out="" why pp__b_key
   plan=$(cat) || return 1
   # The Task index heading is matched as kit-status matches it (a prefix), and its header and rule rows are dropped.
   ids=$(awk '/^## /{on = (index(tolower($0), "## task index") == 1); hdr = 1; next}
@@ -39,13 +58,18 @@ pp_table() {
     elif [[ "$file" == *[*?[]* ]]; then why="a glob character in file"
     elif [[ "$file" == *[[:cntrl:]]* ]]; then why="a control character in file"
     elif [[ "${change//$'\t'/ }" == *[[:cntrl:]]* ]]; then why="a control character in change"
-    elif ! grep -qxF -- "$task" <<<"$ids"; then why="a task that isn't in ## Task index"; fi
+    elif ! grep -qxF -- "$task" <<<"$ids"; then why="a task that isn't in ## Task index"
+    # Tabs become spaces in the output, so the row is recognised as the guard will read it.
+    elif [[ "${change//$'\t'/ }" == "sum lines:"* ]]; then why=$(pp__b_why "${change#*:}") || return 1; fi
     if [[ -n "$why" ]]; then
       printf 'plan.md ## Pinned locked edits: %s in the row: %s\n' "$why" "$(printf '%s' "$l" | tr -d '\000-\010\013-\037\177')" >&2
       return 1
     fi
-    [[ "$seen" != *$'\n'"$file"$'\t'"$task"$'\n'* ]] || continue
-    seen+="$file"$'\t'"$task"$'\n'
+    # A bounded row is only a duplicate of the same bounded row: dropping it behind a whole-file one would unbound the file.
+    pp__b_key="$file"$'\t'"$task"
+    [[ "${change//$'\t'/ }" != "sum lines:"* ]] || pp__b_key+=$'\t'"$change"
+    [[ "$seen" != *$'\n'"$pp__b_key"$'\n'* ]] || continue
+    seen+="$pp__b_key"$'\n'
     out+="$file"$'\t'"$task"$'\t'"${change//$'\t'/ }"$'\n'
   done <<<"$rows"
   printf '%s' "$out"
@@ -126,4 +150,26 @@ pp_pinned_ok() {
   # Slurped, so a file of several JSON documents is refused whole rather than judged by its last one.
   jq -es --arg f "$1" 'length == 1 and (.[0] | type == "array" and all(.[]; type == "object" and (.file | type) == "string")
     and any(.[]; .file == $f))' < "$pins" >/dev/null 2>&1 || return 1
+}
+
+# pp_pinned_bound <file as R1 writes it>: the sources of every bounded row for the file, one a line; nothing when no row
+# bounds it, so any bounded row wins over a whole-file one (R15). Exit 1, never "not bounded", when pinned.json can't be
+# read or trusted, or a bounded row's list is empty or malformed.
+pp_pinned_bound() {
+  local pb_ap=${HAWTHORNE_APPROVED:-} pb_kn="" pb_pre pb_real pb_pins pb_size
+  [[ "$pb_ap" == /* && "$pb_ap" != *..* && "${HOME:-}" == /* ]] || return 1
+  ka_val pb_kn KIT_NAME || return 1
+  [[ -n "$pb_kn" ]] || return 1
+  pb_real=$(realpath -e -- "$pb_ap" 2>/dev/null) && pb_pre=$(realpath -e -- "$HOME/.local/state/$pb_kn/hawthorne/approved" 2>/dev/null) || return 1
+  [[ -n "$pb_pre" && "$pb_real" == "$pb_pre"/* && -f "$pb_real" ]] || return 1
+  pb_pins=${pb_real%/*}/pinned.json
+  [[ -f "$pb_pins" && ! -L "$pb_pins" && -r "$pb_pins" ]] || return 1
+  pb_size=$(stat -c %s -- "$pb_pins" 2>/dev/null) && [[ "$pb_size" =~ ^[0-9]+$ ]] && (( pb_size <= 1048576 )) || return 1
+  # The entries are checked again here because the caller reads them one a line.
+  jq -rs --arg f "$1" 'if length == 1 and (.[0] | type == "array" and all(.[]; type == "object" and (.file | type) == "string"))
+      then .[0] else error("shape") end
+    | [ .[] | select(.file == $f) | .change | select(type == "string" and startswith("sum lines:"))
+        | (.[10:] | if . == "" then [.] else split(",") end)[] | gsub("^[ \t]+|[ \t]+$"; "")
+        | if . == "" or startswith("/") or contains("..") or test("[*?\\[[:cntrl:]]") then error("source") else . end ]
+    | .[]' < "$pb_pins" 2>/dev/null || return 1
 }
