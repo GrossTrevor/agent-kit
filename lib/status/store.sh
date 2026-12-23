@@ -160,6 +160,13 @@ history_file() {  # finished tasks with real timestamps, across every spec in th
   echo "$h"
 }
 metrics_rows() { local c; c="$MAIN/$(ka_get METRICS_FILE)"; if [[ -f "$c" ]]; then echo $(( $(wc -l < "$c") - 1 )); else echo 0; fi; }
+bl_map_file() {  # prints a file holding {"B-<n>": {status}}; a file, because view_json runs in subshells
+  local bl_f="$CTX/backlog-map.json"
+  if [[ ! -f "$bl_f" ]]; then
+    { bl_parse | jq -c 'map({key: .id, value: {status}}) | from_entries'; } > "$bl_f" 2>/dev/null || echo '{}' > "$bl_f"
+  fi
+  echo "$bl_f"
+}
 view_json() {  # view_json <slug> → the computed view
   local slug=$1 st="$CTX/st-$1.json" rv ev rverdict="" rconf=0 everdict="" last ship=false f
   store_load "$slug" > "$st"
@@ -183,8 +190,8 @@ view_json() {  # view_json <slug> → the computed view
     --slurpfile h "$(history_file)" --argjson files "$files" --arg now "$(now_ts)" --arg today "$(today)" \
     --arg rv "$rv" --arg rverdict "$rverdict" --argjson rconf "${rconf:-0}" --arg ev "$ev" --arg everdict "$everdict" \
     --argjson ship "$ship" --argjson last "${last:-0}" --argjson metrics "$(metrics_rows)" --argjson names "$(names_json)" \
-    --argjson workdays "$wd" --arg wdraw "$wdraw" \
-    'include "view"; {workdays: $workdays, workdays_raw: $wdraw, status: $s[0], decisions: $d[0], boxes: $b[0], history: $h[0], files: $files, now: $now, today: $today,
+    --argjson workdays "$wd" --arg wdraw "$wdraw" --slurpfile bl "$(bl_map_file)" \
+    'include "view"; {backlog: $bl[0], workdays: $workdays, workdays_raw: $wdraw, status: $s[0], decisions: $d[0], boxes: $b[0], history: $h[0], files: $files, now: $now, today: $today,
       review: {path: $rv, first: $rverdict, confirmed: $rconf}, evidence: {path: $ev, first: $everdict},
       git: {ship: $ship, last_commit: $last}, metrics_rows: $metrics, names: $names} | view' \
     || die "couldn't compute the view for '$slug' (kit bug or a hand-edited status file)"
