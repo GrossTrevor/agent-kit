@@ -412,7 +412,7 @@ kc_repos() {
       [[ -n "$d" ]] || continue
       [[ "$d" == /* ]] || d="$main/$d"
       if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || return 1; fi
-    done <<<"$out"
+    done <<<"$out" || return 1  # bash may fail to create a long here-string's temp file: the loop then never runs
     return 0
   fi
   # Under noglob the patterns can't be expanded: a failed list, not an empty one (D-2).
@@ -423,7 +423,7 @@ kc_repos() {
     for d in "$main"/$g; do
       if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || return 1; fi
     done
-  done <<<"$globs"
+  done <<<"$globs" || return 1
   return 0
 }
 kc_repo_name() { local r=${1#"$2"/}; [[ "$r" == "$1" ]] && r=$(basename "$1"); echo "$r"; }  # kc_repo_name <repo> <main>

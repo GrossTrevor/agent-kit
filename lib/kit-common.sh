@@ -167,8 +167,9 @@ kit_changed_source() {
       [[ -n "$r" ]] || continue
       n=$(kc_repo_name "$r" "$root")
       out=$(kc_repo_changed "$r" "$root") || return 1
-      while IFS= LC_ALL=C read -r f; do [[ -z "$f" ]] || kc_cs_all+="$n/$f"$'\n'; done <<<"$out"
-    done <<<"$kc_cs_repos"
+      # A loop whose here-string bash can't create never runs: unchecked, that reads as "nothing changed".
+      while IFS= LC_ALL=C read -r f; do [[ -z "$f" ]] || kc_cs_all+="$n/$f"$'\n'; done <<<"$out" || return 1
+    done <<<"$kc_cs_repos" || return 1
     printf '%s' "$kc_cs_all"
     return 0
   fi

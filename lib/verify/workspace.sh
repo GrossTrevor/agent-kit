@@ -66,7 +66,7 @@ av_ws_each() {
       UNTESTED_ITEMS[i]="${UNTESTED_ITEMS[i]%% *} $AV_REPO_LABEL/${UNTESTED_ITEMS[i]#* }"
     done
     ROOT=$ws; AV_REPO_LABEL=""
-  done <<<"$av_repos"
+  done <<<"$av_repos" || fail_now 'at "changed files"'
 }
 
 # av_ws_root_plan <fast|full> (core-verify-kit R8-R11): at a workspace root, before av_ws_each, each VERIFY_STACKS
@@ -86,7 +86,7 @@ av_ws_root_plan() {
       [[ -n "$r" ]] || continue
       changed=$(kit_changed_source "$r" "$ws") || fail_now 'at "changed files"'
       if [[ -n "$changed" ]]; then any=1; break; fi
-    done <<<"$av_repos"
+    done <<<"$av_repos" || fail_now 'at "changed files"'
   fi
   (( any )) || return 0
   while IFS= read -r e; do

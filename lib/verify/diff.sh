@@ -143,7 +143,7 @@ diff_collect() {  # one repo's (or checkout's) change facts, set in mode_diff's 
     if kit_vendored "$ROOT" "$f"; then
       attn+="- **vendored code** (belongs upstream): \`$(kc_print_path <<<"$f")\`"$'\n'; n_risk=$((n_risk + 1))
     fi
-  done <<<"$files"
+  done <<<"$files" || fail_now 'at "changed files"'
 
   # Each applied module: its targets for the affected packages, and its dependency changes since the merge-base.
   ka_val stacks VERIFY_STACKS

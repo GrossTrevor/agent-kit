@@ -94,7 +94,7 @@ untested_account() {
       while IFS= LC_ALL=C read -r f; do
         [[ -n "$f" ]] || continue
         UNTESTED_ITEMS+=("file $f"); UNTESTED_FILES=$((UNTESTED_FILES + 1))
-      done <<<"$changed"
+      done <<<"$changed" || fail_now 'at "changed files"'
     fi
   fi
   kit_scope "$ROOT" || return 0   # not kit-enabled: no fingerprint, so no record
