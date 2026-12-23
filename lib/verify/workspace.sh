@@ -49,7 +49,8 @@ av_ws_each() {
   if ! av_ws_active; then "$@"; return; fi
   # Captured first: a cut-short list would leave repos unchecked under a stamp that covers them.
   av_repos=$(kc_repos "$ws") || fail_now 'at "changed files"'
-  while IFS= read -r r; do
+  # In a UTF-8 locale read can drop a byte of a name, which may then spell another, clean repo.
+  while IFS= LC_ALL=C read -r r; do
     [[ -n "$r" ]] || continue
     if (( ! ALL )); then
       changed=$(kit_changed_source "$r" "$ws") || fail_now 'at "changed files"'
@@ -82,7 +83,7 @@ av_ws_root_plan() {
   else
     # This list is read before av_ws_each's own: if only this one failed, the root plan would be skipped and fast pass.
     av_repos=$(kc_repos "$ws") || fail_now 'at "changed files"'
-    while IFS= read -r r; do
+    while IFS= LC_ALL=C read -r r; do  # byte-exact, as in av_ws_each
       [[ -n "$r" ]] || continue
       changed=$(kit_changed_source "$r" "$ws") || fail_now 'at "changed files"'
       if [[ -n "$changed" ]]; then any=1; break; fi

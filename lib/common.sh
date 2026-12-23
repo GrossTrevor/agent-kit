@@ -404,16 +404,17 @@ git_holds_rest() {
 # kc_repos <main>: the git repos the kit works on, absolute paths. Repo mode: the one repo. A non-zero status is a
 # failed list, never a last match that isn't a repo (D-1).
 kc_repos() {
-  local main=$1 g d out globs
+  local main=$1 g d out globs kc_rp_rc=0
   if ! kc_multi; then echo "$main"; return 0; fi
+  # A repo that can't be entered fails the list only at its end: callers that ignore the status keep the others.
   if out=$(cd "$main" && ka_call kit_list_repos); then
     # read can drop a byte of a directory name in a UTF-8 locale, and the repo would be skipped.
     while IFS= LC_ALL=C read -r d; do
       [[ -n "$d" ]] || continue
       [[ "$d" == /* ]] || d="$main/$d"
-      if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || return 1; fi
+      if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || kc_rp_rc=1; fi
     done <<<"$out" || return 1  # bash may fail to create a long here-string's temp file: the loop then never runs
-    return 0
+    return "$kc_rp_rc"
   fi
   # Under noglob the patterns can't be expanded: a failed list, not an empty one (D-2).
   [[ $- != *f* ]] || return 1
@@ -421,10 +422,10 @@ kc_repos() {
   while IFS= read -r g; do
     [[ -n "$g" ]] || continue
     for d in "$main"/$g; do
-      if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || return 1; fi
+      if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || kc_rp_rc=1; fi
     done
   done <<<"$globs" || return 1
-  return 0
+  return "$kc_rp_rc"
 }
 kc_repo_name() { local r=${1#"$2"/}; [[ "$r" == "$1" ]] && r=$(basename "$1"); echo "$r"; }  # kc_repo_name <repo> <main>
 
