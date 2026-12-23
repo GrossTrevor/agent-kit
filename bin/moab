@@ -18,7 +18,7 @@
 #   moab resume <campaign> [--per-session N] [--new-overlay]  the user, from their shell: unpause; continue a stopped stage
 #   moab close <campaign>       final report, the journal's lessons proposed for the agent docs, and the archive
 # A stage's lead (inside the run):
-#   moab journal <campaign> [add decision|lesson|dead-end|quirk --text <t> | --file <f>]
+#   moab journal <campaign> [add decision|lesson|dead-end|quirk|follow-up --text <t> | --file <f>]
 #   moab exit <campaign> <stage> <n|all> pass|fail [--note <t>]
 # State: .agent/moab/<campaign>/ in the main checkout. MOAB_NOW (epoch seconds) fakes the clock in tests.
 # Exit: 0 fine, 1 a check failed (preflight, lint), 2 refused or usage.
