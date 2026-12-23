@@ -13,14 +13,18 @@
 # INSTALL_EXTRA_RULES item (a malformed one is named), a dry render of the
 # core's rules, agents and skills (and their destinations), the hooks, the kit's settings layer and the user's
 # ~/.claude/settings.json, and ~/.config/<KIT_NAME>/pending if it exists and isn't a plain directory. Then it replaces INSTALL_HOME with a copy of the kit directory, staged in a sibling and
-# swapped in, and creates ~/.config/<KIT_NAME>/ with its deny-commands and allow-commands when they're missing. It links
+# swapped in, and creates ~/.config/<KIT_NAME>/ with its deny-commands and allow-commands when they're missing.
+# ~/.config/<KIT_NAME>/install-home.sha256 records every file and link under INSTALL_HOME. Before the swap, each one
+# that differs from it, or isn't in it, is saved to pending/install-home/ (with a diff where the new copy has the file)
+# and listed under Replaced; if that fails, nothing is replaced. An install that fails after the swap leaves them in
+# ~/.config/<KIT_NAME>/.install-home-edits.*, named on stderr, for the next one. It links
 # every core bin/* and each INSTALL_LINKS item into INSTALL_BIN, renders the core's rules into INSTALL_HOME/rules/ with
 # the installed copy's kit-info, places the agents and skills (an edited one is kept, with the kit's version and a diff
 # in ~/.config/<KIT_NAME>/pending/, which each install replaces whole; one no longer installed is pruned when unedited;
 # ~/.config/<KIT_NAME>/installed.sha256 records them), backs up and writes ~/.claude/settings.json,
 # writes the kit's block into ~/.claude/CLAUDE.md, INSTALL_CODEX_RULES and each INSTALL_EXTRA_RULES item without a header
-# (an item with one is a whole file, placed with the agents and skills, and never deleted once dropped), prints a summary (Installed, Kept, Pruned,
-# Skipped hooks, Warnings), then runs the installed copy's `kit-info tools` as a report.
+# (an item with one is a whole file, placed with the agents and skills, and never deleted once dropped), prints a summary (Installed, Kept, Replaced,
+# Pruned, Skipped hooks, Warnings), then runs the installed copy's `kit-info tools` as a report.
 # Exit: 0 installed (or printed; the tools report never changes it), 1 refused or failed (the step named), 2 usage.
 set -uo pipefail
 
@@ -118,8 +122,19 @@ ki_extra_rules_check "$SRC_CORE" "$SRC_KIT" "$HOME" "$IH" "$IB" "$CODEX_CHECK" "
 
 # The dry render (R15, R17): every core rules file, agent and skill, into a scratch directory, and the destinations.
 SCRATCH=$(mktemp -d) || ki_die "can't make a scratch directory"
-STAGE=""
-cleanup() { rm -rf -- "$SCRATCH"; [[ -z $STAGE ]] || rm -rf -- "$STAGE"; }
+STAGE="" HOLD="" SWAPPED=0
+declare -a HOLDS=()
+# Once a swap has begun, the saved edits may be the only copy, so they stay and are named; before it, nothing is lost.
+# It reports first, so a second Ctrl-C during the removals can't silence it. EXIT also runs on INT, TERM and HUP.
+cleanup() {
+  local d
+  if (( SWAPPED )); then
+    for d in ${HOLD:+"$HOLD"} ${HOLDS[@]+"${HOLDS[@]}"}; do
+      printf 'kit-install: your local edits are saved in %s; the next install that works moves them to pending\n' "$d" >&2
+    done
+  elif [[ -n $HOLD ]]; then rm -rf -- "$HOLD"; fi
+  rm -rf -- "$SCRATCH"; [[ -z $STAGE ]] || rm -rf -- "$STAGE"
+}
 trap cleanup EXIT
 render() {  # render <template> <out>
   mkdir -p -- "$(dirname -- "$2")" || ki_die "can't write the scratch directory"
@@ -181,6 +196,10 @@ for d in "$CFG" "$HOME/.claude" "$HOME/.claude/agents" "$HOME/.claude/skills"; d
   [[ ! -e $d || -d $d ]] || ki_die "$d isn't a directory: move it, then install again"
 done
 _ki_man_ok "$CFG/installed.sha256" || ki_die "the manifest $CFG/installed.sha256 isn't a readable file: move it, then install again"
+HMAN=$CFG/install-home.sha256
+{ [[ ! -L $HMAN ]] && _ki_man_ok "$HMAN"; } || ki_die "the manifest $HMAN isn't a readable file: move it, then install again"
+# shellcheck source=../lib/install/home.sh
+. "$SRC_CORE/lib/install/home.sh"
 for f in "${!DEST[@]}"; do
   [[ ! -e $f ]] || { [[ -d ${DEST[$f]} && -d $f ]] || [[ ! -d ${DEST[$f]} && -f $f && -r $f ]]; } ||
     ki_die "$f is in the way (it isn't the kind of file ${DEST[$f]} is): move it, then install again"
@@ -208,14 +227,50 @@ mkdir -p -- "$parent" || ki_die "step $step: can't create $parent"
 STAGE=$(mktemp -d "$IH.new.XXXXXX") || ki_die "step $step: can't make a staging directory next to $IH"
 chmod 755 -- "$STAGE"
 cp -R -- "$SRC_KIT/." "$STAGE/" || ki_die "step $step: copying $SRC_KIT failed; the earlier install is as it was"
+# Local edits under INSTALL_HOME are saved before it goes. Anything that fails from here to the swap refuses.
+asis="the earlier install is as it was"
+HOUT=$SCRATCH/pending/install-home NO_DIFF_WARNED=0
+declare -a ki_home_edits=() ki_home_items=() S_HOME=()
+bad_name=$(find "$STAGE" -name $'*\n*' -print -quit) || ki_die "step $step: can't list $STAGE; $asis"
+[[ -z $bad_name ]] || ki_die "step $step: a file name in $SRC_KIT holds a newline; $asis"
+if [[ -e $IH ]]; then
+  # A config directory that can't be searched would read as "no manifest" and "nothing held".
+  mkdir -p -- "$CFG" && [[ -r $CFG && -x $CFG ]] || ki_die "step $step: can't read $CFG; $asis"
+  if [[ -e $HMAN ]]; then
+    ki_home_compare "$HMAN" "$IH" "$SCRATCH" "$HOUT" || ki_die "step $step: can't save the local edits under $IH; $asis"
+  else S_HOME+=("Couldn't check INSTALL_HOME for local edits: no record of the last install"); fi
+fi
+# A second copy outside TMPDIR, for an install that dies between the swap and the pending directory.
+if (( ${#ki_home_edits[@]} )); then
+  { HOLD=$(mktemp -d "$CFG/.install-home-edits.XXXXXX") && cp -pR -- "$HOUT/." "$HOLD/" &&
+    chmod -R go-rwx -- "$HOLD" && ki_home_have "$HOLD"; } || ki_die "step $step: can't save the local edits in $CFG; $asis"
+fi
+if [[ -d $CFG ]]; then
+  c='[A-Za-z0-9]'
+  find -H "$CFG" -mindepth 1 -maxdepth 1 -type d -user "$(id -u)" -name ".install-home-edits.$c$c$c$c$c$c" -print0 \
+    > "$SCRATCH/held" || ki_die "step $step: can't list $CFG; $asis"
+  while IFS= read -r -d '' d; do
+    if [[ $d != "$HOLD" ]]; then
+      ki_home_carry "$d" "$SCRATCH" "$HOUT" || ki_die "step $step: can't read the edits saved in $d; $asis"
+      HOLDS+=("$d")
+    fi
+  done < "$SCRATCH/held" || ki_die "step $step: can't read the list of saved edits; $asis"
+fi
+ki_home_report "$STAGE" "$HOUT" "$IH" "$CFG" || ki_die "step $step: diff failed on a local edit; $asis"
+S_HOME+=(${ki_home_items[@]+"${ki_home_items[@]}"})
 if [[ -e $IH || -L $IH ]]; then
   ki_safe_dir "$IH" "$IB" "$NAME" || ki_die "step $step: $IH is no longer safe to replace"
   old="$STAGE.old"
-  mv -- "$IH" "$old" || ki_die "step $step: can't move the earlier install aside"
-  if ! mv -- "$STAGE" "$IH"; then mv -- "$old" "$IH"; ki_die "step $step: can't move the new install in"; fi
+  SWAPPED=1  # set before the move, so a signal in the middle of it keeps the saved edits
+  mv -- "$IH" "$old" || { SWAPPED=0; ki_die "step $step: can't move the earlier install aside"; }
+  if ! mv -- "$STAGE" "$IH"; then
+    mv -- "$old" "$IH" && SWAPPED=0
+    ki_die "step $step: can't move the new install in"
+  fi
   STAGE=""
   rm -rf -- "$old"
 else
+  SWAPPED=1
   mv -- "$STAGE" "$IH" || ki_die "step $step: can't move the new install in"
   STAGE=""
 fi
@@ -267,6 +322,13 @@ for f in "$IH"/core/rules/*.md; do
   kinfo render "$f" "$IH/rules/${f##*/}" 2>"$SCRATCH/err" || ki_die "step $step: rendering $f failed: $(cat "$SCRATCH/err")"
 done
 S_INST+=("$(ki_tilde "$IH") (the kit, its rules rendered into rules/)")
+# After the rules, the last write under INSTALL_HOME, or each later install would take them for edits.
+ki_home_sums "$IH" "$SCRATCH/home-new" || ki_die "step $step: can't record $IH"
+tmp=$(mktemp "$CFG/.install-home.sha256.XXXXXX") || ki_die "step $step: can't write $CFG"
+if ! cat -- "$SCRATCH/home-new" > "$tmp" || ! mv -f -- "$tmp" "$HMAN"; then
+  rm -f -- "$tmp"
+  ki_die "step $step: can't write $HMAN"
+fi
 
 # 5. Agents and skills (R15, R16), placed through the manifest (R18, R19), then the prune (R20).
 step=5
@@ -286,7 +348,6 @@ place() {  # place <src> <dest>
     kept\ *) pend_keep "${r#* }" ;;
   esac
 }
-NO_DIFF_WARNED=0
 pend_keep() {  # pend_keep <dest>: the kit's version and a diff under $SCRATCH/pending, then the Kept item
   local dest=$1 rel pc t='~' rc
   rel=${dest#"$HOME"/}
@@ -453,9 +514,15 @@ section() {  # section <heading> [<item>...]
   if (( $# )); then printf '  %s\n' "$@"; else printf '  none\n'; fi
 }
 mapfile -t WARN < <(ki_warnings)
+ki_home_have "$PEND/install-home" || ki_die "step $step: $PEND/install-home lacks a saved edit"
 printf 'kit-install: installed %s into %s\n' "$NAME" "$(ki_tilde "$IH")"
 section "Installed:" ${S_INST[@]+"${S_INST[@]}"}
 section "Kept (edited files it didn't overwrite):" ${S_KEPT[@]+"${S_KEPT[@]}"}
+# The held copies go only once the edits are in pending and listed.
+if section "Replaced (local edits saved):" ${S_HOME[@]+"${S_HOME[@]}"}; then
+  for d in ${HOLD:+"$HOLD"} ${HOLDS[@]+"${HOLDS[@]}"}; do rm -rf -- "$d"; done
+  HOLD="" HOLDS=()
+fi
 section "Pruned (no longer installed):" ${S_PRUNED[@]+"${S_PRUNED[@]}"}
 section "Skipped hooks (their needs aren't set):" ${S_SKIP[@]+"${S_SKIP[@]}"}
 section "Warnings:" ${WARN[@]+"${WARN[@]}"}
