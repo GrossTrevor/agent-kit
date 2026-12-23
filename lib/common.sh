@@ -422,7 +422,9 @@ kc_repos() {
   while IFS= read -r g; do
     [[ -n "$g" ]] || continue
     for d in "$main"/$g; do
-      if [[ -d "$d/.git" || -f "$d/.git" ]]; then (cd "$d" && pwd) || kc_rp_rc=1; fi
+      [[ -d "$d/.git" || -f "$d/.git" ]] || continue
+      # The list is one path a line, so this repo would be read as other paths and never checked.
+      if [[ "$d" == *$'\n'* ]]; then kc_rp_rc=1; else (cd "$d" && pwd) || kc_rp_rc=1; fi
     done
   done <<<"$globs" || return 1
   return "$kc_rp_rc"
