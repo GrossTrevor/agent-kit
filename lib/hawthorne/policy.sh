@@ -732,7 +732,7 @@ hw__run_repos() {
   local -A seen=()
   HW_RUN=() HW_RUN_BAD=""
   if kc_multi; then
-    # kc_repos' exit status says nothing (a glob's last miss): its list is what counts.
+    # A non-zero kc_repos status is a failed list (D-1): whatever it did list still counts.
     out=$(kc_repos "${main:-$cwd}" 2>/dev/null) || true
     [[ -z "$out" ]] || mapfile -t -O "${#dirs[@]}" dirs <<<"$out"
     dirs+=("$cwd")

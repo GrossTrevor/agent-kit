@@ -58,6 +58,7 @@ kit_base_missing_msg() {  # kit_base_missing_msg <repo> [<cfgroot>]: empty when 
 # nested repos) is dropped, tested on the real name. Returns 1 when git fails: an empty list must never mean "failed".
 # git's stderr stays visible; only hw_repo_dirty's exit sentinel is copied.
 kc_nul_paths() {
+  local -x LC_ALL=C  # bash's read can drop a control byte after an invalid UTF-8 byte (B-145)
   local repo=$1 files=$2 p fin=""
   shift 2
   while IFS= read -r -d '' p || { fin=$p; false; }; do
@@ -67,36 +68,80 @@ kc_nul_paths() {
   [[ "$fin" == git-exit=0 ]] || return 1
 }
 
-# kc_changed_paths <repo> [--files] [<base>]: the changed paths, one a line, sorted, unique: uncommitted (untracked
-# too), plus commits not on <base> when one is given. A rename lists both paths, a copy only the new one. Returns 1 if
-# git fails, and prints nothing then. The only reader of git's path output for a change list (K-21).
+# kc_changed_paths <repo> [-z] [--files] [<base>]: the changed paths, one a line (a newline in a name is written \n), or
+# with -z as they are, each ended by a NUL. Sorted, unique: uncommitted (untracked too), plus commits not on <base> when
+# one is given. A rename lists both paths, a copy only the new one. Returns 1 if git fails, and prints nothing then. The
+# only reader of git's path output for a change list (K-21).
 kc_changed_paths() {
-  local repo=$1 files=0 base="" e p fin="" old=0 out="" d
+  local -x LC_ALL=C  # as in kc_nul_paths
+  local repo=$1 kc_cp_zero=0 files=0 base="" e p fin="" old=0
+  local -a kc_cp_recs=()
   shift
+  if [[ "${1:-}" == -z ]]; then kc_cp_zero=1; shift; fi
   if [[ "${1:-}" == --files ]]; then files=1; shift; fi
   base=${1:-}
   while IFS= read -r -d '' e || { fin=$e; false; }; do
     if (( old )); then
       # the record after a rename or copy is the old path: a copy's didn't change
-      [[ "$old" == 2 ]] && out+=${e//$'\n'/\\n}$'\n'
+      [[ "$old" == 2 ]] && kc_cp_recs+=("$e")
       old=0
       continue
     fi
     p=${e:3}
     [[ "${e:0:2}" == *[RC]* ]] && { [[ "${e:0:2}" == *R* ]] && old=2 || old=1; }
     [[ "$files" == 1 && -e "$repo/$p" && ! -f "$repo/$p" ]] && continue
-    out+=${p//$'\n'/\\n}$'\n'
+    kc_cp_recs+=("$p")
   done < <(git -C "$repo" status --porcelain -z --untracked-files=all; printf 'status-exit=%s' "$?")
   [[ "$fin" == status-exit=0 ]] || return 1
   if [[ -n "$base" ]]; then
-    d=$(kc_nul_paths "$repo" "$files" diff --name-only -z --no-renames "$base"...HEAD) || return 1
-    [[ -z "$d" ]] || out+=$d$'\n'
+    fin=""
+    while IFS= read -r -d '' p || { fin=$p; false; }; do
+      [[ "$files" == 1 && -e "$repo/$p" && ! -f "$repo/$p" ]] && continue
+      kc_cp_recs+=("$p")
+    done < <(git -C "$repo" diff --name-only -z --no-renames "$base"...HEAD; printf 'diff-exit=%s' "$?")
+    [[ "$fin" == diff-exit=0 ]] || return 1
   fi
-  [[ -z "$out" ]] || printf '%s' "$out" | LC_ALL=C sort -u
+  (( ${#kc_cp_recs[@]} )) || return 0
+  if (( kc_cp_zero )); then printf '%s\0' "${kc_cp_recs[@]}" | sort -zu
+  else printf '%s\n' "${kc_cp_recs[@]//$'\n'/\\n}" | sort -u; fi
+  local -a kc_cp_ps=("${PIPESTATUS[@]}")
+  (( kc_cp_ps[0] == 0 && kc_cp_ps[1] == 0 ))
 }
 
 # kc_grep_v <grep args...>: grep where no line left (exit 1) is fine, and any other failure is one.
 kc_grep_v() { local r=0; LC_ALL=C grep "$@" || r=$?; (( r <= 1 )); }
+
+# kc_print_path: the names on stdin, one a line, for a screen or a report: each byte 0x01-0x1f and 0x7f is written \xHH,
+# so a name can't send the terminal an escape sequence. Only for printing: whatever matches a name reads the exact one.
+kc_print_path() {
+  local -x LC_ALL=C  # as in kc_nul_paths
+  local kc_pp_l kc_pp_o kc_pp_c kc_pp_i
+  while IFS= read -r kc_pp_l || [[ -n "$kc_pp_l" ]]; do
+    if [[ "$kc_pp_l" == *[$'\x01'-$'\x1f\x7f']* ]]; then
+      kc_pp_o=""
+      for (( kc_pp_i = 0; kc_pp_i < ${#kc_pp_l}; kc_pp_i++ )); do
+        kc_pp_c=${kc_pp_l:kc_pp_i:1}
+        [[ "$kc_pp_c" != [$'\x01'-$'\x1f\x7f'] ]] || printf -v kc_pp_c '\\x%02x' "'$kc_pp_c"
+        kc_pp_o+=$kc_pp_c
+      done
+      kc_pp_l=$kc_pp_o
+    fi
+    printf '%s\n' "$kc_pp_l"
+  done
+}
+
+# kc_xz_names <pattern>: kc_changed_paths -z on stdin, without the names <pattern> matches, one a line with a newline
+# written \n. The pattern sees the real name, as in the fingerprint, and isn't checked when there's no name.
+kc_xz_names() {
+  local -x LC_ALL=C
+  local kc_xz_p
+  IFS= read -r -d '' kc_xz_p || return 0
+  kc_exclude_ok "$1" || return 1
+  { printf '%s\0' "$kc_xz_p" && cat; } | kc_exclude_z "$1" \
+    | while IFS= read -r -d '' kc_xz_p; do printf '%s\n' "${kc_xz_p//$'\n'/\\n}" || exit 1; done
+  local -a kc_xz_ps=("${PIPESTATUS[@]}")
+  (( kc_xz_ps[0] == 0 && kc_xz_ps[1] == 0 && kc_xz_ps[2] == 0 ))
+}
 
 # One repo's changed source: uncommitted, plus commits not on the base. Deleted files count; paths that exist but
 # aren't regular files (sandbox masks, nested repos) don't.
@@ -107,23 +152,25 @@ kc_repo_changed() {  # kc_repo_changed <repo> <cfgroot>
   branch=$(git -C "$root" symbolic-ref --short -q HEAD || echo DETACHED)
   base=$(base_ref "$root" "$cfg")
   if [[ -n "$base" && "$branch" != "$(base_branch "$root" "$cfg")" ]]; then args+=("$base"); fi
-  all=$(kc_changed_paths "$root" "${args[@]}") || return 1
-  [[ -n "$all" ]] || return 0
-  kc_exclude_ok "$ex" || return 1
-  all=$(kc_grep_v -Ev -e "$ex" <<<"$all") || return 1
+  all=$(set -o pipefail; kc_changed_paths "$root" -z "${args[@]}" | kc_xz_names "$ex") || return 1
   [[ -z "$all" ]] || printf '%s\n' "$all" | sort -u
 }
 # kit_changed_source <root> [<cfgroot>]: given a workspace root alone, each repo's files prefixed with its path; given
 # one repo (and its <cfgroot>, in a workspace), that repo's files unprefixed.
 kit_changed_source() {
-  local root=$1 marker r n f out
+  local root=$1 marker r n f out kc_cs_repos kc_cs_all=""
   ka_val marker ENABLE_MARKER
   if kc_multi && [[ -z "${2:-}" && -f "$root/$marker" ]]; then
-    while IFS= read -r r; do
+    # Captured first: a process substitution would hide a failed list, and the gate passes an empty one.
+    kc_cs_repos=$(kc_repos "$root") || return 1
+    while IFS= LC_ALL=C read -r r; do
+      [[ -n "$r" ]] || continue
       n=$(kc_repo_name "$r" "$root")
       out=$(kc_repo_changed "$r" "$root") || return 1
-      while IFS= read -r f; do [[ -z "$f" ]] || printf '%s/%s\n' "$n" "$f"; done <<<"$out"
-    done < <(kc_repos "$root")
+      # A loop whose here-string bash can't create never runs: unchecked, that reads as "nothing changed".
+      while IFS= LC_ALL=C read -r f; do [[ -z "$f" ]] || kc_cs_all+="$n/$f"$'\n'; done <<<"$out" || return 1
+    done <<<"$kc_cs_repos" || return 1
+    printf '%s' "$kc_cs_all"
     return 0
   fi
   kc_repo_changed "$root" "${2:-$root}"

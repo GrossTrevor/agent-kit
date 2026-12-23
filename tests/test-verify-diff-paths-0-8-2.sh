@@ -119,7 +119,7 @@ done
 
 # ==== Other names, the excludes and vendored code ==========================================================================
 web names 'VENDORED_PATHS=third_party'; on_feat "$R"
-want=('- migrations/new\nline.ts' $'- migrations/ta\tb.ts' '- src/a"b.ts' '- src/back\slash.ts' '- src/a -> b.ts' '- -n' "- third_party/$ACC.js")
+want=('- migrations/new\nline.ts' '- migrations/ta\x09b.ts' '- src/a"b.ts' '- src/back\slash.ts' '- src/a -> b.ts' '- -n' "- third_party/$ACC.js")
 put "$R" $'migrations/new\nline.ts'; put "$R" $'migrations/ta\tb.ts'; put "$R" 'src/a"b.ts'; put "$R" 'src/a -> b.ts'
 put "$R" 'src/back\slash.ts'; put "$R" -n; put "$R" "third_party/$ACC.js"
 if [[ -n "$LATIN" ]]; then put "$R" "migrations/$LATIN"; want+=("- migrations/$LATIN"); fi

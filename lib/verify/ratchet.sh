@@ -129,8 +129,8 @@ av_ratchet_attention() {
   [[ -n "$root" ]] || return 0
   path=$(av_ratchet_path) || return 0
   if declare -F av_ws_active >/dev/null && av_ws_active; then
-    # Read the list as av_ws_each does: kc_repos returns the status of its last glob test (1 when the last match isn't a
-    # repo), which isn't a failure (review r1). Each repo's own git calls still fail closed in av_ratchet_changed.
+    # A non-zero kc_repos status is a failed list (D-1), and is still ignored here: these lines only draw attention.
+    # Each repo's own git calls fail closed in av_ratchet_changed.
     repos=$(kc_repos "$root") || true
     while IFS= read -r r; do
       [[ -n "$r" ]] || continue
