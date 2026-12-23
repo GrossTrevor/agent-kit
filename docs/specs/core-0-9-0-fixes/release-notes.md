@@ -21,13 +21,14 @@ stage branch. It closes B-137, B-139, B-51, B-57, B-67, B-73 and B-229. B-124 st
 - If comparing or saving fails, the install refuses and `INSTALL_HOME` is unchanged.
 - An install that fails after the swap keeps the edits in `~/.config/<KIT_NAME>/.install-home-edits.*` and names the
   directory on stderr. The next install that works moves them to `pending/`.
+- The kit's version of a kept header item under `~/install-home/` goes to `pending/install-home.kit/`.
 
 **Added: a pinned row can be bounded to sum lines (B-51; R12 to R15)**
 - In plan.md's `## Pinned locked edits`, a `change` cell of `sum lines: <source>, <source>` lets a run change only the sums
   of those sources in that file. A sum line is `<64 hex>`, two spaces and a name that is the source or ends in `/` and it.
 - The test guard works out the file an edit would leave and compares it with the base branch. It refuses any other changed
-  line, an added or removed line, and any edit whose result it can't work out. A file that also has a whole-file row is
-  bounded.
+  line, an added or removed line, and any edit whose result it can't work out. An edit that would take too much work to
+  check is refused. A file that also has a whole-file row is bounded.
 - `hawthorne` refuses a plan whose bounded row has an empty source, an absolute path, `..`, a glob or a control character.
 - Whole-file rows, the approval hash and `pinned.json` are unchanged.
 
@@ -88,7 +89,8 @@ Details the plan left open, all inside the spec and reversible:
 
 New: `tests/test-second-opinion-default-0-9-0.sh` (T1), `tests/test-install-home-edits-0-9-0.sh` (T2),
 `tests/test-pinned-bounded-0-9-0.sh` (T3), `tests/test-moab-close-followups-0-9-0.sh` (T4),
-`tests/test-status-backlog-rows-0-9-0.sh` (T5) and `tests/test-steps-review-units-0-9-0.sh` (T6).
+`tests/test-status-backlog-rows-0-9-0.sh` (T5), `tests/test-steps-review-units-0-9-0.sh` (T6) and
+`tests/test-fixes-review-r1b-0-9-0.sh` (the review fix round).
 
 Locked edits, the user's: `tests/fixtures/kit-info-defaults.tsv`, `tests/fixtures/kit-info-full.tsv`,
 `tests/fixtures/render-0.4.0.sha256`, `tests/mocks/web/kit/adapter.conf`, `tests/test-hawthorne-second-opinion-0-8-0.sh`,
@@ -106,7 +108,7 @@ The installer:
 - A saved directory left by a failed install, whose files and directories clash with a new edit's, makes each install refuse
   until the user moves it. The error names it.
 - An edited `rules/*.md` under `INSTALL_HOME` is saved without a diff.
-- A header item under `~/install-home/` would share the pending path with `INSTALL_HOME`'s copies.
+- A mode-only change, an empty directory or a special file such as a FIFO under `INSTALL_HOME` isn't saved or listed.
 - The `shasum` fallback was checked on Linux only, function by function, not on macOS.
 
 The bounded row:
