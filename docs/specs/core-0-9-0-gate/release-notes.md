@@ -74,7 +74,10 @@ Locked edit, the user's: `tests/test-verify-diff-paths-0-8-2.sh`.
 
 ## Known limits
 
-To file in the backlog at the check-in (a run can't write it):
+To file in the backlog at the check-in, once S6 is merged (its branch holds B-238 to B-242, so an id taken on this branch
+would be used twice):
+- A workspace whose own path ends in a newline isn't gated, and `agent-verify fast` exits 0 there without a stamp. 0.8.3 does
+  the same (review r4).
 - `av_coverage` (`lib/verify/graph.sh`) doesn't check its two loops over the changed files. If bash can't create their temp
   file, files no module checked aren't recorded as untested. Read, not reproduced.
 - Other loops over a here-string have the same gap for shorter lists, when no file descriptor is left: the stacks loops in
