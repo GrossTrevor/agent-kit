@@ -161,10 +161,10 @@ steps_review_units() {  # steps_review_units <slug> <ship> <base> <repos>
   tmp=$(mktemp 2>/dev/null) || { echo bad; return 0; }
   MAIN="${MAIN:-}" KIT_ADAPTER="${KA_FILE:-${KIT_ADAPTER:-}}" timeout -k 2 10 bash -c '. "$1/adapter.sh" >/dev/null 2>&1 || exit 98; shift; ka_call "$@"' \
     _ "${BASH_SOURCE[0]%/*}" kit_review_units "$1" "$2" "$3" </dev/null >"$tmp" 2>/dev/null; rc=$?
+  case $rc in 3) rm -f -- "$tmp"; echo undefined; return 0 ;; 0) ;; *) rm -f -- "$tmp"; echo bad; return 0 ;; esac
   # A cleaner may unlink the file before the read: that is a lost output, not an empty one.
   o=$(cat -- "$tmp" 2>/dev/null) || { rm -f -- "$tmp"; echo bad; return 0; }
   rm -f -- "$tmp"
-  case $rc in 3) echo undefined; return 0 ;; 0) ;; *) echo bad; return 0 ;; esac
   [[ -n "$o" ]] || { echo none; return 0; }
   while IFS= read -r l; do
     n=${l//[!$'\t']/}; (( ${#n} == 4 )) || { echo bad; return 0; }
