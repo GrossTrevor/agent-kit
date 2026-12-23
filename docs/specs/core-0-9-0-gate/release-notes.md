@@ -15,6 +15,8 @@ saying so. For ordinary names nothing moves: the fingerprint is byte-identical t
 - A repo's directory name is no longer put into a `sed` script. A name such as `a|;d;#` used to drop that repo from the
   fingerprint, so its edits passed the gate.
 - A killed `regular_files_z` gives no fingerprint; it used to give one that missed files.
+- `kc_repos` reads `kit_list_repos`' output in the C locale, so a repo whose name holds a control byte after an invalid UTF-8
+  byte is no longer skipped, and it fails when a repo can't be entered or its list can't be read.
 - `kc_repos` returns 0 whenever it finishes its list (D-1 A), so a non-zero status means a failed list. `kit-info tidy` and
   the other callers that read the status no longer fail when the last match of `WORKSPACE_REPOS` isn't a repo. Under
   `noglob` it returns 1, as in 0.8.3 (D-2 A).
@@ -24,10 +26,22 @@ saying so. For ordinary names nothing moves: the fingerprint is byte-identical t
   newline used to leave a file out of one and not the other, so a change could pass the gate with no verify.
 - In a UTF-8 locale, `kc_changed_paths` and `kc_nul_paths` no longer drop a control byte that follows an invalid UTF-8 byte.
 
+**Fixed: a failed repo or file list read as "nothing changed" (review r1)**
+- `kit_changed_source` fails, printing nothing, when the repo list fails, so the Stop gate refuses. It used to pass: with
+  `SHELLOPTS=noglob`, a workspace's unverified changes got through.
+- `agent-verify` stops at "changed files" when a workspace's repo list fails. A list cut short used to leave repos unchecked
+  under a stamp that covered them.
+- The same places fail when bash can't create the temp file a long list needs (a full disk, no free file descriptor). The
+  loop used to run zero times.
+
+**Fixed: a repo's directory name could run as a command in `agent-verify diff` (review r1)**
+- In a workspace, the change report put the name into a `sed` script, and GNU sed's `e` flag runs a shell command. The name
+  is now only text.
+
 **Changed: control bytes in names are printed escaped (B-146; R12, R13)**
 - The Stop hook's "Changed (first 5)" lines and `agent-verify diff` (its terminal lines and `change-report.md`, "Changed
-  files" included: D-3 A) write each byte 0x01 to 0x1f and 0x7f of a file name as `\x` and two hex digits, so a name can't
-  send the terminal an escape sequence. Rules still match the exact name.
+  files" and a workspace repo's own name included: D-3 A) write each byte 0x01 to 0x1f and 0x7f of a name as `\x` and two
+  hex digits, so a name can't send the terminal an escape sequence. Rules still match the exact name.
 
 ## MIGRATION text
 
@@ -48,19 +62,29 @@ red on the code before its task and green after it, on both mock kits where it a
 ## Test files
 
 New: `tests/test-fingerprint-repos-0-9-0.sh` (T1), `tests/test-changed-exclude-0-9-0.sh` (T2) and
-`tests/test-path-print-0-9-0.sh` (T3).
+`tests/test-path-print-0-9-0.sh` (T3), and the review fix rounds' `tests/test-gate-review-r1-0-9-0.sh` and
+`tests/test-gate-review-r1b-0-9-0.sh`.
 
 Locked edit, the user's: `tests/test-verify-diff-paths-0-8-2.sh`.
 
 ## Known limits
 
-- `kit_changed_source`'s workspace loop reads names in the caller's locale: in a UTF-8 locale a control byte after an
-  invalid UTF-8 byte is dropped from the printed name. The file is still listed, so the gate still blocks.
-- `kit_changed_source` ignores `kc_repos`' status, so a killed repo list there can give an empty change list.
-- `untested_account` (`lib/verify/evidence.sh`) reads names in the caller's locale too, so an untested item can be printed
-  a byte short.
-- `diff_ws_one` (`lib/verify/diff.sh`) puts a repo's directory name into a `sed` script, as B-162 did. It affects the
-  change report's terminal summary only.
+To file in the backlog at the check-in (a run can't write it):
+- `av_coverage` (`lib/verify/graph.sh`) doesn't check its two loops over the changed files. If bash can't create their temp
+  file, files no module checked aren't recorded as untested. Read, not reproduced.
+- Other loops over a here-string have the same gap for shorter lists, when no file descriptor is left: the stacks loops in
+  `lib/verify/workspace.sh` and `lib/verify/diff.sh`, and the policy-file loop over `KC_READ` in `lib/kit-common.sh`, which
+  could drop deny rules. Read, not reproduced.
+- Other readers of `kc_repos` still ignore its status: `bin/kit-metrics`, `bin/kit-info`, `lib/slots/surface.sh`,
+  `lib/slots/brief.sh`, `lib/status/store.sh`, `lib/hawthorne/policy.sh` and `av_ratchet_attention`. No failure was
+  reproduced.
+- `av_ws_each`, `av_ws_root_plan`, `av_ws_base_warnings` and the ratchet read repo names in the caller's locale. A name with
+  a control byte after an invalid UTF-8 byte should fail the run there, not pass it. Read, not reproduced.
+- Step labels, `full`'s attention lines and warnings print a workspace repo's name as it is, control bytes included.
+- Bytes 0x80 to 0x9f aren't escaped (R12 stops at 0x7f), and some terminals act on them.
+
+By design:
 - Lines that stack modules write, and dependency lines, aren't escaped. Neither is a backtick or other markdown in a name.
 - `kc_repos` is line-based: a repo path that holds a newline, from `kit_list_repos`, isn't supported.
 - git's own error messages in the change list are now in English, because git runs in the C locale there.
+- The pipeline status checks were run on bash 5.3 only; no older bash was available.
