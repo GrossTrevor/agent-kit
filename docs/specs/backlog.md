@@ -1046,7 +1046,7 @@ From core-0-8-0-guard review r5 (codex review P2). tests/test-verify-guard-r4-0-
 The shell guard's G-8 rule (`hooks/kit-guard-bash.sh`, the user's Hawthorne and Moab verbs behind a scheduler) strips quotes before it cuts a command into simple commands at `;` and `(`, so prose inside a quoted argument to an allowed Moab verb is read as commands. At the 2026-12-14 check-in, `moab checkin core-0-8-0 --record --verdict on-track --why "..."` was refused twice: once for the word `at` in the reason ("... day 5 of 8 at ..."), read as the `at` scheduler after the cut, and once for `(4/4, release-check PASS, ...)`, where the comma in a word after a `(` or `;` cut marks the command word as an expansion. The rule fails closed, as it should; the cost is that a lead's `--why` must avoid `;`, `(`, commas and scheduler words. A `--why-file` on `moab checkin --record` (as `--reason-file` elsewhere) would let a reason carry any text. Workaround: plain words and full stops.
 
 ### B-124: A second-opinion default that never reads stdin (codex exec appends piped stdin)
-- **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
+- **Kind:** follow-up · **Size:** S · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-15 by lead
 - **Source:** core-0-8-1 release (R17)
 - **Revisit when:** none
@@ -2090,3 +2090,75 @@ The action notifier's dedupe (lib/notify.sh, the grep before jq in kn_action) ta
 - **Revisit when:** none
 
 Unknown whether Claude Code sends a `permission_prompt` Notification inside a Hawthorne run, whose gate answers prompts. If it does, an installed action-notify hook could push "Approval needed" overnight (at most one per 30 minutes per kind). The hook may not read HAWTHORNE_RUN (tests/test-hawthorne-session-env.sh pins that no hook does). Probe it on a real run with a stub notifier, then decide. From core-0-9-0-notify plan.md Needs attention 11.
+
+### B-243: A workspace whose own path ends in a newline isn't gated
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S7 core-0-9-0-gate release notes
+- **Revisit when:** none
+
+A workspace whose own path ends in a newline isn't gated, and `agent-verify fast` exits 0 there without writing a stamp. 0.8.3 does the same. From S7 (core-0-9-0-gate) review r4.
+
+### B-244: av_coverage: check its here-string loops over the changed files
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S7 core-0-9-0-gate release notes
+- **Revisit when:** none
+
+`av_coverage` (lib/verify/graph.sh) doesn't check its two loops over the changed files. If bash can't create their here-string temp file (a full disk, no free file descriptor), the loops run zero times and files no module checked aren't recorded as untested. Read, not reproduced. Fix as S7 did: `|| fail` after `done`, with the loop body ending in status 0. From S7 (core-0-9-0-gate) release-notes.md Known limits.
+
+### B-245: Here-string loops in workspace.sh, diff.sh and the kit-common policy loop can run zero times
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S7 core-0-9-0-gate release notes
+- **Revisit when:** none
+
+Other loops over a here-string have the same gap as S7 fixed in the gate, for shorter lists, when no file descriptor is left: the stacks loops in lib/verify/workspace.sh and lib/verify/diff.sh, and the policy-file loop over `KC_READ` in lib/kit-common.sh, which could drop deny rules (fail-open). Read, not reproduced. From S7 (core-0-9-0-gate) release-notes.md Known limits.
+
+### B-246: Other kc_repos readers ignore its status, so a failed list reads as short
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S7 core-0-9-0-gate release notes
+- **Revisit when:** none
+
+Since S7, `kc_repos` returns non-zero only for a failed list, but these readers still ignore its status, so a failed list reads as a short one: tools/kit-enable.sh (it can enable part of a workspace and exit 0), bin/kit-metrics, bin/kit-info, lib/slots/surface.sh, lib/slots/brief.sh, lib/status/store.sh, lib/hawthorne/policy.sh, lib/hawthorne/run.sh, lib/hawthorne/report.sh, lib/moab/stage.sh, lib/metrics/history.sh and `av_ratchet_attention`. From S7 (core-0-9-0-gate) release-notes.md Known limits.
+
+### B-247: Other loops read repo names in the caller's locale
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S7 core-0-9-0-gate release notes
+- **Revisit when:** none
+
+These loops still read repo names in the caller's locale, so in UTF-8 a name holding a control byte after an invalid UTF-8 byte is read one byte short (S7 moved `kc_repos` and the gate to the C locale): `av_ws_base_warnings` and `av_ws_cwd_repo` (lib/verify/workspace.sh), the ratchet, lib/status/store.sh, lib/status/handoff.sh, lib/tidy.sh, bin/kit-metrics, lib/slots/brief.sh and lib/slots/surface.sh. Read, not reproduced. From S7 (core-0-9-0-gate) release-notes.md Known limits.
+
+### B-248: DIFF_CMD inherits the workspace's repo list on stdin
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S7 core-0-9-0-gate release notes
+- **Revisit when:** none
+
+`DIFF_CMD` inherits the workspace's repo list on stdin (lib/verify/diff.sh). A command that reads stdin would consume the remaining repos and drop them from the change report. Give it `</dev/null`. Read, not reproduced; 0.8.3 has it too. From S7 (core-0-9-0-gate) release-notes.md Known limits.
+
+### B-249: diff_render ignores a file list it can't read back
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S7 core-0-9-0-gate release notes
+- **Revisit when:** none
+
+`diff_render` (lib/verify/diff.sh) ignores a file list it can't read back. A whole `agent-verify diff` fails earlier, at the same list, so no report is lost today, but a caller that reaches `diff_render` another way would get a short report. From S7 (core-0-9-0-gate) release-notes.md Known limits.
+
+### B-250: agent-verify step labels, attention lines and warnings print repo names unescaped
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S7 core-0-9-0-gate release notes
+- **Revisit when:** none
+
+S7 (B-146) escapes control bytes in the Stop hook's changed-file lines and in `agent-verify diff`, but agent-verify's step labels, `full`'s attention lines and its warnings still print a workspace repo's name as it is, control bytes included, so a name can send the terminal an escape sequence there. From S7 (core-0-9-0-gate) release-notes.md Known limits.
+
+### B-251: Escape C1 bytes 0x80 to 0x9f in printed names
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S7 core-0-9-0-gate release notes
+- **Revisit when:** none
+
+The name escaping from S7 (B-146, R12) covers bytes 0x01 to 0x1f and 0x7f only. Bytes 0x80 to 0x9f (C1 controls) aren't escaped, and some terminals act on them (CSI as 0x9b). Decide whether to escape them too, at the cost of mangling valid UTF-8 continuation bytes unless the escaping decodes first. From S7 (core-0-9-0-gate) release-notes.md Known limits.
