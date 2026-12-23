@@ -110,6 +110,11 @@ The installer:
 - An edited `rules/*.md` under `INSTALL_HOME` is saved without a diff.
 - A mode-only change, an empty directory or a special file such as a FIFO under `INSTALL_HOME` isn't saved or listed.
 - The `shasum` fallback was checked on Linux only, function by function, not on macOS.
+- The record doesn't tell a link from a file: a kit's link replaced by a file holding exactly `symlink:<its target>` is
+  replaced without being saved (review r2).
+- An install stopped between its two moves leaves the old `INSTALL_HOME` beside the new one, as in 0.8.3 (review r2, read).
+- An idea from review r1: when `diff` fails on a saved edit, warn instead of refusing the install. GNU diffutils before 3.4
+  fails on any edited binary file.
 
 The bounded row:
 - The guard judges the edit it is given. Claude Code may also remove the newline after `old_string` when `new_string` is
@@ -120,6 +125,10 @@ The bounded row:
 - `base_ref` returns a bare branch name, and git resolves a tag of the same name first, so a tag called `main` would change
   what the whole test guard compares with. Read, not reproduced; older than this stage.
 - A source written in backticks in the `change` cell matches nothing, so the edit is refused.
+- A bounded row for a file that isn't on the base branch doesn't bound it. Such a file isn't locked either, so the row opens
+  nothing (review r2, read).
+- An idea from review r1: warn on a `change` cell that nearly starts `sum lines:`, such as `Sum lines:`. It reads as a
+  whole-file row, as R12 says.
 
 `moab close`:
 - An entry is recognised as filed by its campaign, journal line and stage. If a closed campaign's archive is moved away and
