@@ -16,7 +16,8 @@ saying so. For ordinary names nothing moves: the fingerprint is byte-identical t
   fingerprint, so its edits passed the gate.
 - A killed `regular_files_z` gives no fingerprint; it used to give one that missed files.
 - `kc_repos` reads `kit_list_repos`' output in the C locale, so a repo whose name holds a control byte after an invalid UTF-8
-  byte is no longer skipped, and it fails when a repo can't be entered or its list can't be read.
+  byte is no longer skipped. It returns 1 when a repo can't be entered (the others are still listed) or its list can't be
+  read.
 - `kc_repos` returns 0 whenever it finishes its list (D-1 A), so a non-zero status means a failed list. `kit-info tidy` and
   the other callers that read the status no longer fail when the last match of `WORKSPACE_REPOS` isn't a repo. Under
   `noglob` it returns 1, as in 0.8.3 (D-2 A).
@@ -33,6 +34,10 @@ saying so. For ordinary names nothing moves: the fingerprint is byte-identical t
   under a stamp that covered them.
 - The same places fail when bash can't create the temp file a long list needs (a full disk, no free file descriptor). The
   loop used to run zero times.
+
+**Fixed: `agent-verify` could check the wrong repo (review r2)**
+- In a UTF-8 locale, a workspace repo whose name holds a control byte after an invalid UTF-8 byte was looked up one byte
+  short. When a clean repo with that shorter name existed, the changed one was never checked, and the run still stamped it.
 
 **Fixed: a repo's directory name could run as a command in `agent-verify diff` (review r1)**
 - In a workspace, the change report put the name into a `sed` script, and GNU sed's `e` flag runs a shell command. The name
@@ -62,8 +67,8 @@ red on the code before its task and green after it, on both mock kits where it a
 ## Test files
 
 New: `tests/test-fingerprint-repos-0-9-0.sh` (T1), `tests/test-changed-exclude-0-9-0.sh` (T2) and
-`tests/test-path-print-0-9-0.sh` (T3), and the review fix rounds' `tests/test-gate-review-r1-0-9-0.sh` and
-`tests/test-gate-review-r1b-0-9-0.sh`.
+`tests/test-path-print-0-9-0.sh` (T3), and the review fix rounds' `tests/test-gate-review-r1-0-9-0.sh`,
+`tests/test-gate-review-r1b-0-9-0.sh` and `tests/test-gate-review-r2-0-9-0.sh`.
 
 Locked edit, the user's: `tests/test-verify-diff-paths-0-8-2.sh`.
 
@@ -75,11 +80,15 @@ To file in the backlog at the check-in (a run can't write it):
 - Other loops over a here-string have the same gap for shorter lists, when no file descriptor is left: the stacks loops in
   `lib/verify/workspace.sh` and `lib/verify/diff.sh`, and the policy-file loop over `KC_READ` in `lib/kit-common.sh`, which
   could drop deny rules. Read, not reproduced.
-- Other readers of `kc_repos` still ignore its status: `bin/kit-metrics`, `bin/kit-info`, `lib/slots/surface.sh`,
-  `lib/slots/brief.sh`, `lib/status/store.sh`, `lib/hawthorne/policy.sh` and `av_ratchet_attention`. No failure was
-  reproduced.
-- `av_ws_each`, `av_ws_root_plan`, `av_ws_base_warnings` and the ratchet read repo names in the caller's locale. A name with
-  a control byte after an invalid UTF-8 byte should fail the run there, not pass it. Read, not reproduced.
+- Other readers of `kc_repos` still ignore its status, so a failed list reads as a short one: `tools/kit-enable.sh` (it can
+  enable part of a workspace and exit 0), `bin/kit-metrics`, `bin/kit-info`, `lib/slots/surface.sh`, `lib/slots/brief.sh`,
+  `lib/status/store.sh`, `lib/hawthorne/policy.sh`, `lib/hawthorne/run.sh`, `lib/hawthorne/report.sh`, `lib/moab/stage.sh`,
+  `lib/metrics/history.sh` and `av_ratchet_attention`.
+- Other loops still read repo names in the caller's locale: `av_ws_base_warnings` and `av_ws_cwd_repo`
+  (`lib/verify/workspace.sh`), the ratchet, `lib/status/store.sh`, `bin/kit-metrics`, `lib/slots/brief.sh` and
+  `lib/slots/surface.sh`. Read, not reproduced.
+- `DIFF_CMD` inherits the workspace's repo list on stdin (`lib/verify/diff.sh`). A command that reads stdin would drop the
+  remaining repos from the change report. Read, not reproduced; 0.8.3 has it too.
 - Step labels, `full`'s attention lines and warnings print a workspace repo's name as it is, control bytes included.
 - Bytes 0x80 to 0x9f aren't escaped (R12 stops at 0x7f), and some terminals act on them.
 
