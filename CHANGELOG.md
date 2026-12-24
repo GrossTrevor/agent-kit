@@ -95,9 +95,8 @@ split into several lead sessions. With no new flag, these differ from 0.8.3:
   refuse there. `start` and `resume` print when the approval was given and where.
 - `hawthorne start` copies the overlay, byte for byte, to
   `~/.local/state/<KIT_NAME>/hawthorne/approved/<key>/<run>/settings.json`, with a `record.json` beside it that holds
-  the
-  approval hash and the copy's sha256. `<key>` is the first 16 hex characters of the sha256 of the main checkout's path.
-  The three levels from `approved/` down are mode 700, and the files 600. `XDG_STATE_HOME` isn't read.
+  the approval hash and the copy's sha256. `<key>` is the first 16 hex characters of the sha256 of the main checkout's
+  path. The three levels from `approved/` down are mode 700, and the files 600. `XDG_STATE_HOME` isn't read.
 - `start` refuses, naming the path, when the copy can't be written or doesn't read back, when `HOME` is empty or not
   absolute, or when a directory from `<KIT_NAME>` down is a symlink.
 - Every lead session runs with `--settings` on the copy. Before each one the supervisor checks the copy against its
@@ -115,22 +114,19 @@ split into several lead sessions. With no new flag, these differ from 0.8.3:
 
 **Fixed: the supervisor no longer evaluates what the lead wrote (review r1, finding 1)**
 - A run's lead can write the files in `.agent/hawthorne/`. The supervisor put the text of `stop.grace`, and of numbers
-  in
-  the run file, into bash arithmetic, which runs a command hidden in them, outside the sandbox. 0.8.3 and earlier have
-  this too. Now `stop.grace` must be digits, and the supervisor checks each run-file number where it uses it. It also
-  resets one that is missing or out of range to a safe default, around each session and before the report. A budget that
-  isn't a number becomes 0, which stops the run. The report's own two lines are fixed in this release too (B-180, in the
-  morning report's block below).
+  in the run file, into bash arithmetic, which runs a command hidden in them, outside the sandbox. 0.8.3 and earlier
+  have this too. Now `stop.grace` must be digits, and the supervisor checks each run-file number where it uses it. It
+  also resets one that is missing or out of range to a safe default, around each session and before the report. A budget
+  that isn't a number becomes 0, which stops the run. The report's own two lines are fixed in this release too (B-180,
+  in the morning report's block below).
 
 **New: per-session checkpoints (C-39; R17 to R24)**
 - `hawthorne start --per-session N` starts a fresh lead session after every N tasks that end done or parked. It is off
-  by
-  default. `resume` takes it too: `0` turns it off, and without the flag the run keeps its value.
+  by default. `resume` takes it too: `0` turns it off, and without the flag the run keeps its value.
 - Past N, `hawthorne next` answers `{"action": "checkpoint", "finished": <count>, "then": "<what to do>"}` in place of a
   `task` or a `spec`. A stop comes first. With no session going it never answers `checkpoint`.
 - The supervisor notes `checkpoint after <n> tasks; starting a fresh session`. A checkpoint never counts towards the
-  three
-  stalls that stop a run, and it resets the count.
+  three stalls that stop a run, and it resets the count.
 - The hawthorne skill says what the lead does at a checkpoint.
 
 **Changed: Moab passes the flags on (R25, R26)**
@@ -145,16 +141,14 @@ the approval hash, whose inputs they leave unchanged.
 A plan can now name the locked tests a night may change, and a run unlocks those files and no others. The blanket
 override `.agent/allow-test-edits` no longer works in a run. With no table in plan.md, these differ from 0.8.3:
 - `hawthorne preflight` and `init` refuse while `.agent/allow-test-edits` exists. `start` and `resume` do too, whether
-  or
-  not the kit's `WEAKENED_FILES` lists it.
+  or not the kit's `WEAKENED_FILES` lists it.
 - In a run, the test guard and the shell guard's snapshot rule ignore that file.
 - `hawthorne questions` and `kit-status --check` can print new lines about locked tests (below). `--check`'s exit code
   doesn't change.
 
 **New: pinned locked edits (B-136; R1 to R8)**
 - plan.md may hold one table, anywhere after the header. `file` is relative to the repo (in a workspace, to the
-  workspace
-  root), and `task` is an id of the plan's `## Task index`:
+  workspace root), and `task` is an id of the plan's `## Task index`:
 
   ```
   ## Pinned locked edits
@@ -168,20 +162,18 @@ override `.agent/allow-test-edits` no longer works in a run. With no table in pl
   and prints the rows. `hawthorne overlay` prints them again before it asks for approval, `hawthorne approve` prints
   them after its "approved:" line, and `resume --new-overlay` prints the rows it wrote to `pinned.json`. Control
   characters in a printed row show as `?`. `init` refuses, and writes no run file, when a row has an empty cell, a
-  `file`
-  that is absolute or holds `..`, a glob character or a control character, a `change` holding a control character (a tab
-  is fine), or a task the plan doesn't have. It also refuses a table it would otherwise read only in part: a heading
-  that begins `## Pinned locked edits` but isn't exactly it, an indented `|` line in the section, a CRLF plan.md that
-  holds the section, and a plan.md with a NUL byte that holds the section.
+  `file` that is absolute or holds `..`, a glob character or a control character, a `change` holding a control character
+  (a tab is fine), or a task the plan doesn't have. It also refuses a table it would otherwise read only in part: a
+  heading that begins `## Pinned locked edits` but isn't exactly it, an indented `|` line in the section, a CRLF plan.md
+  that holds the section, and a plan.md with a NUL byte that holds the section.
 - The approval hash covers the rows. With nothing pinned the hash is what it was in 0.8.3.
 - `hawthorne start` and `resume` read the table again and refuse when it isn't the one that was approved:
   `refused: plan.md's pinned locked edits for <slug> changed after the run was prepared. Prepare it again:
   /hawthorne prep <slugs>`.
 - When a run pins something, `start` and `resume` write the rows as `pinned.json` beside the approved copy of the
-  overlay
-  (mode 600), and the copy's `record.json` gains `pinned_sha`, its sha256. Before each session the supervisor checks the
-  file against the record. A run that pins nothing has neither, and a `pinned.json` there fails the check (D-2 B). A
-  failed check stops the run with reason `other`, and the report names the file.
+  overlay (mode 600), and the copy's `record.json` gains `pinned_sha`, its sha256. Before each session the supervisor
+  checks the file against the record. A run that pins nothing has neither, and a `pinned.json` there fails the check
+  (D-2 B). A failed check stops the run with reason `other`, and the report names the file.
 
 **Changed: the test guard in a run (B-136; R9 to R14)**
 - While `HAWTHORNE_APPROVED` is set, as it is in a run's sessions, a locked test can be edited only when `pinned.json`
@@ -208,22 +200,19 @@ The run file gains `.pinned`, part of the approval hash when it isn't empty; `re
 **The morning report: run notes, wip branches, review units (core-0-9-0-report)**
 
 The morning report reads every run-file number through `hw_int`, shows the lead's notes, wip branches and action
-scripts,
-and repeats a template's review-unit steps from an optional kit function. Without notes, wip branches, changed action
-scripts, `kit_review_units` and a CLI with `--json-schema`, the report is byte-identical to 0.8.3's (R32).
+scripts, and repeats a template's review-unit steps from an optional kit function. Without notes, wip branches, changed
+action scripts, `kit_review_units` and a CLI with `--json-schema`, the report is byte-identical to 0.8.3's (R32).
 
 **Fixed: run-file numbers in the report (B-180; R1 to R3)**
 - `gate_lines_at_start`, `budget_seconds` and `used_seconds` go through `hw_int`, so a value that isn't 1 to 10 digits
   counts as 0 and no array subscript runs a command substitution, outside the sandbox. This was the last known way
-  around
-  the approved copy; 0.8.3 has it too.
+  around the approved copy; 0.8.3 has it too.
 - `hw_duration` prints `?` for anything but a whole number of seconds.
 
 **New: run notes (C-34; R4 to R10)**
 - `hawthorne spec <slug> note <KEY> --text <t>|--text-file <f>` records a note; the same key replaces it. Refused (exit
-  2,
-  run file unchanged): a key outside `[A-Z][A-Z0-9_]{0,31}`, empty or over-200-character text after cleaning, a spec not
-  in the run, a 21st note. Control, C1 and direction characters become a space and newlines are joined.
+  2, run file unchanged): a key outside `[A-Z][A-Z0-9_]{0,31}`, empty or over-200-character text after cleaning, a spec
+  not in the run, a 21st note. Control, C1 and direction characters become a space and newlines are joined.
 - Templates take `{{NOTE_<KEY>}}`, `{{?NOTE_<KEY>}}` and `{{!NOTE_<KEY>}}`; `kit-info render` accepts them. The report
   lists each spec's notes under its morning actions.
 
@@ -246,8 +235,8 @@ scripts, `kit_review_units` and a CLI with `--json-schema`, the report is byte-i
 **New: the lead's structured output (B-74, +1 review; R26 to R31)**
 - When the CLI's `--help` lists `--json-schema`, each lead session gets the core's result schema (`outcome`, `summary`,
   `tasks`). The supervisor records the result per session (or `none`) and the Timeline lists them, only when at least
-  one
-  exists, and says when a session's outcome disagrees with the run file. The run file stays the only authority (R29).
+  one exists, and says when a session's outcome disagrees with the run file. The run file stays the only authority
+  (R29).
 - D-1 A: on a CLI without the flag the session starts as 0.8.3's and the run file records `json_schema: "off"`.
 
 The hawthorne skill's text now tells the lead about these verbs: `park ... --branch`, `spec ... note` and the
@@ -256,8 +245,7 @@ The hawthorne skill's text now tells the lead about these verbs: `park ... --bra
 **The metrics report and run estimate (core-0-9-0-metrics)**
 
 Two read-only verbs read this repo's Hawthorne run files and streams, `METRICS_FILE` and Claude Code transcripts.
-Neither
-writes anything. `kit-metrics log` and `show` are byte for byte as in 0.8.3 (R11).
+Neither writes anything. `kit-metrics log` and `show` are byte for byte as in 0.8.3 (R11).
 
 **New: `kit-metrics report [--since D] [--json]` (IA-7; R1 to R11)**
 - Prints six sections as markdown tables: `## Hawthorne runs`, `## Tasks by size`, `## Tokens and cost by model`,
@@ -265,20 +253,16 @@ writes anything. `kit-metrics log` and `show` are byte for byte as in 0.8.3 (R11
   `models`, `attended`, `reviews` and `unreadable`, with the same numbers (D-2 A). An empty section prints a
   "no ... yet" line.
 - `--since D` (`YYYY-MM-DD`) drops runs by their `created` date, attended sessions by their start date and
-  `METRICS_FILE`
-  rows by their `date`. A bad date, an unknown flag or an extra argument exits 2 with nothing on stdout.
+  `METRICS_FILE` rows by their `date`. A bad date, an unknown flag or an extra argument exits 2 with nothing on stdout.
 - Exit 0; 1 when not in a kit-enabled repo or workspace; 2 usage; 3 when a source isn't recognised (it has files and
-  none
-  can be read), after printing everything it could read.
+  none can be read), after printing everything it could read.
 - Only numbers and a few checked names reach the output (R2): model ids matching `^[A-Za-z0-9._:-]{1,80}$` (else
   `other`), campaign, stage and spec names matching `^[A-Za-z0-9._-]{1,64}$` (else `?`), and dates. Never prompt,
-  message
-  or tool text.
+  message or tool text.
 - A value read from a file never reaches shell arithmetic, an array subscript or `eval` (R3). Only JSON numbers inside a
   bound count. An unreadable record is skipped and counted under `## Unreadable`: a run file that is empty or not JSON,
-  a
-  malformed `rate_limit_info` (not an object, or a seven-day `utilization` that is present but not a number from 0 to 1;
-  one without a seven-day window is fine), a stream file that can't be read, a transcript `grep` can't read, a
+  a malformed `rate_limit_info` (not an object, or a seven-day `utilization` that is present but not a number from 0 to
+  1; one without a seven-day window is fine), a stream file that can't be read, a transcript `grep` can't read, a
   `METRICS_FILE` that can't be read, whose header isn't `kit-metrics`' eleven fields or whose row has another field
   count. One bad record never drops another source's records. A task `size` other than S, M or L reads as none (M in the
   estimate).
@@ -295,9 +279,8 @@ writes anything. `kit-metrics log` and `show` are byte for byte as in 0.8.3 (R11
 **Action-notify, Stack bullets and spec approval (core-0-9-0-notify)**
 
 Claude Code's Notification hook can push the user only when they have an action, Hawthorne sends one halftime push, a
-stage can stack one spec on another, and agents can no longer approve a spec. With `NOTIFY_ACTIONS` unset and no
-`Stack:`
-bullet, nothing new is sent and nothing new runs (R11, R22).
+stage can stack one spec on another, and `kit-status set` no longer lets an agent approve a spec. With `NOTIFY_ACTIONS`
+unset and no `Stack:` bullet, nothing new is sent and nothing new runs (R11, R22).
 
 **Changed: spec approval is the user's (FB-5, B-24; R1 to R6)**
 - While `CLAUDECODE` is set, `kit-status set <slug> phase approved` and any step out of `drafting` are refused with
@@ -311,9 +294,9 @@ bullet, nothing new is sent and nothing new runs (R11, R22).
 
 **New: `Stack:` bullets (K-11, B-23; R7 to R10)**
 - A stage bullet `- Stack: <a> on <b>` makes `moab prep` pass `--from <a>=<b's branch in this stage>` to `hawthorne
-  init`.
-  `moab lint` refuses it unless `<a>` and `<b>` are both in the stage's `Covers`, differ, `<a>` is in no other `Stack:`
-  bullet of the stage, and the bullets hold no cycle. With `--stack`, the bullet wins for `<a>`.
+  init`. `moab lint` refuses it unless `<a>` and `<b>` are both in the stage's `Covers`, differ, `<b>` comes before
+  `<a>` in `Covers`, `<a>` is in no other `Stack:` bullet of the stage, and the bullets hold no cycle. With `--stack`,
+  the bullet wins for `<a>`.
 - A stage with no `Stack:` bullet gets the same arguments as in 0.8.3 (R9). The campaign template shows the bullet in a
   comment.
 
@@ -327,25 +310,22 @@ bullet, nothing new is sent and nothing new runs (R11, R22).
   (`high` for an action, `min` for information). The message is a fixed text with only the tag and counts filled in:
   never a repo name, path, branch, task text or Claude's message. The heartbeat's line is unchanged.
 - The tag is the first line of `.agent/notify-tag` in the main checkout when it is 1 to 12 of `a-z`, `0-9` and `-`.
-  Otherwise it is a word from a fixed list, chosen by the main checkout's path, so every worktree of a repo gets the
-  same
-  word.
+  Otherwise it is a word from a fixed list, chosen by the main checkout's path, so every worktree of a repo
+  gets the same word.
 - The same kind from the same repo within 30 minutes is dropped. Every send, drop and failure is one line in
   `.agent/notify/log`. A symlink at `.agent`, `.agent/notify`, the log or `.agent/notify-tag` counts as absent, so a
-  cloned repo can't make the hook write or read a file outside it: the push still goes, without the log. A symlinked
-  `.agent` or `notify-tag` makes the tag the word from the list.
+  cloned repo can't make the hook write or read a file outside it: the push still goes, without the log unless only
+  `notify-tag` is a link. A symlinked `.agent` or `notify-tag` makes the tag the word from the list.
 
 **New: Hawthorne halftime (IA-14; R19)**
 - With `NOTIFY_ACTIONS` set, the supervisor sends "Hawthorne halftime [tag]: <done>/<total> done, <parked> parked" once,
   when used time first reaches half the budget, or spend first reaches half of `max_usd` when that is set. It records
   `halftime_sent` in the run file and leaves one run note, whatever happened. A run that stops before halftime sends
-  none.
-  The heartbeat and the stop push are unchanged.
+  none. The heartbeat and the stop push are unchanged.
 
 D-1 A: this release lands the sender, the Notification hook and halftime. The Stop hook's and the test guard's pushes
-are
-0.9.1's. D-2 A: both `set phase approved` and any step out of `drafting` are refused while `CLAUDECODE` is set. D-3 A:
-the user made the locked edits on the stage branch at the check-in.
+are 0.9.1's. D-2 A: both `set phase approved` and any step out of `drafting` are refused while `CLAUDECODE` is set.
+D-3 A: the user made the locked edits on the stage branch at the check-in.
 
 **The Stop gate follow-ups (core-0-9-0-gate)**
 
@@ -374,13 +354,11 @@ hold.
 
 **Fixed: a failed repo or file list read as "nothing changed" (review r1)**
 - `kit_changed_source` fails, printing nothing, when the repo list fails, so the Stop gate refuses. It used to pass:
-  with
-  `SHELLOPTS=noglob`, a workspace's unverified changes got through.
+  with `SHELLOPTS=noglob`, a workspace's unverified changes got through.
 - `agent-verify` stops at "changed files" when a workspace's repo list fails. A list cut short used to leave repos
   unchecked under a stamp that covered them.
 - The same places fail when bash can't create the temp file a long list needs (a full disk, no free file descriptor).
-  The
-  loop used to run zero times.
+  The loop used to run zero times.
 
 **Fixed: `agent-verify` could check the wrong repo (review r2)**
 - In a UTF-8 locale, a workspace repo whose name holds a control byte after an invalid UTF-8 byte was looked up one byte
@@ -394,8 +372,7 @@ hold.
 **Changed: control bytes in names are printed escaped (B-146; R12, R13)**
 - The Stop hook's "Changed (first 5)" lines and `agent-verify diff` (its terminal lines and `change-report.md`, "Changed
   files" and a workspace repo's own name included: D-3 A) write each byte 0x01 to 0x1f and 0x7f of a name as `\x` and
-  two
-  hex digits, so a name can't send the terminal an escape sequence. Rules still match the exact name.
+  two hex digits, so a name can't send the terminal an escape sequence. Rules still match the exact name.
 
 **The small fixes (core-0-9-0-fixes)**
 
@@ -429,9 +406,8 @@ hold.
 
 **Added: `moab close` files later tasks from the journal (B-57; R16 to R19)**
 - `moab journal <campaign> add follow-up --text …` is a fifth kind of entry. `moab close` files each one in the backlog
-  as
-  a `follow-up`, lists the new ids under "Filed in the backlog" in `final-report.md`, and never proposes one as a
-  lesson.
+  as a `follow-up`, lists the new ids under "Filed in the backlog" in `final-report.md`, and never proposes one
+  as a lesson.
 - If one can't be filed, close stops before the archive and says which are filed. Running it again files only the rest.
 
 **Fixed: `kit-status --check` reports both missing lines of a backlog entry at once (B-67; R20)**
@@ -440,8 +416,7 @@ hold.
 **Changed: the next action leaves out rows that live in the backlog (B-73; R21, R22)**
 - A ready tasks.md row ending in `(B-<n>)`, whose entry is open or specced, is no longer offered as `/overstreet <slug>
   (start …)`. When only such rows are ready, and nothing is in progress or blocked, the next action is `<slug>: N rows
-  in
-  the backlog`, with `next: B-<n> specced in <spec>` when one is specced. N counts every unfinished row of that kind.
+  in the backlog`, with `next: B-<n> specced in <spec>` when one is specced. N counts every unfinished row of that kind.
 
 **Fixed: the morning report could lose its steps to a cleaned temp file (B-229; R23)**
 - `kit_review_units` exiting 3 now gives 0.8.3's steps even when its output file is gone.
@@ -478,8 +453,7 @@ hold.
     `tests/test-status-backlog-rows-0-9-0.sh`, `tests/test-steps-review-units-0-9-0.sh` and
     `tests/test-fixes-review-r1b-0-9-0.sh`.
 - Mock additions: `tests/mocks/web/kit/adapter.conf` (overlay, D-4 A; notify, `NOTIFY_ACTIONS=on`), and one function
-  each
-  in `tests/mocks/web/kit/adapter.sh` and `tests/mocks/workspace/kit/adapter.sh` (report).
+  each in `tests/mocks/web/kit/adapter.sh` and `tests/mocks/workspace/kit/adapter.sh` (report).
 - The user's locked and pinned edits:
   - `40405c9` (overlay, D-1 A, D-3 A): `tests/fixtures/hawthorne-overlay-0.5.0.txt`,
     `tests/fixtures/kit-info-defaults.tsv`, `tests/fixtures/kit-info-full.tsv` and `tests/test-kit-hooks-keys.sh`.
@@ -565,8 +539,7 @@ Locked test edits a plan pins (core-0-9-0-locked):
 - The planner doesn't write the table yet: `agents/planner.md` is a pinned source. Until a check-in changes it, the lead
   writes the table at prep.
 - A pinned file is open all night to every agent of the run, not only to its task's agent. A `sum lines:` row bounds
-  what
-  can change in it.
+  what can change in it.
 - The test guard covers Edit and Write only. A Bash `sed -i` on a locked test isn't seen, as in 0.8.3.
 - The shell guard's message for a refused snapshot rewrite (`hooks/kit-guard-bash.sh`) still says the user can
   `touch .agent/allow-test-edits`, which a run now ignores.
@@ -588,9 +561,8 @@ Locked test edits a plan pins (core-0-9-0-locked):
   r3, for the backlog).
 - A lead can still take a test out of the lock without a pin, as in 0.8.3 (review r3, for the backlog): by moving,
   removing or hiding the kit's own directory, by making a new git repo inside the tests directory, or, in a workspace,
-  by
-  an edit through a link that sits outside it. The repros ran the hooks only, so whether a run's sandbox stops the first
-  isn't known.
+  by an edit through a link that sits outside it. The repros ran the hooks only, so whether a run's sandbox stops the
+  first isn't known.
 - Three odd layouts open an unpinned locked test through a pin (review r3, for the backlog): a repo whose `.git` was
   replaced by a file that names the pinned repo; a marker above the workspace with a linked worktree beside it and a
   pinned repo named like the workspace's directory; and a file whose name is the pinned one plus a newline.
@@ -601,17 +573,14 @@ Locked test edits a plan pins (core-0-9-0-locked):
   off for the repos under it, as in 0.8.3 (review r2, for the backlog).
 - Some spellings of the table are still read as nothing pinned, and the night blocks on the edit: two spaces after `##`,
   `###`, a heading indented by a space, and rows without a leading `|`. A table quoted in a code fence counts as the
-  real
-  one, and `init` shows it (review r2, for the backlog).
+  real one, and `init` shows it (review r2, for the backlog).
 - The test guard misses an edit through a link that sits in another git repo inside the checkout, as in 0.8.3 (review
-  r1,
-  for the backlog).
+  r1, for the backlog).
 - `init` accepts a pin that can never match, such as `./tests/a.sh` or a file that doesn't exist, and the night then
   blocks on the edit (review r1, for the backlog).
 - A table over 1 MiB passes `start` and unlocks nothing: only the guard has the size cap (review r1, for the backlog).
 - Two-byte C1 control characters (U+0080 to U+009F) and Unicode direction marks aren't stripped from printed rows
-  (review
-  r1 and r2, for the backlog).
+  (review r1 and r2, for the backlog).
 
 The morning report (core-0-9-0-report):
 - Action scripts are selected by mtime: one whose mtime the night set back isn't listed.
@@ -625,16 +594,13 @@ The morning report (core-0-9-0-report):
 - `hw_classify_end` and `hw_record_session` each read the stream's last result event; a later change could parse it
   once.
 - T2's R9 said `{{NOTE_lower}}` exits 2, but `kit-info render` leaves it as literal text and exits 0 (render's regex
-  only
-  catches upper-case names). Unchanged.
+  only catches upper-case names). Unchanged.
 - Where `--json-schema`'s result sits in a stream-json event is unprobed: the recorder reads `.structured_output`, else
   `.result` parsed as an object.
 - **Open review finding (r3, low, not fixed: the night's budget ran out).** Fixed later in this release (B-229):
   `steps_review_units` (`lib/steps.sh`) read the units file before it checked the exit status, so when
-  `kit_review_units`
-  exited 3 and a TMPDIR cleaner deleted the output file first, the result was `bad` instead of `undefined`. It now
-  checks
-  the exit status first.
+  `kit_review_units` exited 3 and a TMPDIR cleaner deleted the output file first, the result was `bad` instead of
+  `undefined`. It now checks the exit status first.
 - `tests/test-review-r2-0-9-0-report.sh`'s unlinked-file case races a background cleaner against a 1 s stub (about 4.5x
   headroom under load, review r3). If it flakes, delete the file from inside the stub instead.
 - Under uutils `timeout`, a `kit_review_units` that ignores TERM leaves its child running after the 10 s bound; the call
@@ -645,15 +611,15 @@ The metrics report and run estimate (core-0-9-0-metrics):
 - Attended wall time isn't estimated; attended work isn't measured per task.
 - History is this repo's only (D-3 A). The fallback to other repos on the machine is in the backlog.
 - Transcript directories are matched by Claude Code's path encoding (the path as given and as `pwd -P` prints it). A
-  renamed or moved checkout loses its attended history, which shows as fewer attended sessions, never another repo's.
+  renamed or moved checkout loses its attended history, which shows as fewer attended sessions. Two paths that differ
+  only in which characters outside A-Z, a-z and 0-9 they hold, such as `a_b` and `a-b`, share their attended history.
 - Codex sessions aren't read.
 - `review_minutes` and `escaped_defects` stay unfilled by anything but the user; the report shows `not recorded`.
 - The estimate isn't wired into the planner or `/hawthorne prep` (IB-8); it is a command to run.
 - Untested default: the pooled per-point fallback when M has no history either. The estimate when every run file is
   corrupt is tested (r4) and names the unrecognised source.
 - `kit-metrics` and `kit-status` on PATH are the installed release until the user installs 0.9.0, so until then the
-  verbs
-  run by path (`bash bin/kit-metrics report`).
+  verbs run by path (`bash bin/kit-metrics report`).
 - B-232: `tests/test-metrics-review-r1-0-9-0.sh`'s 20 exit-code checks pass `$rc` as the wanted code and can't fail (the
   file is locked; r2's file holds the same checks correctly). Three locked tests on main share the pattern.
 - B-233: in a partly-timed run, an untimed done task counts as 0 minutes, which biases the estimate's time ranges high.
@@ -677,7 +643,7 @@ Action-notify, Stack bullets and spec approval (core-0-9-0-notify):
 - A `permission_prompt` Notification inside a Hawthorne run may push "Approval needed": the hook doesn't read
   `HAWTHORNE_RUN`, and no hook may (`tests/test-hawthorne-session-env.sh:149-150` pins that).
 - `CLAUDECODE` is a hint, not a boundary: an agent can unset it. The refusal stops the honest path, as `moab approve`
-  does.
+  does. `kit-status mark <slug> approved` doesn't check it.
 - Open review findings: none. Review r1 found four (F1 to F4), all fixed in the r1 fix round; r2 approved the fixes. The
   reviews' backlog lines are filed as B-238 to B-241, and Needs attention 11 as B-242.
 
@@ -687,8 +653,7 @@ The Stop gate follow-ups (core-0-9-0-gate):
 - `av_coverage` (`lib/verify/graph.sh`) doesn't check its two loops over the changed files. If bash can't create their
   temp file, files no module checked aren't recorded as untested. Read, not reproduced.
 - Other loops over a here-string have the same gap for shorter lists, when no file descriptor is left: the stacks loops
-  in
-  `lib/verify/workspace.sh` and `lib/verify/diff.sh`, and the policy-file loop over `KC_READ` in `lib/kit-common.sh`,
+  in `lib/verify/workspace.sh` and `lib/verify/diff.sh`, and the policy-file loop over `KC_READ` in `lib/kit-common.sh`,
   which could drop deny rules. Read, not reproduced.
 - Other readers of `kc_repos` still ignore its status, so a failed list reads as a short one: `tools/kit-enable.sh` (it
   can enable part of a workspace and exit 0), `bin/kit-metrics`, `bin/kit-info`, `lib/slots/surface.sh`,
@@ -698,19 +663,16 @@ The Stop gate follow-ups (core-0-9-0-gate):
   (`lib/verify/workspace.sh`), the ratchet, `lib/status/store.sh`, `lib/status/handoff.sh`, `lib/tidy.sh`,
   `bin/kit-metrics`, `lib/slots/brief.sh` and `lib/slots/surface.sh`. Read, not reproduced.
 - `DIFF_CMD` inherits the workspace's repo list on stdin (`lib/verify/diff.sh`). A command that reads stdin would drop
-  the
-  remaining repos from the change report. Read, not reproduced; 0.8.3 has it too.
+  the remaining repos from the change report. Read, not reproduced; 0.8.3 has it too.
 - `diff_render` (`lib/verify/diff.sh`) ignores a file list it can't read back. A whole `agent-verify diff` fails
-  earlier,
-  at the same list, so no report is lost today.
+  earlier, at the same list, so no report is lost today.
 - Step labels, `full`'s attention lines and warnings print a workspace repo's name as it is, control bytes included.
 - Bytes 0x80 to 0x9f aren't escaped (R12 stops at 0x7f), and some terminals act on them.
 - By design: lines that stack modules write, and dependency lines, aren't escaped, and neither is a backtick or other
   markdown in a name. `kit_list_repos` prints one repo a line, so a repo path that holds a newline isn't supported
-  there:
-  its changes can pass the Stop gate, as in 0.8.3. git's own error messages in the change list are now in English,
-  because git runs in the C locale there. The pipeline status checks were run on bash 5.3 only; no older bash was
-  available.
+  there: its changes can pass the Stop gate, as in 0.8.3. git's own error messages in the change list are now in
+  English, because git runs in the C locale there. The pipeline status checks were run on bash 5.3 only; no older bash
+  was available.
 
 The small fixes (core-0-9-0-fixes), the installer:
 - The next install that works replaces `pending/` whole, so a saved edit nobody has looked at is deleted then.
@@ -732,9 +694,8 @@ The small fixes (core-0-9-0-fixes), the installer:
 The small fixes, the bounded row:
 - The guard judges the edit it is given. Claude Code may also remove the newline after `old_string` when `new_string` is
   empty. That is from memory, not checked: the run's guard refused the command that would have. The guard refuses such
-  an
-  edit when the file on disk is as long as the base's copy; a file already changed outside the guard can still slip by
-  one newline.
+  an edit when the file on disk is as long as the base's copy; a file already changed outside the guard can still slip
+  by one newline.
 - Edits through Bash to a pinned file aren't seen, as in core-0-9-0-locked.
 - `base_ref` returns a bare branch name, and git resolves a tag of the same name first, so a tag called `main` would
   change what the whole test guard compares with. Read, not reproduced; older than this release.
