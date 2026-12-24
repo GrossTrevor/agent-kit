@@ -132,8 +132,9 @@ pushing, the PR and the GitHub release are the user's (R15).
     `$CORE/docs/specs` (grep). The planner ran four of the new ones in a `git archive` copy of main without
     `docs/specs/`: `test-plan-pins-flag.sh` 97/97, `test-status-backlog-rows-0-9-0.sh` 140/140,
     `test-status-approve-user-0-9-0.sh` 261/261 and `test-status-estimate-0-9-0.sh` 233/233.
-15. **The vendored copy goes under `$TMPDIR/vendored-check/`,** outside any git checkout, so `git rev-parse
-    --show-toplevel` fails there and the tests take the vendored path (release-0-6-2 plan, Needs attention 2).
+15. **The vendored copy goes under `$TMPDIR`,** outside any git checkout, so `git rev-parse --show-toplevel` fails there
+    and the tests take the vendored path (release-0-6-2 plan, Needs attention 2). `checks/vendored.sh` makes the copy
+    with `mktemp -d` and refuses when it lands inside a checkout.
 16. **Scratch files of T2 go under `$TMPDIR`, never `.agent/tmp/` in the worktree.** In a linked worktree
     `tests/test-clean.sh` scans untracked files too (CLAUDE.local.md), and R9's pattern file holds the very words it
     refuses. Write the pattern file with the Write tool and use `grep -f`, never the words on a command line.
@@ -204,6 +205,14 @@ the task that writes it (the planner's runs on main, 2026-12-24):
 - Every tracked file: `tests/test-clean.sh` (3).
 All of them pass on main today. `agent-verify full` runs every one.
 
+## Verify lines and checks/
+
+Each verify line is plain `bash <file>` commands joined by `&&`, so the run's overlay can allow each one exactly. A
+first draft held loops and `$(...)`, which the dry run of 2026-12-24 refused (20 lines) and half-turned into allow
+rules such as `Bash(done)`. The four checks that need shell logic live in `docs/specs/release-0-9-0/checks/`
+(committed on main before prep, shellcheck clean): `vendored.sh` (T1), `release-files.sh` (T2), `roadmap.sh` (T3) and
+`tarball.sh` (T4). No task edits them: a check that looks wrong is a brief, and the task parks.
+
 ## Pinned locked edits
 
 None. No task needs a locked test, fixture, render sum or pinned source changed (design.md, "No locked edit"). The
@@ -227,30 +236,29 @@ If D-1 is A, that edit is the user's on main before prep, not the night's.
 ## Tasks
 
 ### T1: The vendored-copy check (tasks.md T1)
-- verify: `cd "$TMPDIR/vendored-check" && test ! -e docs/specs && n=0 && fails=0 && for f in $(grep -l 'docs/specs' tests/test-*.sh); do n=$((n+1)); bash "$f" > "$TMPDIR/vendored-check-logs/${f#tests/}.log" 2>&1 || { echo "not ok $f"; fails=$((fails+1)); }; done; echo "vendored-check: $n files, $fails failed"; test "$n" -ge 164 && test "$fails" = 0`
+- verify: `bash docs/specs/release-0-9-0/checks/vendored.sh`
 - goal: every test file that reads `docs/specs` passes (a `# SKIP` counts) in a copy of the core without `docs/specs/`,
   as a kit's vendored `core/` is; any that fails becomes a brief for the user's edit (R12)
 - requirements: R12, R16
 - size: S (nothing committed)
 - milestones: M2
-- owns: nothing committed. Scratch only under `$TMPDIR/vendored-check/` and `$TMPDIR/vendored-check-logs/`. A failure:
+- owns: nothing committed. Scratch only in the `$TMPDIR/vendored-check.*` directory the script makes. A failure:
   `docs/proposals/release-0-9-0-<n>.md`, a brief that passes `dec_lint`, and the task parks.
 - in place: the lead (or an implementer without worktree isolation), in the main checkout on the ship branch, clean
   tree; `hawthorne task release-0-9-0 T1 done --branch <ship>`.
 - steps:
   1. `grep -l 'docs/specs' tests/test-*.sh | wc -l` (164 on main; Needs attention 14).
-  2. `git archive --format=tar -o "$TMPDIR/vendored-check.tar" HEAD`
-  3. `mkdir -p "$TMPDIR/vendored-check" "$TMPDIR/vendored-check-logs"`
-  4. `tar -xf "$TMPDIR/vendored-check.tar" -C "$TMPDIR/vendored-check"`
-  5. The verify line, in the background (about 60-80 minutes), with nothing else running.
-  6. `bash "$TMPDIR/vendored-check/tests/slot-fixtures.sh"`, and note its exit (a helper, not a test).
-  7. `agent-verify fast` in the background, after the loop, for the passing line `hawthorne task ... done` takes.
+  2. The verify line, in the background (about 60-80 minutes), with nothing else running. The script makes the copy
+     (`git archive HEAD`), runs every file that names `docs/specs` there, and prints `not ok <file>` per failure and a
+     last line naming its logs directory.
+  3. `bash <that directory's sibling core>/tests/slot-fixtures.sh`, and note its exit (a helper, not a test).
+  4. `agent-verify fast` in the background, after the check, for the passing line `hawthorne task ... done` takes.
 - tests: already committed (the 164 locked files are the check; R16 adds none). No test-writer.
 - deps: none (S8 merged and S9 prepared from main)
 - risk: low. A failure parks T2 until the user decides; a locked-test edit is the user's.
 
 ### T2: VERSION, CHANGELOG and MIGRATION for 0.9.0, one release commit (tasks.md T2)
-- verify: `test "$(cat VERSION)" = 0.9.0 && ! grep -qF 'Stage S9 completes this section.' MIGRATION.md && bash tests/test-release-files.sh && bash tests/test-migration.sh && bash tests/test-kit-info.sh && bash tests/test-clean.sh && bash tests/test-second-opinion-default-0-9-0.sh && bash tests/test-hawthorne-overlay-onfailure.sh && bash tests/test-lean-keys-0-8-0.sh`
+- verify: `bash docs/specs/release-0-9-0/checks/release-files.sh && bash tests/test-release-files.sh && bash tests/test-migration.sh && bash tests/test-kit-info.sh && bash tests/test-clean.sh && bash tests/test-second-opinion-default-0-9-0.sh && bash tests/test-hawthorne-overlay-onfailure.sh && bash tests/test-lean-keys-0-8-0.sh`
 - goal: the repo describes 0.9.0, in one commit, `release: 0.9.0 (VERSION, CHANGELOG, MIGRATION 0.8.3 to 0.9.0)`
 - requirements: R1, R2, R3, R4, R5, R6, R7, R8, R9, R16
 - size: L (Needs attention 13; one commit by design, so it can't be split)
@@ -292,7 +300,7 @@ If D-1 is A, that edit is the user's on main before prep, not the night's.
   syncs, a wrong re-approval line strands a prepared run, a named kit fails R9. The review in T4 reads all of it.
 
 ### T3: Tick the roadmap's twelve v0.9.0 rows (tasks.md T3)
-- verify: `s=$(awk '/^## v0.9.0/,/^## v0.10.0/' docs/specs/roadmap-1-0/tasks.md) && test "$(grep -cE '^- \[x\] .*: core 0\.9\.0, (core-0-9-0-[a-z]+|release-0-9-0) \(B-[0-9]+\)$' <<<"$s")" = 12 && test "$(grep -c '^- \[ \]' <<<"$s")" = 0 && grep -qE '^- \[x\] REL-0\.9\.0 .*: core 0\.9\.0, release-0-9-0 \(B-28\)$' <<<"$s" && n=0 && for p in C-31:overlay C-33:overlay C-44:overlay C-32:approve C-39:approve C-34:report IA-7:metrics IB-10:metrics K-11:notify FB-5:notify IA-14:notify; do grep -qE "^- \[x\] ${p%%:*} .*: core 0\.9\.0, core-0-9-0-${p#*:} \(B-[0-9]+\)$" <<<"$s" && n=$((n+1)); done; test "$n" = 11 && bash tests/test-backlog-seed.sh && bash tests/test-clean.sh`
+- verify: `bash docs/specs/release-0-9-0/checks/roadmap.sh && bash tests/test-backlog-seed.sh && bash tests/test-clean.sh`
 - goal: the twelve rows ticked, each keeping its text and `(B-<n>)` and naming where it landed, in one commit,
   `docs(release-0-9-0): tick the roadmap's v0.9.0 rows`
 - requirements: R10, R16
@@ -310,7 +318,7 @@ If D-1 is A, that edit is the user's on main before prep, not the night's.
   naming the wrong spec.
 
 ### T4: Review, release check and tarball (tasks.md T4)
-- verify: `grep -q "^release-check: PASS 0\.9\.0 (.*, sha256 $(cut -d' ' -f1 dist/agent-kit-core-0.9.0.tar.gz.sha256))" .agent/tmp/release-check-0.9.0.log && (cd dist && sha256sum -c agent-kit-core-0.9.0.tar.gz.sha256) && test "$(tar -xzOf dist/agent-kit-core-0.9.0.tar.gz agent-kit-core-0.9.0/VERSION)" = 0.9.0`
+- verify: `bash docs/specs/release-0-9-0/checks/tarball.sh`
 - goal: the release files and ticks reviewed with the Codex second opinion and fixed, then `tools/release-check.sh`
   passes on the branch's head and `tools/make-release.sh` builds `dist/agent-kit-core-0.9.0.tar.gz` and its `.sha256`
   once, from that head (the verify line ties the two: release-check's tarball and make-release's have the same sum, and
