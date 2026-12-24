@@ -2162,3 +2162,163 @@ S7 (B-146) escapes control bytes in the Stop hook's changed-file lines and in `a
 - **Revisit when:** none
 
 The name escaping from S7 (B-146, R12) covers bytes 0x01 to 0x1f and 0x7f only. Bytes 0x80 to 0x9f (C1 controls) aren't escaped, and some terminals act on them (CSI as 0x9b). Decide whether to escape them too, at the cost of mangling valid UTF-8 continuation bytes unless the escaping decodes first. From S7 (core-0-9-0-gate) release-notes.md Known limits.
+
+### B-252: Each install replaces pending/ whole, deleting saved INSTALL_HOME edits nobody looked at
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+The next install that works replaces `~/.config/<KIT_NAME>/pending/` whole, so a local edit under `INSTALL_HOME` that an earlier install saved there, and nobody copied out, is deleted then. MIGRATION.md tells the user to copy what they want first. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-253: After an install that failed past the swap, the next one can list the kit's own changes as local edits
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+After an install that failed past the swap, the next one can list files the kit itself changed as local edits under `INSTALL_HOME`, and the user's own copy may be the one named `<file>.earlier-1`. Nothing is lost. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-254: An INSTALL_HOME edit made between the installer's comparison and its swap is not saved
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+An edit made under `INSTALL_HOME` while the installer runs, between its comparison with `install-home.sha256` and the swap, is not saved. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-255: A saved-edits directory left by a failed install that clashes with a new edit makes every install refuse
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+A saved directory left by a failed install (`~/.config/<KIT_NAME>/.install-home-edits.*`), whose files and directories clash with a new edit's, makes each install refuse until the user moves it. The error names it. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-256: An edited rules/*.md under INSTALL_HOME is saved without a diff
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+An edited `rules/*.md` under `INSTALL_HOME` is saved under `pending/install-home/` without a diff against the new copy. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-257: Mode-only changes, empty directories and special files under INSTALL_HOME are not saved or listed
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+A mode-only change, an empty directory or a special file such as a FIFO under `INSTALL_HOME` is not saved or listed by the installer's local-edit check. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-258: Check the installer's shasum fallback on macOS
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+The `shasum` fallback in the installer's INSTALL_HOME record was checked on Linux only, function by function, not on macOS. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-259: install-home.sha256 does not tell a link from a file
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+The record does not tell a link from a file: a kit's link replaced by a file holding exactly `symlink:<its target>` is replaced without being saved. From review r2. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-260: An install stopped between its two moves leaves the old INSTALL_HOME beside the new one
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+An install stopped between its two moves leaves the old `INSTALL_HOME` beside the new one, as in 0.8.3. From review r2, read. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-261: Warn instead of refusing the install when diff fails on a saved edit
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+When `diff` fails on a saved INSTALL_HOME edit, warn instead of refusing the install. GNU diffutils before 3.4 fails on any edited binary file. An idea from review r1. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-262: Check whether Claude Code drops the newline after old_string when new_string is empty
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+The bounded-row test guard judges the edit it is given. Claude Code may also remove the newline after `old_string` when `new_string` is empty; that is from memory, not checked (the run's guard refused the probe). The guard refuses such an edit when the file on disk is as long as the base's copy; a file already changed outside the guard can still slip by one newline. Probe it and close the gap or drop this. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-263: Edits through Bash to a pinned file are not seen by the test guard
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+The test guard sees Edit and Write calls only, so an edit through Bash to a pinned or bounded file is not checked, as in core-0-9-0-locked. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-264: base_ref returns a bare branch name, so a tag called main would change what the test guard compares with
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+`base_ref` returns a bare branch name, and git resolves a tag of the same name first, so a tag called `main` would change what the whole test guard compares with. Use `refs/heads/<name>`. Read, not reproduced; older than S8. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-265: A source written in backticks in a sum lines cell matches nothing
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+A source written in backticks in a pinned row's `sum lines:` cell matches nothing, so the edit is refused (fail-closed). From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-266: A bounded row for a file not on the base branch bounds nothing
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+A bounded row for a file that is not on the base branch does not bound it. Such a file is not locked either, so the row opens nothing. From review r2, read. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-267: Warn on a pinned change cell that nearly starts sum lines:
+- **Kind:** idea · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+Warn on a `change` cell that nearly starts `sum lines:`, such as `Sum lines:`. It reads as a whole-file row, as R12 says. An idea from review r1. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-268: moab close can take a new follow-up as filed when a closed campaign's name is reused
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+A journal follow-up is recognised as filed by its campaign, journal line and stage. If a closed campaign's archive is moved away and its name reused, a new follow-up on the same line and stage is taken as filed. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-269: The hawthorne and moab skills still name four journal kinds, not follow-up
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+The hawthorne and moab skills still name four journal kinds, so a night's lead does not learn of `moab journal ... add follow-up` from them. A pinned-source edit (render sums move). From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-270: A (B-<n>) on a wrapped second line of a tasks.md row is not seen
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+The next action's backlog-row check reads only a row's first line, so a `(B-<n>)` on a wrapped second line is not seen and the row is offered as ordinary work. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-271: The backlog next-action line does not mention an untagged task waiting only on a backlog row
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** S8 core-0-9-0-fixes release notes
+- **Revisit when:** none
+
+When only backlog rows are ready, the `<slug>: N rows in the backlog` next action does not mention an untagged task that waits only on one of them. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
