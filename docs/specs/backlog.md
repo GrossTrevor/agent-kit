@@ -116,7 +116,7 @@ REL-0.8.0 VERSION 0.8.0, CHANGELOG, MIGRATION, release-check, tarball Detail: do
 
 ### B-15: C-31: Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-overlay · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-31
 - **Revisit when:** none
 
@@ -124,7 +124,7 @@ C-31 Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31
 
 ### B-16: C-32: An approved overlay copy, and `hawthorne approve` is the user's (C-32); +1 review
 - **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-approve · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-32
 - **Revisit when:** none
 
@@ -132,7 +132,7 @@ C-32 An approved overlay copy, and `hawthorne approve` is the user's (C-32); +1 
 
 ### B-17: C-33: Ask rules overnight: listed at prep, optional refusal (C-33); +1 review
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-overlay · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-33
 - **Revisit when:** none
 
@@ -140,7 +140,7 @@ C-33 Ask rules overnight: listed at prep, optional refusal (C-33); +1 review Det
 
 ### B-18: C-34: Run notes, wip branches, action scripts in the morning report (C-34)
 - **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-report · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-34
 - **Revisit when:** none
 
@@ -148,7 +148,7 @@ C-34 Run notes, wip branches, action scripts in the morning report (C-34) Detail
 
 ### B-19: C-39: `hawthorne start --per-session N` checkpoints (C-39)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-approve · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-39
 - **Revisit when:** none
 
@@ -156,7 +156,7 @@ C-39 `hawthorne start --per-session N` checkpoints (C-39) Detail: docs/specs/roa
 
 ### B-20: C-44: GUARD_HOOK as a list (C-44); +1 review
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-overlay · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 C-44
 - **Revisit when:** none
 
@@ -164,7 +164,7 @@ C-44 GUARD_HOOK as a list (C-44); +1 review Detail: docs/specs/roadmap-1-0/plan.
 
 ### B-21: IA-7: Metrics report (INBOX.md 7): `kit-metrics report`, transcript and token readers (log and show already exist)
 - **Kind:** idea · **Size:** M · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-metrics · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-7
 - **Revisit when:** none
 
@@ -172,7 +172,7 @@ IA-7 Metrics report (INBOX.md 7): `kit-metrics report`, transcript and token rea
 
 ### B-22: IB-10: Run estimate (INBOX-2 10): time, tokens and dollars per run mode, from IA-7's readers
 - **Kind:** idea · **Size:** M · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-metrics · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IB-10
 - **Revisit when:** none
 
@@ -180,7 +180,7 @@ IB-10 Run estimate (INBOX-2 10): time, tokens and dollars per run mode, from IA-
 
 ### B-23: K-11: Repo D-1 A: `- Stack:` bullets for `moab prep` (decided, not built)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-notify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 K-11
 - **Revisit when:** none
 
@@ -188,7 +188,7 @@ K-11 Repo D-1 A: `- Stack:` bullets for `moab prep` (decided, not built) Detail:
 
 ### B-24: FB-5: Spec approval is yours: `approved` reserved like the human phases; the spec skill asks, then you set it
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-notify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 FB-5
 - **Revisit when:** none
 
@@ -212,7 +212,7 @@ IB-2 Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never a
 
 ### B-27: IA-14: Action-notify (INBOX.md 14): push only when you have an action, with the action named (D-23, D-24)
 - **Kind:** idea · **Size:** M · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-notify · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-14
 - **Revisit when:** none
 
@@ -396,7 +396,7 @@ IA-1.1 Stop hook blocks once per tree (web D-17, deferred with default B); optio
 
 ### B-50: Planner and --check flag a task that owns a locked test or pinned source
 - **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-locked · **Filed:** 2026-12-09 by lead
 - **Source:** campaign core-0-7-0 D-7 A
 - **Revisit when:** none
 
@@ -404,7 +404,7 @@ The planner and `kit-status --check` flag a task whose owned files are a locked 
 
 ### B-51: A bounded locked edit for recomputed sum lines of named sources
 - **Kind:** follow-up · **Size:** M · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-fixes · **Filed:** 2026-12-09 by lead
 - **Source:** campaign core-0-7-0 D-7 A
 - **Revisit when:** none
 
@@ -452,7 +452,7 @@ Collect exports across repos into the core's docs/proposals/ (INBOX-2 item 9, st
 
 ### B-57: moab close splits later-task lessons into the backlog
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-fixes · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog out of scope
 - **Revisit when:** none
 
@@ -460,7 +460,7 @@ Collect exports across repos into the core's docs/proposals/ (INBOX-2 item 9, st
 
 ### B-58: An overlay allow rule for kit-status backlog add
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-overlay · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog out of scope
 - **Revisit when:** none
 
@@ -532,7 +532,7 @@ The locked tests/test-backlog-seed.sh compares each seeded entry's target with b
 
 ### B-67: bl_check hides a missing or empty status behind an empty kind
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-fixes · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog review-r3 R3-2
 - **Revisit when:** none
 
@@ -574,7 +574,7 @@ None of the guards is a boundary (the sandbox is), so these are limits to fix or
 
 ### B-71: A run's overlay sets onFailure block on hawthorne-guard.sh; +1 review
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-overlay · **Filed:** 2026-12-09 by lead
 - **Source:** CHANGELOG 0.6.2 Known limits (G-4)
 - **Revisit when:** none
 
@@ -595,7 +595,7 @@ Do: fold them into one note per spec ("roadmap-1-0: 52 rows ticked in tasks.md, 
 
 ### B-73: kit-status offers /overstreet on roadmap rows that live in the backlog
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-fixes · **Filed:** 2026-12-09 by lead
 - **Versions:** core 0.7.0, web-agent-kit 2026.11.25
 - **Source:** roadmap-1-0 D-6 A
 - **Revisit when:** none
@@ -606,7 +606,7 @@ Do: when a task's row carries a backlog id (tasks.md's trailing "(B-<n>)") whose
 
 ### B-74: Hawthorne lead segments with --json-schema (IA-6.1's run half)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, core-0-9-0-report · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 D-7 A
 - **Revisit when:** none
 
@@ -1153,7 +1153,7 @@ Fix: read `git status --porcelain -z` and `git diff --name-only -z` (a rename re
 
 ### B-136: Locked test edits a plan pins: checked at prep, unlocked per file for the run, never by the blanket flag
 - **Kind:** kit-issue · **Size:** L · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Status:** done core 0.9.0, core-0-9-0-locked · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, its B-12 and B-14
 - **Revisit when:** none
@@ -1168,7 +1168,7 @@ Spec it with B-50 (the planner flags a task that owns a locked test) and B-51 (a
 
 ### B-137: The default second-opinion prompt command fails at a workspace root that isn't a git repo
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Status:** done core 0.9.0, core-0-9-0-fixes · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, its B-18
 - **Revisit when:** none
@@ -1177,7 +1177,7 @@ Spec it with B-50 (the planner flags a task that owns a locked test) and B-51 (a
 
 ### B-138: The morning report can't name a kit's planned review units, so a template falls back to the spec slug
 - **Kind:** kit-issue · **Size:** M · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Status:** done core 0.9.0, core-0-9-0-report · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, its B-4
 - **Revisit when:** none
@@ -1188,7 +1188,7 @@ Fix idea: an optional adapter function that prints the planned, not yet opened r
 
 ### B-139: The installer replaces INSTALL_HOME without saying that a file in it was edited locally
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-15 by triage
+- **Status:** done core 0.9.0, core-0-9-0-fixes · **Filed:** 2026-12-15 by triage
 - **Versions:** core 0.8.0, web-agent-kit 2026.11.25
 - **Source:** work-kit triage 2026-12-15, its B-2
 - **Revisit when:** none
@@ -1253,7 +1253,7 @@ Fix: the same as B-135's, which fixed the change report only: `-z` from git to t
 
 ### B-145: In a UTF-8 locale, bash drops a control byte after an invalid UTF-8 byte in a changed path
 - **Kind:** limit · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Status:** done core 0.9.0, core-0-9-0-gate · **Filed:** 2026-12-16 by lead
 - **Source:** core-0-8-2 review r1
 - **Revisit when:** none
 
@@ -1263,7 +1263,7 @@ Fix idea: `local LC_ALL=C` in `kc_changed_paths` and `kc_nul_paths`. Such names 
 
 ### B-146: Escape control characters in file names where the change report and the Stop hook print them
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-16 by lead
+- **Status:** done core 0.9.0, core-0-9-0-gate · **Filed:** 2026-12-16 by lead
 - **Source:** core-0-8-2 review r1
 - **Revisit when:** none
 
@@ -1392,7 +1392,7 @@ Refusing a fingerprint instead would stop `agent-verify` in any checkout that ho
 
 ### B-159: A workspace whose repo list comes back empty gets a fixed fingerprint
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Status:** done core 0.9.0, core-0-9-0-gate · **Filed:** 2026-12-17 by lead
 - **Versions:** core 0.8.2, web-agent-kit 2026.11.25
 - **Source:** core-0-8-3 requirements, Out of scope
 - **Revisit when:** none
@@ -1413,7 +1413,7 @@ Fix idea: sort the list under `LC_ALL=C` in `kit_fingerprint`. That moves the st
 
 ### B-161: The change list and the fingerprint match the exclude pattern against different spellings of a newline
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Status:** done core 0.9.0, core-0-9-0-gate · **Filed:** 2026-12-17 by lead
 - **Versions:** core 0.8.2, web-agent-kit 2026.11.25
 - **Source:** core-0-8-3 review r1
 - **Revisit when:** none
@@ -1428,7 +1428,7 @@ Fix idea: match both against the raw name and write the `\n` only when printing.
 
 ### B-162: A workspace repo's directory name goes into a sed script unescaped
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Status:** done core 0.9.0, core-0-9-0-gate · **Filed:** 2026-12-17 by lead
 - **Versions:** core 0.8.2, web-agent-kit 2026.11.25
 - **Source:** core-0-8-3 review r1
 - **Revisit when:** none
@@ -1439,7 +1439,7 @@ Fix idea: add the prefix without `sed`, for example in a bash read loop or throu
 
 ### B-163: The fingerprint doesn't check the exit status of its regular-file filter
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-17 by lead
+- **Status:** done core 0.9.0, core-0-9-0-gate · **Filed:** 2026-12-17 by lead
 - **Versions:** core 0.8.2, web-agent-kit 2026.11.25
 - **Source:** core-0-8-3 review r2
 - **Revisit when:** none
@@ -1587,7 +1587,7 @@ In a campaign stage, the run reads the review named after the stage branch (.age
 
 ### B-180: The morning report evaluates gate_lines_at_start and budget_seconds from the run file as bash arithmetic
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-18 by lead
+- **Status:** done core 0.9.0, core-0-9-0-report · **Filed:** 2026-12-18 by lead
 - **Source:** core-0-9-0-approve review r1 to r3
 - **Revisit when:** none
 
@@ -1981,7 +1981,7 @@ S4 T2's R9 said a `{{NOTE_lower}}` placeholder exits 2, but `kit-info render` le
 
 ### B-229: steps_review_units reads the units file before checking exit 3, so a lost file reads as bad
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-21 by check-in
+- **Status:** done core 0.9.0, core-0-9-0-fixes · **Filed:** 2026-12-21 by check-in
 - **Source:** core-0-9-0-report review r3
 - **Revisit when:** none
 
@@ -2338,3 +2338,52 @@ Two action-notify pushes that core-0-9-0-notify D-1 A moved to 0.9.1 (notify req
 - **Revisit when:** none
 
 B-50's pinned-source half isn't built: nothing flags a plan task that owns an agents/*.md or skills/*/SKILL.md source, whose edit moves the locked render sums (tests/fixtures/render-0.4.0.sha256). `pp_locked` (lib/plan-pins.sh:93-102) checks the test globs only. B-50 closes in 0.9.0 with the locked-test half (core-0-9-0-locked); its planner half is B-202. From release-0-9-0 plan.md Needs attention 22.
+
+### B-274: release-check cannot pass inside the sandbox: its scratch name has a dot, so a test falls back to read-only /tmp
+- **Kind:** kit-issue · **Size:** S · **Target:** v0.9.1
+- **Status:** open · **Filed:** 2026-12-24 by lead
+- **Versions:** core 0.8.3, web-agent-kit 2026.11.25
+- **Source:** S9 night, release-0-9-0 T4
+- **Revisit when:** none
+
+tools/release-check.sh names its scratch directory `release-check.XXXXXX` and points TMPDIR inside it. tests/test-hawthorne-report-numbers.sh (new in 0.9.0, S4) refuses a canary path with a dot and falls back to plain /tmp (:40-41), which Claude Code's sandbox mounts read-only, so release-check FAILs at sync-core whenever it runs in the sandbox (S9: 418 of 419). A dot-free scratch name (`release-check-XXXXXX`) should fix it without touching the locked test. Until then, release-check runs from a normal terminal.
+
+### B-275: kit-status mark <slug> approved is not refused inside an agent session
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-24 by lead
+- **Source:** release-0-9-0 review r1
+- **Revisit when:** none
+
+`cmd_mark` (lib/status/write.sh) has no check that refuses it inside Claude Code, unlike `set phase`, so an agent can mark a spec approved. notify's R3 test pins this, so a change needs a locked edit. The 0.9.0 release fixes only the wording (release-0-9-0 review r1 F2).
+
+### B-276: kit-metrics can mix two checkouts attended history
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-24 by lead
+- **Source:** release-0-9-0 review r1
+- **Revisit when:** none
+
+Paths that differ only in characters outside A-Z, a-z and 0-9 share one encoded transcript directory (lib/metrics/history.sh), so `kit-metrics` can mix two checkouts' attended history. The 0.9.0 release fixes only the wording (release-0-9-0 review r1 F4).
+
+### B-277: README Layout leaves out lib/notify.sh and lib/tidy.sh
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-24 by lead
+- **Source:** release-0-9-0 review r1
+- **Revisit when:** none
+
+README.md's Layout table leaves out `lib/notify.sh` and `lib/tidy.sh`. Both were already missing in 0.8.3, so release-0-9-0's R8 left them (review r1).
+
+### B-278: AGENTS.md Kit hooks line names only three hooks
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-24 by lead
+- **Source:** S9 night
+- **Revisit when:** none
+
+AGENTS.md's "Three hooks a kit installs" line under "Kit hooks" is partial: 0.9.0 added hooks it doesn't name (found in the S9 night).
+
+### B-279: README lib/ Layout row is over 120 characters
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-24 by lead
+- **Source:** S9 night
+- **Revisit when:** none
+
+README.md's `lib/` Layout row is 162 characters, over the 120-character lines the rest of the file keeps (found in the S9 night).
