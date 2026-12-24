@@ -172,7 +172,7 @@ cmd_init() {
      budget: $p.budget, options: {unattended_nights: (($p.options.unattended_nights // $p.options.UNATTENDED_NIGHTS // "1") | tonumber)},
      stages: $stages, checkins: [], preflight: [], replans: [], closed_at: null,
      log: [{at: $now, text: "campaign created from campaign.md"}]}' --arg c "$C" > "$STATE" || die "couldn't write $STATE"
-  [[ -f "$JOURNAL" ]] || printf '# Campaign journal: %s\n\nDecisions, lessons, dead ends and quirks, oldest first. Every stage reads this before its first task.\n\n' "$(jq -r .title "$STATE")" > "$JOURNAL"
+  [[ -f "$JOURNAL" ]] || printf '# Campaign journal: %s\n\nDecisions, lessons, dead ends, quirks and follow-ups, oldest first. Every stage reads this before its first task.\n\n' "$(jq -r .title "$STATE")" > "$JOURNAL"
   mb_render
   say "campaign $C: $(st '.stages | length') stages, $(st -r '.budget.days') days. Next, from your own shell: moab approve $C"
 }
@@ -223,9 +223,9 @@ cmd_approve() {
 cmd_journal() {
   mb_campaign "${1:-}"; mb_need_state; shift
   if (( $# == 0 )); then cat "$JOURNAL"; return 0; fi
-  [[ "${1:-}" == add ]] || die "usage: moab journal <campaign> [add decision|lesson|dead-end|quirk --text <t> | --file <f>]"
+  [[ "${1:-}" == add ]] || die "usage: moab journal <campaign> [add decision|lesson|dead-end|quirk|follow-up --text <t> | --file <f>]"
   local kind=${2:-} text="" stage; shift 2 || die "usage: moab journal <campaign> add <kind> --text <t>"
-  case "$kind" in decision|lesson|dead-end|quirk) ;; *) die "a journal entry is a decision, lesson, dead-end or quirk" ;; esac
+  case "$kind" in decision|lesson|dead-end|quirk|follow-up) ;; *) die "a journal entry is a decision, lesson, dead-end, quirk or follow-up" ;; esac
   while (( $# )); do
     case "$1" in
       --text) text=${2:-}; shift 2 || die "--text needs a value" ;;

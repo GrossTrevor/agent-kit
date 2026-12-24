@@ -140,7 +140,7 @@ list key (`l`) replaces the default, and an added key (`a`) adds to it.
 | `SCAN_EXCLUDES_UNTRACKED` (0.8.0) | (none) | kit | optional: untracked paths, anchored at each repo's root, that semgrep and audit's working-tree gitleaks scan skip; a tracked or invalid item is warned about and still scanned, and `full`'s commit scan never skips anything. Adapter-only |
 | `SECOND_OPINION_NAME` (0.8.0) | `Codex` | kit | optional: the second opinion's name, when the kit uses another reviewer than Codex |
 | `SECOND_OPINION_CMD` (0.8.0) | `codex review --base <base>` | kit | optional: the reviewer's second opinion on committed work (`<base>`, `<repo>`); empty for none. A kit that carried its own reviewer copy for this deletes it, and allows and sandbox-excludes the command in its settings. In a multi-repo workspace, set a command that names `<repo>`, such as `codex -C <repo> review --base <base>` (`-C` is Codex's top-level `--cd`); the allow rule and the `sandbox.excludedCommands` entry become `codex -C * review *`, never `codex -C *` |
-| `SECOND_OPINION_ASK_CMD` (0.8.0) | `codex exec "<prompt>"` | kit | optional: the second opinion that takes a prompt (`<prompt>`, `<base>`, `<repo>`), for the reviewer, /decide and /formal-model; empty for none |
+| `SECOND_OPINION_ASK_CMD` (0.8.0) | `codex exec --skip-git-repo-check "<prompt>"` | kit | optional: the second opinion that takes a prompt (`<prompt>`, `<base>`, `<repo>`), for the reviewer, /decide and /formal-model; empty for none |
 | `TASK_SIZE_NOTE` (0.8.0) | `~200 changed lines per task` | kit | optional: the planner's and WORKFLOW-RULES' task-size rule, for a kit whose own rule is stricter. At the default the planner reads as in 0.7.0, and WORKFLOW-RULES' "Small tasks (~200 lines)" reads "Small tasks (~200 changed lines per task)" |
 | `NOTIFY_ACTIONS` (0.9.0) | (none) | kit | optional: set it (e.g. `on`) to push the user only when they have an action: approval, input or sign-in needed, and Hawthorne's halftime |
 | `PROJECT_NOTES_FILE` (0.6.0) | `AGENTS.md` | kit | optional: the file /onboard writes project facts into, such as `CLAUDE.local.md` |
@@ -874,6 +874,12 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - Known limits for 0.8.3 are listed at the end of the 0.8.3 CHANGELOG entry.
 
 ## 0.8.3 to 0.9.0
+The default `SECOND_OPINION_ASK_CMD` is now `codex exec --skip-git-repo-check "<prompt>"`, so /decide, /formal-model
+and the reviewer's prompt run work at a multi-repo workspace's root, which isn't a git repo. A kit that sets its own
+value is unaffected. A workspace kit whose own value runs `codex exec` adds the flag. A fix for `codex exec` reading
+stdin isn't in 0.9.0 (B-124): the default still reads stdin when it's open, because a redirect in the value would take
+it out of the sandbox exclusion.
+
 An overlay written by 0.8.3 is refused at start and resume until `hawthorne overlay` and `hawthorne approve` run again.
 The run guard's hook entry now carries `onFailure: "block"`, so the guard blocks the call when it can't start, crashes
 or times out; a 0.8.3 overlay lacks that field, so it no longer matches what the core writes. Claude Code v2.1.295 or

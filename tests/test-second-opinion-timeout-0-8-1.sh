@@ -37,7 +37,7 @@ DEC="$CORE/skills/decide/SKILL.md"
 FM="$CORE/skills/formal-model/SKILL.md"
 KEY_OUT='@@KEY_OUT-DEFAULT@@'   # set_keys: leave this key out of the adapter, so the core's default applies
 D_CMD='codex review --base <base>'
-D_ASK='codex exec "<prompt>"'
+D_ASK='codex exec --skip-git-repo-check "<prompt>"'
 TO_MS='600000'
 TO_RUN='no result after 10 minutes'
 # "don't retry it", "is never retried", "is not retried", "no retries": any of them.
@@ -250,8 +250,8 @@ for m in web workspace; do
   eq "R16 ($m): kit-info's default SECOND_OPINION_ASK_CMD" "$out" "$D_ASK"
 done
 mapfile -t ROWS <<'EOF'
-| `SECOND_OPINION_CMD` | `codex review --base <base>` | the reviewer's second opinion on committed work, run as the whole command. The agent fills in `<base>` (the base branch) and `<repo>` (the repo's path; in a multi-repo workspace it runs once per changed repo). Empty: the kit has no second opinion, and the reviewer writes `Second opinion: NONE (not configured)`. Adapter-only. The kit's settings must allow the command, and list it in `sandbox.excludedCommands` when it needs a login the sandbox hides (the web kit does both for `codex review *` and `codex exec *`). In a multi-repo workspace, set a command that names `<repo>`, such as `codex -C <repo> review --base <base>` (`-C` is Codex's top-level `--cd`); the allow rule and the `sandbox.excludedCommands` entry then become `codex -C * review *`, never `codex -C *`. In a Hawthorne run, a command that starts another Claude session is refused, and the dry run shows it as REFUSED. `kit-info health` FAILs any other `<placeholder>` |
-| `SECOND_OPINION_ASK_CMD` | `codex exec "<prompt>"` | a second opinion that takes a prompt: the reviewer's REVIEW.md run and uncommitted changes, /decide's close calls and /formal-model's invariant audit. Placeholders `<prompt>` (required), `<base>` and `<repo>`; settings as for `SECOND_OPINION_CMD`. Empty: none of the three asks for one |
+| `SECOND_OPINION_CMD` | `codex review --base <base>` | the reviewer's second opinion on committed work, run as the whole command. The agent fills in `<base>` (the base branch) and `<repo>` (the repo's path; in a multi-repo workspace it runs once per changed repo). Empty: the kit has no second opinion, and the reviewer writes `Second opinion: NONE (not configured)`. Adapter-only. The kit's settings must allow the command, and list it in `sandbox.excludedCommands` when it needs a login the sandbox hides (the web kit does both for `codex review *` and `codex exec *`). In a multi-repo workspace, set a command that names `<repo>`, such as `codex -C <repo> review --base <base>` (`-C` is Codex's top-level `--cd`); the allow rule and the `sandbox.excludedCommands` entry then become `codex -C * review *`, never `codex -C *`. In a Hawthorne run, a command that starts another Claude session is refused, and the dry run shows it as REFUSED. Keep the value one bare command: a redirect, pipe or prefix in it takes it out of a `sandbox.excludedCommands` pattern like `codex review *`. `kit-info health` FAILs any other `<placeholder>` |
+| `SECOND_OPINION_ASK_CMD` | `codex exec --skip-git-repo-check "<prompt>"` | a second opinion that takes a prompt: the reviewer's REVIEW.md run and uncommitted changes, /decide's close calls and /formal-model's invariant audit. Placeholders `<prompt>` (required), `<base>` and `<repo>`; settings as for `SECOND_OPINION_CMD`. `--skip-git-repo-check` (0.9.0) lets it run at a multi-repo workspace's root, which isn't a git repo. Keep the value one bare command: a redirect, pipe or prefix in it takes it out of a `sandbox.excludedCommands` pattern like `codex exec *`. Empty: none of the three asks for one |
 EOF
 eq "fixture: ADAPTER.md's copied rows" "${#ROWS[@]}" 2
 for key in SECOND_OPINION_CMD SECOND_OPINION_ASK_CMD; do
