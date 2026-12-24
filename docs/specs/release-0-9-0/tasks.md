@@ -10,7 +10,7 @@ main, at the check-in after S9.
 - [ ] T2: The release files: VERSION `0.9.0` (R1), CHANGELOG `## 0.9.0 (<date -u +%F>)` (R2 to R5), MIGRATION
   `## 0.8.3 to 0.9.0` completed (R6), and README.md and AGENTS.md read under R8. Before committing:
   - read every release-notes.md bullet of the eight specs against the entry (R4), and run the bold-span check (R5);
-  - diff `KA_KEYS` (names, defaults, kinds) and `KA_FUNCTIONS` against `f9e8a73` (R7);
+  - diff `KA_KEYS` (names, defaults, kinds) and `KA_FUNCTIONS` against the `v0.8.3` tag (R7);
   - read `hw_approval_hash` and the overlay and templates diff for MIGRATION's re-approval line (R6);
   - read every added line for kit, person, host and cloud names (R9).
 

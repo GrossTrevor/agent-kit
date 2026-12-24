@@ -159,7 +159,7 @@ still falls on 2026-12-26 at the earliest. The target is 2026-12-29, the twelfth
   - core-0-9-0-fixes has `release-notes.md`, and a review with the Codex second opinion; every confirmed finding is fixed with a test or filed in the backlog, and the installer's fix round has its own review before the merge
 
 ### S9: Release 0.9.0
-- Covers: release-0-9-0
+- Covers: release-0-9-0: T1 T2 T3 T4
 - Depends on: S1, S1b, S2, S3, S4, S5, S6, S7, S8
 - Exit criteria:
   - every release-0-9-0 night task is done, and `tests/run.sh` passes on the stage branch with shellcheck run

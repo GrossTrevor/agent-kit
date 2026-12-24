@@ -6,7 +6,7 @@ shipped: core-0-9-0-overlay (S1, S1b), core-0-9-0-approve (S2), core-0-9-0-locke
 core-0-9-0-metrics (S5), core-0-9-0-notify (S6), core-0-9-0-gate (S7) and core-0-9-0-fixes (S8). Modelled on
 release-0-8-0, the last minor release.
 
-**Status:** draft, for the user's approval at the 2026-12-24 check-in.
+**Status:** approved by the user, 2026-12-24.
 
 **Open decisions:** none.
 
@@ -39,7 +39,7 @@ CHANGELOG and MIGRATION to learn what is new, what now behaves differently, and 
   "New keys"; report "R32 and R33" and "Backlog for the check-in to file"; metrics "What a user sees" and "R19"; notify
   "Behaviour changes (R23)" and "R22"; gate "R14 to R16"; fixes "R24 to R26" and "Settled during the night". Each
   spec's MIGRATION text says what is already in MIGRATION.md and what S9 adds.
-- `KA_KEYS` against 0.8.3's release commit (`f9e8a73`): four new keys (`NOTIFY_ACTIONS`, `OVERLAY_ASK_RULES`,
+- `KA_KEYS` against 0.8.3's release (the `v0.8.3` tag, `0248669`): four new keys (`NOTIFY_ACTIONS`, `OVERLAY_ASK_RULES`,
   `OVERLAY_RULE_REFUSE`, `OVERLAY_STAR_PREFIXES`), `GUARD_HOOK`'s changed kind, `SECOND_OPINION_ASK_CMD`'s changed
   default, and one new function, `kit_review_units` (checked 2026-12-24 on main; S8 adds no key). MIGRATION.md already
   has their rows.
@@ -65,7 +65,7 @@ CHANGELOG and MIGRATION to learn what is new, what now behaves differently, and 
   0.9.0). Wording may be shortened. No behaviour is dropped, and no change reads narrower than its release-notes.md
   says.
 - R5. [PROPERTY] Every bold span (`**…**`) in the eight release-notes files' "CHANGELOG lines" and "Known limits"
-  sections SHALL appear verbatim in the 0.9.0 entry (T3 counts them on the release branch).
+  sections SHALL appear verbatim in the 0.9.0 entry (T2 counts them on the release branch).
 - R6. MIGRATION.md's `## 0.8.3 to 0.9.0` SHALL be completed in the shape of `## 0.7.0 to 0.8.0`, keeping every line
   already there and removing only its last line, "Stage S9 completes this section.":
   - the sync step, with the 0.9.0 tarball, and the reinstall step, first in the section;
@@ -74,14 +74,14 @@ CHANGELOG and MIGRATION to learn what is new, what now behaves differently, and 
   - each spec's MIGRATION text not yet in the section (what each release-notes.md lists for S9 to add), written for any
     kit in that situation, never naming a kit (R9);
   - the overlay re-approval, checked against `hw_approval_hash` (`lib/hawthorne/overlay.sh`) and
-    `git diff f9e8a73 -- lib/hawthorne/overlay.sh templates/` at T3, not assumed (the section already says an overlay
-    written by 0.8.3 is refused; T3 checks that it is the whole story);
+    `git diff v0.8.3 -- lib/hawthorne/overlay.sh templates/` at T2, not assumed (the section already says an overlay
+    written by 0.8.3 is refused; T2 checks that it is the whole story);
   - the behaviour changes in brief, ending with a pointer to 0.9.0's Known limits.
   Lists and step blocks only, so the locked `tests/test-migration.sh` reads no new key rows.
-- R7. [PROPERTY] Every `KA_KEYS` entry at the release commit that `f9e8a73` lacks, and every key whose default or kind
-  differs from `f9e8a73`'s, SHALL be named in R6's section. Every `KA_FUNCTIONS` entry `f9e8a73` lacks SHALL be named
+- R7. [PROPERTY] Every `KA_KEYS` entry at the release commit that `v0.8.3` lacks, and every key whose default or kind
+  differs from `v0.8.3`'s, SHALL be named in R6's section. Every `KA_FUNCTIONS` entry `v0.8.3` lacks SHALL be named
   there too, and none SHALL be removed. IF either check finds a key or function the eight specs' notes don't name THEN
-  T3 stops and writes a brief: that isn't this spec's to fix.
+  T2 stops and writes a brief: that isn't this spec's to fix.
 - R8. README.md and AGENTS.md SHALL change only where a line describes something 0.9.0 changed and its spec left as it
   was. None is expected.
 - R9. Nothing kit-specific, and no person's name. `tests/test-clean.sh` passes. No run of twelve digits.

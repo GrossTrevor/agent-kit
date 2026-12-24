@@ -28,7 +28,7 @@ The entry may tighten wording but keeps each behaviour (R4) and every bold span 
 backlog ids stay in, as earlier entries' do. It will be long (0.8.0's ran about 580 lines); that's expected.
 
 ## MIGRATION.md
-`## 0.8.3 to 0.9.0` exists. T3 puts the sync and reinstall steps first (0.8.0's, with the version changed), keeps every
+`## 0.8.3 to 0.9.0` exists. T2 puts the sync and reinstall steps first (0.8.0's, with the version changed), keeps every
 paragraph already there, adds what each release-notes.md's "MIGRATION text" lists for S9 (report, metrics, notify, gate
 and fixes have the most; overlay, approve and locked say most of theirs is in), and ends with the behaviour changes in
 brief and the Known limits pointer, in place of "Stage S9 completes this section.":
@@ -38,8 +38,8 @@ bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it t
 ```bash
 bash <the kit's checkout>/core/tools/kit-install.sh
 ```
-The re-approval paragraph is already there (an overlay written by 0.8.3 is refused at start and resume). T3 reads
-`hw_approval_hash` and `git diff f9e8a73 -- lib/hawthorne/overlay.sh templates/` on the release branch to check that
+The re-approval paragraph is already there (an overlay written by 0.8.3 is refused at start and resume). T2 reads
+`hw_approval_hash` and `git diff v0.8.3 -- lib/hawthorne/overlay.sh templates/` on the release branch to check that
 nothing else in the approval changed (the pinned rows, the approved copy), and adds a line if something did.
 
 Several specs' notes say a skill's text changed (the hawthorne skill's checkpoint steps, FB-5's spec approval): the
@@ -56,7 +56,7 @@ Every write is `kit-status backlog set`, in the main checkout, at the check-in a
 file a follow-up for it) stays open with a note instead (R11).
 
 ## The checks
-- **R5, bold spans; R7, keys and functions; R12, the vendored copy; R9:** as release-0-8-0's design, with `f9e8a73`
+- **R5, bold spans; R7, keys and functions; R12, the vendored copy; R9:** as release-0-8-0's design, with `v0.8.3`
   for `0082910`. R7 also checks kinds (`GUARD_HOOK`) and that `KA_FUNCTIONS` only grew (`kit_review_units`).
 - **R10, roadmap:** 12 ticked rows and no open row left under `## v0.9.0`; `tests/test-backlog-seed.sh`.
 - **R11, backlog:** `kit-status backlog list --status all --json` with jq: each named entry's status.
@@ -82,12 +82,12 @@ None. No concurrency or state: release text, roadmap ticks, backlog sets and two
 |---|---|
 | S8 isn't merged at prep | `moab prep` refuses; S9 waits a night, or the user chooses `--stack` (the check-in chose merge) |
 | a test reads `docs/specs/` and fails in the vendored copy | R12 finds it before release-check; a brief, and the task parks |
-| a key or function appears that no spec's notes name | T3 stops with a brief (R7); no release commit |
-| a bold span from the release notes is missing | the R5 check fails T3; the entry is fixed before committing |
+| a key or function appears that no spec's notes name | T2 stops with a brief (R7); no release commit |
+| a bold span from the release notes is missing | the R5 check fails T2; the entry is fixed before committing |
 | a tick names a B-id wrongly, or moves a row | `tests/test-backlog-seed.sh` fails; the tick is fixed |
 | the review finds a wrong or missing behaviour | fixed in the release files; anything not the release's goes to the backlog at the check-in (R13) |
-| release-check fails | T5 stops with the log's tail; no tarball |
-| release-check runs past the night's hours (it runs the whole `tests/run.sh`, over 415 files) | T5 parks; the check-in reruns it in the background |
+| release-check fails | T4 stops with the log's tail; no tarball |
+| release-check runs past the night's hours (it runs the whole `tests/run.sh`, over 415 files) | T4 parks; the check-in reruns it in the background |
 | a fix lands after the tarball | the journal and the evidence name it; the user rebuilds (`make-release.sh` won't overwrite without `--force`) |
 
 ## Security and privacy

@@ -2322,3 +2322,19 @@ The next action's backlog-row check reads only a row's first line, so a `(B-<n>)
 - **Revisit when:** none
 
 When only backlog rows are ready, the `<slug>: N rows in the backlog` next action does not mention an untagged task that waits only on one of them. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
+
+### B-272: Action-notify pushes from the Stop hook (Your turn) and the test guard (Test edit needs your OK)
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** core-0-9-0-notify D-1 A
+- **Revisit when:** none
+
+Two action-notify pushes that core-0-9-0-notify D-1 A moved to 0.9.1 (notify requirements.md Out of scope): the Stop hook's "Your turn" push and the test guard's "Test edit needs your OK" push. Each changes the Stop gate or a guard, so each is a "+1 review" task of its own. B-27 (IA-14) closes in 0.9.0 with the sender, the Notification hook behind NOTIFY_ACTIONS and halftime; these two are its deferred part. From release-0-9-0 plan.md Needs attention 22.
+
+### B-273: Planner and --check flag a task that owns an agents/*.md or skills/*/SKILL.md source
+- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-23 by lead
+- **Source:** release-0-9-0 plan, B-50
+- **Revisit when:** none
+
+B-50's pinned-source half isn't built: nothing flags a plan task that owns an agents/*.md or skills/*/SKILL.md source, whose edit moves the locked render sums (tests/fixtures/render-0.4.0.sha256). `pp_locked` (lib/plan-pins.sh:93-102) checks the test globs only. B-50 closes in 0.9.0 with the locked-test half (core-0-9-0-locked); its planner half is B-202. From release-0-9-0 plan.md Needs attention 22.
