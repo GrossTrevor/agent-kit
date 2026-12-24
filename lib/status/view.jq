@@ -144,9 +144,26 @@ def milestone_view($tasks; $tp; $today; $mask; $s):
               else "unknown" end)
     };
 
+# ---- Which tasks.md items a task stands for, and which tasks are built from the backlog ----------
+def task_boxes($boxes):
+  . as $t
+  | if ($t.tasks_md | type) == "array" then $boxes | map(select(.key as $k | $t.tasks_md | index($k) != null))
+    else $boxes | map(select(.key == $t.id)) end;
+# R21: {id, b, spec} when every unticked item (or the goal, with no item) ends in (B-<n>) and that entry is open or
+# specced; spec is null while it is only open. One untagged item is still work to start from here.
+def backlog_row($boxes; $backlog):
+  . as $t
+  | task_boxes($boxes)
+  | (if length > 0 then map(select(.checked | not) | .text) else [$t.goal // ""] end)
+  | map((capture("\\((?<b>B-[0-9]+)\\)\\s*$") // {b: ""}) | .b as $b | {b: $b, st: ($backlog[$b].status // "")})
+  | select(length > 0 and all(.st == "open" or (.st | startswith("specced "))))
+  | map({id: $t.id, b, spec: (if .st == "open" then null else .st[8:] end)})
+  | (map(select(.spec)) + .)[0];
+
 # ---- The single next action, and who owns it -----------------------------------------------------
-def next_action($s; $open; $theirs; $tasks; $ready; $files; $review; $evidence; $names):
+def next_action($s; $open; $theirs; $tasks; $ready; $rows; $files; $review; $evidence; $names):
   ($s.slug) as $slug
+  | ($ready | map(select(.id as $id | $rows | all(.id != $id)))) as $start
   | ($tasks | map(select(.eff == "in_progress"))) as $doing
   | ($tasks | map(select(.eff == "blocked"))) as $blocked
   | (($tasks | length) > 0 and ($tasks | all(.eff == "done"))) as $alldone
@@ -167,9 +184,14 @@ def next_action($s; $open; $theirs; $tasks; $ready; $files; $review; $evidence; 
     elif $s.phase == "planned" or $s.phase == "in-progress"
          or (($s.phase | IN("review", "verified", "handoff")) and ($tasks | length) > 0 and ($alldone | not)) then
       (if $alldone then {owner: "agent", action: "/\($names.ship) \($slug) (integrate, then review)", plain: "Integrate the work and start review."}
-       elif ($ready | length) > 0 then {owner: "agent", action: "/\($names.ship) \($slug) (start \($ready | map(.id) | join(", ")))", plain: "Continue with \($ready[0].goal)."}
+       elif ($start | length) > 0 then {owner: "agent", action: "/\($names.ship) \($slug) (start \($start | map(.id) | join(", ")))", plain: "Continue with \($start[0].goal)."}
        elif ($doing | length) > 0 then {owner: "agent", action: "finish \($doing | map(.id) | join(", "))", plain: "Finish \($doing[0].goal)."}
        elif ($blocked | length) > 0 then {owner: "you", action: "unblock \($blocked[0].id): \($blocked[0].reason // "waiting on a decision")", plain: "Clear a blocker: \($blocked[0].reason // "waiting on a decision")."}
+       # Something is ready but none of it is startable here: every ready task is a backlog row.
+       elif ($ready | length) > 0 then
+         (($rows | map(select(.spec)))[0]) as $next
+         | {owner: "agent", action: "\($slug): \($rows | length) rows in the backlog\(if $next then "; next: \($next.b) specced in \($next.spec)" else "" end)",
+            plain: "Nothing to start here: the ready work is in the backlog."}
        else {owner: "agent", action: "/\($names.ship) \($slug)", plain: "Continue the work."} end)
     elif $s.phase == "review" then
       (if ($rv | test("^fix-needed")) then {owner: "agent", action: "/\($names.ship) \($slug) (fix the confirmed findings, re-review)", plain: "Fix what review found."}
@@ -204,8 +226,7 @@ def view:
   | ($decs | map(select(.status == "open"))) as $open
   | ($i.boxes | map(select(.key))) as $boxes
   | ($raw | map(. as $t
-      | (if ($t.tasks_md | type) == "array" then ($boxes | map(select(.key as $k | $t.tasks_md | index($k) != null)))
-         else ($boxes | map(select(.key == $t.id))) end) as $box
+      | ($t | task_boxes($boxes)) as $box
       | (if ($t.tasks_md | type) == "array" then (($t.tasks_md | length) > 0 and ($t.tasks_md | all(. as $k | $boxes | any(.key == $k and .checked)))) else ($box | any(.checked)) end) as $ticked
       | ($open | map(select(.blocks | index($t.id)) | .id)) as $waiting
       | $t + {ticked: $ticked, has_box: (($box | length) > 0), waiting: $waiting,
@@ -217,6 +238,7 @@ def view:
                     else "pending" end)})) as $tasks
   | ($tasks | map(select(.eff == "done") | .id)) as $doneids
   | ($tasks | map(select(.eff == "pending" and (((.deps // []) - $doneids) | length == 0)))) as $ready
+  | ($tasks | map(select(.eff != "done") | backlog_row($boxes; $i.backlog))) as $rows
   | throughput($i.history; $i.now; $i.workdays; $i.workdays_raw) as $tp
   | ($s.milestones | map(milestone_view($tasks; $tp; $i.today; $i.workdays; $s + {history: ($s.history // [])}))) as $ms
   | ($ms | map(select(.state != "done")) | sort_by(.target // "9999")) as $upcoming
@@ -243,7 +265,7 @@ def view:
       active: (if $s.phase == "closed" then false
                elif ($s.phase == "merged" or $s.phase == "deployed") and ($s.stages | length) > 0 and (($s.stages - ($s.deployed | keys)) | length) == 0 then false
                else true end),
-      next: next_action($s; ($open | map(select(.ask == null))); ($open | map(select(.ask != null))); $tasks; $ready; $i.files; $i.review; $i.evidence; $i.names),
+      next: next_action($s; ($open | map(select(.ask == null))); ($open | map(select(.ask != null))); $tasks; $ready; $rows; $i.files; $i.review; $i.evidence; $i.names),
       review: $i.review, evidence: $i.evidence, files: $i.files, metrics_rows: $i.metrics_rows
     }
   # The caveat after `READY —` in the evidence; the key is there only when there is one (the fixtures pin the view's keys).

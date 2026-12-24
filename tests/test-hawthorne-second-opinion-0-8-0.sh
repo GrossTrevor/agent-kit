@@ -197,7 +197,7 @@ for m in web workspace; do
     done
   done
   kget "$KD" SECOND_OPINION_CMD; eq "fixture ($m-def): the default SECOND_OPINION_CMD" "$out" 'codex review --base <base>'
-  kget "$KD" SECOND_OPINION_ASK_CMD; eq "fixture ($m-def): the default SECOND_OPINION_ASK_CMD" "$out" 'codex exec "<prompt>"'
+  kget "$KD" SECOND_OPINION_ASK_CMD; eq "fixture ($m-def): the default SECOND_OPINION_ASK_CMD" "$out" 'codex exec --skip-git-repo-check "<prompt>"'
   kget "$KR" SECOND_OPINION_CMD; eq "fixture ($m-ref): SECOND_OPINION_CMD" "$out" "$ref_cmd"
   kget "$KR" SECOND_OPINION_ASK_CMD; eq "fixture ($m-ref): SECOND_OPINION_ASK_CMD" "$out" "$ref_ask"
   kget "$KR" SECOND_OPINION_NAME; eq "fixture ($m-ref): SECOND_OPINION_NAME" "$out" "$NAME"

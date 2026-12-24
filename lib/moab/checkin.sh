@@ -154,13 +154,93 @@ cmd_status() {
 }
 
 # ---- close: the final report, the lessons to keep, the archive -------------------------------------------------
+mb_fu_locale() {  # a UTF-8 locale this machine really has; prints nothing when there is none
+  local mb_fu_l mb_fu_n
+  for mb_fu_l in C.UTF-8 C.utf8 en_US.UTF-8 en_US.utf8; do
+    # bash counts é as one character only if the locale loaded; a missing one warns and counts bytes.
+    mb_fu_n=$({ LC_ALL=$mb_fu_l "$BASH" -c 'echo "${#1}"' _ é; } 2>/dev/null)
+    [[ "$mb_fu_n" != 1 ]] || { printf '%s' "$mb_fu_l"; return 0; }
+  done
+}
+# The journal's follow-ups, filed in the backlog once each. MB_FILED: the final report's lines.
+# A source names its journal line, so an entry that was filed but not recorded (a crash in between) is found again.
+mb_file_followups() {
+  local mb_fu_rows mb_fu_row mb_fu_n mb_fu_src mb_fu_bl mb_fu_id mb_fu_title mb_fu_txt mb_fu_out mb_fu_loc mb_fu_max=1000
+  MB_FILED=""
+  mb_fu_rows=$(jq -Rnc --arg c "$C" '[inputs] | to_entries[] | (.key + 1) as $n | .value
+    | capture("^- [^ ]+ \\[(?<s>[^\\]]+)\\] \\*\\*follow-up:\\*\\* (?<text>.*\\S.*)$")
+    | {n: $n, src: "campaign \($c) journal line \($n) (\(.s))", text}' < "$JOURNAL") || die "not closed: couldn't read $JOURNAL, so nothing was filed"
+  [[ -n "$mb_fu_rows" ]] || return 0
+  # backlog add limits a title to 120 of the locale's characters. With no UTF-8 locale those are bytes, so cut by bytes.
+  mb_fu_loc=$(mb_fu_locale)
+  [[ -n "$mb_fu_loc" ]] || mb_fu_max=90
+  mb_fu_txt=$(mktemp "$CD/.followup.XXXXXX") || die "not closed: couldn't make a scratch file in $CD, so nothing was filed"
+  while IFS= read -r mb_fu_row; do
+    mb_fu_title=""
+    mb_fu_n=$(jq -r .n <<<"$mb_fu_row") && mb_fu_src=$(jq -r .src <<<"$mb_fu_row") \
+      && mb_fu_id=$(st -r --arg n "$mb_fu_n" '.closed_items[$n] // empty') \
+      || mb_fu_stop "$mb_fu_txt" "$mb_fu_rows" "couldn't read the journal line or the state"
+    mb_fu_bl=$( (cd "$MAIN" && "$CORE_HOME/bin/kit-status" backlog list --status all --json </dev/null) 2>/dev/null) \
+      || mb_fu_stop "$mb_fu_txt" "$mb_fu_rows" "couldn't list the backlog (kit-status backlog list says why)"
+    if [[ -z "$mb_fu_id" ]]; then
+      mb_fu_id=$(jq -r --arg s "$mb_fu_src" '[.[] | select(.source == $s) | .id] | first // empty' <<<"$mb_fu_bl") \
+        || mb_fu_stop "$mb_fu_txt" "$mb_fu_rows" "couldn't parse the backlog list"
+      if [[ -z "$mb_fu_id" ]]; then
+        # The title is settled before the add: backlog add refuses a repeated one (whatever its case or spacing), its
+        # own field separator and an empty one, and any of those would block every later close.
+        mb_fu_title=$(printf '%s\n%s\n' "$mb_fu_row" "$mb_fu_bl" | jq -rn --argjson max "$mb_fu_max" '
+          def norm: ascii_downcase | gsub("\\s+"; " ") | sub("^ "; "") | sub(" $"; "");
+          input as $r | [input[] | .title | norm] as $have
+          | ($r.text | gsub("[[:cntrl:]]"; " ") | gsub(" · \\*\\*"; " - **") | sub("(?<a>\\.)\\s.*$"; .a)
+             | .[:80] | until(utf8bytelength <= $max; .[:-1]) | sub("\\s+$"; "")
+             | if test("\\S") then . else "journal line \($r.n)" end) as $t
+          | first(($t, "\($t) (journal line \($r.n))", (range(2; ($have | length) + 3) | "\($t) (journal line \($r.n), \(.))"))
+              | select(norm as $x | $have | index([$x]) | not))') \
+          || mb_fu_stop "$mb_fu_txt" "$mb_fu_rows" "couldn't make a title"
+        # A line starting "### " would split the backlog entry.
+        jq -r '.text | sub("^### "; " ### ")' <<<"$mb_fu_row" > "$mb_fu_txt" \
+          || mb_fu_stop "$mb_fu_txt" "$mb_fu_rows" "couldn't write $mb_fu_txt"
+        mb_fu_out=$( (cd "$MAIN" && LC_ALL=${mb_fu_loc:-C} "$CORE_HOME/bin/kit-status" backlog add --kind follow-up \
+            --title "$mb_fu_title" --text-file "$mb_fu_txt" --source "$mb_fu_src" --by moab </dev/null) 2>&1) \
+          && [[ "$mb_fu_out" =~ (B-[0-9]+)\ added ]] \
+          || mb_fu_stop "$mb_fu_txt" "$mb_fu_rows" "$mb_fu_out"
+        mb_fu_id=${BASH_REMATCH[1]}
+      fi
+      # mb_update doesn't report a failed write, so read the record back.
+      (mb_update '.closed_items = ((.closed_items // {}) + {($n): $id})' --arg n "$mb_fu_n" --arg id "$mb_fu_id")
+      [[ "$(st -r --arg n "$mb_fu_n" '.closed_items[$n] // empty')" == "$mb_fu_id" ]] \
+        || mb_fu_stop "$mb_fu_txt" "$mb_fu_rows" "couldn't record $mb_fu_id in $STATE" "$mb_fu_n" "$mb_fu_id"
+    fi
+    # Empty title: filed by an earlier close, so the list has it.
+    [[ -n "$mb_fu_title" ]] || mb_fu_title=$(jq -r --arg id "$mb_fu_id" '[.[] | select(.id == $id) | .title] | first // empty' <<<"$mb_fu_bl") \
+      || mb_fu_stop "$mb_fu_txt" "$mb_fu_rows" "couldn't parse the backlog list"
+    MB_FILED+="${MB_FILED:+$'\n'}- $mb_fu_id: ${mb_fu_title:-no longer in the backlog}"
+  done <<<"$mb_fu_rows" || mb_fu_stop "$mb_fu_txt" "$mb_fu_rows" "couldn't loop over the journal's follow-ups"
+  rm -f "$mb_fu_txt"
+}
+# mb_fu_stop <scratch> <rows> <why> [<line> <id>: filed, but not in the state]
+mb_fu_stop() {
+  local mb_fu_list
+  rm -f "$1"
+  mb_fu_list=$(jq -rn --slurpfile s "$STATE" --arg n "${4:-}" --arg id "${5:-}" '
+    [inputs] as $rows | (($s[0].closed_items // {}) + (if $n == "" then {} else {($n): $id} end)) as $f
+    | def list: if length == 0 then "none" else join(", ") end;
+    "  filed:   \([$rows[] | .n | tostring | select($f[.]) | "journal line \(.) (\($f[.]))"] | list)",
+    "  unfiled: \([$rows[] | .n | tostring | select($f[.] | not) | "journal line \(.)"] | list)"' <<<"$2")
+  die "not closed: a follow-up couldn't be filed in the backlog: $3
+$mb_fu_list
+  Fix that and run it again: nothing is filed twice."
+}
 cmd_close() {
   mb_campaign "${1:-}"; mb_need_state; mb_require_main; mb_sync
   [[ "$(st -r .status)" != closed ]] || die "campaign $C is already closed"
   [[ -z "$(st -r '[.stages[] | select(.status == "running" or .status == "stopped")] | first | .id // empty')" ]] \
     || die "a stage is running or stopped mid-stage: let it finish (or moab stop $C, then decide) before closing"
   [[ ! -e "$MB_DIR/archive/$C" ]] || die "$MB_DIR/archive/$C already exists: move it away first"
+  mb_file_followups
   local rep="$CD/final-report.md" les="$CD/lessons-proposal.md" v; v=$(mb_view view)
+  # By the entry's own kind: a follow-up whose text holds another kind's marker is still not a lesson.
+  local mb_fu_re='^- [^ ]+ \[[^]]+\] \*\*follow-up:\*\*'
   {
     say "# Final report: $(st -r .title) ($C)"; say ""
     say "**Goal:** $(mb_parse < "$MDFILE" | jq -r .goal)"; say ""
@@ -185,6 +265,9 @@ cmd_close() {
     say "## Left undone"; say ""
     st -r '[.stages[] | select(.status != "finished") | "- \(.id) \(.title): \(.status)"] | if length == 0 then "Nothing: every stage finished." else .[] end'
     say ""
+    say "## Filed in the backlog"; say ""
+    say "${MB_FILED:-None.}"
+    say ""
     say "The journal: \`.agent/moab/archive/$C/campaign-journal.md\`. Lessons proposed for the repo's agent docs: \`.agent/moab/archive/$C/lessons-proposal.md\`."
   } > "$rep"
   {
@@ -192,10 +275,10 @@ cmd_close() {
     say "Moab proposes; the user approves. Each one below would go into AGENTS.md (facts every agent needs) or CLAUDE.local.md"
     say "(this machine's quirks). Edit, drop or keep each, then apply the ones the user approves."; say ""
     say "## For AGENTS.md"; say ""
-    grep -E '\*\*(lesson|dead-end|decision):\*\*' "$JOURNAL" | sed -E 's/^- [^ ]+ \[([^]]+)\] \*\*([a-z-]+):\*\* (.*)$/- \3 (from \1, \2)/' || say "Nothing."
+    grep -vE "$mb_fu_re" "$JOURNAL" | grep -E '\*\*(lesson|dead-end|decision):\*\*' | sed -E 's/^- [^ ]+ \[([^]]+)\] \*\*([a-z-]+):\*\* (.*)$/- \3 (from \1, \2)/' || say "Nothing."
     say ""
     say "## For CLAUDE.local.md"; say ""
-    grep -E '\*\*quirk:\*\*' "$JOURNAL" | sed -E 's/^- [^ ]+ \[([^]]+)\] \*\*([a-z-]+):\*\* (.*)$/- \3 (from \1)/' || say "Nothing."
+    grep -vE "$mb_fu_re" "$JOURNAL" | grep -E '\*\*quirk:\*\*' | sed -E 's/^- [^ ]+ \[([^]]+)\] \*\*([a-z-]+):\*\* (.*)$/- \3 (from \1)/' || say "Nothing."
   } > "$les"
   mb_update '.status = "closed" | .closed_at = $now | note("closed: the final report and lessons proposal are written")'
   mkdir -p "$MB_DIR/archive"
