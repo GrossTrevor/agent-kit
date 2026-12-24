@@ -295,8 +295,8 @@ unset and no `Stack:` bullet, nothing new is sent and nothing new runs (R11, R22
 **New: `Stack:` bullets (K-11, B-23; R7 to R10)**
 - A stage bullet `- Stack: <a> on <b>` makes `moab prep` pass `--from <a>=<b's branch in this stage>` to `hawthorne
   init`. `moab lint` refuses it unless `<a>` and `<b>` are both in the stage's `Covers`, differ, `<b>` comes before
-  `<a>` in `Covers`, `<a>` is in no other `Stack:` bullet of the stage, and the bullets hold no cycle. With `--stack`,
-  the bullet wins for `<a>`.
+  `<a>` in `Covers`, `<a>` is stacked only once in the stage, and the bullets hold no cycle. With `--stack`, the bullet
+  wins for `<a>`.
 - A stage with no `Stack:` bullet gets the same arguments as in 0.8.3 (R9). The campaign template shows the bullet in a
   comment.
 
