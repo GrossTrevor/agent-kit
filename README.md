@@ -30,10 +30,10 @@ What it holds:
 VERSION  ADAPTER.md  CHANGELOG.md  MIGRATION.md (moving a kit to this release)  AGENTS.md (for agents changing the core)
 bin/        kit-info  hawthorne  kit-status  moab  agent-verify  kit-metrics
 hooks/      the run's two hooks: the gate (PermissionRequest) and the guard (PreToolUse)
-            kit-*.sh  the kit's four hooks (Bash guard, test guard, verify-stamp Stop gate, format-and-lint)
+            kit-*.sh  the kit's hooks (Bash guard, test guard, Stop gate, pass recorder, format-and-lint, action-notify)
             kit-format-and-lint.sh  formats and lints a file after an edit
             kit-hooks.json  their registry
-lib/        adapter.sh  common.sh  steps.sh  redact.sh  kit-common.sh  kit-rules.sh  slots.sh  slots/  hawthorne/  status/  metrics/  moab/  result/
+lib/        adapter.sh  common.sh  steps.sh  redact.sh  kit-common.sh  kit-rules.sh  slots.sh  plan-pins.sh  slots/  hawthorne/  status/  metrics/  moab/  result/
             verify/  the agent-verify modes   stacks/  one module per language stack
             install/  the installer's steps (place, hooks, settings, rules block, tools)
 agents/     planner.md  test-writer.md  implementer.md  reviewer.md  verifier.md  (templates)

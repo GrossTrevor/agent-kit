@@ -874,6 +874,31 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - Known limits for 0.8.3 are listed at the end of the 0.8.3 CHANGELOG entry.
 
 ## 0.8.3 to 0.9.0
+Sync the release the same way as step 1 above, with the new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.9.0.tar.gz --into <the kit's checkout>/core
+```
+Then reinstall, so the hooks, the rules and the skills are written with the new text:
+```bash
+bash <the kit's checkout>/core/tools/kit-install.sh
+```
+If you have local edits under `INSTALL_HOME`, copy them before this first 0.9.0 install: it can't tell them from the
+kit's files over an older install. From the second install on, they are saved to
+`~/.config/<KIT_NAME>/pending/install-home/`.
+
+A minor release. Four new adapter keys, each defaulting to 0.8.3's behaviour, so a kit that sets none keeps it:
+- `OVERLAY_STAR_PREFIXES` (default empty): a kit that sets it gives one command prefix a line, and a rule outside the
+  core's may end in ` *` only after one of them.
+- `OVERLAY_RULE_REFUSE` (default empty): a kit that sets it gives one ERE a line, and a rule outside the core's that
+  matches one is refused.
+- `OVERLAY_ASK_RULES` (default `allow`): a kit that sets `refuse` has a run refuse a command the user's ask rules cover.
+- `NOTIFY_ACTIONS` (default empty): a kit that sets it, for example to `on`, gets the action pushes and Hawthorne's
+  halftime push.
+
+One key changes kind: `GUARD_HOOK` is now a list a kit adds to. A kit that set it on one line naming an executable file
+behaves as before. One default changes, `SECOND_OPINION_ASK_CMD`'s (next). One new adapter.sh function, optional:
+`kit_review_units` (ADAPTER.md has its row and the `unit-step:` and `spec-step:` template lines).
+
 The default `SECOND_OPINION_ASK_CMD` is now `codex exec --skip-git-repo-check "<prompt>"`, so /decide, /formal-model
 and the reviewer's prompt run work at a multi-repo workspace's root, which isn't a git repo. A kit that sets its own
 value is unaffected. A workspace kit whose own value runs `codex exec` adds the flag. A fix for `codex exec` reading
@@ -915,5 +940,60 @@ A plan whose night must change an existing test now pins the file, instead of yo
 - A run ignores the file if it appears later, in the test guard and in the shell guard's snapshot rule. Outside a run it
   works as before.
 - After `init`, a change to the table makes `start` and `resume` refuse until the run is prepared again.
+- A pinned row whose `change` text starts `sum lines:` is now read as bounded to those sources' sum lines. Any other
+  text means the whole file.
 
-Stage S9 completes this section.
+A run that 0.8.3 started has no approved copy until a 0.9.0 `resume` makes one.
+
+What else a kit's users and scripts should know:
+- A script that reads `GUARD_HOOK` from `kit-info --json` must take an array.
+- A kit that set `GUARD_HOOK` on two lines got only the last one; now both are asked about every rule. A `GUARD_HOOK`
+  that names a directory, or can't be read, now refuses every rule.
+- A run may file backlog entries, so the overlay has one more rule, `kit-status backlog add *`.
+- The new verbs and lines of the morning report: `hawthorne spec <slug> note <KEY>`, `hawthorne task ... park ...
+  --branch <b>`, the template prefixes `{{?NOTE_<KEY>}}` and `{{!NOTE_<KEY>}}`, the variable `{{NOTE_<KEY>}}`, and the
+  `unit-step:` and `spec-step:` lines. An action script the night wrote is listed as a step: read it before you run it.
+- The run file gains `.approved.in_claude_code`, `.per_session`, `.finished_at_launch`, `.pinned`, `.specs[].notes`, a
+  parked task's `.branch` and `.repo`, `.sessions`, `.json_schema` and `.halftime_sent`. When the CLI lists
+  `--json-schema`, each lead session is given the core's result schema.
+- Two new read-only verbs: `kit-metrics report` and `kit-status estimate <slug>`. `KIT_METRICS_TRANSCRIPTS` is an
+  environment variable, not an adapter key; it only moves the transcripts root. `kit-status estimate` now runs the verb,
+  so it shadows a spec slugged `estimate`; `kit-status` has no other way to name one.
+- AGENTS.md's `--help` ranges moved: `kit-metrics` is `3,16` (was `3,13`) and `kit-status` is `2,44` (was `2,43`).
+- Inside Claude Code (`CLAUDECODE` set), `kit-status set <slug> phase approved` and any `set phase` out of `drafting`
+  exit 2. The user approves with `kit-status mark <slug> approved` in their own shell. The spec skill says the same.
+  Scripts and tests run with `CLAUDECODE` unset aren't affected.
+- To turn the action pushes on: set `NOTIFY_ACTIONS=on` in the kit's adapter and run the kit's installer, so the hook is
+  written. Then remove your own Notification hook with no matcher from your Claude Code user settings, by hand: it sends
+  the `idle_prompt` noise and would still send beside the new hook. Nothing in the core edits your settings. Without the
+  key, the hook isn't installed and halftime isn't sent.
+- A workspace with no repo in it yet has no fingerprint: `agent-verify fast` and `full` FAIL there and write no stamp.
+  The Stop gate still lets a session end there while nothing changed. `src/*` doesn't match a directory whose name
+  starts with a dot, so a workspace holding only such repos counts as empty.
+- A script that reads file names from `change-report.md` sees a tab as `\x09` (and other control bytes the same way).
+- A kit function that relied on `kc_repos` returning 1 for a last match that isn't a repo now gets 0.
+- `pending/` is replaced whole by each install, so copy what you want out of it before the next one.
+- An installer run now refuses when `install-home.sha256` is a link or can't be read, when a file name in the kit or
+  under `INSTALL_HOME` holds a newline, and when `~/.config/<KIT_NAME>` can't be read.
+- A script that reads `kit-status`'s next action sees the new backlog wording. `ready` in `--json` still lists every
+  ready task.
+- `moab journal <campaign> add follow-up` is new, and `moab close` files each follow-up in the backlog.
+- A stage bullet `- Stack: <a> on <b>` in campaign.md is new; without one, `moab prep` behaves as before.
+
+Check health in each enabled repo (expect no FAIL):
+```bash
+kit-info health
+```
+
+What behaves differently, in brief (CHANGELOG.md has each in full):
+- An overlay written by 0.8.3 must be prepared and approved again, and the run guard blocks the call when it fails.
+- A run works from the approved copy, stops when the overlay, the copy or the approval changed, and no longer honours
+  `.agent/allow-test-edits`; only the files plan.md pins are unlocked.
+- `hawthorne start`, `moab start` and `moab resume` refuse a flag they don't know.
+- Agents can no longer approve a spec.
+- The verify stamp and the Stop gate's change list refuse rather than miss a repo or a file, and names with control
+  bytes
+  print escaped.
+- The default second opinion with a prompt runs at a workspace's root.
+- An install saves your local edits under `INSTALL_HOME`, and a failed comparison refuses the install.
+- Known limits for 0.9.0 are listed at the end of the 0.9.0 CHANGELOG entry.
