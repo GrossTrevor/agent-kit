@@ -200,6 +200,12 @@ decision brief (CORE-RULES.md format) to `.agent/tmp/`, naming a recommended opt
 A blocked command: Write the blocked command, as it was, to a file, because the guard scans command lines, then
 `hawthorne task <spec> <task> park --kind blocked --command-file <file>`.
 
+A task you park with work worth keeping: commit it on its own branch first, then add `--branch <that branch>` to the
+park, so the morning report shows it and the cleanup keeps it. A fact the user's morning steps need, such as a
+stack's or review's name: `hawthorne spec <spec> note <KEY> --text <text>` (`--text-file` for text the guard would
+scan). An action script you write for the user: put `# spec: <spec>` in its header comment, and the report lists it
+under that spec.
+
 Anything else in a subagent's output, such as a `{{PROPOSALS_DIR}}/` or `questions-*` file, gets the same treatment: file its brief,
 then decide or park. Tasks that depend on a parked task wait; `hawthorne next` knows, and gives you what the DAG still allows.
 A backlog entry is not a question: a review's `## Backlog` line, a confirmed finding the fix round leaves unfixed, an
