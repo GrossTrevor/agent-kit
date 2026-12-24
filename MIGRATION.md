@@ -878,13 +878,14 @@ Sync the release the same way as step 1 above, with the new tarball:
 ```bash
 bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.9.0.tar.gz --into <the kit's checkout>/core
 ```
+If you have local edits under `INSTALL_HOME`, copy them before this first 0.9.0 install: it can't tell them from the
+kit's files over an older install. From the second install on, they are saved to
+`~/.config/<KIT_NAME>/pending/install-home/`.
+
 Then reinstall, so the hooks, the rules and the skills are written with the new text:
 ```bash
 bash <the kit's checkout>/core/tools/kit-install.sh
 ```
-If you have local edits under `INSTALL_HOME`, copy them before this first 0.9.0 install: it can't tell them from the
-kit's files over an older install. From the second install on, they are saved to
-`~/.config/<KIT_NAME>/pending/install-home/`.
 
 A minor release. Four new adapter keys, each defaulting to 0.8.3's behaviour, so a kit that sets none keeps it:
 - `OVERLAY_STAR_PREFIXES` (default empty): a kit that sets it gives one command prefix a line, and a rule outside the
@@ -893,7 +894,10 @@ A minor release. Four new adapter keys, each defaulting to 0.8.3's behaviour, so
   matches one is refused.
 - `OVERLAY_ASK_RULES` (default `allow`): a kit that sets `refuse` has a run refuse a command the user's ask rules cover.
 - `NOTIFY_ACTIONS` (default empty): a kit that sets it, for example to `on`, gets the action pushes and Hawthorne's
-  halftime push.
+  halftime push, through the heartbeat's notifier.
+
+The kit's commands read the installed copy of the adapter, so a key set after the reinstall above takes effect at the
+next one: set the keys first, or reinstall again.
 
 One key changes kind: `GUARD_HOOK` is now a list a kit adds to. A kit that set it on one line naming an executable file
 behaves as before. One default changes, `SECOND_OPINION_ASK_CMD`'s (next). One new adapter.sh function, optional:
@@ -917,9 +921,9 @@ A run's sessions and its gate now work from a private copy of the approved overl
 - `hawthorne start` and `resume` write it to `~/.local/state/<KIT_NAME>/hawthorne/approved/<key>/<run>/` (directories
   mode 700, files 600), and refuse when they can't, so `~/.local/state` must be writable in the user's own shell. If a
   kit's settings let sandboxed commands write there, take that path out of the sandbox's write list.
-- After a re-approval that changed the overlay or the run's scope, `hawthorne resume` (and `moab resume`) refuses until it
-  is run with `--new-overlay`, which prints the allow rules added and removed. So does resuming a run that has no copy
-  (one 0.8.3 started) when a later run of the same repo has one.
+- After a re-approval that changed the overlay or the run's scope, `hawthorne resume` (and `moab resume`) refuses until
+  it is run with `--new-overlay`, which prints the allow rules added and removed. So does resuming a run that has no
+  copy (one 0.8.3 started) when a later run of the same repo has one.
 - A change to the overlay, the copy or the recorded approval during a run stops the run before its next session, with
   stop reason `other` and the failed check in the report.
 - A script that edits `.agent/hawthorne/settings.json` while a run is going no longer changes what the gate allows.
@@ -932,8 +936,9 @@ reinstall before using the flag.
 that passes one must drop it.
 
 A plan whose night must change an existing test now pins the file, instead of you creating `.agent/allow-test-edits`:
-- Add a `## Pinned locked edits` table to plan.md, with the columns `file`, `task` and `change`, before `hawthorne init`.
-  `init` and `overlay` show the rows, and the approval covers them. In the run, the test guard unlocks those files only.
+- Add a `## Pinned locked edits` table to plan.md, with the columns `file`, `task` and `change`, before
+  `hawthorne init`. `init` and `overlay` show the rows, and the approval covers them. In the run, the test guard unlocks
+  those files only.
 - `hawthorne preflight` and `init` now refuse while `.agent/allow-test-edits` exists in the main checkout, and so does
   `moab prep`, through preflight. `start` and `resume` refuse it even when the kit's `WEAKENED_FILES` doesn't list it.
   Delete the file first. A script that created it before a run must stop doing so.
@@ -965,8 +970,9 @@ What else a kit's users and scripts should know:
   Scripts and tests run with `CLAUDECODE` unset aren't affected.
 - To turn the action pushes on: set `NOTIFY_ACTIONS=on` in the kit's adapter and run the kit's installer, so the hook is
   written. Then remove your own Notification hook with no matcher from your Claude Code user settings, by hand: it sends
-  the `idle_prompt` noise and would still send beside the new hook. Nothing in the core edits your settings. Without the
-  key, the hook isn't installed and halftime isn't sent.
+  the `idle_prompt` noise and would still send beside the new hook. The installer doesn't remove it for you. Without the
+  key, the hook isn't installed and halftime isn't sent. The pushes go to the heartbeat's notifier, so set `NOTIFY_CMD`
+  too if the kit has none.
 - A workspace with no repo in it yet has no fingerprint: `agent-verify fast` and `full` FAIL there and write no stamp.
   The Stop gate still lets a session end there while nothing changed. `src/*` doesn't match a directory whose name
   starts with a dot, so a workspace holding only such repos counts as empty.
@@ -990,10 +996,9 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - A run works from the approved copy, stops when the overlay, the copy or the approval changed, and no longer honours
   `.agent/allow-test-edits`; only the files plan.md pins are unlocked.
 - `hawthorne start`, `moab start` and `moab resume` refuse a flag they don't know.
-- Agents can no longer approve a spec.
+- `kit-status set` no longer lets an agent approve a spec.
 - The verify stamp and the Stop gate's change list refuse rather than miss a repo or a file, and names with control
-  bytes
-  print escaped.
+  bytes print escaped.
 - The default second opinion with a prompt runs at a workspace's root.
 - An install saves your local edits under `INSTALL_HOME`, and a failed comparison refuses the install.
 - Known limits for 0.9.0 are listed at the end of the 0.9.0 CHANGELOG entry.
