@@ -949,7 +949,7 @@ A verify step label holding invalid UTF-8 comes back from the result file with U
 
 ### B-112: Guard: the fail-closed rule reads only the contiguous key, not D-1 A's split spellings
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
-- **Status:** specced core-0-9-1 · **Filed:** 2026-12-13
+- **Status:** done core 0.9.1, core-0-9-1 · **Filed:** 2026-12-13
 - **Source:** none
 - **Revisit when:** none
 
@@ -973,7 +973,7 @@ From core-0-8-0-guard review r3. The R7 property generators (tests/test-verify-g
 
 ### B-115: Past the guard's depth limit, every new u2/u2t rule needs its own past-depth check
 - **Kind:** limit · **Size:** ? · **Target:** v0.9.1
-- **Status:** specced core-0-9-1 · **Filed:** 2026-12-14
+- **Status:** done core 0.9.1, core-0-9-1 · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
 
@@ -1006,7 +1006,7 @@ From core-0-8-0-guard review r4 (codex exec #2). The documented past-depth false
 
 ### B-119: Guard: a key inside a brace alternation sets it (env {PROTECTED_TESTS,X}=x)
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
-- **Status:** specced core-0-9-1 · **Filed:** 2026-12-14
+- **Status:** done core 0.9.1, core-0-9-1 · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
 
@@ -1014,7 +1014,7 @@ From core-0-8-0-guard review r1 (2026-12-13), rechecked by its verifier on the s
 
 ### B-120: Guard: an empty positional parameter before a key sets it (env $1PROTECTED_TESTS=x)
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
-- **Status:** specced core-0-9-1 · **Filed:** 2026-12-14
+- **Status:** done core 0.9.1, core-0-9-1 · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
 
@@ -1022,7 +1022,7 @@ From core-0-8-0-guard review r1 (2026-12-13). An empty positional parameter glue
 
 ### B-121: Guard: arithmetic with the operator from a config value sets a key without a literal =
 - **Kind:** limit · **Size:** ? · **Target:** v0.9.1
-- **Status:** specced core-0-9-1 · **Filed:** 2026-12-14
+- **Status:** done core 0.9.1, core-0-9-1 · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
 
@@ -2341,7 +2341,7 @@ B-50's pinned-source half isn't built: nothing flags a plan task that owns an ag
 
 ### B-274: release-check cannot pass inside the sandbox: its scratch name has a dot, so a test falls back to read-only /tmp
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.9.1
-- **Status:** specced core-0-9-1 · **Filed:** 2026-12-24 by lead
+- **Status:** done core 0.9.1, core-0-9-1 · **Filed:** 2026-12-24 by lead
 - **Versions:** core 0.8.3, web-agent-kit 2026.11.25
 - **Source:** S9 night, release-0-9-0 T4
 - **Revisit when:** none
@@ -2390,7 +2390,7 @@ README.md's `lib/` Layout row is 162 characters, over the 120-character lines th
 
 ### B-280: Guard: a quoted blank in a name= word with a glob hides a later -i (review r5, open)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.1
-- **Status:** specced core-0-9-1 · **Filed:** 2026-12-25 by lead
+- **Status:** done core 0.9.1, core-0-9-1 · **Filed:** 2026-12-25 by lead
 - **Source:** core-0-9-1 review r5
 - **Revisit when:** none
 
@@ -2446,7 +2446,7 @@ Each sets the key and runs, on 0.9.0 too, and no core-0-9-1 requirement names it
 
 ### B-287: The installed CLI refuses the lead's result schema, so a run's sessions exit at launch
 - **Kind:** kit-issue · **Size:** S · **Target:** none
-- **Status:** specced core-0-9-1 · **Filed:** 2026-12-25 by lead
+- **Status:** done core 0.9.1, core-0-9-1 · **Filed:** 2026-12-25 by lead
 - **Versions:** core 0.9.0, web-agent-kit 2026.11.25
 - **Source:** core-0-9-1 night 1
 - **Revisit when:** none
