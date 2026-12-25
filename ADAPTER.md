@@ -289,6 +289,12 @@ repo a step works in. This isn't a boundary:
   `export $e; echo PROTECTED_TESTS $e`; on a line with arithmetic, a key after `$name` and quote marks
   (`((n = 1)); echo "$e"PROTECTED_TESTS $e`); and a group and a key after a nested expansion
   (`echo "$(dirname "$0")"; echo {a,b} PROTECTED_TESTS`, `echo $[a[0] + 1] {a,b} PROTECTED_TESTS`).
+  The structure and the operators are also read with each backslash escape from the first `$'` on as a blank
+  (`let ++$'\t'${e}PROTECTED_TESTS`). As one with the integer attribute, too: a declaration whose first non-option word
+  isn't plain (letters, digits, `_-+./:@%,`, or a name before `=`), since a glob or tilde there may be `-i`. New false
+  refusals, accepted: `printf $'\nPROTECTED_TESTS=x\n' >f`, `export "A=1"; echo PROTECTED_TESTS $e`,
+  `export ~x; echo PROTECTED_TESTS $e`, `declare -p zz?; echo PROTECTED_TESTS $e`,
+  `grep 'export ' f; echo PROTECTED_TESTS $e`.
   A declaration word directly before a `,` or `}` counts as one with the integer attribute, since a brace group around
   it hides its `-i` (`{declare,-i} y`). False refusals, accepted: `cp {local,x} d; echo PROTECTED_TESTS $e`,
   `echo ${readonly}; echo PROTECTED_TESTS $e`.
@@ -312,8 +318,8 @@ repo a step works in. This isn't a boundary:
   argument; a key, an expansion the scan can't read, and an `=` later on the line. A step that takes such a word as an
   argument has to be written another way. Also refused with no assignment: a key spelled with quote marks or a
   backslash and then `${`, `$(` or a backquote (`X=1 grep PROTECTED_"TESTS"${e} f`) when the line holds an `=`
-  anywhere, before the key too. Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key
-  set without `=` (`read`, `printf -v`, a nameref: `declare -n r=PROTECTED_TESTS; export r=x`).
+  anywhere, before the key too. Not read: a name built by an expansion; a name, operator or word spelled with an ANSI-C
+  escape; a key set without `=` (`read`, `printf -v`, a nameref: `declare -n r=PROTECTED_TESTS; export r=x`).
 - A kit mode's script gets no guard key.
 
 ### Reviews
