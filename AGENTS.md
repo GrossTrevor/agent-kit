@@ -25,6 +25,9 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
 - **A forbidden-command change needs a case on both sides** in `tests/test-contract.sh`, like any guard. Commit
   messages that merely mention a command must keep passing; the command-position part of `HW_C`
   (`lib/hawthorne/policy.sh`) is there for that.
+- **Moving roadmap rows between version headings also moves their seed targets** in
+  `docs/specs/core-0-7-0-backlog/seed.tsv`, or `tests/test-backlog-seed.sh` turns main red and preflight refuses the
+  next stage. Run that test after any roadmap move or backlog retarget, before committing (B-78).
 - **New adapter keys** get a default, a row in ADAPTER.md, a case in `tests/test-kit-info.sh`, and a value in at least
   one mock kit. An unknown `{{KEY}}` in a template is an error, so a renamed key can't ship silently. A new `AGENT_*`
   or `SKILL_*` key also needs a row under MIGRATION.md's "Renamed commands" (marked when it isn't a rename):
@@ -38,6 +41,9 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   into e2e discovery, guard rounds that each found new spellings), so budget one more round per review.
 - **A fix round's brief forbids changes beyond the findings it names.** Removing a condition widens a claim: in
   0.8.0's release review, an implementer widened a claim beyond its finding, and it took rounds r3 and r4 to undo.
+- **The lead reads each fix round's diff before its review, and every round compares the head with main** as well as
+  with the last round. In core-0-9-0, a fix capped run-file numbers at 1e9 and so the budget never ended a run, with
+  every test passing (S2); another let through a value main refused, which only r3's whole-branch check found (S7).
 
 ## Kit hooks (`hooks/kit-*.sh`, `hooks/kit-hooks.json`, `lib/kit-*.sh`)
 
@@ -114,6 +120,16 @@ and `report.sh` the morning report. `policy.sh` says what a run may never do, an
   <its branch>`), and only the implementer's branch merges into ship. Brief every agent to commit before it reports: a
   handback can end it first. The lead runs `full` and the change report itself and writes the evidence; a verifier
   told to run `full` was cut off at its handback, one told not to ran fine.
+- **What the lead's briefs say** (core-0-9-0): test-writers, like implementers, don't run agent-verify (one spent 30
+  of its 57 minutes in `fast` for the Stop hook, proving nothing); a reviewer's refused command ends that line of work,
+  never a retry in another form, and the committed tests are how it exercises a guard. Start each review beside
+  `full`, and run `full` once per reviewed head. A locked edit that is red until a task lands fails every `fast`
+  before it, so that task goes first.
+- **The lead never `cd`s into an agent's worktree** in a command of its own: the session's directory moves there, and
+  `hawthorne` and `moab` then refuse to record (S9 lost its first lead session to it).
+- **A run-file field the lead can write never reaches bash arithmetic or a `test -gt`** in the supervisor, the hooks
+  or the report: bash runs a command substitution inside an array subscript there, outside the sandbox. Check for
+  digits first (`hw_int`, `lib/hawthorne/run.sh`), and test with epoch-sized times, which small fake clocks hide.
 - In a multi-repo workspace, every git step (tree, base, refs, task branches, cleanup, morning actions) is per repo.
   Test both shapes: `tests/mocks/web` and `tests/mocks/workspace`.
 
@@ -135,6 +151,9 @@ check-in, status and close. `view.jq` is the one view that `moab status`, the ch
   the stage branch named by `--ship` first (B-107), then `ship/<slug>`, main and the base. Still commit them on main
   first: committed on the stage branch and copied to main, they make preflight's merge conflict on any file both sides
   appended to (`backlog.md`), unless main is merged into the stage branch by hand before start.
+- **A stage's review is named after the stage branch:** the run reads `.agent/review/ship/<campaign>-s<n>-<slug>.md`,
+  not `ship/<slug>.md`, and with no file there the spec finishes without a review, saying so in one line. Give the
+  reviewer that exact path.
 - `tests/test-moab.sh` runs a three-stage campaign with a fake clock (`MOAB_NOW`) on both mock kits. It's slow
   (several real Hawthorne runs); keep new cases inside the existing nights where you can.
 
@@ -146,8 +165,9 @@ lives in ADAPTER.md, so read it before adding one.
 - **Nothing kit-specific.** A kit changes what runs through config and adapter keys, never by editing the driver.
 - **Tests call the core's copy by path** (`$CORE/bin/agent-verify`), never one found on PATH, so they hold in a kit's
   vendored `core/` too.
-- **`agent-verify fast` takes about 15 minutes here** (`tests/run.sh` alone took 907 s), past the 600 s foreground
-  limit of an agent's shell: start it in the background and wait for it, rather than letting it time out mid-run.
+- **`agent-verify fast` and `full` take about 27 to 35 minutes each here** (`fast` always runs `tests/run.sh`), past the
+  600 s foreground limit of an agent's shell: start them in the background and wait, rather than letting one time out
+  mid-run. A run keeps all 8 cores busy, so never run one beside another test run.
 
 ## Install, enable and release (`tools/`, `lib/install/`, `templates/`)
 
@@ -160,6 +180,8 @@ lives in ADAPTER.md, so read it before adding one.
   `tests/mocks/web`, installs it under a scratch `HOME` and enables a scratch repo. It writes nothing outside its
   scratch directory. Its sync runs the release's whole `tests/run.sh`, so start it in the background; `tests/run.sh`
   never runs it.
+- **Run release-check once by day on the release's base, before the release night,** so a test that fails only in its
+  scratch kit is found while it can still be fixed (S9 found one at release time, B-274).
 - **Build the tarball once, after the last review round.** `tools/make-release.sh` won't overwrite an existing
   `dist/` tarball of the same version without `--force`, so a tarball built before a fix round stays in `dist/`, stale.
 - **Release notes list test files from the diff,** never from memory: `git diff --name-only <last release commit> HEAD
@@ -175,12 +197,23 @@ lives in ADAPTER.md, so read it before adding one.
   the reader checks, and refuse when it's empty but shouldn't be. Not a temp file: another process can unlink it
   before the read, which reads as empty. Diagnostics go to stderr: a warning printed to stdout inside a redirected
   block ends up in the file.
+- More guard traps from core-0-9-0's reviews: a loop reading a here-string runs zero times when bash can't make its
+  temp file, so end it `done <<<"$x" || return 1` and make the body end in status 0. A subshell that answers by exit
+  status needs its own status for "no match", since bash exits 1 on a fatal error. Test `-f` with `-x`: a directory is
+  executable. A failed `ka_get` is a refusal, never an empty list.
+- Prefix every local in a sourced shared lib (`_sft_tl`, not `tl`): an unprefixed name made `shellcheck -x` flag
+  SC2178, SC2128 and SC2153 in locked tests that use it otherwise, so `tests/run.sh` failed with every verify file
+  green. Implementers run `tests/run.sh`'s whole shellcheck list, not only their own files.
 - A guard or check that lists files never relies on a shell glob: `noglob` (or `SHELLOPTS`) turns it off, and
   `*` skips names starting with `.`. List with `find … -print0`.
 - Before a new test file's first commit (the test guard locks it after): mode 100755 (`git ls-files -s`),
   `shellcheck -x -S style` clean from the repo root, and no run of twelve digits, which `tests/test-clean.sh` refuses
   (write `touch -d @<epoch>`, not `touch -t`). Review files, briefs and docs hit the same check: quote a twelve-digit
   name as `<twelve digits>`.
+- A committed test can't be fixed on its branch, so prove a new test red, then green against the real fix, before its
+  first commit. Call `code <name> <want>` with two arguments (it reads `$rc` itself: core-0-9-0 S5 shipped 20 checks
+  comparing rc with rc) and see each exit check fail once. Give a time limit a wide margin (30 s for 1 s of work).
+  A broken committed test is redone from a fresh worktree, its assertions in a new file, the old branch left unmerged.
 - `tests/test-clean.sh` refuses any email address outside `@example.(invalid|com|org)` and `@anthropic.com`, in every
   tracked file, `decisions.md` included. Run it before committing a new test file, and in a brief write such a value
   as `ops at host.invalid`.
