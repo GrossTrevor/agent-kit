@@ -275,14 +275,23 @@ repo a step works in. This isn't a boundary:
   It also reads a key after `$name` and then quote marks or backslashes as if it stood alone
   (`((++$e"PROTECTED_TESTS"))`), a `$[ ]` holding a `[` or `]` as a nested expansion, the `<(` in `$<(`, a substring
   offset that starts with a quote mark or backslash (`${x:""-1}`), and, as one with the integer attribute, a
-  declaration with an expansion, brace group or redirection among its option words (`declare $e -i y`), or after
-  `$name` and quote marks (`$e"declare" -i y`). False refusals, accepted for the same reason: a default holding a colon,
-  which reads as a substring (`echo ${URL:-http://x}; echo PROTECTED_TESTS $e`, or with `grep -- PROTECTED_TESTS f`); a
+  declaration with an expansion, brace group or redirection among its option words (`declare $e -i y`) or touching the
+  word itself (`declare$e -i y`, `declare>f -i y`), and, after `$name` and quote marks, a declaration
+  (`$e"declare" -i y`) or `let` (`$e"let" "++${e}PROTECTED_TESTS"`). False refusals, accepted for the same reason: a
+  `${ }` holding a colon that reads as a substring, in a default or a trim
+  (`echo ${URL:-http://x}; echo PROTECTED_TESTS $e`, or with `grep -- PROTECTED_TESTS f`;
+  `echo ${x##*:}; echo PROTECTED_TESTS $e`, `${x%%:*}`, `${x/:/-}`); a declaration word touching an expansion, brace
+  group or redirection in plain text (`echo export$X; echo PROTECTED_TESTS $e`,
+  `echo readonly>out; echo PROTECTED_TESTS $e`), or `let` after `$name` and quote marks there
+  (`echo $e"let"; echo PROTECTED_TESTS $e`); a
   key after a closed group in the same word (`ls {a,b}/PROTECTED_TESTS`); an integer declaration, then a harmless key,
   a blank and an expansion (`declare -i n=1; echo PROTECTED_TESTS $e`); the same after
   `export $e; echo PROTECTED_TESTS $e`; on a line with arithmetic, a key after `$name` and quote marks
   (`((n = 1)); echo "$e"PROTECTED_TESTS $e`); and a group and a key after a nested expansion
   (`echo "$(dirname "$0")"; echo {a,b} PROTECTED_TESTS`, `echo $[a[0] + 1] {a,b} PROTECTED_TESTS`).
+  A declaration word directly before a `,` or `}` counts as one with the integer attribute, since a brace group around
+  it hides its `-i` (`{declare,-i} y`). False refusals, accepted: `cp {local,x} d; echo PROTECTED_TESTS $e`,
+  `echo ${readonly}; echo PROTECTED_TESTS $e`.
   It refuses a key followed by:
   - an operator ending in `=`: `NAME=x` before the command, after `env` or a wrapper, after `&&` or `;`, with `export`,
     as an argument (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}`
