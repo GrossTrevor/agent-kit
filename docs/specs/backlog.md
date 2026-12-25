@@ -2509,3 +2509,19 @@ A declaration word held whole by a variable with another name isn't read: `d=dec
 - **Revisit when:** none
 
 Same cause as B-290 and B-291, on 0.9.0 too: once the quote pairing is out of step, a quoted `&` in a `name=` word isn't read either. The texts name the blank and the `;` only. Close it with B-290. Found by review r8. Repro: line 4 of `.agent/tmp/core-0-9-1-r9/texts.txt`.
+
+### B-295: MIGRATION could say that health shows a refused EXTRA_FAST_CMD as FAIL verify
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by hawthorne
+- **Source:** core-0-9-1-release review r1
+- **Revisit when:** none
+
+`kit-info health` runs `agent-verify fast` when a repo is clean and on its base, so a repo whose `EXTRA_FAST_CMD` 0.9.1 refuses shows `FAIL verify` at MIGRATION's "expect no FAIL" step, before the 0.9.0 to 0.9.1 section explains the refusal. One sentence would connect them.
+
+### B-296: MIGRATION's reinstall steps could remind the user to look at pending/ first
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by hawthorne
+- **Source:** core-0-9-1-release review r2
+- **Revisit when:** none
+
+Each install that works replaces the kit's `pending/` directory whole, saved edits included. MIGRATION says so once, in the 0.8.3 to 0.9.0 section. The reinstall step of later sections, 0.9.0 to 0.9.1's included, doesn't remind the user to look at `pending/` first.

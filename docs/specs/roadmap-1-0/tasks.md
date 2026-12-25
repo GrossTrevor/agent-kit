@@ -127,10 +127,10 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 
 ## v0.9.1
 
-- [ ] K-24 The `EXTRA_FAST_CMD` guard holes: a key in a brace group, after `$1`, in arithmetic it doesn't recognise, and split before an unreadable string; with B-112, B-120 and B-121; +1 review (B-119)
-- [ ] K-25 New guard rules go in the structural check, so none needs its own check past the depth limit (core-0-9-1 D-1 A); +1 review (B-115)
-- [ ] K-26 release-check's scratch directory has no dot, so it can pass in the sandbox (B-274)
-- [ ] REL-0.9.1 VERSION 0.9.1, CHANGELOG, MIGRATION, release-check, tarball
+- [x] K-24 The `EXTRA_FAST_CMD` guard holes: a key in a brace group, after `$1`, in arithmetic it doesn't recognise, and split before an unreadable string; with B-112, B-120 and B-121; +1 review: core 0.9.1, core-0-9-1 (B-119)
+- [x] K-25 New guard rules go in the structural check, so none needs its own check past the depth limit (core-0-9-1 D-1 A); +1 review: core 0.9.1, core-0-9-1 (B-115)
+- [x] K-26 release-check's scratch directory has no dot, so it can pass in the sandbox: core 0.9.1, core-0-9-1 (B-274)
+- [x] REL-0.9.1 VERSION 0.9.1, CHANGELOG, MIGRATION, release-check, tarball: core 0.9.1, core-0-9-1
 
 ## v0.10.0
 
