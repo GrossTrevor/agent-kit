@@ -329,15 +329,29 @@ av_guard_plain() {  # av_guard_plain <text>: AV_P is <text> read as w is, else a
   if [[ -n "$AV_W" ]]; then AV_P=$AV_W; else v=${v//\$[\'\"]/}; AV_P=${v//[\'\"\\]/}; fi
 }
 
+av_guard_mark() {  # av_guard_mark <s>: AV_MK is <s> with a % where quote marks or a backslash end a $name, so $e"declare"
+  # isn't read as $edeclare; unlike av_guard_bound's ; it ends no word. Read it beside <s>, never instead: the % hides
+  # the word in "$declare" and $dec"lare", which may hold it.
+  local r=$1 p="" m
+  while av_guard_m "$r" "(\\\$[A-Za-z_][A-Za-z0-9_]*)(\\\$?[\"'\\\\])"; do
+    m=${BASH_REMATCH[0]}
+    p+=${r%%"$m"*}${BASH_REMATCH[1]}%
+    r=${BASH_REMATCH[2]}${r#*"$m"}
+  done
+  AV_MK=$p$r
+}
+
 av_guard_unsep() {  # av_guard_unsep <s>: AV_Z is <s> read as t is, less any ; & | ( ) that a quote or backslash made
   # literal, so zz=*';' stays one word
-  local r=$1 z="" q re="^([^\\\\'\"]*)(\\\\.|'[^']*'|\"([^\"\\\\]|\\\\.)*\")(.*)\$"
+  # AV_Z2 is the same less the literal blanks too, so zz=" "* stays one word
+  local r=$1 z="" z2="" q re="^([^\\\\'\"]*)(\\\\.|'[^']*'|\"([^\"\\\\]|\\\\.)*\")(.*)\$"
   while av_guard_m "$r" "$re"; do
     q=${BASH_REMATCH[2]}
-    z+=${BASH_REMATCH[1]}${q//[;&|()]/} r=${BASH_REMATCH[4]}
+    z+=${BASH_REMATCH[1]}${q//[;&|()]/} z2+=${BASH_REMATCH[1]}${q//[;&|()[:blank:]]/} r=${BASH_REMATCH[4]}
   done
-  z+=$r
+  z+=$r z2+=$r
   z=${z//\$[\'\"]/}; AV_Z=${z//[\'\"\\]/}
+  z2=${z2//\$[\'\"]/}; AV_Z2=${z2//[\'\"\\]/}
 }
 
 av_guard_assigns() {  # av_guard_assigns <text> <key> <arith>: 0 when <text> assigns, increments or brace-expands <key>
@@ -475,9 +489,15 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # declaration whose first non-option word isn't plain (letters, digits, `_-+./:@%,`, or a name before `=`), since a
   # glob or tilde there may be -i. A second escape reading keeps a splitting backslash (`KEY\S`), and `let` and the
   # declaration words are read on both. As one with the integer attribute, too: a declaration with a glob or expansion in a
-  # `name=` word and then an `-i`, or a word that may be it (`command declare zz=* -i y`). The key's own `$` isn't an
-  # expansion before it (`-- "$SPECS_DIR"`). That refuses falsely `export A=* B=$x; echo PROTECTED_TESTS $e` and
-  # `printf $'\nlet\n'; echo PROTECTED_TESTS $e`.
+  # `name=` word and then an `-i`, or a word that may be it (`command declare zz=* -i y`). A quoted or escaped blank in
+  # such a word isn't read inside an eval string (`eval 'command declare zz=" "* -i y'`), nor after a quote nested in a
+  # quoted expansion (`"$(: '"')"`) or a `\'` in `$'..'`, on 0.9.0 too; after either quote, nor is a quoted `;`. The
+  # key's own `$` isn't an expansion before it (`-- "$SPECS_DIR"`). That refuses falsely
+  # `export A=* B=$x; echo PROTECTED_TESTS $e`,
+  # `export A="a b*" B=$x; echo PROTECTED_TESTS $e` and `printf $'\nlet\n'; echo PROTECTED_TESTS $e`. A quoted declaration
+  # word in plain text is read the same way, less the quoted or escaped blanks and separators in and after it, which
+  # refuses falsely `grep "export;" *.ts; echo PROTECTED_TESTS $e`,
+  # `grep "declare" "my dir"/*; echo PROTECTED_TESTS $e` and `echo $a"export" A=" "* -i; echo PROTECTED_TESTS $e`.
   # New false refusals, accepted (fail closed): `printf $'\nPROTECTED_TESTS=x\n' >f`,
   # `export "A=1"; echo PROTECTED_TESTS $e`, `export ~x; echo PROTECTED_TESTS $e`,
   # `declare -p zz?; echo PROTECTED_TESTS $e`, `grep 'export ' f; echo PROTECTED_TESTS $e`.
@@ -516,7 +536,8 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   t=${s//\$[\'\"]/}; t=${t//[\'\"\\]/}
   av_guard_bound "$s"; local w=$AV_W
   av_guard_escapes "$s"; local x=$AV_E y=$AV_E2 r
-  av_guard_unsep "$s"; local z=$AV_Z
+  av_guard_unsep "$s"; local z=$AV_Z z2=$AV_Z2
+  av_guard_mark "$s"; av_guard_unsep "$AV_MK"; local mz=$AV_Z mz2=$AV_Z2
   # an expansion, brace group or redirection among a declaration's option words, or touching the word itself (no blank
   # is needed there), may be or hide its -i; so may a brace group around the word (`,` or `}` after it). So may a first
   # other word that isn't plain (a glob, a tilde). Before an = only a name is plain: bash globs `zz-=*`.
@@ -527,7 +548,8 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
     || av_guard_m "$t" "${pre}let$post" || av_guard_m "$w" "${pre}let$post" \
     || av_guard_m "$t" '[A-Za-z0-9_]\[|\]\+?=' || av_guard_m "$t" '\$\{[^}]*:[^-+=?]' \
     || av_guard_m "$s" "\\\$\\{[^}]*:(\\\$?[\"'\\\\])+[-+=?]" \
-    || av_guard_m "$s" "$decl" || av_guard_m "$t" "$decl" || av_guard_m "$w" "$decl"; then arith=1; fi  # s keeps the quote that makes zz"="* a glob; t drops the one in ${x:""-1}, a substring
+    || av_guard_m "$s" "$decl" || av_guard_m "$t" "$decl" || av_guard_m "$w" "$decl" \
+    || av_guard_m "$z2" "$decl" || av_guard_m "$mz2" "$decl"; then arith=1; fi  # s keeps the quote that makes zz"="* a glob; t drops the one in ${x:""-1}, a substring
   # Where bash doesn't read name=.. as an assignment (command declare zz=*), a glob or an empty expansion there drops the
   # word, and a later -i, or a word that may be it, is then an option. After a value that is only an expansion, a later word
   # holding = isn't one, so export A=$x B=$y stays. A unit is part of a word: a redirection's & or a ( ) group ends none.
@@ -540,7 +562,7 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   local iopt='-[A-Za-z]*i' meta='[]*?~[$`{]' noeq='[^[:blank:];&|<>=]*'
   local after_glob="${value}(${globbed})${any}${gap}(${iopt}|${any}${meta})"
   local after_exp="${value}(${expanded})${any}${gap}(${iopt}|\\\$[({]|${bq}|${noeq}${meta}${noeq}([[:blank:];&|<>]|\$))"
-  for r in "$t" "$z" "$w" "$x" "$y"; do
+  for r in "$t" "$z" "$z2" "$mz" "$mz2" "$w" "$x" "$y"; do
     if av_guard_m "$r" "$after_glob" || av_guard_m "$r" "$after_exp"; then arith=1; fi
   done
   for r in "$x" "$y"; do  # a declaration word or let next to an escape

@@ -239,9 +239,23 @@ once and then finishes the spec as not ready):
   R8 or R9 broken; a doc that is wrong. **What goes to the backlog and Known limits:** a hole 0.9.0 has too and no
   requirement names. A name built by an expansion, and a key set by `read`, `printf -v`, a nameref, `exec {KEY}<f` and
   the like, are out of scope already.
+- **The cutoff (D-7 A, 2026-12-25):** fix round 6 is the last. From its review on, a line in R1 to R5's forms that sets a
+  key and that 0.9.0 lets through too goes to the backlog and the documented limits, and doesn't block. Anything 0.9.0
+  refuses that now runs, R8 or R9 broken, and a wrong doc still do.
 - **A key-setting line past 32 levels that no R1-to-R4 opening explains** reopens D-1: write the brief, park.
 - **Stop starting rounds** when under 90 minutes of budget are left, or after r5. Leave `fix-needed` in the file, say so
   first in the evidence, and don't merge: the rounds go on by day.
+
+### T6: The lead's result schema (B-287, D-6 A)
+- verify: `bash tests/test-hawthorne-lead-schema-0-9-1.sh && bash tests/test-hawthorne-lead-result.sh`
+- goal: a lead session starts on a CLI that refuses the 2020-12 `$schema` line
+- requirements: R22, R21
+- size: S
+- milestones: M2
+- deps: none
+- owns: `lib/hawthorne/lead-result.schema.json`, `tests/test-hawthorne-lead-schema-0-9-1.sh` (new)
+- risk: low. By day, on `ship/core-0-9-1-fixes`, with T2's fix round 5 (B-280). The installed 0.9.0 keeps the old
+  schema, so night 2 still needs the wrapper first on PATH.
 
 ### T3: The release files and the roadmap ticks (REL-0.9.1)
 - verify: `bash docs/specs/core-0-9-1/checks/release-files.sh && bash docs/specs/core-0-9-1/checks/roadmap.sh && bash tests/test-release-files.sh && bash tests/test-migration.sh && bash tests/test-kit-info.sh && bash tests/test-backlog-seed.sh && bash tests/test-clean.sh`
@@ -249,7 +263,7 @@ once and then finishes the spec as not ready):
 - requirements: R13, R14, R15, R16, R21
 - size: S (about 100 lines of prose)
 - milestones: M2
-- deps: T1, T2, merged into main
+- deps: T1, T2, T6, merged into main
 - owns: `VERSION`, `CHANGELOG.md` (the new entry only), `MIGRATION.md` (the new last section only),
   `docs/specs/roadmap-1-0/tasks.md` (the `## v0.9.1` rows only)
 - tests: already committed (the verify line). No test-writer.
@@ -294,14 +308,14 @@ once and then finishes the spec as not ready):
 
 ### T5: The backlog (by the lead on main, after the user merges the release)
 - verify: `kit-status backlog list --status all --json`
-- goal: B-112, B-115, B-119, B-120, B-121 and B-274 are `done "core 0.9.1, core-0-9-1"`, and open findings are filed
+- goal: B-112, B-115, B-119, B-120, B-121, B-274, B-280 and B-287 are `done "core 0.9.1, core-0-9-1"`, and open findings are filed
 - requirements: R12 (checked), R20
 - size: S
 - milestones: none
 - deps: T4
 - owns: `docs/specs/backlog.md`, through `kit-status backlog` only
 - risk: low
-- The JSON must show those six `done` and B-272 open at v0.10.0, which it is already (R12 needs no work). Never run at
+- The JSON must show those eight `done` and B-272 open at v0.10.0, which it is already (R12 needs no work). Never run at
   night: both `--only` lists leave T5 out.
 
 ## Estimate
@@ -332,7 +346,8 @@ Both nights fit. The likely slip is night 1's review going past five rounds, whi
 |---|---|---|---|---|
 | T1 | S | - | M2 | release-check's scratch directory has no dot, so it can pass in the sandbox (B-274) |
 | T2 | L | - | M2 | The guard holes closed, tests first, with every fix round reviewed (B-112, B-115, B-119, B-120, B-121) |
-| T3 | S | T1,T2 | M2 | VERSION, CHANGELOG and MIGRATION for 0.9.1, and the roadmap ticks |
+| T6 | S | - | M2 | The lead's result schema has no `$schema` line, which the installed CLI refuses (B-287) |
+| T3 | S | T1,T2,T6 | M2 | VERSION, CHANGELOG and MIGRATION for 0.9.1, and the roadmap ticks |
 | T4 | S | T3 | M2 | Release review with Codex, release-check PASS 0.9.1, the tarball once, the GitHub notes file |
 | T5 | S | T4 | - | The backlog's six done sets and any open findings, by the lead on main after the merge |
 
@@ -342,6 +357,7 @@ M2's critical path is T2 → T3 → T4. M1 is the by-day step (spec approved, de
 graph TD
   T1["T1 scratch name (S)"] --> M(["user merges; release-check on main, by day"])
   T2["T2 guard holes (L; +1 review)"] --> M
+  T6["T6 result schema (S)"] --> M
   M --> T3["T3 release files and ticks (S)"]
   T3 --> T4["T4 review, release-check, tarball (S)"]
   T4 --> T5["T5 backlog (S; lead, after the merge)"]

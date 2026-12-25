@@ -297,8 +297,15 @@ repo a step works in. This isn't a boundary:
   `grep 'export ' f; echo PROTECTED_TESTS $e`.
   A second escape reading keeps a splitting backslash (`KEY\S`), and `let` and the declaration words are read on both.
   As one with the integer attribute, too: a declaration with a glob or expansion in a `name=` word and then an `-i`, or a
-  word that may be it (`command declare zz=* -i y`). The key's own `$` isn't an expansion before it (`-- "$SPECS_DIR"`).
-  That refuses falsely `export A=* B=$x; echo PROTECTED_TESTS $e` and `printf $'\nlet\n'; echo PROTECTED_TESTS $e`.
+  word that may be it (`command declare zz=* -i y`). A quoted or escaped blank in such a word isn't read inside an eval
+  string (`eval 'command declare zz=" "* -i y'`), nor after a quote nested in a quoted expansion (`"$(: '"')"`) or a
+  `\'` in `$'..'`, on 0.9.0 too; after either quote, nor is a quoted `;`. The key's own `$` isn't an expansion
+  before it (`-- "$SPECS_DIR"`).
+  That refuses falsely `export A=* B=$x; echo PROTECTED_TESTS $e`, `export A="a b*" B=$x; echo PROTECTED_TESTS $e` and
+  `printf $'\nlet\n'; echo PROTECTED_TESTS $e`. A quoted declaration word in plain text is read the same way, with the
+  quoted or escaped blanks and separators in and after it left out, which refuses falsely
+  `grep "export;" *.ts; echo PROTECTED_TESTS $e`, `grep "declare" "my dir"/*; echo PROTECTED_TESTS $e` and
+  `echo $a"export" A=" "* -i; echo PROTECTED_TESTS $e`.
   A declaration word directly before a `,` or `}` counts as one with the integer attribute, since a brace group around
   it hides its `-i` (`{declare,-i} y`). False refusals, accepted: `cp {local,x} d; echo PROTECTED_TESTS $e`,
   `echo ${readonly}; echo PROTECTED_TESTS $e`.

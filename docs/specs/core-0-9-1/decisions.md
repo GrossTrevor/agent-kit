@@ -84,3 +84,66 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: a real step that needs one of those false refusals.
   If it turns out wrong: a repo's harmless line exits 2 and moves to a script file; undoing it is a few lines.
 **Timeline impact:** A: perhaps 20 minutes on night 1 (a guess). B: none.
+
+### D-5: Does 0.9.1 also fix the lead's result schema that the installed CLI refuses (B-287)?            [blocks: T3, T6]  [reversible: yes]
+**Status:** superseded · **Raised:** 2026-12-25 by lead · **Decided:** 2026-12-25 · **Superseded:** 2026-12-25 by D-6
+**Answer (user):** A. Add it to 0.9.1.
+**Unblocked:** T3, T6
+**Why it matters now:** without the fix, 0.9.1 ships with a Hawthorne that loses every lead session at launch on the installed CLI. Night 2 runs on the installed 0.9.0, so it needs the wrapper on PATH whichever option is taken.
+**Context:**
+- CLI 2.1.358 refuses the `$schema` line, line 2 of `lib/hawthorne/lead-result.schema.json` (night 1's `.agent/hawthorne/stream-20261225T051256Z.err`).
+- `lib/hawthorne/session.sh:387` passes that file whenever the CLI's help lists the flag.
+- `tests/test-hawthorne-lead-result.sh` compares the argument with the file itself, so no locked edit is expected (read, not run).
+- No 0.9.1 requirement or task covers it, and requirements.md lists `lib/hawthorne/` under "Must not change".
+
+**Options:**
+  A. Add it to 0.9.1: drop the line, with a requirement, a small task and a new test.
+  B. Leave it for v0.10.0: every run on 0.9.1 needs the wrapper too, which broke four tests on night 1.
+  (C. defer — same as B)
+
+**Recommendation:** A, because it is one line and 0.9.1 is a fixes-only patch. Confidence: high.
+  What would change it: the CLI still refusing the schema without that line.
+  If it turns out wrong: the first launch on 0.9.1 fails within a minute, and undoing it is a one-line revert.
+**Timeline impact:** A: one small task before T3. B: none.
+
+### D-6: Does 0.9.1 also fix the lead's result schema that the installed CLI refuses (B-287)?            [blocks: T3, T6]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-25 by lead · **Supersedes:** D-5 · **Decided:** 2026-12-25
+**Answer (user):** A. Add it to 0.9.1, with the locked edit, which the user made (f030ca4).
+**Unblocked:** T3, T6
+**Why it matters now:** without the fix, 0.9.1 ships with a Hawthorne that loses every lead session at launch on the installed CLI. Night 2 runs on the installed 0.9.0, so it needs the wrapper on PATH whichever option is taken.
+**Context:**
+- CLI 2.1.358 refuses the `$schema` line, line 2 of `lib/hawthorne/lead-result.schema.json` (night 1's `.agent/hawthorne/stream-20261225T051256Z.err`).
+- `lib/hawthorne/session.sh:387` passes that file whenever the CLI's help lists the flag.
+- Corrects D-5, which expected no locked edit: `tests/test-hawthorne-lead-result.sh:248` demanded the `$schema` line, and 6 of its 697 checks fail without it. The user made that edit on 2026-12-25 (f030ca4), after the CLI took the schema without the line.
+- No 0.9.1 requirement or task covers it, and requirements.md lists `lib/hawthorne/` under "Must not change".
+
+**Options:**
+  A. Add it to 0.9.1: drop the line, with a requirement, a small task, a new test and the user's one-line locked edit.
+  B. Leave it for v0.10.0: every run on 0.9.1 needs the wrapper too, which broke four tests on night 1.
+  (C. defer — same as B)
+
+**Recommendation:** A, because it is one line and 0.9.1 is a fixes-only patch. Confidence: high.
+  What would change it: a CLI that needs the line; 2.1.358 takes the schema without it.
+  If it turns out wrong: the first launch on 0.9.1 fails within a minute, and undoing it is a one-line revert.
+**Timeline impact:** A: one small task before T3. B: none.
+
+### D-7: Does 0.9.1 get one more guard round for review r6's two spellings, or ship them as documented limits?            [blocks: T3]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-25 by lead · **Decided:** 2026-12-25
+**Answer (user):** A. One last round, then a cutoff: later spellings that 0.9.0 also lets through are documented and filed, not fixed. A loosening still blocks.
+**Unblocked:** T3
+**Why it matters now:** `ship/core-0-9-1-fixes` can't be approved as it is, because ADAPTER.md says both forms are caught.
+**Context:**
+- r6 (`.agent/review/ship/core-0-9-1-fixes.md`): `$e"declare" zz=" "* -i y`, and `"declare" ";"* -i y`, still hide a later `-i`, on 0.9.0 too. Nothing 0.9.0 refuses now runs.
+- It is the sixth review of this guard, and each found more spellings. plan.md, T2, "What must be fixed", covers these two.
+- The reviewer's trial fix refuses all 15 repro lines at no extra cost; the committed guard tests weren't run on it.
+- B-281 is the stricter approach that would end the series.
+
+**Options:**
+  A. One last round, then a cutoff: fix both and review again. After that, a new spelling that 0.9.0 also lets through is documented and filed, not fixed. Anything 0.9.0 refuses that now runs still blocks.
+  B. No more fixes: relax the requirement, and correct ADAPTER.md and the guard's comment. It still needs a verify and a short review.
+  (C. defer — the branch and T3 wait)
+
+**Recommendation:** A, because the fix is small and sketched, and B saves little time. Confidence: medium.
+  What would change it: the fix failing a committed guard test.
+  If it turns out wrong: about an hour is lost, and B is still open.
+**Timeline impact:** A: roughly 1 to 1.5 hours on 2026-12-25. B: a little less.

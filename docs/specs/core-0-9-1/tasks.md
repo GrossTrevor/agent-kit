@@ -24,7 +24,10 @@ and release-check runs once on main (AGENTS.md).
 - [ ] T4: The release review with the Codex second opinion and its fixes, then release-check in the background, then
   make-release once, and the GitHub release's notes file (R17 to R19). Needs T3. Files: none committed. Size S. Verify:
   `release-check: PASS 0.9.1`, and the sha256 of `dist/agent-kit-core-0.9.1.tar.gz` matches its `.sha256`.
+- [ ] T6: B-287: the lead's result schema without its `$schema` line (R22, D-6 A), before T3. Files:
+  `lib/hawthorne/lead-result.schema.json`, `tests/test-hawthorne-lead-schema-0-9-1.sh`. Size S. Verify: that test and
+  `tests/test-hawthorne-lead-result.sh` pass.
 - [ ] T5: The backlog, by the lead on main at the check-in after the user merges (R20): B-112, B-115, B-119, B-120,
-  B-121 and B-274 `done "core 0.9.1, core-0-9-1"`, and any review finding left open filed. Files:
-  `docs/specs/backlog.md` (kit-status only). Size S. Verify: `kit-status backlog list --status all --json` shows the six
+  B-121, B-274, B-280 and B-287 `done "core 0.9.1, core-0-9-1"`, and any review finding left open filed. Files:
+  `docs/specs/backlog.md` (kit-status only). Size S. Verify: `kit-status backlog list --status all --json` shows the eight
   `done` and B-272 open at v0.10.0.

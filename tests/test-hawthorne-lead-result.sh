@@ -245,7 +245,7 @@ linted() {  # linted <label> <section text>
   local l
   if l=$(steps_lint --generated - <<<"$2"); then ok; else local was=$out; out="$l"$'\n'"$2"; bad "$1: passes steps_lint --generated"; out=$was; fi
 }
-SCHEMA_OK='(."$schema" | tostring | test("2020-12")) and .type == "object" and .additionalProperties == false
+SCHEMA_OK='.type == "object" and .additionalProperties == false
   and ((.required // []) | sort) == ["outcome", "summary", "tasks"] and (.properties | keys) == ["outcome", "summary", "tasks"]
   and ((.properties.outcome.enum // []) | sort) == (["stop-said", "checkpoint", "halted", "context", "other"] | sort)
   and .properties.summary.type == "string" and .properties.summary.maxLength == 500
