@@ -295,6 +295,10 @@ repo a step works in. This isn't a boundary:
   refusals, accepted: `printf $'\nPROTECTED_TESTS=x\n' >f`, `export "A=1"; echo PROTECTED_TESTS $e`,
   `export ~x; echo PROTECTED_TESTS $e`, `declare -p zz?; echo PROTECTED_TESTS $e`,
   `grep 'export ' f; echo PROTECTED_TESTS $e`.
+  A second escape reading keeps a splitting backslash (`KEY\S`), and `let` and the declaration words are read on both.
+  As one with the integer attribute, too: a declaration with a glob or expansion in a `name=` word and then an `-i`, or a
+  word that may be it (`command declare zz=* -i y`). The key's own `$` isn't an expansion before it (`-- "$SPECS_DIR"`).
+  That refuses falsely `export A=* B=$x; echo PROTECTED_TESTS $e` and `printf $'\nlet\n'; echo PROTECTED_TESTS $e`.
   A declaration word directly before a `,` or `}` counts as one with the integer attribute, since a brace group around
   it hides its `-i` (`{declare,-i} y`). False refusals, accepted: `cp {local,x} d; echo PROTECTED_TESTS $e`,
   `echo ${readonly}; echo PROTECTED_TESTS $e`.
