@@ -301,7 +301,10 @@ repo a step works in. This isn't a boundary:
   string (`eval 'command declare zz=" "* -i y'`), nor after a quote nested in a quoted expansion (`"$(: '"')"`) or a
   `\'` in `$'..'`, on 0.9.0 too. The key's own `$` isn't an expansion before it (`-- "$SPECS_DIR"`).
   That refuses falsely `export A=* B=$x; echo PROTECTED_TESTS $e`, `export A="a b*" B=$x; echo PROTECTED_TESTS $e` and
-  `printf $'\nlet\n'; echo PROTECTED_TESTS $e`.
+  `printf $'\nlet\n'; echo PROTECTED_TESTS $e`. A quoted declaration word in plain text is read the same way, with the
+  quoted or escaped blanks and separators in and after it left out, which refuses falsely
+  `grep "export;" *.ts; echo PROTECTED_TESTS $e`, `grep "declare" "my dir"/*; echo PROTECTED_TESTS $e` and
+  `echo $a"export" A=" "* -i; echo PROTECTED_TESTS $e`.
   A declaration word directly before a `,` or `}` counts as one with the integer attribute, since a brace group around
   it hides its `-i` (`{declare,-i} y`). False refusals, accepted: `cp {local,x} d; echo PROTECTED_TESTS $e`,
   `echo ${readonly}; echo PROTECTED_TESTS $e`.
