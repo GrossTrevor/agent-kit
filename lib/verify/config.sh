@@ -246,7 +246,8 @@ av_guard_struct() {  # av_guard_struct <s> <t> <key> <arith>: refuses (av_guard_
   done
   if av_guard_in_braces "$s" "$ksp"; then av_guard_refuse "$k"; fi
   # any expansion between the operator and the key (D-4 A): where it ends isn't worth reading, so the rest of the line may hold it
-  if (( arith )) && av_guard_m "$t" "(\\+\\+|--)[[:blank:]+-]*[\$\`](.*([^A-Za-z0-9_\${]|\\\$[0-9]))?$k([^A-Za-z0-9_]|\$)"; then
+  # The key's own $ is not an expansion before it (-- "$SPECS_DIR"); a backquote directly before it still counts.
+  if (( arith )) && av_guard_m "$t" "(\\+\\+|--)[[:blank:]+-]*(\`|[\$\`].*([^A-Za-z0-9_\${]|\\\$[0-9]))$k([^A-Za-z0-9_]|\$)"; then
     av_guard_refuse "$k"
   fi
 }
@@ -297,19 +298,46 @@ av_guard_bound() {  # av_guard_bound <s>: AV_W is <s> read as t is, but with a ;
   w=${w//\$[\'\"]/}; AV_W=${w//[\'\"\\]/}
 }
 
-av_guard_escapes() {  # av_guard_escapes <s>: AV_E is <s> with each backslash escape from the first $' on as a blank, then
-  # read as w is, else as t is; empty when there is no escape. Where each $'..' ends isn't worked out: a wrong end would
-  # leave an escape in.
-  local r=$1 w hit=0
+av_guard_escapes() {  # av_guard_escapes <s>: two readings of <s> from the first $' on, each then read as w is, else as t is;
+  # both empty when there is no escape. AV_E has every backslash escape as a blank. AV_E2 blanks only those that may make a
+  # blank or a newline, so a backslash that splits a key (KEY\S) goes as in t; it must stay until av_guard_bound has run,
+  # or $e\KEY glues into $eKEY. \U and hex digits is read as an escape: no guard key holds a U, and one that did would need
+  # another look. Where each $'..' ends isn't worked out: a wrong end would leave an escape in.
+  local r=$1 w w2 r2 hit=0
   local re='^([^\\]*)\\(x\{[0-9A-Fa-f]*\}?|x[0-9A-Fa-f]{1,2}|[0-7]{1,3}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8}|c.|.)(.*)$'
-  AV_E=""
+  AV_E="" AV_E2=""
   [[ "$r" == *"\$'"* ]] || return 0
-  w=${r%%"\$'"*} r=${r#"$w"}
+  w=${r%%"\$'"*} r=${r#"$w"} w2=$w
+  local bs=$'\\'
+  r2=${r//"${bs}c$bs$bs"/"${bs}c_"}  # bash takes both backslashes of \c\\, so the second starts no escape
   while av_guard_m "$r" "$re"; do w+="${BASH_REMATCH[1]} " r=${BASH_REMATCH[3]} hit=1; done
   (( hit )) || return 0
-  w+=$r
-  av_guard_bound "$w"
-  if [[ -n "$AV_W" ]]; then AV_E=$AV_W; else w=${w//\$[\'\"]/}; AV_E=${w//[\'\"\\]/}; fi
+  av_guard_plain "$w$r"; AV_E=$AV_P
+  while av_guard_m "$r2" "$re"; do
+    w2+=${BASH_REMATCH[1]} r2=${BASH_REMATCH[3]}
+    case ${BASH_REMATCH[2]} in  # \c makes a tab or newline of any byte whose low five bits are 9 or 10
+      [tn]|c[IiJj\)\*$'\x89\x8a\xa9\xaa\xc9\xca\xe9\xea']|[0-7]*|[xuU]?*) w2+=' ' ;;
+      *) w2+=\\${BASH_REMATCH[2]} ;;
+    esac
+  done
+  av_guard_plain "$w2$r2"; AV_E2=$AV_P
+}
+
+av_guard_plain() {  # av_guard_plain <text>: AV_P is <text> read as w is, else as t is
+  local v=$1
+  av_guard_bound "$v"
+  if [[ -n "$AV_W" ]]; then AV_P=$AV_W; else v=${v//\$[\'\"]/}; AV_P=${v//[\'\"\\]/}; fi
+}
+
+av_guard_unsep() {  # av_guard_unsep <s>: AV_Z is <s> read as t is, less any ; & | ( ) that a quote or backslash made
+  # literal, so zz=*';' stays one word
+  local r=$1 z="" q re="^([^\\\\'\"]*)(\\\\.|'[^']*'|\"([^\"\\\\]|\\\\.)*\")(.*)\$"
+  while av_guard_m "$r" "$re"; do
+    q=${BASH_REMATCH[2]}
+    z+=${BASH_REMATCH[1]}${q//[;&|()]/} r=${BASH_REMATCH[4]}
+  done
+  z+=$r
+  z=${z//\$[\'\"]/}; AV_Z=${z//[\'\"\\]/}
 }
 
 av_guard_assigns() {  # av_guard_assigns <text> <key> <arith>: 0 when <text> assigns, increments or brace-expands <key>
@@ -445,7 +473,12 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # (`$e"let" "++${e}PROTECTED_TESTS"`). The structure and the operators are also read with each backslash escape from
   # the first `$'` on as a blank (`let ++$'\t'${e}PROTECTED_TESTS`). As one with the integer attribute, too: a
   # declaration whose first non-option word isn't plain (letters, digits, `_-+./:@%,`, or a name before `=`), since a
-  # glob or tilde there may be -i. New false refusals, accepted (fail closed): `printf $'\nPROTECTED_TESTS=x\n' >f`,
+  # glob or tilde there may be -i. A second escape reading keeps a splitting backslash (`KEY\S`), and `let` and the
+  # declaration words are read on both. As one with the integer attribute, too: a declaration with a glob or expansion in a
+  # `name=` word and then an `-i`, or a word that may be it (`command declare zz=* -i y`). The key's own `$` isn't an
+  # expansion before it (`-- "$SPECS_DIR"`). That refuses falsely `export A=* B=$x; echo PROTECTED_TESTS $e` and
+  # `printf $'\nlet\n'; echo PROTECTED_TESTS $e`.
+  # New false refusals, accepted (fail closed): `printf $'\nPROTECTED_TESTS=x\n' >f`,
   # `export "A=1"; echo PROTECTED_TESTS $e`, `export ~x; echo PROTECTED_TESTS $e`,
   # `declare -p zz?; echo PROTECTED_TESTS $e`, `grep 'export ' f; echo PROTECTED_TESTS $e`.
   # False refusals, accepted (fail closed): a `${ }` holding a colon that reads as a
@@ -482,7 +515,8 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   fi
   t=${s//\$[\'\"]/}; t=${t//[\'\"\\]/}
   av_guard_bound "$s"; local w=$AV_W
-  av_guard_escapes "$s"; local x=$AV_E r
+  av_guard_escapes "$s"; local x=$AV_E y=$AV_E2 r
+  av_guard_unsep "$s"; local z=$AV_Z
   # an expansion, brace group or redirection among a declaration's option words, or touching the word itself (no blank
   # is needed there), may be or hide its -i; so may a brace group around the word (`,` or `}` after it). So may a first
   # other word that isn't plain (a glob, a tilde). Before an = only a name is plain: bash globs `zz-=*`.
@@ -494,10 +528,28 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
     || av_guard_m "$t" '[A-Za-z0-9_]\[|\]\+?=' || av_guard_m "$t" '\$\{[^}]*:[^-+=?]' \
     || av_guard_m "$s" "\\\$\\{[^}]*:(\\\$?[\"'\\\\])+[-+=?]" \
     || av_guard_m "$s" "$decl" || av_guard_m "$t" "$decl" || av_guard_m "$w" "$decl"; then arith=1; fi  # s keeps the quote that makes zz"="* a glob; t drops the one in ${x:""-1}, a substring
+  # Where bash doesn't read name=.. as an assignment (command declare zz=*), a glob or an empty expansion there drops the
+  # word, and a later -i, or a word that may be it, is then an option. After a value that is only an expansion, a later word
+  # holding = isn't one, so export A=$x B=$y stays. A unit is part of a word: a redirection's & or a ( ) group ends none.
+  local bq='`'
+  local quoted="${bq}[^${bq}]*${bq}"
+  local unit='[^[:blank:];&|]|[<>]&|&>|>\||\(([^()]|\([^()]*\))*\)|\{[^{}]*\}'"|$quoted"
+  local any="($unit)*" gap="([[:blank:]]+($unit)+)*[[:blank:]]+"
+  local value="${pre}(declare|typeset|local|readonly|export)${gap}${any}=${any}"
+  local globbed='[*?[]|[@+!]\(([^()]|\([^()]*\))*\)' expanded="\\\$|$quoted"
+  local iopt='-[A-Za-z]*i' meta='[]*?~[$`{]' noeq='[^[:blank:];&|<>=]*'
+  local after_glob="${value}(${globbed})${any}${gap}(${iopt}|${any}${meta})"
+  local after_exp="${value}(${expanded})${any}${gap}(${iopt}|\\\$[({]|${bq}|${noeq}${meta}${noeq}([[:blank:];&|<>]|\$))"
+  for r in "$t" "$z" "$w" "$x" "$y"; do
+    if av_guard_m "$r" "$after_glob" || av_guard_m "$r" "$after_exp"; then arith=1; fi
+  done
+  for r in "$x" "$y"; do  # a declaration word or let next to an escape
+    if av_guard_m "$r" "$decl" || av_guard_m "$r" "${pre}let$post"; then arith=1; fi
+  done
   for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do
     [[ "$s" == *"$k"* || "$t" == *"$k"* ]] || continue
     av_guard_struct "$s" "$t" "$k" "$arith"
-    for r in "$w" "$x"; do  # the structural check's further readings, beside t
+    for r in "$w" "$x" "$y"; do  # the structural check's further readings, beside t
       [[ -n "$r" ]] || continue
       av_guard_struct "$s" "$r" "$k" "$arith"
       if av_guard_assigns "$r" "$k" "$arith"; then av_guard_refuse "$k"; fi
