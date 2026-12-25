@@ -259,7 +259,20 @@ repo a step works in. This isn't a boundary:
   `echo SPECS_DIR$1` and `grep -q '^BASE_BRANCH$' f && echo 'done'`. A fifth, only past the depth limit: after a key and
   more than 32 levels of nested expansion, a `{` anywhere on the line followed later by `,` or `..`, quoted or not, closed or
   not, refuses the line (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,`); the line is also refused when a `++` or
-  `--` follows, spelled with quote marks or backslashes inside it (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo +"+"`). A step that needs one belongs in a script file. It refuses a key followed by:
+  `--` follows, spelled with quote marks or backslashes inside it (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo +"+"`). A step that needs one belongs in a script file.
+  It also refuses, with no `=` needed (core-0-9-1), a key inside a brace group at any position or nesting, unless a blank
+  outside quotes and expansions stands between the `{` and the key (`env {X,PROTECTED_TESTS}=x`); after a nested
+  expansion, in quotes or not, or an unclosed quote, it no longer looks for that blank. It reads a key right after a positional parameter as if
+  alone (`env $1PROTECTED_TESTS=x`), and on a line with arithmetic a key after `++` or `--` and expansions
+  (`((++${e}PROTECTED_TESTS))`). A subscript (`${a[NAME $OP 5]}`, `a=([NAME $OP 5]=1)`), a substring offset or length
+  (`${x: NAME $OP 1}`) and a declaration with the integer attribute (`declare +x -i y; y="NAME $OP 5"`) make a line
+  arithmetic. A split key, then a `$'` or `$"` string with no confident end, then `=`, `++` or `--`, is refused. More
+  false refusals, accepted for the same reason: a key in braces that sets nothing (`grep -E '{PROTECTED_TESTS,x}' f`,
+  `jq '{a, SPECS_DIR}' f`); a key, a blank and an expansion, or `-- NAME`, on a line with a subscript, a glob like one, a
+  substring such as `${x:0:3}`, or `]=` (`ls x[0-9]; echo PROTECTED_TESTS $e`, `ls x[0-9]; grep -- PROTECTED_TESTS f`,
+  `a=([0]=1); echo PROTECTED_TESTS $e`); a split key's anchor with an `=` later (`grep -q '^BASE_'BRANCH'$' f || X=1`);
+  and on a line with arithmetic, `++` or `--` before an expansion and later a key (`((n = 1)); echo --${e}PROTECTED_TESTS`).
+  It refuses a key followed by:
   - an operator ending in `=`: `NAME=x` before the command, after `env` or a wrapper, after `&&` or `;`, with `export`,
     as an argument (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}`
     default or a compound assignment (`((PROTECTED_TESTS|=1))`), with the name split by quote marks, `$'...'`, `$"..."`
