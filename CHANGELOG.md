@@ -210,8 +210,9 @@ From 0.9.0, unchanged:
   - A `DIFF_CMD` that reads stdin would drop the remaining repos from the change report, and `diff_render` ignores a
     file list it can't read back.
   - Workspace repo names print as they are, control bytes included, and bytes 0x80 to 0x9f aren't escaped.
-  - Lines that stack modules write aren't escaped, and a repo path holding a newline isn't supported by
-    `kit_list_repos`, so its changes can pass the Stop gate. The pipeline status checks ran on bash 5.3 only.
+  - Lines that stack modules write, and dependency lines, aren't escaped, and neither is a backtick or other markdown
+    in a name. A repo path holding a newline isn't supported by `kit_list_repos`, so its changes can pass the Stop
+    gate. The pipeline status checks ran on bash 5.3 only.
 - The installer:
   - The next install that works replaces `pending/`, saved edits included.
   - After an install that failed past the swap, the next can list the kit's own changes as local edits. A saved
