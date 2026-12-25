@@ -331,13 +331,15 @@ av_guard_plain() {  # av_guard_plain <text>: AV_P is <text> read as w is, else a
 
 av_guard_unsep() {  # av_guard_unsep <s>: AV_Z is <s> read as t is, less any ; & | ( ) that a quote or backslash made
   # literal, so zz=*';' stays one word
-  local r=$1 z="" q re="^([^\\\\'\"]*)(\\\\.|'[^']*'|\"([^\"\\\\]|\\\\.)*\")(.*)\$"
+  # AV_Z2 is the same less the literal blanks too, so zz=" "* stays one word
+  local r=$1 z="" z2="" q re="^([^\\\\'\"]*)(\\\\.|'[^']*'|\"([^\"\\\\]|\\\\.)*\")(.*)\$"
   while av_guard_m "$r" "$re"; do
     q=${BASH_REMATCH[2]}
-    z+=${BASH_REMATCH[1]}${q//[;&|()]/} r=${BASH_REMATCH[4]}
+    z+=${BASH_REMATCH[1]}${q//[;&|()]/} z2+=${BASH_REMATCH[1]}${q//[;&|()[:blank:]]/} r=${BASH_REMATCH[4]}
   done
-  z+=$r
+  z+=$r z2+=$r
   z=${z//\$[\'\"]/}; AV_Z=${z//[\'\"\\]/}
+  z2=${z2//\$[\'\"]/}; AV_Z2=${z2//[\'\"\\]/}
 }
 
 av_guard_assigns() {  # av_guard_assigns <text> <key> <arith>: 0 when <text> assigns, increments or brace-expands <key>
@@ -475,9 +477,11 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # declaration whose first non-option word isn't plain (letters, digits, `_-+./:@%,`, or a name before `=`), since a
   # glob or tilde there may be -i. A second escape reading keeps a splitting backslash (`KEY\S`), and `let` and the
   # declaration words are read on both. As one with the integer attribute, too: a declaration with a glob or expansion in a
-  # `name=` word and then an `-i`, or a word that may be it (`command declare zz=* -i y`). The key's own `$` isn't an
-  # expansion before it (`-- "$SPECS_DIR"`). That refuses falsely `export A=* B=$x; echo PROTECTED_TESTS $e` and
-  # `printf $'\nlet\n'; echo PROTECTED_TESTS $e`.
+  # `name=` word and then an `-i`, or a word that may be it (`command declare zz=* -i y`). A quoted or escaped blank in
+  # such a word isn't read inside an eval string (`eval 'command declare zz=" "* -i y'`), nor after a quote nested in a
+  # quoted expansion (`"$(: '"')"`) or a `\'` in `$'..'`, on 0.9.0 too. The key's own `$` isn't an expansion before it
+  # (`-- "$SPECS_DIR"`). That refuses falsely `export A=* B=$x; echo PROTECTED_TESTS $e`,
+  # `export A="a b*" B=$x; echo PROTECTED_TESTS $e` and `printf $'\nlet\n'; echo PROTECTED_TESTS $e`.
   # New false refusals, accepted (fail closed): `printf $'\nPROTECTED_TESTS=x\n' >f`,
   # `export "A=1"; echo PROTECTED_TESTS $e`, `export ~x; echo PROTECTED_TESTS $e`,
   # `declare -p zz?; echo PROTECTED_TESTS $e`, `grep 'export ' f; echo PROTECTED_TESTS $e`.
@@ -540,7 +544,7 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   local iopt='-[A-Za-z]*i' meta='[]*?~[$`{]' noeq='[^[:blank:];&|<>=]*'
   local after_glob="${value}(${globbed})${any}${gap}(${iopt}|${any}${meta})"
   local after_exp="${value}(${expanded})${any}${gap}(${iopt}|\\\$[({]|${bq}|${noeq}${meta}${noeq}([[:blank:];&|<>]|\$))"
-  for r in "$t" "$z" "$w" "$x" "$y"; do
+  for r in "$t" "$z" "$AV_Z2" "$w" "$x" "$y"; do
     if av_guard_m "$r" "$after_glob" || av_guard_m "$r" "$after_exp"; then arith=1; fi
   done
   for r in "$x" "$y"; do  # a declaration word or let next to an escape
