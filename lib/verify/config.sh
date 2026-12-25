@@ -217,7 +217,7 @@ av_guard_struct() {  # av_guard_struct <s> <t> <key> <arith>: refuses (av_guard_
   # key followed by $'..' or $".." that has a confident end. The key is read plain and split (quote marks or backslashes
   # between its letters) in s, and in t, which has dropped the $ of $' and $".
   local s=$1 t=$2 k=$3 arith=$4 i
-  local pre2="(^|[^A-Za-z0-9_\${])" xr='(\$[{(A-Za-z_0-9@*#?$!-]|`)' qr="[\"'\\\\]*" ksp rest m xs xq
+  local pre2="(^|[^A-Za-z0-9_\${]|\\\$[0-9])" xr='(\$[{(A-Za-z_0-9@*#?$!-]|`)' qr="[\"'\\\\]*" ksp rest m xs xq
   if av_guard_m "$s" "${pre2}${k}${qr}${xr}" || av_guard_m "$t" "${pre2}${k}${xr}" \
     || av_guard_m "$s" "${pre2}${k}\\+${qr}${xr}" || av_guard_m "$t" "${pre2}${k}\\+${xr}" \
     || { (( arith )) && av_guard_m "$t" "${pre2}${k}[[:blank:]]+${xr}"; }; then
@@ -234,9 +234,47 @@ av_guard_struct() {  # av_guard_struct <s> <t> <key> <arith>: refuses (av_guard_
     xs=${xs#+}
     xq=${xs%%[!\"\'\\]*}; xs=${xs:${#xq}}
     case $xs in
-      "\$'"*|"\$\""*) av_guard_end "$xs" && av_guard_refuse "$k" ;;
+      "\$'"*|"\$\""*)
+        if av_guard_end "$xs" || [[ "$xs" == *=* || "$xs" == *"++"* || "$xs" == *--* ]]; then av_guard_refuse "$k"; fi ;;
     esac
   done
+  if av_guard_in_braces "$s" "$ksp"; then av_guard_refuse "$k"; fi
+  # any expansion between the operator and the key (D-4 A): where it ends isn't worth reading, so the rest of the line may hold it
+  if (( arith )) && av_guard_m "$t" "(\\+\\+|--)[[:blank:]+-]*[\$\`](.*([^A-Za-z0-9_\${]|\\\$[0-9]))?$k([^A-Za-z0-9_]|\$)"; then
+    av_guard_refuse "$k"
+  fi
+}
+
+av_guard_in_braces() {  # av_guard_in_braces <s> <split-key pattern>: 0 when the key follows a brace-expansion { in the same word
+  # A blank ends the word only while every quote and expansion before it is one these patterns read exactly. Anything
+  # nested or unterminated makes the rest of the line one word: a misread end must refuse, never split a group.
+  local r=$1 w="" tok re q="\"'\`\$\\\\" in sub dq
+  av_guard_m "$r" '\{.*(,|\.\.)' && av_guard_m "$r" "$2" || return 1
+  in="[^$q{}()]*"
+  sub="\\\$(\\{$in\\}|\\($in\\)|\\[$in\\])"
+  dq="\"([^\"\`\$\\\\]|\\\\.|$sub|\\\$[^{([\"\`\\\\])*\\\$?\""
+  while [[ -n "$r" ]]; do
+    case $r in
+      [[:blank:]]*) w="" r=${r:1}; continue ;;
+      "\$'"*) re="^\\\$'([^'\\\\]|\\\\.)*'" ;;
+      "'"*) re="^'[^']*'" ;;
+      '"'*) re="^$dq" ;;
+      "\${"*|"\$("*|"\$["*) re="^$sub" ;;
+      "<("*|">("*) re="^[<>]\\($in\\)" ;;
+      "\`"*) re="^\`([^\`\\\\]|\\\\.)*\`" ;;
+      \\*) re="^\\\\.?" ;;
+      '$'*) re="^\\\$(\\\$|[^{([${q}[:blank:]])?" ;;  # $$ whole, or its second $ would open a $'..'
+      *) re="^.[^[:blank:]$q<>]*" ;;
+    esac
+    # a `case` pattern's ) ends a $( ) early
+    if av_guard_m "$r" "$re" && [[ "${BASH_REMATCH[0]}" != [\$\"\<\>]*"("*case* ]]; then tok=${BASH_REMATCH[0]}; else tok=$r; fi
+    w+=$tok r=${r:${#tok}}
+    [[ -z "$r" || "$r" == [[:blank:]]* ]] || continue
+    [[ "$w" == *"{"* ]] || continue
+    av_guard_m "$w" "(^|[^\$])\\{(.*([^A-Za-z0-9_\${]|\\\$[0-9]|[^\$]\\{))?$2" \
+      && av_guard_m "$w$r" '(^|[^$])\{.*(,|\.\.)' && return 0
+  done
+  return 1
 }
 
 av_guard_brace() {  # av_guard_brace <text>: 0 when <text>, read as u2t is read (no $' or $", quote marks or backslashes),
@@ -268,8 +306,9 @@ av_guard_strip_raw() {  # av_guard_strip_raw <text> <key>: AV_U2 is <text> with 
   # end is read by main's guard the same way, so no brace check is needed there. False refusals, accepted: past 32 levels of
   # nesting after a key, a { anywhere on the line followed later by , or .. refuses it (`; echo {a,`), and so does a ++ or
   # -- spelled with quote marks or backslashes inside it (`; echo +"+"`).
-  # LIMIT: past the depth limit the guard reads only =, ++, -- and a { followed later by , or ..; any rule later added to
-  # the u2/u2t loop of av_extra_fast_guard needs a matching past-depth check here, or R7 breaks the same way.
+  # LIMIT: past the depth limit the guard reads only =, ++, -- and a { followed later by , or ..; a new rule goes in the
+  # structural check (av_guard_struct), which reads the line itself, never in the u2/u2t loop of av_extra_fast_guard,
+  # where it would need a past-depth twin here (core-0-9-1 D-1).
   local rest=$1 k=$2 out="" re_name='^\$[A-Za-z_][A-Za-z0-9_]*' bq='`' sq="'" dq='"'
   while [[ "$rest" == *"$k"* ]]; do
     out+=${rest%%"$k"*}$k
@@ -338,6 +377,19 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # after a key, a `{` anywhere on the line followed later by `,` or `..`, quoted or not, closed or not, refuses the line
   # (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,`), and so does a `++` or `--` spelled with quote
   # marks or backslashes inside it (the same, then `; echo +"+"`): past the limit the guard can't tell quoting.
+  # Also refused (core-0-9-1 R1-R4): a key inside a brace group, at any position or nesting, with no `=` needed
+  # (`env {X,PROTECTED_TESTS}=x`), unless a blank outside quotes and expansions stands between the `{` and the key; after a
+  # nested expansion (in quotes or not) or an unclosed quote the guard no longer looks for that blank. A key right after a
+  # positional parameter is read as if alone (`env $1PROTECTED_TESTS=x`, `((++$1PROTECTED_TESTS))`). On an arithmetic
+  # line, so is a key after `++` or `--` and expansions (`((++${e}PROTECTED_TESTS))`). A subscript (`${a[KEY $OP 5]}`, `a=([KEY $OP 5]=1)`), a
+  # substring offset or length (`${x: KEY $OP 1}`) and a declaration with the integer attribute
+  # (`declare +x -i y; y="KEY $OP 5"`) make a line arithmetic. A split key, then a `$'` or `$"` string with no confident
+  # end, then `=`, `++` or `--`, is refused. New false refusals, accepted (fail closed): a key in braces that sets nothing
+  # (`grep -E '{PROTECTED_TESTS,x}' f`, `jq '{a, SPECS_DIR}' f`); a key, a blank and an expansion, or `-- KEY`, on a line
+  # with a subscript, a glob like one, a substring or `]=` (`ls x[0-9]; echo PROTECTED_TESTS $e`,
+  # `ls x[0-9]; grep -- PROTECTED_TESTS f`, `${x:0:3}`, `a=([0]=1); echo PROTECTED_TESTS $e`); a split key's anchor with an
+  # `=` later (`grep -q '^BASE_'BRANCH'$' f || X=1`); and on a line with arithmetic, `++` or `--` before an expansion and
+  # later a key (`((n = 1)); echo --${e}PROTECTED_TESTS`).
   # A name character, `$` or `{` before the key means it isn't read as the key. So the guard also refuses lines that
   # only read a key: one with the key before a backslash (`grep 'KEY\s' f`); one with the key, an expansion and `=` in a
   # plain argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `KEY = x` or `KEY ++` argument, make's spaced form
@@ -349,13 +401,15 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   local AV_DEEP=0  # nor the flag for a scan that stopped at the depth limit
   local LC_ALL=C  # bytes, not characters: indexing a UTF-8 string is linear per character
   local s=${EXTRA_FAST_CMD:-} t u u2 u2t k v arith=0 ns
-  local op='([-+*/%&|^?!]|<<|>>|:{1,3})?=' pre='(^|[^A-Za-z0-9_])' pre2="(^|[^A-Za-z0-9_\${])" post='([^A-Za-z0-9_]|$)'
+  local op='([-+*/%&|^?!]|<<|>>|:{1,3})?=' pre='(^|[^A-Za-z0-9_]|\$[0-9])' pre2="(^|[^A-Za-z0-9_\${]|\\\$[0-9])" post='([^A-Za-z0-9_]|$)' pos='(\$[0-9])*'
   if (( ${#s} > AV_GUARD_MAX )); then  # before any scan: the scan's cost grows with the line (review r2)
     echo "agent-verify: EXTRA_FAST_CMD is over $AV_GUARD_MAX bytes (${#s}): refused; a step that long belongs in a script file"
     exit 2
   fi
   t=${s//\$[\'\"]/}; t=${t//[\'\"\\]/}
-  if av_guard_m "$s" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" "${pre}let$post"; then arith=1; fi
+  if av_guard_m "$s" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" "${pre}let$post" \
+    || av_guard_m "$t" '[A-Za-z0-9_]\[|\]\+?=' || av_guard_m "$t" '\$\{[^}]*:[^-+=?]' \
+    || av_guard_m "$t" "${pre}(declare|typeset|local|readonly|export)[[:blank:]]+([-+][A-Za-z]+[[:blank:]]+)*-[A-Za-z]*i"; then arith=1; fi
   for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do
     [[ "$s" == *"$k"* || "$t" == *"$k"* ]] || continue
     av_guard_struct "$s" "$t" "$k" "$arith"
@@ -376,10 +430,10 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
         || av_guard_m "$v" "${pre2}${k}[[:blank:]]+(<<|>>|[-+*/%&|^])?=([^=]|\$)" \
         || av_guard_m "$v" "${pre}${k}(\\+\\+|--)" \
         || av_guard_m "$v" "${pre}${k}[[:blank:]]*(\\+\\+|--)([^A-Za-z0-9_-]|\$)" \
-        || av_guard_m "$v" "(\\+\\+|--)$k$post" \
-        || av_guard_m "$v" "\\+\\+[[:blank:]]+$k$post" \
+        || av_guard_m "$v" "(\\+\\+|--)$pos$k$post" \
+        || av_guard_m "$v" "\\+\\+[[:blank:]]+$pos$k$post" \
         || av_guard_m "$v" "${pre}${k}\\{[^}]*([,=]|\\.\\.)" \
-        || { (( arith )) && av_guard_m "$v" "--[[:blank:]]+$k$post"; }; then
+        || { (( arith )) && av_guard_m "$v" "--[[:blank:]]+$pos$k$post"; }; then
         av_guard_refuse "$k"
       fi
     done
