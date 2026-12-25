@@ -2477,3 +2477,11 @@ Each sets the key and runs, on 0.9.0 too: `export KEY; shopt -s nullglob; eval '
 - **Revisit when:** none
 
 The same trick as B-280 still sets the key and runs, on 0.9.0 too, when the guard's quote pairing (`av_guard_unsep`, lib/verify/config.sh) goes out of step earlier on the line: a quote nested in a quoted expansion, `export KEY; shopt -s nullglob; : "$(: '"')"; command declare zz=" "* -i y; y="KEY $OP 5"; <step>` (also `echo "$(echo "'")"; ..`), or a `\'` inside `$'..'`, `: $'\''; ..` earlier on the line or `zz=$'\' '*`. ADAPTER.md and the guard's comment name both. Found by core-0-9-1's round 5 implementer.
+
+### B-291: Guard: B-290 also covers a quoted separator, not only a blank
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 review r6
+- **Revisit when:** none
+
+An addition to B-290, same cause and same fix: a quoted `;` in the `name=` word gets through as a quoted blank does once the quote pairing is out of step. `export KEY; shopt -s nullglob; : $'\''; command declare zz=";"* -i y; y="KEY $OP 5"; <step>` sets the key and runs, on 0.9.0 too. Close it with B-290. Found by core-0-9-1's review r6; repro: `.agent/tmp/core-0-9-1-r6/sep-eval.txt`.
