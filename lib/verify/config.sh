@@ -419,9 +419,14 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # Also read (R1-R3): a key after `$name` and then quote marks or backslashes, as if it stood alone
   # (`((++$e"PROTECTED_TESTS"))`); a `$[ ]` holding a `[` or `]` as a nested expansion; the `<(` in `$<(`; a substring
   # offset that starts with a quote mark or backslash (`${x:""-1}`); and, as one with the integer attribute, a declaration
-  # with an expansion, brace group or redirection among its option words (`declare $e -i y`), or after `$name` and quote
-  # marks (`$e"declare" -i y`). False refusals, accepted (fail closed): a default holding a colon, which reads as a
-  # substring (`echo ${URL:-http://x}; echo PROTECTED_TESTS $e`, or with `grep -- PROTECTED_TESTS f`); a key after a closed
+  # with an expansion, brace group or redirection among its option words (`declare $e -i y`) or touching the word itself
+  # (`declare$e -i y`, `declare>f -i y`); and, after `$name` and quote marks, a declaration (`$e"declare" -i y`) or `let`
+  # (`$e"let" "++${e}PROTECTED_TESTS"`). False refusals, accepted (fail closed): a `${ }` holding a colon that reads as a
+  # substring, in a default or a trim (`echo ${URL:-http://x}; echo PROTECTED_TESTS $e`, or with
+  # `grep -- PROTECTED_TESTS f`; `echo ${x##*:}; echo PROTECTED_TESTS $e`, `${x%%:*}`, `${x/:/-}`); a declaration word
+  # touching an expansion, brace group or redirection in plain text (`echo export$X; echo PROTECTED_TESTS $e`,
+  # `echo readonly>out; echo PROTECTED_TESTS $e`), or `let` after `$name` and quote marks there
+  # (`echo $e"let"; echo PROTECTED_TESTS $e`); a key after a closed
   # group in the same word (`ls {a,b}/PROTECTED_TESTS`); an integer declaration, then a harmless key, a blank and an
   # expansion (`declare -i n=1; echo PROTECTED_TESTS $e`); the same after `export $e; echo PROTECTED_TESTS $e`; on a line
   # with arithmetic, a key after `$name` and quote marks (`((n = 1)); echo "$e"PROTECTED_TESTS $e`); and a group and a
@@ -445,9 +450,11 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   fi
   t=${s//\$[\'\"]/}; t=${t//[\'\"\\]/}
   av_guard_bound "$s"; local w=$AV_W
-  # an expansion, brace group or redirection among a declaration's option words may be or hide its -i
-  local decl="${pre}(declare|typeset|local|readonly|export)[[:blank:]]+([-+][A-Za-z]+[[:blank:]]+)*(-[A-Za-z]*i|([-+][A-Za-z]*)?([0-9]*[<>]|&>|[\$\`{]))"
-  if av_guard_m "$s" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" "${pre}let$post" \
+  # an expansion, brace group or redirection among a declaration's option words, or touching the word itself (no blank
+  # is needed there), may be or hide its -i
+  local decl="${pre}(declare|typeset|local|readonly|export)(([<>\$\`{]|&>)|[[:blank:]]+([-+][A-Za-z]+[[:blank:]]+)*(-[A-Za-z]*i|([-+][A-Za-z]*)?([0-9]*[<>]|&>|[\$\`{])))"
+  if av_guard_m "$s" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" '\(\(|\$\[|\[\[|:\(' \
+    || av_guard_m "$t" "${pre}let$post" || av_guard_m "$w" "${pre}let$post" \
     || av_guard_m "$t" '[A-Za-z0-9_]\[|\]\+?=' || av_guard_m "$t" '\$\{[^}]*:[^-+=?]' \
     || av_guard_m "$s" "\\\$\\{[^}]*:(\\\$?[\"'\\\\])+[-+=?]" \
     || av_guard_m "$t" "$decl" || av_guard_m "$w" "$decl"; then arith=1; fi  # t drops the quote in ${x:""-1}, a substring
