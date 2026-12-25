@@ -299,7 +299,8 @@ repo a step works in. This isn't a boundary:
   As one with the integer attribute, too: a declaration with a glob or expansion in a `name=` word and then an `-i`, or a
   word that may be it (`command declare zz=* -i y`). A quoted or escaped blank in such a word isn't read inside an eval
   string (`eval 'command declare zz=" "* -i y'`), nor after a quote nested in a quoted expansion (`"$(: '"')"`) or a
-  `\'` in `$'..'`, on 0.9.0 too. The key's own `$` isn't an expansion before it (`-- "$SPECS_DIR"`).
+  `\'` in `$'..'`, on 0.9.0 too; after either quote, nor is a quoted `;`. The key's own `$` isn't an expansion
+  before it (`-- "$SPECS_DIR"`).
   That refuses falsely `export A=* B=$x; echo PROTECTED_TESTS $e`, `export A="a b*" B=$x; echo PROTECTED_TESTS $e` and
   `printf $'\nlet\n'; echo PROTECTED_TESTS $e`. A quoted declaration word in plain text is read the same way, with the
   quoted or escaped blanks and separators in and after it left out, which refuses falsely
