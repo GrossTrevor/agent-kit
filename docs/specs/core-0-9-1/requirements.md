@@ -13,6 +13,7 @@ repo D-8 A).
   from the roadmap's 0.9.1 paragraph, which expected B-115's structural rule.
 - core-0-9-1 D-2 A (2026-12-24): B-272 moves to v0.10.0 (R12).
 - core-0-9-1 D-3 A (2026-12-24): two nights, 2026-12-25 and 2026-12-26, with a target of 2026-12-27.
+- core-0-9-1 D-4 A (2026-12-24): the guard task also closes two neighbours of B-120 and B-121 (R2, R3, R10).
 - repo D-11 A (2026-12-24): this patch comes before the v0.10.0 campaign, from these seven entries.
 - core-0-9-0 D-2 B: the guard holes go in 0.9.1, with B-115.
 - repo D-8 A, roadmap R2: a patch adds no adapter key and no command.
@@ -35,6 +36,8 @@ repo's own `PROTECTED_TESTS`, `BASE_BRANCH`, `SPECS_DIR`, `LOCAL_DB_HOSTS`, `VEN
 | B-120 | `env $1PROTECTED_TESTS=x <step>`, `$9`, `(($1PROTECTED_TESTS=3))` | runs it | the value |
 | B-121 | `${a[PROTECTED_TESTS $OP 5]}`, `${x: PROTECTED_TESTS $OP 1}`, with `OP==` in the config | runs it | the value |
 | B-121, found here | `a[KEY $OP 5]=1`, `test -v 'a[KEY $OP 5]'`, `declare -i y; y="KEY $OP 5"`, `${a[-- KEY]}` | runs it | the value |
+| B-120, D-4 | `((++${e}KEY))`, `((--$@KEY))`, `((++$(:)KEY))`, `((++$1KEY))`, after `set -a` | runs it | `1` or `-1` |
+| B-121, D-4 | `a=([KEY $OP 5]=1)`, after `set -a` | runs it | `5` |
 | B-112 | `: BASE_$'BRANCH'$"x$(case x in x) :;; esac)" =; <step>` | runs it; the plain key is refused | nothing: no line that sets a key was found |
 
 B-115 is a limit, not a hole: past 32 levels of nesting, a rule added to the guard's u2/u2t loop needs a matching check
@@ -64,11 +67,15 @@ marks, backslashes, `$'..'` or `$".."`.
   `}{=x,}`, `}$SFX`), and a quoted blank before the key, a split key included (`env {"a b",PROTECTED_TEST\S,X}=x`, which
   the prototype missed).
 - R2 (B-120). [PROPERTY] WHEN a guard key directly follows a positional parameter (`$0` to `$9`), THE guard SHALL decide
-  as if the key stood there alone, in every rule: `env $1KEY=x`, `(($9KEY=3))`, `env $1KEY$SFX`, `env {$1KEY,X}=x`.
+  as if the key stood there alone, in every rule: `env $1KEY=x`, `(($9KEY=3))`, `env $1KEY$SFX`, `env {$1KEY,X}=x`,
+  `((++$1KEY))`, `((-- $1KEY))`, `let ++$1$2KEY`. And (D-4 A) WHEN a line is arithmetic and one or more expansions of
+  any kind stand between a `++` or `--` and a guard key, THE guard SHALL refuse it: `((++${e}KEY))`, `((--$@KEY))`,
+  `((++$(:)KEY))`.
 - R3 (B-121). [PROPERTY] THE guard SHALL also read a line as arithmetic when it holds a subscript (`name[`, in
   `${a[..]}`, `a[..]=` or a quoted word), a substring offset or length (`${x: ..}`, `${x:0:..}`), or a declaration with
-  the integer attribute (`declare`, `typeset`, `local`, `readonly` or `export`, with an option word holding `i`). So a
-  key, blanks and an expansion there are refused, and so is `-- KEY`.
+  the integer attribute (`declare`, `typeset`, `local`, `readonly` or `export`, with an option word holding `i`, after
+  other option words too: `declare +x -i y`), or (D-4 A) a subscript with no name before it, `]=` in an array's list
+  (`a=([..]=1)`). So a key, blanks and an expansion there are refused, and so is `-- KEY`.
 - R4 (B-112). WHEN a split guard key is followed (after any `+`, quote marks and backslashes) by `$'` or `$"` whose
   string has no confident end, and an `=`, `++` or `--` follows, THE guard SHALL refuse the line, as it does for the
   plain key.
@@ -76,10 +83,10 @@ marks, backslashes, `$'..'` or `$".."`.
   past 32 levels), every line with which bash sets a guard key for the step SHALL be refused. The generator is seeded,
   prints its seed on a failure, and proves it isn't vacuous: 0.9.0's guard must let some of the same lines run.
 - R6 (B-115, D-1 A). No new rule SHALL be added to the u2/u2t loop, and the code past the depth limit SHALL stay as in
-  0.9.0. R1, R3 and R4 read only the line and t. R2 only widens what may stand before a key in the rules that exist: the
-  structural check already refuses such a key directly before an expansion, so that needs no past-depth twin either. A
-  comment there SHALL say that a new rule goes in the structural check, and a test SHALL show that R1's to R4's lines
-  are refused with more than 32 levels of nesting after the key too.
+  0.9.0. R1, R3, R4 and R2's D-4 A form read only the line and t. The rest of R2 only widens what may stand before a key
+  in the rules that exist: the structural check already refuses such a key directly before an expansion, so that needs
+  no past-depth twin either. A comment there SHALL say that a new rule goes in the structural check, and a test SHALL
+  show that R1's to R4's lines are refused with more than 32 levels of nesting after the key too.
 - R7. [PROPERTY] Nothing loosens: every line 0.9.0's guard refuses, this one SHALL refuse. The test uses a frozen copy
   of `v0.9.0`'s `lib/verify/config.sh` as a new fixture.
 - R8. For every line of at most 1,024 bytes THE guard SHALL exit 0 or 2, within 5 s, repeated `{` and `{KEY,` at the cap
@@ -87,13 +94,16 @@ marks, backslashes, `$'..'` or `$".."`.
 - R9. These lines SHALL still run (new controls, both directly and through `agent-verify fast`):
   `cp {a,b} "$SPECS_DIR"`, `cp {a,b} "${SPECS_DIR}/"`, `echo {a,b} PROTECTED_TESTS`,
   `{ echo PROTECTED_TESTS; echo a,b; }`, `echo $1 PROTECTED_TESTS`, `echo PROTECTED_TESTS $e`,
-  `ls x[0-9]; echo PROTECTED_TESTS`, and every line a locked guard test pins as running.
+  `ls x[0-9]; echo PROTECTED_TESTS`, `a=([0]=1); echo PROTECTED_TESTS`, `echo --${e}PROTECTED_TESTS`,
+  `((n++)); echo PROTECTED_TESTS`, and every line a locked guard test pins as running.
 - R10. ADAPTER.md's `EXTRA_FAST_CMD` paragraph and the guard's comment SHALL state R1 to R4 and the new false refusals,
   accepted because the guard fails closed, each pinned as refused by a test. All run on 0.9.0:
   - a key in braces that sets nothing: `grep -E '{PROTECTED_TESTS,x}' f`, `jq '{SPECS_DIR, a}' f`;
   - a key, a blank and an expansion on a line that also has a subscript, a glob such as `x[0-9]`, or `${x:0:3}`:
     `ls x[0-9]; echo PROTECTED_TESTS $e`; the same with `grep -- PROTECTED_TESTS f`;
-  - a split key's anchor with an `=` later: `grep -q '^BASE_'BRANCH'$' f || X=1`.
+  - a split key's anchor with an `=` later: `grep -q '^BASE_'BRANCH'$' f || X=1`;
+  - (D-4 A) on a line with arithmetic, a `++` or `--` before an expansion and then a key: `((n = 1)); echo --${e}KEY`;
+  - (D-4 A) a key, a blank and an expansion on a line with `]=`: `a=([0]=1); echo PROTECTED_TESTS $e`.
 
 ### release-check (T1)
 
@@ -168,7 +178,7 @@ installer, agents and skills, the guard's 1,024-byte cap and 32-level limit, and
 
 | id | milestone | target |
 |---|---|---|
-| M1 | Spec approved, D-1 to D-3 answered | none |
+| M1 | Spec approved, D-1 to D-4 answered | none |
 | M2 | release-check PASS 0.9.1 and the tarball built | 2026-12-27 |
 
 M2's target is D-3 A. The user gave no date for M1.

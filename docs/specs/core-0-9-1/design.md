@@ -19,8 +19,11 @@ patterns and the arithmetic test at the top of `av_extra_fast_guard`.
 - **B-120 (R2).** The "what may come before a key" patterns, `pre` and `pre2` in both functions, also take `$` and one
   digit. `$10KEY` isn't a case: bash reads `$1` and then `0KEY`. The loop's rules use `pre` too, so this one does reach
   the u2/u2t loop, but as a wider prefix on rules that exist, not as a new rule (R6).
+  The rules for `++` and `--` before a key use neither pattern, so they take the parameters as well. The D-4 A form, any
+  expansion between the operator and the key, is a check in `av_guard_struct`, on arithmetic lines only.
 - **B-121 (R3).** The `arith` test gains three patterns: a name character then `[`, `${...:` not followed by `-`, `+`,
-  `=` or `?`, and a declaring word with an option holding `i`. The rules `arith` switches on don't change.
+  `=` or `?`, and a declaring word with an option holding `i`, after any other option words.
+  D-4 A adds a fourth, `]=`. The rules `arith` switches on don't change.
 - **B-112 (R4).** In the split-key loop, a `$'` or `$"` string with no confident end now refuses when `=`, `++` or `--`
   follows, the same test `av_guard_strip_raw` makes for the plain key.
 - **B-115 (R6, D-1 A).** `av_guard_strip_raw`, `av_guard_brace` and `av_guard_ops` don't change. What still reaches them

@@ -64,3 +64,23 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: the guard's review approving by round 2; the release can then run by day on 2026-12-26.
   If it turns out wrong: night 2 is short, and at most a day is lost.
 **Timeline impact:** A: v0.10.0 can start about 2026-12-27, within D-11's 2 to 3 days. B: a day earlier if it holds. C: as A, undated.
+
+### D-4: Does T2 also close two neighbours of B-120 and B-121 that R2 and R3 don't name?            [blocks: T2]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-24 by planner · **Decided:** 2026-12-24
+**Answer (user):** A. Close both in T2.
+**Unblocked:** T2
+**Why it matters now:** T2's review will find them on night 1. While this is open, `hawthorne init` parks T2.
+**Context:** (the planner's probes on 0.9.0's guard, 2026-12-24; in each, the guard runs the line and the step sees the key)
+- Other empty expansions between `++` or `--` and a key: `((++${e}PROTECTED_TESTS))`, also `$@` and `$(:)`. R2 covers only `$0` to `$9`.
+- A subscript with no name before it: `a=([PROTECTED_TESTS $OP 5]=1)`, with `OP==` in the config. R3 says `name[`.
+- Both fixes fit in the structural check and the arithmetic test, about three lines. On a scratch sketch they refuse these lines, R9's controls still run, and all 15 locked guard files pass.
+
+**Options:**
+  A. Add both to T2, with tests. New false refusals, rare: a line with arithmetic, then `++` or `--` before an expansion, then a key; and `]=` on a line with a key, a blank and an expansion.
+  B. Leave them out: a Known limit in 0.9.1 and one backlog entry.
+  (C. defer — B, recorded as the default)
+
+**Recommendation:** A, because they set the same keys by the same openings, and a later release would need its own guard review. Confidence: medium.
+  What would change it: a real step that needs one of those false refusals.
+  If it turns out wrong: a repo's harmless line exits 2 and moves to a script file; undoing it is a few lines.
+**Timeline impact:** A: perhaps 20 minutes on night 1 (a guess). B: none.
