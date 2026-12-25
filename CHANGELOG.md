@@ -1,5 +1,239 @@
 # Changelog
 
+## 0.9.1 (2026-12-25)
+
+A patch release of one spec (core-0-9-1): holes in the `EXTRA_FAST_CMD` guard, `tools/release-check.sh` in the sandbox,
+and the lead's result schema. No new adapter key, no changed default, no new adapter.sh function, no new command and no
+new flag. [MIGRATION.md](MIGRATION.md) has the section `## 0.9.0 to 0.9.1`, with the steps.
+
+The guard is `av_extra_fast_guard` in `lib/verify/config.sh`. `agent-verify fast` and `full` exit 2 when a repo's
+`EXTRA_FAST_CMD` sets a guard key (`PROTECTED_TESTS`, `BASE_BRANCH`, `SPECS_DIR`, `LOCAL_DB_HOSTS`, `VENDORED_PATHS`,
+`IDENTIFIER_PATTERNS`). Below, `KEY` is one of them and `$OP` is a value from the repo's config, such as `=`. A line
+0.9.0 refused is still refused.
+
+**Fixed**
+- **B-119 (K-24).** A key inside a brace group, at any position or nesting, is refused with no `=` needed:
+  `env {KEY,X}=x make` ran, and the step saw `KEY`.
+- **B-120 (K-24).** A key right after a positional parameter is read as if it stood alone: `env $1KEY=x`. On a line with
+  arithmetic, so is a key after `++` or `--` and expansions: `((++${e}KEY))`.
+- **B-121 (K-24).** A subscript (`${a[KEY $OP 5]}`, `a=([KEY $OP 5]=1)`), a substring offset or length
+  (`${x: KEY $OP 1}`) and a declaration with the integer attribute (`declare +x -i y; y="KEY $OP 5"`) make a line
+  arithmetic.
+- **B-112 (K-24).** A split key, then a `$'` or `$"` string with no confident end, then `=`, `++` or `--`, is refused,
+  as the plain key was.
+- **B-280 (K-24).** A quoted or escaped blank in a `name=` word with a glob no longer hides a later `-i`:
+  `command declare zz=" "* -i y`. B-289 and B-290, under Known limits, are the cases still open.
+- **More openings the reviews of these fixes found (K-24),** all of which 0.9.0 ran: a key after `$name` and quote
+  marks; a key read with the backslash escapes of a `$'..'` as blanks; a NUL escape that makes bash drop the rest of a
+  `$'..'`; a declaration whose `-i` may come from an expansion, a brace group, a redirection, a glob or a tilde; and a
+  quoted declaration word. ADAPTER.md's `EXTRA_FAST_CMD` text has each in full.
+- **B-115 (K-25).** The guard's code past 32 levels of nesting is 0.9.0's. New checks read the line itself, so none
+  needs a matching check past that limit, and a comment in the guard says to add rules there (core-0-9-1 D-1 A).
+- **B-274 (K-26).** `tools/release-check.sh` names its scratch directory `release-check-XXXXXX`. The dot in the old name
+  sent `tests/test-hawthorne-report-numbers.sh` to `/tmp`, which is read-only in the sandbox.
+- **B-287 (core-0-9-1 D-6 A).** `lib/hawthorne/lead-result.schema.json` no longer has a `$schema` line. Claude Code
+  2.1.358 refuses that line, so 0.9.0 couldn't start a lead session there. A run approved under 0.9.0 stays approved.
+
+**New false refusals** (accepted, because the guard fails closed). 0.9.0 ran each of these lines, and 0.9.1 exits 2. A
+step that needs one belongs in a script file. ADAPTER.md states the rules behind them.
+- A key in braces that sets nothing: `grep -E '{PROTECTED_TESTS,x}' f`, `jq '{a, SPECS_DIR}' f`.
+- A key, a blank and an expansion, or `-- KEY`, on a line with a subscript, a glob like one, a substring or `]=`:
+  `ls x[0-9]; echo PROTECTED_TESTS $e`, `ls x[0-9]; grep -- PROTECTED_TESTS f`, `echo ${x:0:3}; echo PROTECTED_TESTS $e`,
+  `a=([0]=1); echo PROTECTED_TESTS $e`.
+- A split key's anchor with an `=` later: `grep -q '^BASE_'BRANCH'$' f || X=1`.
+- On a line with arithmetic, `++` or `--` before an expansion and later a key: `((n = 1)); echo --${e}PROTECTED_TESTS`.
+  Also a key after `$name` and quote marks there: `((n = 1)); echo "$e"PROTECTED_TESTS $e`.
+- A `${ }` holding a colon that reads as a substring, in a default or a trim:
+  `echo ${URL:-http://x}; echo PROTECTED_TESTS $e` (or with `grep -- PROTECTED_TESTS f`), and the same after
+  `echo ${x##*:}`, `echo ${x%%:*}` or `echo ${x/:/-}`.
+- A declaration word touching an expansion, brace group or redirection, or `let` after `$name` and quote marks, in
+  plain text: `echo export$X; echo PROTECTED_TESTS $e`, `echo readonly>out; echo PROTECTED_TESTS $e`,
+  `echo $e"let"; echo PROTECTED_TESTS $e`, `echo ${readonly}; echo PROTECTED_TESTS $e`.
+- A declaration word directly before a `,` or `}`: `cp {local,x} d; echo PROTECTED_TESTS $e`.
+- A variable named after a declaration word counts as the word (B-292; ADAPTER.md doesn't name this one):
+  `cp "$local" "$remote"; echo SPECS_DIR $e`, `cp "$local" "my dir/$x"; echo SPECS_DIR $e`.
+- A quoted declaration word in plain text: `grep "export;" *.ts; echo PROTECTED_TESTS $e`,
+  `grep "declare" "my dir"/*; echo PROTECTED_TESTS $e`, `echo $a"export" A=" "* -i; echo PROTECTED_TESTS $e`.
+- A declaration whose first non-option word isn't plain, or a glob or expansion in a `name=` word before another such
+  word: `export "A=1"; echo PROTECTED_TESTS $e`, `export ~x; echo PROTECTED_TESTS $e`,
+  `declare -p zz?; echo PROTECTED_TESTS $e`, `grep 'export ' f; echo PROTECTED_TESTS $e`,
+  `export A=* B=$x; echo PROTECTED_TESTS $e`, `export A="a b*" B=$x; echo PROTECTED_TESTS $e`.
+- An integer declaration or `export $e`, then a harmless key, a blank and an expansion:
+  `declare -i n=1; echo PROTECTED_TESTS $e`, `export $e; echo PROTECTED_TESTS $e`.
+- A key after a closed brace group in the same word, or a group and a key after a nested expansion:
+  `ls {a,b}/PROTECTED_TESTS`, `echo "$(dirname "$0")"; echo {a,b} PROTECTED_TESTS`,
+  `echo $[a[0] + 1] {a,b} PROTECTED_TESTS`.
+- In a `$'..'`: `printf $'\nPROTECTED_TESTS=x\n' >f`, `printf $'\nlet\n'; echo PROTECTED_TESTS $e`,
+  `printf $'a\0b'; echo PROTECTED_TESTS`.
+
+0.9.0 refused these already, and 0.9.1 still does: `grep "PROTECTED_TESTS$x" f`,
+`printf '%s\n' PROTECTED_TESTS"$x-tail"=value`, `echo SPECS_DIR$1`, `grep -q '^BASE_BRANCH$' f && echo 'done'`,
+`grep 'PROTECTED_TESTS\s' f` and `grep "PROTECTED_TESTS${s}=x" f`.
+
+**Tests:** `tests/fixtures/guard-0-9-0-config.sh` (new: a frozen copy of 0.9.0's guard),
+`tests/test-hawthorne-lead-result.sh` (changed: it no longer demands the `$schema` line),
+`tests/test-hawthorne-lead-schema-0-9-1.sh`, `tests/test-release-check-scratch-0-9-1.sh`,
+`tests/test-verify-guard-holes-0-9-1.sh`, `tests/test-verify-guard-property-0-9-1.sh`,
+`tests/test-verify-guard-r1-0-9-1.sh`, `tests/test-verify-guard-r2-0-9-1.sh`, `tests/test-verify-guard-r2b-0-9-1.sh`,
+`tests/test-verify-guard-r3-0-9-1.sh`, `tests/test-verify-guard-r3b-0-9-1.sh`, `tests/test-verify-guard-r4-0-9-1.sh`,
+`tests/test-verify-guard-r5-0-9-1.sh`, `tests/test-verify-guard-r5b-0-9-1.sh`, `tests/test-verify-guard-r6-0-9-1.sh`
+and `tests/test-verify-guard-r6b-0-9-1.sh` (the others new).
+
+**Known limits** (accepted for 0.9.1)
+
+The `EXTRA_FAST_CMD` guard is a check on a repo's own config line, not a boundary. Each line below that sets a key runs
+on 0.9.1, as on 0.9.0:
+- A key name that an expansion builds: `env {PROTECTED,X}_TESTS=x`, `env PROTECTED_{TESTS,X}=x`.
+- A key set with no operator the guard can see: `read`, `printf -v`, a nameref.
+- A name, word, operator or option that an escape or expansion spells (B-282): `export PROTECTED_TE$'\0zz'STS=x`,
+  `dec${e}lare -i y`, `let $'\x2b\x2b'KEY`, `g='* -i'; command declare zz=$g y`.
+- An expansion inside an operator (`((+${e}+KEY))`, `((KEY +${e}= 5))`), a subscript after a name that ends in an
+  expansion (`test -v "${n}[KEY $OP 5]"`), and the variables that are integers without a declaration
+  (`RANDOM="KEY $OP 5"`, `OPTIND=..`) (B-283).
+- A brace group after a key is cut at an expansion's closing brace (`export KEY{${e}=x,}`), and `eval` can join quoted
+  pieces into a group (B-284).
+- A quoted blank in a `name=` word inside an `eval` string hides a later `-i`:
+  `eval 'command declare zz=" "* -i y'` (B-289).
+- When a quote nested in a quoted expansion, or a `\'` in `$'..'`, comes earlier on the line, a quoted blank (B-290),
+  `;` (B-291) or `&` (B-294) in a `name=` word hides a later `-i` the same way. ADAPTER.md names the blank and the `;`.
+- A declaration word held by a variable with another name isn't read: `d=declare; "$d" ..` (B-293).
+
+The shell guard, the run's guard and the test guard are 0.9.0's. `tools/release-check.sh` still takes a `TMPDIR` that
+holds a dot as it is.
+
+From 0.9.0, unchanged:
+- The run overlay's guards:
+  - The list of ask-covered rules comes from the dry run, so a rule added with `--add` that an ask rule covers isn't in
+    it, though under `allow` the gate approves it.
+  - The lint's message for an overlay 0.8.3 wrote names no missing field.
+  - Only the gate checks for a settings file it can't read, or whose ask rules it can't extract. The dry run, `--add`
+    and the lint miss such a file's rules, deny rules included.
+  - An executable guard that can't start (exit 127) or that crashes passes every rule in the overlay check: only exit 2
+    refuses.
+  - Ask rules are matched against the command text, so `timeout 60 npm test` isn't matched by one on `npm test *`.
+  - A comment in `hooks/hawthorne-guard.sh` still says a timeout lets the call through.
+  - `hawthorne lint-overlay` run by itself doesn't load the run, so it can refuse a campaign overlay's `moab` rules that
+    `approve`, `start` and `resume` pass.
+  - Under `refuse`, an ask rule without a trailing ` *` that holds both a backslash and a tab is missed, and so are the
+    ask rules of a settings file that is a symlink the gate can't follow.
+  - At the dry run, `--add` and the lint, a deny or ask rule holding a literal tab isn't matched, and an adapter list
+    past 64 KB reads as empty when bash can't write a temp file.
+  - No test fails when the gate's check on its list of settings files is removed.
+  - An `OVERLAY_STAR_PREFIXES` item that holds a `*` matches nothing, and health doesn't say so.
+  - The gate hook has no `onFailure`: a gate that fails gives no answer, which in a run is a denial.
+  - The lint checks the core's rule list once per rule, so its cost grows with the overlay (B-166).
+- The approved copy and per-session checkpoints:
+  - Nothing checks whether the user's own sandbox write list reaches `~/.local/state/<KIT_NAME>/`.
+  - Old copies are never removed.
+  - `--new-overlay` shows the allow rules that changed, not a changed scope, budget or sandbox block.
+  - A run that stops on a failed check before its first session may finish before `start` sees it alive (read from the
+    code, not seen in a test).
+  - A run started by 0.8.3 has no copy until it is resumed under 0.9.0 or later.
+  - Only the overlay is compared before each session; a changed scope is refused at the next `resume`.
+  - A lead that writes a later `.segment_started` into the run file can outlast the time budget.
+  - A stop asked for between two lead sessions starts one more session.
+  - The hooks and supervisor write `gate.log` and other files in `.agent/hawthorne/` through a symlink the lead can
+    make.
+  - `--new-overlay`'s diff doesn't strip the C1 control characters.
+  - A campaign stage whose time is used up is told to run `hawthorne resume <run> --budget 2h`, which refuses for a
+    stage, and `moab resume` has no `--budget`.
+  - `moab`'s preflight puts `.budget.days` from campaign.json into bash arithmetic (by reading only).
+  - `start` trusts the approval in the run file it is given; a run file forged under a new id is caught by `resume` only.
+- Pinned locked edits:
+  - The planner doesn't write the table; the lead writes it at prep.
+  - A pinned file is open all night to every agent of the run.
+  - The test guard covers Edit and Write only, so a Bash edit of a locked or pinned test isn't seen.
+  - The shell guard's message for a refused snapshot rewrite still names `.agent/allow-test-edits`, which a run ignores,
+    and `kit-info health` still WARNs when `WEAKENED_FILES` doesn't list that file.
+  - In a workspace, the override is looked for in the main checkout only, and `--check` notes need
+    `CHECK_WORKSPACE_REPOS=on`.
+  - "Tests locked since plan.md was last committed" prints only when plan.md is read from a branch, never in a
+    workspace, and it compares commit dates, so a test committed on a side branch and merged later isn't listed.
+  - The guard doesn't check that the approved copy belongs to this checkout or run.
+  - The guard blocks a pinned file when it can't be sure of the repo's name: a workspace reached through a symlink or
+    inside another one, a kit marker file below the root on the way to the file, or a repo at the workspace's root.
+  - A lead can take a test out of the lock without a pin: by moving, removing or hiding the kit's directory, by making a
+    git repo inside the tests directory, or through a link outside a workspace. The repros ran the hooks only.
+  - Three odd layouts open an unpinned locked test through a pin: a repo whose `.git` is a file naming the pinned repo;
+    a marker above the workspace beside a linked worktree and a pinned repo named like the workspace; and a file named
+    as the pinned one plus a newline.
+  - `hawthorne start` doesn't print the pinned rows, so a row added between `approve` and `start`, with a new hash, is
+    shown by no command.
+  - In a workspace, a marker file an agent writes below the root with `PROTECTED_TESTS=none` switches the test lock off
+    for the repos under it.
+  - Some spellings of the table read as nothing pinned (two spaces after `##`, `###`, an indented heading, rows without
+    a leading `|`), and a table quoted in a code fence counts as the real one.
+  - The test guard misses an edit through a link that sits in another git repo inside the checkout.
+  - `init` accepts a pin that can never match, and a table over 1 MiB passes `start` and unlocks nothing.
+  - Printed rows keep two-byte C1 control characters and Unicode direction marks.
+- The morning report:
+  - An action script whose mtime the night set back isn't listed.
+  - A CLI that lists `--json-schema` but rejects it fails the session at launch (B-223).
+  - A spec's notes show only when the spec has a Morning actions section.
+  - R20 of core-0-9-0-report holds only for templates without `unit-step:` or `spec-step:` lines.
+  - The lead's structured result is its own claim, recorded and reported only. A task id is capped at 200 characters.
+  - The stream's last result event is read twice.
+  - `{{NOTE_lower}}` renders as literal text and exits 0.
+  - Where `--json-schema`'s result sits in a stream-json event is unprobed.
+  - `tests/test-review-r2-0-9-0-report.sh`'s unlinked-file case races a background cleaner.
+  - Under uutils `timeout`, a `kit_review_units` that ignores TERM leaves its child running.
+  - A template `note:` line starting `#`, `>` or `~~~` is wrapped in parentheses inside unit blocks.
+- Metrics and the estimate:
+  - Attended wall time isn't estimated, and attended work isn't measured per task.
+  - History is this repo's only. A renamed or moved checkout loses its attended history, and two paths that differ only
+    outside A-Z, a-z and 0-9 share it.
+  - Codex sessions aren't read, `review_minutes` and `escaped_defects` are only filled by the user, and the estimate
+    isn't wired into the planner or `/hawthorne prep`.
+  - The pooled per-point fallback with no M history, and an empty session id, have no direct test (B-236).
+  - `tests/test-metrics-review-r1-0-9-0.sh` and three other locked test files pass `$rc` as the wanted exit code, so
+    those checks can't fail (B-232).
+  - In a partly-timed run an untimed done task counts as 0 minutes (B-233); an unreadable `.agent/hawthorne` or
+    transcript directory reads as empty (B-234); and a live run's stream with no events yet, when it is the only one,
+    makes `streams` "not recognised" (B-235).
+- Notifications, Stack bullets and spec approval:
+  - A read-only `.agent/notify/` sends without the log; one that can't be created sends without the dedupe or the log.
+  - A killed sender can leave `.agent/notify/lock`, after which sends wait 2 s and go unlocked, and a second push of the
+    same kind behind a slow sender can duplicate. `.agent/notify/log` grows without bound.
+  - The hook writes `.agent/notify/log` wherever it is installed with `NOTIFY_ACTIONS` set.
+  - `moab preflight` doesn't create the branch of a spec stacked on another spec of the same stage.
+  - The Stop hook's "Your turn" push and the test guard's "Test edit needs your OK" push are now v0.10.0's (B-272,
+    core-0-9-1 D-2 A).
+  - A permission prompt inside a Hawthorne run may push "Approval needed".
+  - `CLAUDECODE` is a hint, not a boundary, and `kit-status mark <slug> approved` doesn't check it.
+- The Stop gate:
+  - A workspace whose own path ends in a newline isn't gated.
+  - `av_coverage`, the stacks loops in `lib/verify/workspace.sh` and `diff.sh`, and the policy-file loop in
+    `lib/kit-common.sh` don't check for bash failing to feed them, which could drop files or deny rules (read, not
+    reproduced).
+  - Other readers of `kc_repos` ignore its status, so a failed list reads as a short one, and other loops read repo
+    names in the caller's locale.
+  - A `DIFF_CMD` that reads stdin would drop the remaining repos from the change report, and `diff_render` ignores a
+    file list it can't read back.
+  - Workspace repo names print as they are, control bytes included, and bytes 0x80 to 0x9f aren't escaped.
+  - Lines that stack modules write aren't escaped, and a repo path holding a newline isn't supported by
+    `kit_list_repos`. The pipeline status checks ran on bash 5.3 only.
+- The installer:
+  - The next install that works replaces `pending/`, saved edits included.
+  - After an install that failed past the swap, the next can list the kit's own changes as local edits. A saved
+    directory that clashes with a new edit makes each install refuse until it is moved.
+  - An edit made while the installer runs isn't saved; neither is a mode-only change, an empty directory or a special
+    file. An edited `rules/*.md` is saved without a diff.
+  - A kit's link replaced by a file holding `symlink:<its target>` isn't saved, and an install stopped between its two
+    moves leaves the old `INSTALL_HOME` beside the new one.
+  - GNU diffutils before 3.4 fails on an edited binary file, which refuses the install. The `shasum` fallback was checked
+    on Linux only.
+- The bounded row, `moab close` and `kit-status`:
+  - Claude Code may remove the newline after `old_string` when `new_string` is empty, so a file already changed outside
+    the guard can slip by one newline (from memory, not checked).
+  - `base_ref` returns a bare branch name, and git resolves a tag of the same name first (read, not reproduced).
+  - A source written in backticks in a `sum lines:` cell matches nothing, and a bounded row for a file that isn't on the
+    base branch doesn't bound it.
+  - A closed campaign's name reused after its archive is moved can take a new follow-up as filed.
+  - The hawthorne and moab skills still name four journal kinds, so a night's lead doesn't learn of `follow-up`.
+  - A `(B-<n>)` on a wrapped second line of a tasks.md row isn't seen, and the backlog line doesn't mention an untagged
+    task that waits only on a backlog row.
+- A second-opinion command can still wait on an open stdin (B-124).
+
 ## 0.9.0 (2026-12-24)
 
 A minor release of eight specs: the run overlay's guards (core-0-9-0-overlay), the approved overlay copy and per-session

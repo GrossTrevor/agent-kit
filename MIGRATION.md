@@ -1002,3 +1002,54 @@ What behaves differently, in brief (CHANGELOG.md has each in full):
 - The default second opinion with a prompt runs at a workspace's root.
 - An install saves your local edits under `INSTALL_HOME`, and a failed comparison refuses the install.
 - Known limits for 0.9.0 are listed at the end of the 0.9.0 CHANGELOG entry.
+
+## 0.9.0 to 0.9.1
+Sync the release the same way as step 1 above, with the new tarball:
+```bash
+bash <the kit's checkout>/core/tools/sync-core.sh <the directory you copied it to>/agent-kit-core-0.9.1.tar.gz --into <the kit's checkout>/core
+```
+Then reinstall, so `agent-verify` and `hawthorne` run the new code:
+```bash
+bash <the kit's checkout>/core/tools/kit-install.sh
+```
+Check health in each enabled repo (expect no FAIL):
+```bash
+kit-info health
+```
+
+A patch release: no new keys, no changed defaults, no new adapter.sh function, no new command and no new flag. A kit's
+`adapter.sh` and `adapter.conf` stay as they are.
+
+**A Hawthorne run prepared and approved under 0.9.0 stays approved.** You don't need to run `hawthorne overlay` or
+`hawthorne approve` again. The approval hash (`hw_approval_hash_of`, `lib/hawthorne/overlay.sh`) covers the overlay and
+the run file's tasks, limits, delegation, campaign branches and pinned edits. It covers neither the kit's version nor the
+lead's result schema, the one file under `lib/hawthorne/` that changed. `templates/`, `hooks/` and
+`lib/hawthorne/overlay.sh` are 0.9.0's, so the overlay the core expects is the same.
+
+0.9.0 can't start a lead session on Claude Code 2.1.358, which refuses its result schema (B-287). Syncing and
+reinstalling 0.9.1 fixes that.
+
+**A repo's `EXTRA_FAST_CMD` can now make `agent-verify fast` and `full` exit 2 where it ran before.** The message is
+`agent-verify: EXTRA_FAST_CMD sets <KEY>: a guard key is the repo's own config, not a step's to set`. Some of these
+lines did set the key. Others only name it, and are refused because the guard fails closed. For example, 0.9.0 ran each
+of these and 0.9.1 refuses it:
+- `grep -E '{PROTECTED_TESTS,x}' f`
+- `ls x[0-9]; echo PROTECTED_TESTS $e`
+- `ls x[0-9]; grep -- PROTECTED_TESTS f`
+- `echo ${URL:-http://x}; echo PROTECTED_TESTS $e`
+- `grep -q '^BASE_'BRANCH'$' f || X=1`
+- `((n = 1)); echo --${e}PROTECTED_TESTS`
+- `a=([0]=1); echo PROTECTED_TESTS $e`
+
+CHANGELOG.md's 0.9.1 entry has the full list. If a repo's step is refused, move the command, as it is, into a script
+file in that repo, and set the step to run the script, for example:
+```
+EXTRA_FAST_CMD=bash scripts/verify-extra.sh
+```
+The guard reads the config line, not the script. The script gets the same environment the line got, so it still gets no
+guard key from the repo's config.
+
+What else behaves differently: `tools/release-check.sh`'s scratch directory is named `release-check-XXXXXX`, not
+`release-check.XXXXXX`.
+
+Known limits for 0.9.1 are listed at the end of the 0.9.1 CHANGELOG entry.
