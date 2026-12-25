@@ -186,3 +186,18 @@ session works on.
   What would change it: reading D-8 A as no new command-line surface of any kind.
   If it turns out wrong: one flag listed in 0.8.1's CHANGELOG that belonged in 0.9.0; no default changes, so nothing breaks.
 **Timeline impact:** none for A or B; C adds a guard review round.
+
+### D-11: After 0.9.0, does a 0.9.1 patch come first, or does the v0.10.0 campaign start now with those entries folded in?            [blocks: the next spec or campaign]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-24 by lead · **Decided:** 2026-12-24
+**Answer (user):** A: a 0.9.1 patch first, from the seven entries that target v0.9.1 (B-112, B-115, B-119, B-120, B-121, B-272, B-274), then the v0.10.0 campaign. v0.10.0's 2027-01-06 target likely moves 2 to 3 days; its own plan sets the real date.
+**Unblocked:** the next spec or campaign
+**Why it matters now:** nothing is planned after 0.9.0, and the next /spec or /moab plan depends on this. v0.10.0 targets 2027-01-06 (roadmap-1-0 D-11 B), 12 days from today.
+**Context:** Seven backlog entries target v0.9.1 (`kit-status backlog list --target v0.9.1`): the guard holes B-112, B-115, B-119, B-120 and B-121 (core-0-9-0 D-2 B), B-272 (two action-notify pushes, notify D-1 A) and B-274 (release-check fails in the sandbox, so a release night can't pass it). The roadmap has no v0.9.1 heading. v0.10.0 holds nine rows, IB-8 the largest (roadmap-1-0 tasks.md). 0.9.0 took 8 days for 12 rows (core-0-9-0 final report).
+**Options:**
+  A. A 0.9.1 patch first: spec the seven entries now, one or two nights, then plan v0.10.0. Closes known guard bypasses in the shipped 0.9.0 and lets v0.10.0's release night run release-check. Costs about 2 to 3 days of v0.10.0's 12 (a guess).
+  B. Plan the v0.10.0 campaign now and put the seven entries in its first stage. One planning sitting, but the guard holes ship only with 0.10.0.
+  C. Defer: nothing starts until the user picks; the default the agent would use is A.
+**Recommendation:** A, because the guard holes bypass a fail-closed guard kits rely on today, and B-274 blocks the next release night. Confidence: medium.
+  What would change it: if no kit runs Hawthorne overnight until 0.10.0, B loses nothing.
+  If it turns out wrong: v0.10.0 slips past 2027-01-06 by the patch's days; that shows at v0.10.0's first check-in, and costs only a re-dated target.
+**Timeline impact:** A: v0.10.0 likely moves from 2027-01-06 by 2 to 3 days (a guess). B: none to v0.10.0, the guard fixes wait for it. C: every day undecided moves both.
