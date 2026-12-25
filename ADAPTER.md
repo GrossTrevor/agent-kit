@@ -259,7 +259,50 @@ repo a step works in. This isn't a boundary:
   `echo SPECS_DIR$1` and `grep -q '^BASE_BRANCH$' f && echo 'done'`. A fifth, only past the depth limit: after a key and
   more than 32 levels of nested expansion, a `{` anywhere on the line followed later by `,` or `..`, quoted or not, closed or
   not, refuses the line (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo {a,`); the line is also refused when a `++` or
-  `--` follows, spelled with quote marks or backslashes inside it (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo +"+"`). A step that needs one belongs in a script file. It refuses a key followed by:
+  `--` follows, spelled with quote marks or backslashes inside it (`echo $SPECS_DIR` and 33 nested `${e:-`..`}`, then `; echo +"+"`). A step that needs one belongs in a script file.
+  It also refuses, with no `=` needed (core-0-9-1), a key inside a brace group at any position or nesting, unless a blank
+  outside quotes and expansions stands between the `{` and the key (`env {X,PROTECTED_TESTS}=x`); after a nested
+  expansion, in quotes or not, or an unclosed quote, it no longer looks for that blank. It reads a key right after a positional parameter as if
+  alone (`env $1PROTECTED_TESTS=x`), and on a line with arithmetic a key after `++` or `--` and expansions
+  (`((++${e}PROTECTED_TESTS))`). A subscript (`${a[NAME $OP 5]}`, `a=([NAME $OP 5]=1)`), a substring offset or length
+  (`${x: NAME $OP 1}`) and a declaration with the integer attribute (`declare +x -i y; y="NAME $OP 5"`) make a line
+  arithmetic. A split key, then a `$'` or `$"` string with no confident end, then `=`, `++` or `--`, is refused. More
+  false refusals, accepted for the same reason: a key in braces that sets nothing (`grep -E '{PROTECTED_TESTS,x}' f`,
+  `jq '{a, SPECS_DIR}' f`); a key, a blank and an expansion, or `-- NAME`, on a line with a subscript, a glob like one, a
+  substring such as `${x:0:3}`, or `]=` (`ls x[0-9]; echo PROTECTED_TESTS $e`, `ls x[0-9]; grep -- PROTECTED_TESTS f`,
+  `a=([0]=1); echo PROTECTED_TESTS $e`); a split key's anchor with an `=` later (`grep -q '^BASE_'BRANCH'$' f || X=1`);
+  and on a line with arithmetic, `++` or `--` before an expansion and later a key (`((n = 1)); echo --${e}PROTECTED_TESTS`).
+  It also reads a key after `$name` and then quote marks or backslashes as if it stood alone
+  (`((++$e"PROTECTED_TESTS"))`), a `$[ ]` holding a `[` or `]` as a nested expansion, the `<(` in `$<(`, a substring
+  offset that starts with a quote mark or backslash (`${x:""-1}`), and, as one with the integer attribute, a
+  declaration with an expansion, brace group or redirection among its option words (`declare $e -i y`) or touching the
+  word itself (`declare$e -i y`, `declare>f -i y`), and, after `$name` and quote marks, a declaration
+  (`$e"declare" -i y`) or `let` (`$e"let" "++${e}PROTECTED_TESTS"`). False refusals, accepted for the same reason: a
+  `${ }` holding a colon that reads as a substring, in a default or a trim
+  (`echo ${URL:-http://x}; echo PROTECTED_TESTS $e`, or with `grep -- PROTECTED_TESTS f`;
+  `echo ${x##*:}; echo PROTECTED_TESTS $e`, `${x%%:*}`, `${x/:/-}`); a declaration word touching an expansion, brace
+  group or redirection in plain text (`echo export$X; echo PROTECTED_TESTS $e`,
+  `echo readonly>out; echo PROTECTED_TESTS $e`), or `let` after `$name` and quote marks there
+  (`echo $e"let"; echo PROTECTED_TESTS $e`); a
+  key after a closed group in the same word (`ls {a,b}/PROTECTED_TESTS`); an integer declaration, then a harmless key,
+  a blank and an expansion (`declare -i n=1; echo PROTECTED_TESTS $e`); the same after
+  `export $e; echo PROTECTED_TESTS $e`; on a line with arithmetic, a key after `$name` and quote marks
+  (`((n = 1)); echo "$e"PROTECTED_TESTS $e`); and a group and a key after a nested expansion
+  (`echo "$(dirname "$0")"; echo {a,b} PROTECTED_TESTS`, `echo $[a[0] + 1] {a,b} PROTECTED_TESTS`).
+  The structure and the operators are also read with each backslash escape from the first `$'` on as a blank
+  (`let ++$'\t'${e}PROTECTED_TESTS`). As one with the integer attribute, too: a declaration whose first non-option word
+  isn't plain (letters, digits, `_-+./:@%,`, or a name before `=`), since a glob or tilde there may be `-i`. New false
+  refusals, accepted: `printf $'\nPROTECTED_TESTS=x\n' >f`, `export "A=1"; echo PROTECTED_TESTS $e`,
+  `export ~x; echo PROTECTED_TESTS $e`, `declare -p zz?; echo PROTECTED_TESTS $e`,
+  `grep 'export ' f; echo PROTECTED_TESTS $e`.
+  A second escape reading keeps a splitting backslash (`KEY\S`), and `let` and the declaration words are read on both.
+  As one with the integer attribute, too: a declaration with a glob or expansion in a `name=` word and then an `-i`, or a
+  word that may be it (`command declare zz=* -i y`). The key's own `$` isn't an expansion before it (`-- "$SPECS_DIR"`).
+  That refuses falsely `export A=* B=$x; echo PROTECTED_TESTS $e` and `printf $'\nlet\n'; echo PROTECTED_TESTS $e`.
+  A declaration word directly before a `,` or `}` counts as one with the integer attribute, since a brace group around
+  it hides its `-i` (`{declare,-i} y`). False refusals, accepted: `cp {local,x} d; echo PROTECTED_TESTS $e`,
+  `echo ${readonly}; echo PROTECTED_TESTS $e`.
+  It refuses a key followed by:
   - an operator ending in `=`: `NAME=x` before the command, after `env` or a wrapper, after `&&` or `;`, with `export`,
     as an argument (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}`
     default or a compound assignment (`((PROTECTED_TESTS|=1))`), with the name split by quote marks, `$'...'`, `$"..."`
@@ -279,8 +322,10 @@ repo a step works in. This isn't a boundary:
   argument; a key, an expansion the scan can't read, and an `=` later on the line. A step that takes such a word as an
   argument has to be written another way. Also refused with no assignment: a key spelled with quote marks or a
   backslash and then `${`, `$(` or a backquote (`X=1 grep PROTECTED_"TESTS"${e} f`) when the line holds an `=`
-  anywhere, before the key too. Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key
-  set without `=` (`read`, `printf -v`, a nameref: `declare -n r=PROTECTED_TESTS; export r=x`).
+  anywhere, before the key too. Not read: a name built by an expansion; a name, operator or word spelled with an ANSI-C
+  escape; a key set without `=` (`read`, `printf -v`, a nameref: `declare -n r=PROTECTED_TESTS; export r=x`).
+  Bash drops the rest of a `$'..'` after a NUL escape (`\0`, `\x0`, `\u0`, `\c@` and the like), so one that follows a
+  `$'`, not right before a `'`, refuses a line with a key, the harmless `printf $'a\0b'; echo PROTECTED_TESTS` too.
 - A kit mode's script gets no guard key.
 
 ### Reviews

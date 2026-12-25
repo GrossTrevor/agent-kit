@@ -2387,3 +2387,77 @@ AGENTS.md's "Three hooks a kit installs" line under "Kit hooks" is partial: 0.9.
 - **Revisit when:** none
 
 README.md's `lib/` Layout row is 162 characters, over the 120-character lines the rest of the file keeps (found in the S9 night).
+
+### B-280: Guard: a quoted blank in a name= word with a glob hides a later -i (review r5, open)
+- **Kind:** follow-up · **Size:** S · **Target:** v0.9.1
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 review r5
+- **Revisit when:** none
+
+Review r5's one open finding on `ship/core-0-9-1-guard` (R3, R5): `export KEY; shopt -s nullglob; command declare zz=" "* -i y; y="KEY $OP 5"; <step>` sets the key and runs, on 0.9.0 too. It must be fixed and reviewed before the branch merges. Suggested fix, tried by the reviewer but not on the committed tests or at the 1,024-byte cap: read `after_glob` and `after_exp` on one more text, z with its quoted and escaped blanks dropped too. Repro: `.agent/tmp/core-0-9-1-r5/f1-quoted-blank.txt`, fix: `try-fix.sh` beside it.
+
+### B-281: Guard: allow a few plain forms that name a guard key and refuse every other
+- **Kind:** idea · **Size:** L · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 reviews r1 to r5
+- **Revisit when:** none
+
+Five review rounds of core-0-9-1 each found more spellings that set a guard key, all in shapes 0.9.0 lets through as well: quoting, globs, escapes, redirections and brace groups around `let`, the declaration words and `++`. Each fix added patterns, readings and documented false refusals. The guard lists what is dangerous, so the next spelling is always open. The other way round would end that: list the few ways a line may name a guard key (a plain `$KEY` or `${KEY}` read, a key as a plain word on a line with no arithmetic, declaration, brace group or `$'..'` escape) and refuse every other line that names one, pointing to a script file. It would refuse more, so it isn't a patch: it needs a decision, a count of real `EXTRA_FAST_CMD` lines it would refuse, and the locked guard tests' controls checked against it.
+
+### B-282: Guard: a name, word, operator or option that an escape or expansion spells
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 reviews r2 to r4
+- **Revisit when:** none
+
+Each sets the key and runs, on 0.9.0 too, because the text the guard looks for isn't on the line. A key name: `env PROTECTED_$'\0'TESTS=x`, `export PROTECTED_TE$'\0zz'STS=x`. A word: `dec${e}lare -i y`, `declar{e..e} -i y`, `l${e}et "++${e}KEY"`, `$'\x6cet' ..`. An operator: `let $'\x2b\x2b'KEY`. An option: `g='* -i'; command declare zz=$g y`. ADAPTER.md names built-up key names, and names, operators and words spelled with an escape; it doesn't name a word or an option that an expansion builds. Found by core-0-9-1's reviews r2 to r4.
+
+### B-283: Guard: an expansion inside an operator, a subscript after a built name, and RANDOM or OPTIND
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 reviews r1 to r5
+- **Revisit when:** none
+
+Each sets the key and runs, on 0.9.0 too, and no core-0-9-1 requirement names it. An expansion inside the operator: `((+${e}+KEY))`. A key, a blank, `+`, an expansion, then `=`: `((KEY +${e}= 5))`. A subscript after a name that ends in an expansion: `test -v "${n}[KEY $OP 5]"`. A variable that is an integer without a declaration: `RANDOM="KEY $OP 5"`, `OPTIND=".."`. By reading, not tried: a `name=` value with parentheses nested more than one level deep, before a later `-i`.
+
+### B-284: Guard: a brace group after a key is cut at an expansion's closing brace
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 reviews r1 and r3
+- **Revisit when:** none
+
+`export KEY{${e}=x,}; <step>` and `{${e},=x}` set the key and run, on 0.9.0 too: the rule for a brace group after a key stops at the first `}`, which is the expansion's. Two other shapes with the same effect, both limits: eval joining quoted pieces (`eval 'export {"a' 'b",KEY}=x'`), and a backslash and newline inside an exported `EXTRA_FAST_CMD` (a config file's line can't hold one). Repros: `.agent/tmp/core-0-9-1-r1/b1-backlog.txt`, `.agent/tmp/core-0-9-1-r3/multi.sh`.
+
+### B-285: The guard's property test doesn't check that its helper processes finished
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 review r3
+- **Revisit when:** none
+
+`tests/test-verify-guard-property-0-9-1.sh` (lines 163 and 187) doesn't check that its `built.sh` and `mark` helper processes finished. One that dies early drops its remaining lines from R7 or R5 with no failure; the counts it checks catch only a total loss. Codex found it in review r3. The file is locked: the check goes in a new test file, or the user edits this one.
+
+### B-286: Four test-hawthorne files read the installed CLI's help instead of a stub
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 night 1
+- **Revisit when:** none
+
+`tests/test-hawthorne-ask-rules.sh`, `-guard-hooks.sh`, `-overlay-narrowing.sh` and `-overlay-review-r1-0-9-0.sh` run `hawthorne preflight` without a stub for the CLI, so they read the help of whatever is installed. On core-0-9-1's first night a wrapper earlier on PATH answered with nothing under the tests' throwaway HOME, and all four failed `agent-verify fast` with "this claude lacks --settings". The files are locked; a stub in `tests/lib.sh`, also locked, would cover them all.
+
+### B-287: The installed CLI refuses the lead's result schema, so a run's sessions exit at launch
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Versions:** core 0.9.0, web-agent-kit 2026.11.25
+- **Source:** core-0-9-1 night 1
+- **Revisit when:** none
+
+On 2026-12-25 `hawthorne start` lost its first three lead sessions in 40 seconds: the installed CLI (2.1.358) refuses the lead's result schema with "--json-schema is not a valid JSON Schema: no schema with key or ref https://json-schema.org/draft/2020-12/schema". The run went on only through a wrapper on PATH that hides the flag from `--help`. The wrapper's comment expects 0.9.1 to drop the schema's `$schema` line, but no core-0-9-1 requirement or task does. Without the fix, 0.9.1's Hawthorne can't start a lead on this CLI. Related: B-223 (a CLI that lists the flag but rejects it).
+
+### B-288: The shell guard took a Python heredoc and test runs for a scheduled run command
+- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Versions:** core 0.9.0, web-agent-kit 2026.11.25
+- **Source:** core-0-9-1 night 1
+- **Revisit when:** none
+
+On core-0-9-1's first night, `kit-guard-bash.sh` refused a test-writer's command (a Python heredoc that edited a test file, followed by runs of that test) as a Hawthorne command behind a scheduler. It held no such command. The agent did the edit another way, with the file tools, as its brief asked. The exact command is in that night's transcript only, so the pattern that matched has to be found again from a sample.
