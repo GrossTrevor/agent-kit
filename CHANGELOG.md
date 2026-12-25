@@ -158,7 +158,7 @@ From 0.9.0, unchanged:
     a marker above the workspace beside a linked worktree and a pinned repo named like the workspace; and a file named
     as the pinned one plus a newline.
   - `hawthorne start` doesn't print the pinned rows, so a row added between `approve` and `start`, with a new hash, is
-    shown by no command.
+    shown by no command; the overlay's allow rules have the same gap.
   - In a workspace, a marker file an agent writes below the root with `PROTECTED_TESTS=none` switches the test lock off
     for the repos under it.
   - Some spellings of the table read as nothing pinned (two spaces after `##`, `###`, an indented heading, rows without
@@ -184,7 +184,7 @@ From 0.9.0, unchanged:
     outside A-Z, a-z and 0-9 share it.
   - Codex sessions aren't read, `review_minutes` and `escaped_defects` are only filled by the user, and the estimate
     isn't wired into the planner or `/hawthorne prep`.
-  - The pooled per-point fallback with no M history, and an empty session id, have no direct test (B-236).
+  - The pooled per-point fallback with no M history, and an empty session id, have no direct test (B-237).
   - `tests/test-metrics-review-r1-0-9-0.sh` and three other locked test files pass `$rc` as the wanted exit code, so
     those checks can't fail (B-232).
   - In a partly-timed run an untimed done task counts as 0 minutes (B-233); an unreadable `.agent/hawthorne` or
@@ -210,8 +210,9 @@ From 0.9.0, unchanged:
   - A `DIFF_CMD` that reads stdin would drop the remaining repos from the change report, and `diff_render` ignores a
     file list it can't read back.
   - Workspace repo names print as they are, control bytes included, and bytes 0x80 to 0x9f aren't escaped.
-  - Lines that stack modules write aren't escaped, and a repo path holding a newline isn't supported by
-    `kit_list_repos`. The pipeline status checks ran on bash 5.3 only.
+  - Lines that stack modules write, and dependency lines, aren't escaped, and neither is a backtick or other markdown
+    in a name. A repo path holding a newline isn't supported by `kit_list_repos`, so its changes can pass the Stop
+    gate. The pipeline status checks ran on bash 5.3 only.
 - The installer:
   - The next install that works replaces `pending/`, saved edits included.
   - After an install that failed past the swap, the next can list the kit's own changes as local edits. A saved
@@ -227,7 +228,8 @@ From 0.9.0, unchanged:
     the guard can slip by one newline (from memory, not checked).
   - `base_ref` returns a bare branch name, and git resolves a tag of the same name first (read, not reproduced).
   - A source written in backticks in a `sum lines:` cell matches nothing, and a bounded row for a file that isn't on the
-    base branch doesn't bound it.
+    base branch doesn't bound it. A `change` cell that nearly starts `sum lines:`, such as `Sum lines:`, reads as a
+    whole-file row.
   - A closed campaign's name reused after its archive is moved can take a new follow-up as filed.
   - The hawthorne and moab skills still name four journal kinds, so a night's lead doesn't learn of `follow-up`.
   - A `(B-<n>)` on a wrapped second line of a tasks.md row isn't seen, and the backlog line doesn't mention an untagged
