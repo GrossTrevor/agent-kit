@@ -112,18 +112,18 @@ the line (requirements.md R7: tick, never `kit-status set … done`). The detail
 
 ## v0.9.0
 
-- [ ] C-31 Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review (B-15)
-- [ ] C-32 An approved overlay copy, and `hawthorne approve` is the user's (C-32); +1 review (B-16)
-- [ ] C-33 Ask rules overnight: listed at prep, optional refusal (C-33); +1 review (B-17)
-- [ ] C-34 Run notes, wip branches, action scripts in the morning report (C-34) (B-18)
-- [ ] C-39 `hawthorne start --per-session N` checkpoints (C-39) (B-19)
-- [ ] C-44 GUARD_HOOK as a list (C-44); +1 review (B-20)
-- [ ] IA-7 Metrics report (INBOX.md 7): `kit-metrics report`, transcript and token readers (log and show already exist) (B-21)
-- [ ] IB-10 Run estimate (INBOX-2 10): time, tokens and dollars per run mode, from IA-7's readers (B-22)
-- [ ] K-11 Repo D-1 A: `- Stack:` bullets for `moab prep` (decided, not built) (B-23)
-- [ ] FB-5 Spec approval is yours: `approved` reserved like the human phases; the spec skill asks, then you set it (B-24)
-- [ ] IA-14 Action-notify (INBOX.md 14): push only when you have an action, with the action named (D-23, D-24) (B-27)
-- [ ] REL-0.9.0 VERSION 0.9.0, CHANGELOG, MIGRATION, release-check, tarball (B-28)
+- [x] C-31 Overlay lint narrowing: OVERLAY_STAR_PREFIXES and OVERLAY_RULE_REFUSE (C-31); +1 review: core 0.9.0, core-0-9-0-overlay (B-15)
+- [x] C-32 An approved overlay copy, and `hawthorne approve` is the user's (C-32); +1 review: core 0.9.0, core-0-9-0-approve (B-16)
+- [x] C-33 Ask rules overnight: listed at prep, optional refusal (C-33); +1 review: core 0.9.0, core-0-9-0-overlay (B-17)
+- [x] C-34 Run notes, wip branches, action scripts in the morning report (C-34): core 0.9.0, core-0-9-0-report (B-18)
+- [x] C-39 `hawthorne start --per-session N` checkpoints (C-39): core 0.9.0, core-0-9-0-approve (B-19)
+- [x] C-44 GUARD_HOOK as a list (C-44); +1 review: core 0.9.0, core-0-9-0-overlay (B-20)
+- [x] IA-7 Metrics report (INBOX.md 7): `kit-metrics report`, transcript and token readers (log and show already exist): core 0.9.0, core-0-9-0-metrics (B-21)
+- [x] IB-10 Run estimate (INBOX-2 10): time, tokens and dollars per run mode, from IA-7's readers: core 0.9.0, core-0-9-0-metrics (B-22)
+- [x] K-11 Repo D-1 A: `- Stack:` bullets for `moab prep` (decided, not built): core 0.9.0, core-0-9-0-notify (B-23)
+- [x] FB-5 Spec approval is yours: `approved` reserved like the human phases; the spec skill asks, then you set it: core 0.9.0, core-0-9-0-notify (B-24)
+- [x] IA-14 Action-notify (INBOX.md 14): push only when you have an action, with the action named (D-23, D-24): core 0.9.0, core-0-9-0-notify (B-27)
+- [x] REL-0.9.0 VERSION 0.9.0, CHANGELOG, MIGRATION, release-check, tarball: core 0.9.0, release-0-9-0 (B-28)
 
 ## v0.10.0
 
