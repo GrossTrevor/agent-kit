@@ -220,7 +220,7 @@ IA-14 Action-notify (INBOX.md 14): push only when you have an action, with the a
 
 ### B-28: REL-0.9.0: VERSION 0.9.0, CHANGELOG, MIGRATION, release-check, tarball
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.0
-- **Status:** open · **Filed:** 2026-12-09 by lead
+- **Status:** done core 0.9.0, release-0-9-0 · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 REL-0.9.0
 - **Revisit when:** none
 
