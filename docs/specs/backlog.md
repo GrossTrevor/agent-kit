@@ -2485,3 +2485,27 @@ The same trick as B-280 still sets the key and runs, on 0.9.0 too, when the guar
 - **Revisit when:** none
 
 An addition to B-290, same cause and same fix: a quoted `;` in the `name=` word gets through as a quoted blank does once the quote pairing is out of step. `export KEY; shopt -s nullglob; : $'\''; command declare zz=";"* -i y; y="KEY $OP 5"; <step>` sets the key and runs, on 0.9.0 too. Close it with B-290. Found by core-0-9-1's review r6; repro: `.agent/tmp/core-0-9-1-r6/sep-eval.txt`.
+
+### B-292: Guard: a variable named after a declaration word counts as the word, and the texts don't say so
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 review r8
+- **Revisit when:** none
+
+A variable named after a declaration word counts as the word, and neither ADAPTER.md nor the guard's comment says so. `cp "$local" "$remote"; echo SPECS_DIR $e` is refused on 0.9.1's main before core-0-9-1's by-day fixes too; the r7 repair adds `cp "$local" "my dir/$x"; echo SPECS_DIR $e`, which 0.9.0 runs. One sentence in both texts would cover it: a variable named after a declaration word (`"$local"`) counts as one. Found by review r8. Repro: `.agent/tmp/core-0-9-1-r9/dollar-word.txt`.
+
+### B-293: Guard: a declaration word held by a variable with another name isn't read
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 review r7
+- **Revisit when:** none
+
+A declaration word held whole by a variable with another name isn't read: `d=declare; export KEY; shopt -s nullglob; "$d" zz=";"* -i y; y="KEY $OP 5"; <step>` sets the key and runs, on 0.9.0 too. Neither text claims it is read. Same family as B-282 (a word an expansion spells). Found by review r7. Repro: the last line of `.agent/tmp/core-0-9-1-r8/l1-loosened.txt`.
+
+### B-294: Guard: B-290 and B-291 also cover a quoted ampersand
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 review r8
+- **Revisit when:** none
+
+Same cause as B-290 and B-291, on 0.9.0 too: once the quote pairing is out of step, a quoted `&` in a `name=` word isn't read either. The texts name the blank and the `;` only. Close it with B-290. Found by review r8. Repro: line 4 of `.agent/tmp/core-0-9-1-r9/texts.txt`.
