@@ -12,7 +12,7 @@
 set -uo pipefail
 
 repo=$(git -C "$(dirname -- "${BASH_SOURCE[0]}")" rev-parse --show-toplevel) || { echo "release-check: FAIL setup: not in a git repo"; exit 1; }
-S=$(mktemp -d "${TMPDIR:-/tmp}/release-check.XXXXXX") || { echo "release-check: FAIL setup: no scratch directory"; exit 1; }
+S=$(mktemp -d "${TMPDIR:-/tmp}/release-check-XXXXXX") || { echo "release-check: FAIL setup: no scratch directory"; exit 1; }
 ok=0
 cleanup() { if (( ok )) && [[ ${KEEP:-} != 1 ]]; then rm -rf -- "$S"; fi; }
 trap cleanup EXIT
