@@ -1034,9 +1034,11 @@ reinstalling 0.9.1 fixes that.
 lines did set the key. Others only name it, and are refused because the guard fails closed. For example, 0.9.0 ran each
 of these and 0.9.1 refuses it:
 - `grep -E '{PROTECTED_TESTS,x}' f`
+- `jq '{a, SPECS_DIR}' f`
 - `ls x[0-9]; echo PROTECTED_TESTS $e`
 - `ls x[0-9]; grep -- PROTECTED_TESTS f`
 - `echo ${URL:-http://x}; echo PROTECTED_TESTS $e`
+- `echo ${x:0:3}; echo PROTECTED_TESTS $e`
 - `grep -q '^BASE_'BRANCH'$' f || X=1`
 - `((n = 1)); echo --${e}PROTECTED_TESTS`
 - `a=([0]=1); echo PROTECTED_TESTS $e`
