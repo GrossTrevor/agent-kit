@@ -291,6 +291,21 @@ av_guard_bound() {  # av_guard_bound <s>: AV_W is <s> read as t is, but with a ;
   w=${w//\$[\'\"]/}; AV_W=${w//[\'\"\\]/}
 }
 
+av_guard_escapes() {  # av_guard_escapes <s>: AV_E is <s> with each backslash escape from the first $' on as a blank, then
+  # read as w is, else as t is; empty when there is no escape. Where each $'..' ends isn't worked out: a wrong end would
+  # leave an escape in.
+  local r=$1 w hit=0
+  local re='^([^\\]*)\\(x\{[0-9A-Fa-f]*\}?|x[0-9A-Fa-f]{1,2}|[0-7]{1,3}|u[0-9A-Fa-f]{1,4}|U[0-9A-Fa-f]{1,8}|c.|.)(.*)$'
+  AV_E=""
+  [[ "$r" == *"\$'"* ]] || return 0
+  w=${r%%"\$'"*} r=${r#"$w"}
+  while av_guard_m "$r" "$re"; do w+="${BASH_REMATCH[1]} " r=${BASH_REMATCH[3]} hit=1; done
+  (( hit )) || return 0
+  w+=$r
+  av_guard_bound "$w"
+  if [[ -n "$AV_W" ]]; then AV_E=$AV_W; else w=${w//\$[\'\"]/}; AV_E=${w//[\'\"\\]/}; fi
+}
+
 av_guard_assigns() {  # av_guard_assigns <text> <key> <arith>: 0 when <text> assigns, increments or brace-expands <key>
   local v=$1 k=$2 op='([-+*/%&|^?!]|<<|>>|:{1,3})?=' pre='(^|[^A-Za-z0-9_]|\$[0-9])' pre2="(^|[^A-Za-z0-9_\${]|\\\$[0-9])" post='([^A-Za-z0-9_]|$)' pos='(\$[0-9])*'
   av_guard_m "$v" "$pre$k$op" \
@@ -421,7 +436,13 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # offset that starts with a quote mark or backslash (`${x:""-1}`); and, as one with the integer attribute, a declaration
   # with an expansion, brace group or redirection among its option words (`declare $e -i y`) or touching the word itself
   # (`declare$e -i y`, `declare>f -i y`); and, after `$name` and quote marks, a declaration (`$e"declare" -i y`) or `let`
-  # (`$e"let" "++${e}PROTECTED_TESTS"`). False refusals, accepted (fail closed): a `${ }` holding a colon that reads as a
+  # (`$e"let" "++${e}PROTECTED_TESTS"`). The structure and the operators are also read with each backslash escape from
+  # the first `$'` on as a blank (`let ++$'\t'${e}PROTECTED_TESTS`). As one with the integer attribute, too: a
+  # declaration whose first non-option word isn't plain (letters, digits, `_-+./:@%,`, or a name before `=`), since a
+  # glob or tilde there may be -i. New false refusals, accepted (fail closed): `printf $'\nPROTECTED_TESTS=x\n' >f`,
+  # `export "A=1"; echo PROTECTED_TESTS $e`, `export ~x; echo PROTECTED_TESTS $e`,
+  # `declare -p zz?; echo PROTECTED_TESTS $e`, `grep 'export ' f; echo PROTECTED_TESTS $e`.
+  # False refusals, accepted (fail closed): a `${ }` holding a colon that reads as a
   # substring, in a default or a trim (`echo ${URL:-http://x}; echo PROTECTED_TESTS $e`, or with
   # `grep -- PROTECTED_TESTS f`; `echo ${x##*:}; echo PROTECTED_TESTS $e`, `${x%%:*}`, `${x/:/-}`); a declaration word
   # touching an expansion, brace group or redirection in plain text (`echo export$X; echo PROTECTED_TESTS $e`,
@@ -440,7 +461,7 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # plain argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `KEY = x` or `KEY ++` argument, make's spaced form
   # included; `KEY++x`, `KEY--x` or `KEY{a,b}` as an argument; and a line with an unreadable expansion after a key and
   # an `=` later. A step that takes such a word as an argument has to be written another way.
-  # Not read: a name built by an expansion or spelled with an ANSI-C escape inside it, and a key set without `=` (read,
+  # Not read: a name built by an expansion; a name, operator or word spelled with an ANSI-C escape; a key set without `=` (read,
   # printf -v, a nameref): ADAPTER.md names them. Any internal error exits 2.
   local AV_GD=0  # the caller's environment never sets the depth counter
   local AV_DEEP=0  # nor the flag for a scan that stopped at the depth limit
@@ -453,21 +474,26 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   fi
   t=${s//\$[\'\"]/}; t=${t//[\'\"\\]/}
   av_guard_bound "$s"; local w=$AV_W
+  av_guard_escapes "$s"; local x=$AV_E r
   # an expansion, brace group or redirection among a declaration's option words, or touching the word itself (no blank
-  # is needed there), may be or hide its -i; so may a brace group around the word (`,` or `}` after it)
-  local decl="${pre}(declare|typeset|local|readonly|export)(([<>\$\`{,}]|&>)|[[:blank:]]+([-+][A-Za-z]+[[:blank:]]+)*(-[A-Za-z]*i|([-+][A-Za-z]*)?([0-9]*[<>]|&>|[\$\`{])))"
+  # is needed there), may be or hide its -i; so may a brace group around the word (`,` or `}` after it). So may a first
+  # other word that isn't plain (a glob, a tilde). Before an = only a name is plain: bash globs `zz-=*`.
+  local ch='-A-Za-z0-9_+./:@%,' name='[A-Za-z_][A-Za-z0-9_]*'
+  local odd="[${ch}]*[^${ch}[:blank:]=;&|)]|(([-0-9+./:@%,]|${name}([-./:@%,]|\\+[${ch}]))[${ch}]*)?="
+  local decl="${pre}(declare|typeset|local|readonly|export)(([<>\$\`{,}]|&>)|[[:blank:]]+([-+][A-Za-z]+[[:blank:]]+)*(-[A-Za-z]*i|([-+][A-Za-z]*)?([0-9]*[<>]|&>|[\$\`{])|${odd}))"
   if av_guard_m "$s" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" '\(\(|\$\[|\[\[|:\(' \
     || av_guard_m "$t" "${pre}let$post" || av_guard_m "$w" "${pre}let$post" \
     || av_guard_m "$t" '[A-Za-z0-9_]\[|\]\+?=' || av_guard_m "$t" '\$\{[^}]*:[^-+=?]' \
     || av_guard_m "$s" "\\\$\\{[^}]*:(\\\$?[\"'\\\\])+[-+=?]" \
-    || av_guard_m "$t" "$decl" || av_guard_m "$w" "$decl"; then arith=1; fi  # t drops the quote in ${x:""-1}, a substring
+    || av_guard_m "$s" "$decl" || av_guard_m "$t" "$decl" || av_guard_m "$w" "$decl"; then arith=1; fi  # s keeps the quote that makes zz"="* a glob; t drops the one in ${x:""-1}, a substring
   for k in "${AV_GUARD_KEYS[@]}" "${AV_STEP_HIDDEN_KEYS[@]}"; do
     [[ "$s" == *"$k"* || "$t" == *"$k"* ]] || continue
     av_guard_struct "$s" "$t" "$k" "$arith"
-    if [[ -n "$w" ]]; then  # the structural check's second reading of t
-      av_guard_struct "$s" "$w" "$k" "$arith"
-      if av_guard_assigns "$w" "$k" "$arith"; then av_guard_refuse "$k"; fi
-    fi
+    for r in "$w" "$x"; do  # the structural check's further readings, beside t
+      [[ -n "$r" ]] || continue
+      av_guard_struct "$s" "$r" "$k" "$arith"
+      if av_guard_assigns "$r" "$k" "$arith"; then av_guard_refuse "$k"; fi
+    done
     u=$t u2=$s u2t=$t AV_UNSURE=0
     if [[ "$t" == *"$k"* ]]; then av_guard_strip "$t" "$k"; u=$AV_U; fi
     if [[ "$s" == *"$k"* ]]; then
