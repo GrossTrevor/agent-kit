@@ -289,6 +289,9 @@ repo a step works in. This isn't a boundary:
   `export $e; echo PROTECTED_TESTS $e`; on a line with arithmetic, a key after `$name` and quote marks
   (`((n = 1)); echo "$e"PROTECTED_TESTS $e`); and a group and a key after a nested expansion
   (`echo "$(dirname "$0")"; echo {a,b} PROTECTED_TESTS`, `echo $[a[0] + 1] {a,b} PROTECTED_TESTS`).
+  A declaration word directly before a `,` or `}` counts as one with the integer attribute, since a brace group around
+  it hides its `-i` (`{declare,-i} y`). False refusals, accepted: `cp {local,x} d; echo PROTECTED_TESTS $e`,
+  `echo ${readonly}; echo PROTECTED_TESTS $e`.
   It refuses a key followed by:
   - an operator ending in `=`: `NAME=x` before the command, after `env` or a wrapper, after `&&` or `;`, with `export`,
     as an argument (`make test PROTECTED_TESTS=x`, and make's `:=`, `::=`, `:::=`, `?=` and `!=`), in a `${NAME:=x}`

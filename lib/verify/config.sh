@@ -432,6 +432,9 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # with arithmetic, a key after `$name` and quote marks (`((n = 1)); echo "$e"PROTECTED_TESTS $e`); and a group and a
   # key after a nested expansion (`echo "$(dirname "$0")"; echo {a,b} PROTECTED_TESTS`,
   # `echo $[a[0] + 1] {a,b} PROTECTED_TESTS`).
+  # A declaration word directly before a `,` or `}` counts as one with the integer attribute, since a brace group around
+  # it hides its -i (`{declare,-i} y`). False refusals, accepted (fail closed): `cp {local,x} d; echo PROTECTED_TESTS $e`,
+  # `echo ${readonly}; echo PROTECTED_TESTS $e`.
   # A name character, `$` or `{` before the key means it isn't read as the key. So the guard also refuses lines that
   # only read a key: one with the key before a backslash (`grep 'KEY\s' f`); one with the key, an expansion and `=` in a
   # plain argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `KEY = x` or `KEY ++` argument, make's spaced form
@@ -451,8 +454,8 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   t=${s//\$[\'\"]/}; t=${t//[\'\"\\]/}
   av_guard_bound "$s"; local w=$AV_W
   # an expansion, brace group or redirection among a declaration's option words, or touching the word itself (no blank
-  # is needed there), may be or hide its -i
-  local decl="${pre}(declare|typeset|local|readonly|export)(([<>\$\`{]|&>)|[[:blank:]]+([-+][A-Za-z]+[[:blank:]]+)*(-[A-Za-z]*i|([-+][A-Za-z]*)?([0-9]*[<>]|&>|[\$\`{])))"
+  # is needed there), may be or hide its -i; so may a brace group around the word (`,` or `}` after it)
+  local decl="${pre}(declare|typeset|local|readonly|export)(([<>\$\`{,}]|&>)|[[:blank:]]+([-+][A-Za-z]+[[:blank:]]+)*(-[A-Za-z]*i|([-+][A-Za-z]*)?([0-9]*[<>]|&>|[\$\`{])))"
   if av_guard_m "$s" '\(\(|\$\[|\[\[|:\(' || av_guard_m "$t" '\(\(|\$\[|\[\[|:\(' \
     || av_guard_m "$t" "${pre}let$post" || av_guard_m "$w" "${pre}let$post" \
     || av_guard_m "$t" '[A-Za-z0-9_]\[|\]\+?=' || av_guard_m "$t" '\$\{[^}]*:[^-+=?]' \
