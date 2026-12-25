@@ -126,3 +126,24 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: a CLI that needs the line; 2.1.358 takes the schema without it.
   If it turns out wrong: the first launch on 0.9.1 fails within a minute, and undoing it is a one-line revert.
 **Timeline impact:** A: one small task before T3. B: none.
+
+### D-7: Does 0.9.1 get one more guard round for review r6's two spellings, or ship them as documented limits?            [blocks: T3]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-25 by lead · **Decided:** 2026-12-25
+**Answer (user):** A. One last round, then a cutoff: later spellings that 0.9.0 also lets through are documented and filed, not fixed. A loosening still blocks.
+**Unblocked:** T3
+**Why it matters now:** `ship/core-0-9-1-fixes` can't be approved as it is, because ADAPTER.md says both forms are caught.
+**Context:**
+- r6 (`.agent/review/ship/core-0-9-1-fixes.md`): `$e"declare" zz=" "* -i y`, and `"declare" ";"* -i y`, still hide a later `-i`, on 0.9.0 too. Nothing 0.9.0 refuses now runs.
+- It is the sixth review of this guard, and each found more spellings. plan.md, T2, "What must be fixed", covers these two.
+- The reviewer's trial fix refuses all 15 repro lines at no extra cost; the committed guard tests weren't run on it.
+- B-281 is the stricter approach that would end the series.
+
+**Options:**
+  A. One last round, then a cutoff: fix both and review again. After that, a new spelling that 0.9.0 also lets through is documented and filed, not fixed. Anything 0.9.0 refuses that now runs still blocks.
+  B. No more fixes: relax the requirement, and correct ADAPTER.md and the guard's comment. It still needs a verify and a short review.
+  (C. defer — the branch and T3 wait)
+
+**Recommendation:** A, because the fix is small and sketched, and B saves little time. Confidence: medium.
+  What would change it: the fix failing a committed guard test.
+  If it turns out wrong: about an hour is lost, and B is still open.
+**Timeline impact:** A: roughly 1 to 1.5 hours on 2026-12-25. B: a little less.

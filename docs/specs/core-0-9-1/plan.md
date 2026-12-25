@@ -239,6 +239,9 @@ once and then finishes the spec as not ready):
   R8 or R9 broken; a doc that is wrong. **What goes to the backlog and Known limits:** a hole 0.9.0 has too and no
   requirement names. A name built by an expansion, and a key set by `read`, `printf -v`, a nameref, `exec {KEY}<f` and
   the like, are out of scope already.
+- **The cutoff (D-7 A, 2026-12-25):** fix round 6 is the last. From its review on, a line in R1 to R5's forms that sets a
+  key and that 0.9.0 lets through too goes to the backlog and the documented limits, and doesn't block. Anything 0.9.0
+  refuses that now runs, R8 or R9 broken, and a wrong doc still do.
 - **A key-setting line past 32 levels that no R1-to-R4 opening explains** reopens D-1: write the brief, park.
 - **Stop starting rounds** when under 90 minutes of budget are left, or after r5. Leave `fix-needed` in the file, say so
   first in the evidence, and don't merge: the rounds go on by day.
