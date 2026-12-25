@@ -102,9 +102,11 @@ nine one-night stages from 2026-12-18, target 2026-12-29 (core-0-9-0 D-4 B).
 
 ### 0.9.1: the guard holes (patch)
 
-The guard holes B-112, B-119, B-120 and B-121, with B-115's structural rule for the past-depth fallback in place of
-fixing one spelling at a time (core-0-9-0 D-2 B). Guard change: +1 review for every fix round. Not yet specced, and
-no rows or target until it is.
+The holes in the `EXTRA_FAST_CMD` guard: B-112, B-119, B-120 and B-121 (core-0-9-0 D-2 B). B-115 closes without its
+structural rule: the fixes don't need the past-depth code, which stays as it is (core-0-9-1 D-1 A). Also B-274, so
+release-check can pass in the sandbox. B-272's two pushes moved to v0.10.0, as they need new notification kinds
+(core-0-9-1 D-2 A). No new keys, commands or flags, and no default changes. Guard change: +1 review for every fix round.
+Two nights, target 2026-12-27 (core-0-9-1 D-3 A). Spec: `docs/specs/core-0-9-1/`.
 
 ### 0.10.0: agents: context, briefs, second opinions, other hosts (minor)
 
@@ -224,6 +226,10 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | FB-5 | S | - | v0.9.0 | Spec approval is yours: `approved` reserved like the human phases; the spec skill asks, then you set it |
 | IA-14 | M | - | v0.9.0 | Action-notify (INBOX.md 14): push only when you have an action, with the action named (D-23, D-24) |
 | REL-0.9.0 | S | REL-0.8.0,C-31,C-32,C-33,C-34,C-39,C-44,IB-10,K-11,FB-5,IA-14 | v0.9.0 | VERSION 0.9.0, CHANGELOG, MIGRATION, release-check, tarball |
+| K-24 | L | - | v0.9.1 | The `EXTRA_FAST_CMD` guard holes: a key in a brace group, after `$1`, in arithmetic it doesn't recognise, and split before an unreadable string; with B-112, B-120 and B-121; +1 review (B-119) |
+| K-25 | S | - | v0.9.1 | New guard rules go in the structural check, so none needs its own check past the depth limit (core-0-9-1 D-1 A); +1 review (B-115) |
+| K-26 | S | - | v0.9.1 | release-check's scratch directory has no dot, so it can pass in the sandbox (B-274) |
+| REL-0.9.1 | S | REL-0.9.0,K-24,K-25,K-26 | v0.9.1 | VERSION 0.9.1, CHANGELOG, MIGRATION, release-check, tarball |
 | IA-2 | L | IA-7 | v0.10.0 | Context diet (INBOX.md 2): smallest high-signal context for every agent, measured against IA-7's baseline |
 | IB-13 | L | IA-2 | v0.10.0 | Agent briefs (INBOX-2 13): one brief structure from the multi-agent studies, with an eval harness |
 | IB-1 | M | IB-13,IA-11.1,IA-6.1 | v0.10.0 | Decision second opinion (INBOX-2 1): a judge that may only add refusals to overnight decisions |

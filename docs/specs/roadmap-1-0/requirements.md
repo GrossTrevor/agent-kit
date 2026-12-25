@@ -67,6 +67,7 @@ every id here has that shape:
 | v0.8.2 | Merged stages, review verdicts and the change report's paths: fixes only | 2026-12-16 |
 | v0.8.3 | The two Stop gate holes: fixes only | 2026-12-17 |
 | v0.9.0 | Runs: Hawthorne tier 2, metrics and estimates, notifications | 2026-12-29 |
+| v0.9.1 | The `EXTRA_FAST_CMD` guard holes, and release-check in the sandbox: fixes only | 2026-12-27 |
 | v0.10.0 | Agents: context diet, agent briefs, second opinions, ideation, a Codex host; mode entry and heads-up | 2027-01-06 |
 | v1.0.0 | Open source under the official name | 2027-01-21 |
 | v1.x | After 1.0, when each item's trigger fires | none |

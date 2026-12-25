@@ -949,7 +949,7 @@ A verify step label holding invalid UTF-8 comes back from the result file with U
 
 ### B-112: Guard: the fail-closed rule reads only the contiguous key, not D-1 A's split spellings
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
-- **Status:** open · **Filed:** 2026-12-13
+- **Status:** specced core-0-9-1 · **Filed:** 2026-12-13
 - **Source:** none
 - **Revisit when:** none
 
@@ -973,7 +973,7 @@ From core-0-8-0-guard review r3. The R7 property generators (tests/test-verify-g
 
 ### B-115: Past the guard's depth limit, every new u2/u2t rule needs its own past-depth check
 - **Kind:** limit · **Size:** ? · **Target:** v0.9.1
-- **Status:** open · **Filed:** 2026-12-14
+- **Status:** specced core-0-9-1 · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
 
@@ -1006,7 +1006,7 @@ From core-0-8-0-guard review r4 (codex exec #2). The documented past-depth false
 
 ### B-119: Guard: a key inside a brace alternation sets it (env {PROTECTED_TESTS,X}=x)
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
-- **Status:** open · **Filed:** 2026-12-14
+- **Status:** specced core-0-9-1 · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
 
@@ -1014,7 +1014,7 @@ From core-0-8-0-guard review r1 (2026-12-13), rechecked by its verifier on the s
 
 ### B-120: Guard: an empty positional parameter before a key sets it (env $1PROTECTED_TESTS=x)
 - **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
-- **Status:** open · **Filed:** 2026-12-14
+- **Status:** specced core-0-9-1 · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
 
@@ -1022,7 +1022,7 @@ From core-0-8-0-guard review r1 (2026-12-13). An empty positional parameter glue
 
 ### B-121: Guard: arithmetic with the operator from a config value sets a key without a literal =
 - **Kind:** limit · **Size:** ? · **Target:** v0.9.1
-- **Status:** open · **Filed:** 2026-12-14
+- **Status:** specced core-0-9-1 · **Filed:** 2026-12-14
 - **Source:** none
 - **Revisit when:** none
 
@@ -2324,7 +2324,7 @@ The next action's backlog-row check reads only a row's first line, so a `(B-<n>)
 When only backlog rows are ready, the `<slug>: N rows in the backlog` next action does not mention an untagged task that waits only on one of them. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
 
 ### B-272: Action-notify pushes from the Stop hook (Your turn) and the test guard (Test edit needs your OK)
-- **Kind:** follow-up · **Size:** ? · **Target:** v0.9.1
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-23 by lead
 - **Source:** core-0-9-0-notify D-1 A
 - **Revisit when:** none
@@ -2341,7 +2341,7 @@ B-50's pinned-source half isn't built: nothing flags a plan task that owns an ag
 
 ### B-274: release-check cannot pass inside the sandbox: its scratch name has a dot, so a test falls back to read-only /tmp
 - **Kind:** kit-issue · **Size:** S · **Target:** v0.9.1
-- **Status:** open · **Filed:** 2026-12-24 by lead
+- **Status:** specced core-0-9-1 · **Filed:** 2026-12-24 by lead
 - **Versions:** core 0.8.3, web-agent-kit 2026.11.25
 - **Source:** S9 night, release-0-9-0 T4
 - **Revisit when:** none
