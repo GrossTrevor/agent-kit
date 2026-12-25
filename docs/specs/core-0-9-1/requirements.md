@@ -14,6 +14,7 @@ repo D-8 A).
 - core-0-9-1 D-2 A (2026-12-24): B-272 moves to v0.10.0 (R12).
 - core-0-9-1 D-3 A (2026-12-24): two nights, 2026-12-25 and 2026-12-26, with a target of 2026-12-27.
 - core-0-9-1 D-4 A (2026-12-24): the guard task also closes two neighbours of B-120 and B-121 (R2, R3, R10).
+- core-0-9-1 D-6 A (2026-12-25, replaces D-5): the lead's result schema loses its `$schema` line (R22).
 - repo D-11 A (2026-12-24): this patch comes before the v0.10.0 campaign, from these seven entries.
 - core-0-9-0 D-2 B: the guard holes go in 0.9.1, with B-115.
 - repo D-8 A, roadmap R2: a patch adds no adapter key and no command.
@@ -110,6 +111,11 @@ marks, backslashes, `$'..'` or `$".."`.
 - R11 (B-274). `tools/release-check.sh` SHALL create its scratch directory with a name it gives no dot
   (`release-check-XXXXXX`). IF `TMPDIR` itself has a dot THEN nothing changes: that's the caller's path.
 
+### The lead's result schema (T6, D-6)
+
+- R22 (B-287). `lib/hawthorne/lead-result.schema.json` SHALL hold no `$schema` key, because CLI 2.1.358 refuses the
+  2020-12 one and every lead session then exits at launch. Nothing else in the schema changes.
+
 ### The action-notify pushes (D-2)
 
 - R12 (B-272, D-2 A). THE entry SHALL be retargeted to v0.10.0 with `kit-status backlog set`, and `lib/notify.sh`, the
@@ -137,7 +143,7 @@ marks, backslashes, `$'..'` or `$".."`.
 - R19. [PROPERTY] Nothing syncs the release into a kit, runs `tools/kit-install.sh` for real, tags, pushes, merges,
   opens a PR or publishes. The hand-off gives the user the push, tag, and `gh release create v0.9.1 … --latest` steps,
   with the notes file already built.
-- R20. After the merge, the lead SHALL set B-112, B-115, B-119, B-120, B-121 and B-274 `done "core 0.9.1, core-0-9-1"`
+- R20. After the merge, the lead SHALL set B-112, B-115, B-119, B-120, B-121, B-274, B-280 and B-287 `done "core 0.9.1, core-0-9-1"`
   on main. B-272 isn't among them (R12).
 
 ### Every task
@@ -148,7 +154,8 @@ marks, backslashes, `$'..'` or `$".."`.
 
 ## The user's locked edits
 
-**None.** Counted on 53c49a9 by running the locked tests on a scratch prototype of R1 to R4 and
+**One,** for R22, made by the user on 2026-12-25 (f030ca4): `tests/test-hawthorne-lead-result.sh` no longer demands the
+`$schema` line. For the rest, none. Counted on 53c49a9 by running the locked tests on a scratch prototype of R1 to R4 and
 R11:
 - the 15 files that test this guard (`tests/test-verify-guard-*.sh`, `tests/test-verify-config-guard-keys*.sh`) pass;
 - the other 97 locked test files that use `EXTRA_FAST_CMD`, load `config.sh` or name release-check pass;
@@ -162,8 +169,8 @@ The plan recounts this against HEAD, a fix round's new test files included.
 Changes: `lib/verify/config.sh`, ADAPTER.md's `EXTRA_FAST_CMD` paragraph, `tools/release-check.sh` (one line), new files
 under `tests/`, `VERSION`, `CHANGELOG.md`, `MIGRATION.md`, `docs/specs/roadmap-1-0/` and `docs/specs/backlog.md`
 (kit-status only).
-Must not change: `lib/adapter.sh`, `lib/notify.sh`, every file in `hooks/`, `lib/kit-rules.sh`, `lib/hawthorne/`, the
-installer, agents and skills, the guard's 1,024-byte cap and 32-level limit, and any kit.
+Must not change: `lib/adapter.sh`, `lib/notify.sh`, every file in `hooks/`, `lib/kit-rules.sh`, `lib/hawthorne/` but
+for R22's one line, the installer, agents and skills, the guard's 1,024-byte cap and 32-level limit, and any kit.
 
 ## Out of scope
 

@@ -84,3 +84,45 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: a real step that needs one of those false refusals.
   If it turns out wrong: a repo's harmless line exits 2 and moves to a script file; undoing it is a few lines.
 **Timeline impact:** A: perhaps 20 minutes on night 1 (a guess). B: none.
+
+### D-5: Does 0.9.1 also fix the lead's result schema that the installed CLI refuses (B-287)?            [blocks: T3, T6]  [reversible: yes]
+**Status:** superseded · **Raised:** 2026-12-25 by lead · **Decided:** 2026-12-25 · **Superseded:** 2026-12-25 by D-6
+**Answer (user):** A. Add it to 0.9.1.
+**Unblocked:** T3, T6
+**Why it matters now:** without the fix, 0.9.1 ships with a Hawthorne that loses every lead session at launch on the installed CLI. Night 2 runs on the installed 0.9.0, so it needs the wrapper on PATH whichever option is taken.
+**Context:**
+- CLI 2.1.358 refuses the `$schema` line, line 2 of `lib/hawthorne/lead-result.schema.json` (night 1's `.agent/hawthorne/stream-20261225T051256Z.err`).
+- `lib/hawthorne/session.sh:387` passes that file whenever the CLI's help lists the flag.
+- `tests/test-hawthorne-lead-result.sh` compares the argument with the file itself, so no locked edit is expected (read, not run).
+- No 0.9.1 requirement or task covers it, and requirements.md lists `lib/hawthorne/` under "Must not change".
+
+**Options:**
+  A. Add it to 0.9.1: drop the line, with a requirement, a small task and a new test.
+  B. Leave it for v0.10.0: every run on 0.9.1 needs the wrapper too, which broke four tests on night 1.
+  (C. defer — same as B)
+
+**Recommendation:** A, because it is one line and 0.9.1 is a fixes-only patch. Confidence: high.
+  What would change it: the CLI still refusing the schema without that line.
+  If it turns out wrong: the first launch on 0.9.1 fails within a minute, and undoing it is a one-line revert.
+**Timeline impact:** A: one small task before T3. B: none.
+
+### D-6: Does 0.9.1 also fix the lead's result schema that the installed CLI refuses (B-287)?            [blocks: T3, T6]  [reversible: yes]
+**Status:** decided · **Raised:** 2026-12-25 by lead · **Supersedes:** D-5 · **Decided:** 2026-12-25
+**Answer (user):** A. Add it to 0.9.1, with the locked edit, which the user made (f030ca4).
+**Unblocked:** T3, T6
+**Why it matters now:** without the fix, 0.9.1 ships with a Hawthorne that loses every lead session at launch on the installed CLI. Night 2 runs on the installed 0.9.0, so it needs the wrapper on PATH whichever option is taken.
+**Context:**
+- CLI 2.1.358 refuses the `$schema` line, line 2 of `lib/hawthorne/lead-result.schema.json` (night 1's `.agent/hawthorne/stream-20261225T051256Z.err`).
+- `lib/hawthorne/session.sh:387` passes that file whenever the CLI's help lists the flag.
+- Corrects D-5, which expected no locked edit: `tests/test-hawthorne-lead-result.sh:248` demanded the `$schema` line, and 6 of its 697 checks fail without it. The user made that edit on 2026-12-25 (f030ca4), after the CLI took the schema without the line.
+- No 0.9.1 requirement or task covers it, and requirements.md lists `lib/hawthorne/` under "Must not change".
+
+**Options:**
+  A. Add it to 0.9.1: drop the line, with a requirement, a small task, a new test and the user's one-line locked edit.
+  B. Leave it for v0.10.0: every run on 0.9.1 needs the wrapper too, which broke four tests on night 1.
+  (C. defer — same as B)
+
+**Recommendation:** A, because it is one line and 0.9.1 is a fixes-only patch. Confidence: high.
+  What would change it: a CLI that needs the line; 2.1.358 takes the schema without it.
+  If it turns out wrong: the first launch on 0.9.1 fails within a minute, and undoing it is a one-line revert.
+**Timeline impact:** A: one small task before T3. B: none.
