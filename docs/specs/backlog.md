@@ -2390,7 +2390,7 @@ README.md's `lib/` Layout row is 162 characters, over the 120-character lines th
 
 ### B-280: Guard: a quoted blank in a name= word with a glob hides a later -i (review r5, open)
 - **Kind:** follow-up · **Size:** S · **Target:** v0.9.1
-- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Status:** specced core-0-9-1 · **Filed:** 2026-12-25 by lead
 - **Source:** core-0-9-1 review r5
 - **Revisit when:** none
 
@@ -2446,7 +2446,7 @@ Each sets the key and runs, on 0.9.0 too, and no core-0-9-1 requirement names it
 
 ### B-287: The installed CLI refuses the lead's result schema, so a run's sessions exit at launch
 - **Kind:** kit-issue · **Size:** S · **Target:** none
-- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Status:** specced core-0-9-1 · **Filed:** 2026-12-25 by lead
 - **Versions:** core 0.9.0, web-agent-kit 2026.11.25
 - **Source:** core-0-9-1 night 1
 - **Revisit when:** none
@@ -2461,3 +2461,19 @@ On 2026-12-25 `hawthorne start` lost its first three lead sessions in 40 seconds
 - **Revisit when:** none
 
 On core-0-9-1's first night, `kit-guard-bash.sh` refused a test-writer's command (a Python heredoc that edited a test file, followed by runs of that test) as a Hawthorne command behind a scheduler. It held no such command. The agent did the edit another way, with the file tools, as its brief asked. The exact command is in that night's transcript only, so the pattern that matched has to be found again from a sample.
+
+### B-289: Guard: a quoted blank in a name= word inside an eval string hides a later -i
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 fix round 5
+- **Revisit when:** none
+
+Each sets the key and runs, on 0.9.0 too: `export KEY; shopt -s nullglob; eval 'command declare zz=" "* -i y'; y="KEY $OP 5"; <step>`, and the same with `eval ".. zz=\" \"* .."`, `eval $'\tcommand declare zz=" "* -i y'`, `eval $'command declare zz=\\ * -i y'` and, with extglob, `eval 'command declare zz=" "@(q|r) -i y'`. The literal blank is one quoting level deeper than B-280's added reading looks. Found by core-0-9-1's round 5 test-writer. Same family as B-284's eval joining quoted pieces; B-281's stricter approach would close both.
+
+### B-290: Guard: a quoted blank before a later -i, when the quote pairing goes out of step
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-25 by lead
+- **Source:** core-0-9-1 fix round 5
+- **Revisit when:** none
+
+The same trick as B-280 still sets the key and runs, on 0.9.0 too, when the guard's quote pairing (`av_guard_unsep`, lib/verify/config.sh) goes out of step earlier on the line: a quote nested in a quoted expansion, `export KEY; shopt -s nullglob; : "$(: '"')"; command declare zz=" "* -i y; y="KEY $OP 5"; <step>` (also `echo "$(echo "'")"; ..`), or a `\'` inside `$'..'`, `: $'\''; ..` earlier on the line or `zz=$'\' '*`. ADAPTER.md and the guard's comment name both. Found by core-0-9-1's round 5 implementer.
