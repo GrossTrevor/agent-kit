@@ -218,6 +218,12 @@ av_guard_struct() {  # av_guard_struct <s> <t> <key> <arith>: refuses (av_guard_
   # between its letters) in s, and in t, which has dropped the $ of $' and $".
   local s=$1 t=$2 k=$3 arith=$4 i
   local pre2="(^|[^A-Za-z0-9_\${]|\\\$[0-9])" xr='(\$[{(A-Za-z_0-9@*#?$!-]|`)' qr="[\"'\\\\]*" ksp rest m xs xq
+  # A NUL escape makes bash drop the rest of its $'..', so s isn't what runs: refused wherever it follows a $', without
+  # working out where that string ends. One right before a ' cuts nothing (read -d $'\0'). The alternatives, in order:
+  # octal, \x, \x{ (no digits, or a low byte of 0), \u, \U, and \c before a byte whose low five bits are 0.
+  local nul="(000[^']|400[^']|00?[^0-7']|x00[^']|x0[^0-9A-Fa-f']|x\\{([0-9A-Fa-f]*00|0)?(\\}[^']|[^0-9A-Fa-f}'])"
+  nul+="|u(0000[^']|0{1,3}[^0-9A-Fa-f'])|U(0{8}[^']|0{1,7}[^0-9A-Fa-f'])|c["$' @`\x80\xa0\xc0\xe0'"][^'])"
+  if av_guard_m "$s" "\\\$'.*\\\\$nul"; then av_guard_refuse "$k"; fi
   if av_guard_m "$s" "${pre2}${k}${qr}${xr}" || av_guard_m "$t" "${pre2}${k}${xr}" \
     || av_guard_m "$s" "${pre2}${k}\\+${qr}${xr}" || av_guard_m "$t" "${pre2}${k}\\+${xr}" \
     || { (( arith )) && av_guard_m "$t" "${pre2}${k}[[:blank:]]+${xr}"; }; then
@@ -456,6 +462,8 @@ av_extra_fast_guard() {  # R17, D-13 A, core-0-8-0 R1-R5 (B-68): an EXTRA_FAST_C
   # A declaration word directly before a `,` or `}` counts as one with the integer attribute, since a brace group around
   # it hides its -i (`{declare,-i} y`). False refusals, accepted (fail closed): `cp {local,x} d; echo PROTECTED_TESTS $e`,
   # `echo ${readonly}; echo PROTECTED_TESTS $e`.
+  # A NUL escape after a `$'` (`\0`, `\x0`, `\u0`, `\c@` and the like, not right before a `'`) refuses a line with a key,
+  # since bash drops the rest of that string; falsely too (`printf $'a\0b'; echo PROTECTED_TESTS`).
   # A name character, `$` or `{` before the key means it isn't read as the key. So the guard also refuses lines that
   # only read a key: one with the key before a backslash (`grep 'KEY\s' f`); one with the key, an expansion and `=` in a
   # plain argument (`grep "PROTECTED_TESTS${s}=x" f`); a spaced `KEY = x` or `KEY ++` argument, make's spaced form

@@ -320,6 +320,8 @@ repo a step works in. This isn't a boundary:
   backslash and then `${`, `$(` or a backquote (`X=1 grep PROTECTED_"TESTS"${e} f`) when the line holds an `=`
   anywhere, before the key too. Not read: a name built by an expansion; a name, operator or word spelled with an ANSI-C
   escape; a key set without `=` (`read`, `printf -v`, a nameref: `declare -n r=PROTECTED_TESTS; export r=x`).
+  Bash drops the rest of a `$'..'` after a NUL escape (`\0`, `\x0`, `\u0`, `\c@` and the like), so one that follows a
+  `$'`, not right before a `'`, refuses a line with a key, the harmless `printf $'a\0b'; echo PROTECTED_TESTS` too.
 - A kit mode's script gets no guard key.
 
 ### Reviews
