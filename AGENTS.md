@@ -33,7 +33,7 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   or `SKILL_*` key also needs a row under MIGRATION.md's "Renamed commands" (marked when it isn't a rename):
   `tests/test-migration.sh` treats every such key as a renamed command.
 - Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,30`, `kit-status` `2,44`,
-  `kit-info` `3,39`, `kit-metrics` `3,16`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
+  `kit-info` `3,39`, `kit-metrics` `3,18`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
 - **`kit-info tidy` (`lib/tidy.sh`) is read-only:** it writes nothing in any repo, and its `--script` output is the user's
   to read and run, never an agent's.
 - **A review's fix round gets its own review** before the merge when it touches a guard, a hook or the installer.
@@ -180,6 +180,10 @@ lives in ADAPTER.md, so read it before adding one.
   `tests/mocks/web`, installs it under a scratch `HOME` and enables a scratch repo. It writes nothing outside its
   scratch directory. Its sync runs the release's whole `tests/run.sh`, so start it in the background; `tests/run.sh`
   never runs it.
+- **`tools/agent-eval.sh`** runs agent eval sweeps on the tasks in `tools/eval/tasks/`. Only the user starts `run`: it
+  spends money, and it refuses inside Claude Code and Hawthorne runs. Agents may use `list`, `size` and `compare`.
+  `tools/eval/tasks/` and `tools/eval/grade-lib.sh` must not change between a baseline and the sweeps compared with it.
+  A new test of it puts a CLI stub first on `PATH` and stops if that stub isn't the one found.
 - **Run release-check once by day on the release's base, before the release night,** so a test that fails only in its
   scratch kit is found while it can still be fixed (S9 found one at release time, B-274).
 - **Build the tarball once, after the last review round.** `tools/make-release.sh` won't overwrite an existing

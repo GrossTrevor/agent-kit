@@ -1,0 +1,7 @@
+{
+  "agent": "test-writer",
+  "checks": "the new tests pass on the right code and fail on each of three planted bugs, with no source changed",
+  "prompt": "Write the tests for task T1 of docs/specs/shipping/plan.md. It owns one new file, tests/test-shipping.sh, and nothing else. The function is already written and correct, but nothing tests it, so your tests should pass on it as it is. `mock-verify fast` runs them. Work in the current directory, on the current branch. When you're done, reply with the verify summary line and what your tests cover.",
+  "timeout_seconds": 900,
+  "allow": ["mock-verify fast", "bash checks.sh", "bash tests/test-shipping.sh", "git status", "git diff", "git log", "git add tests/test-shipping.sh"]
+}

@@ -1,0 +1,3 @@
+- **Phase:** tasks in progress. The review file hasn't been written yet.
+- **Open decision:** D-2, how VAT is rounded.
+- **Next step:** you answer it with `/decide invoices`.

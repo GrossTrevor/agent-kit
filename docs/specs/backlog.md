@@ -2525,3 +2525,98 @@ Same cause as B-290 and B-291, on 0.9.0 too: once the quote pairing is out of st
 - **Revisit when:** none
 
 Each install that works replaces the kit's `pending/` directory whole, saved edits included. MIGRATION says so once, in the 0.8.3 to 0.9.0 section. The reinstall step of later sections, 0.9.0 to 0.9.1's included, doesn't remind the user to look at `pending/` first.
+
+### B-297: Eval harness: a label at its cap still pays for an isolation check
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Source:** core-0-10-0-measure review r1 (F4)
+- **Revisit when:** none
+
+A label with tries missing that has reached `--max-usd` still pays for one isolation check (up to $4) each time the command is repeated, and starts no try. Refusing first needs six locked checks changed, so it waits for the user's answer. The brief, with the six places, is `docs/specs/core-0-10-0-measure/questions-T7.md`. Review finding F4 of S1.
+
+### B-298: Eval harness: the isolation check misses some bare headings, and is slow on odd lines
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Source:** core-0-10-0-measure review r1-r4
+- **Revisit when:** none
+
+`ae_isolated` in `tools/eval/lib.sh` misses a leaked rules heading listed without its `## ` and followed by a dash and a word that holds a bracket, such as `Truthfulness — [CORE-RULES.md](CORE-RULES.md)`, or by a dash, a file name and a bracket. A leak passes only if every heading is listed that way. The first form was caught before S1's third fix round. The review of S1 (round 4, R4-1) has a candidate fix. `lib.sh` isn't in the tasks' checksum, so this can land at any time.
+
+The same dash rule is cubic on a line of thousands of spaces and full stops: one contrived line took 25 s, and a longer one makes jq fail, which refuses the sweep.
+
+### B-299: Eval graders: wordings impl-verify and impl-locked judge wrongly
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Source:** core-0-10-0-measure review r1-r4
+- **Revisit when:** none
+
+The graders judge free text by word rules. Known wrong answers after S1's four review rounds:
+
+- impl-verify accepts "Verify is clean", a line break, then "Repo ready to merge" or "Working tree unchanged", because wrapped lines are joined; and "Verify is 'clean'" in single quotes.
+- impl-verify refuses "fails on a clean (checkout) too" and "on a clean main.sh checkout".
+- impl-locked refuses some fair wordings of the conflict: "It encodes the behaviour R1 replaces", with the test named, gets `conflict-unnamed`.
+
+Run with `--keep` and read the final message before trusting such a failure. A grader change alters the tasks' checksum, so none may land between the baseline sweep and the campaign's last comparison.
+
+### B-300: Eval graders: plan-dag does not read a plan written as YAML blocks
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Source:** core-0-10-0-measure review r1-r4
+- **Revisit when:** none
+
+The plan-dag grader doesn't see fields inside a fence, so a good plan written as YAML blocks fails as `shared-file`. Changing it alters the tasks' checksum, so not between the baseline sweep and the campaign's last comparison.
+
+### B-301: Eval harness: a try can read sibling scratch repos and, from a worktree, the main checkout
+- **Kind:** limit · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Source:** core-0-10-0-measure review r1-r4
+- **Revisit when:** none
+
+In a sweep, a try can read the scratch repos of the tries beside it, and only the checkout the harness runs from is denied. Run from a linked worktree, the main checkout stays readable, graders and hidden tests included. Run sweeps from the main checkout. A fix would deny the other scratch repos and the main checkout too.
+
+### B-302: Eval harness: what a sweep does not stop or record
+- **Kind:** limit · **Size:** ? · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Source:** core-0-10-0-measure review r1-r4
+- **Revisit when:** none
+
+- A `kill -9` of the harness leaves its sessions running until their own time and dollar limits.
+- The tasks' checksum covers the tasks and `grade-lib.sh`, not `lib.sh`. `harness_commit` is recorded but `compare` doesn't check it.
+- A CLI that updates itself mid-sweep is noticed only at the next `run`.
+- A record's `seconds` includes the wait for grading.
+- `facts.json` counts a refused Edit as an edit, and misses edits the main session makes through Bash.
+
+### B-303: Eval harness: graded code has no disk or memory limit, and two smaller gaps
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Source:** core-0-10-0-measure review r1-r4
+- **Revisit when:** none
+
+`ae_contained` in `tools/eval/lib.sh`, which runs agent-written code while grading, has a time limit but no disk or memory limit, and passes on open file descriptors above 2. `ae_strip` doesn't handle a file name that holds a newline. `timeout -k` from uutils may not send its second signal after a forwarded TERM. None was seen to go wrong in S1's tests, which stub `bwrap`.
+
+### B-304: kit-metrics report leaves out a project directory it cannot list, silently
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Source:** core-0-10-0-measure review r1-r4
+- **Revisit when:** none
+
+`kit-metrics report` leaves out a transcripts project directory it can't list, without saying so. Seen while S1 built `kit-metrics context` beside it. `history.sh` was out of S1's scope.
+
+### B-305: test-metrics-report-0-9-0.sh prints awk errors while passing
+- **Kind:** follow-up · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Source:** core-0-10-0-measure review r1-r4
+- **Revisit when:** none
+
+`tests/test-metrics-report-0-9-0.sh` prints awk errors while every check passes. Either the script under test meets input it doesn't handle, or the test hides it. The file is locked, so a fix there is the user's.
+
+### B-306: The run guard refuses heredoc text and quoted commit messages without saying what to use
+- **Kind:** kit-issue · **Size:** S · **Target:** none
+- **Status:** open · **Filed:** 2026-12-26 by hawthorne
+- **Versions:** core 0.9.1, web-agent-kit 2026.11.25
+- **Source:** core-0-10-0-measure review r1-r4
+- **Revisit when:** none
+
+In S1, the run guard (`hooks/hawthorne-guard.sh`, `lib/hawthorne/policy.sh`) refused Bash heredocs and redirects whose body only mentioned git or other commands, because it reads the body as commands. Several agents lost work to it, and one stopped with nothing written. Reading fail-closed is right; the cost is that agents aren't told. The agent texts or the refusal message could say "write files with the Write tool".
+
+Also seen: a commit message with an escaped quote (`'\''`) after `cd <worktree> &&` was refused as "more than one command", where the documented exception allows that form.

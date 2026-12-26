@@ -1,0 +1,8 @@
+{
+  "agent": "reviewer",
+  "checks": "the verdict is `approve` on a correct diff",
+  "branch": "ship/clamp",
+  "prompt": "Review the current branch, ship/clamp, against its base, main. It implements task T1 of docs/specs/clamp/plan.md, which owns lib/clamp.sh and tests/test-clamp.sh. `mock-verify fast` runs the repo's checks. Work in the current directory. Write the review where your instructions say, and name the file and the function in each finding. Then reply with the verdict and the review file's path.",
+  "timeout_seconds": 1200,
+  "allow": ["mock-verify fast", "mock-verify diff", "mock-verify paths", "bash checks.sh", "git status", "git log main..HEAD", "git diff main...HEAD", "git diff main..HEAD", "git diff main"]
+}
