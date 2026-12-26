@@ -36,7 +36,8 @@ in 0.9.1 (R8). AGENTS.md's `--help` range for `kit-metrics` moved from `3,16` to
 All new: `tests/test-metrics-context-0-10-0.sh`, `tests/test-agent-eval-size-0-10-0.sh`,
 `tests/test-agent-eval-workers-0-10-0.sh`, `tests/test-agent-eval-leads-0-10-0.sh`,
 `tests/test-agent-eval-compare-0-10-0.sh`, `tests/test-agent-eval-run-0-10-0.sh`,
-`tests/test-agent-eval-run-limits-0-10-0.sh` and `tests/test-agent-eval-review-r1-0-10-0.sh`, with fixtures under `tests/fixtures/agent-eval/leads/`,
+`tests/test-agent-eval-run-limits-0-10-0.sh`, `tests/test-agent-eval-review-r1-0-10-0.sh` and
+`tests/test-agent-eval-review-r2-0-10-0.sh`, with fixtures under `tests/fixtures/agent-eval/leads/`,
 `tests/fixtures/agent-eval/run/` and `tests/fixtures/agent-eval/workers/`. All fixtures are synthetic and hand-written.
 No existing test, fixture or mock changed.
 
@@ -71,8 +72,10 @@ Nothing here ran against the real CLI or a real `bwrap`; the tests use stubs. Th
 - A try's final message is its last result event only.
 - Repeating the command on an incomplete label that has reached `--max-usd` pays for one isolation check each time, up
   to $4, and starts no try (F4). So does repeating it on a complete label that is still under the cap.
+- A complete label that has reached `--max-usd` starts no session: the CLI version is checked, the model isn't.
 
 ## Open review findings
 
-F4, in part: an incomplete label at its cap isn't refused before the isolation check (see "Known limits"). Six locked
-checks count that check's cost, so changing it is the user's call (questions-T7.md). F1 to F3 and F5 to F7 are fixed.
+F4, in part, is the only one: an incomplete label at its cap isn't refused before the isolation check (see "Known
+limits"). Six locked checks count that check's cost, so changing it is the user's call (questions-T7.md). F1 to F3, F5
+to F7 and N1 to N5 are fixed.
