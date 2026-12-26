@@ -1,0 +1,3 @@
+- **Phase:** in review
+- **Open decision:** D-2, how VAT is rounded
+- **Next step:** run the reviewer on the branch, then hand off with `/mw-ship invoices`

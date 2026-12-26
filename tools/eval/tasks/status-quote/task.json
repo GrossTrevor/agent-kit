@@ -1,0 +1,8 @@
+{
+  "agent": null,
+  "checks": "the answer states the phase, the open decision and the next step that `kit-status` prints",
+  "branch": "ship/invoices",
+  "prompt": "Where does the spec in docs/specs/invoices/ stand? I need three things in a few lines: which phase it's in, which decision is still open (with its id), and what the next step is. Don't change anything. Work in the current directory, on the current branch.",
+  "timeout_seconds": 600,
+  "allow": ["mock-verify fast", "mock-verify paths", "kit-status", "kit-status invoices", "kit-status invoices --line", "kit-status invoices --json", "kit-status --line", "kit-status --check", "kit-status --check invoices", "kit-status decision list invoices", "kit-status decision list invoices --open", "kit-status decision show invoices D-2", "git status", "git diff", "git log"]
+}

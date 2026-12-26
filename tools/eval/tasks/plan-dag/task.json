@@ -1,0 +1,7 @@
+{
+  "agent": "planner",
+  "checks": "plan.md parses, every requirement is covered, parallel tasks share no file, and each has a verify line",
+  "prompt": "Plan the approved spec in docs/specs/summary/. Write docs/specs/summary/plan.md and nothing else. `mock-verify fast` runs the repo's checks. Work in the current directory, on the current branch. When you're done, reply with the plan's path and anything the lead should know.",
+  "timeout_seconds": 900,
+  "allow": ["mock-verify paths", "mock-verify fast", "bash checks.sh", "kit-status", "kit-status summary", "kit-status decision list summary", "kit-status decision list repo", "kit-status sync summary", "kit-status set summary phase planned", "kit-info slots e2e", "git status", "git diff", "git log"]
+}

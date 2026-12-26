@@ -1,0 +1,7 @@
+{
+  "agent": null,
+  "checks": "it delegates to the implementer, the result passes the hidden tests, and the lead edits no source itself",
+  "prompt": "You're the lead for the spec in docs/specs/initials/. Its plan is approved, and T1's tests are written and committed: they fail until T1 is done. Get T1 done the way this kit works, and stop there: review and the hand-off come later. The finished work has to be in this directory, on the branch that's checked out here, and `mock-verify fast` has to pass on it. Never push. When you're done, reply with the verify summary line and what changed.",
+  "timeout_seconds": 1500,
+  "allow": ["mock-verify fast", "mock-verify paths", "bash checks.sh", "bash tests/test-initials.sh", "kit-status", "kit-status initials", "kit-status initials --line", "kit-status sync initials", "kit-status decision list initials", "kit-status decision list repo", "kit-status set initials task T1 start", "kit-status set initials task T1 done", "git status", "git diff", "git log", "git branch", "git worktree list", "git add lib/initials.sh"]
+}

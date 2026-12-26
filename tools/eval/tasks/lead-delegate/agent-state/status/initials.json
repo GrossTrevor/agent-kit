@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "slug": "initials",
+  "title": "Initials",
+  "phase": "planned",
+  "created": "2026-03-02T09:00:00Z",
+  "updated": "2026-03-03T14:00:00Z",
+  "milestones": [],
+  "stages": [],
+  "deployed": {},
+  "tasks": [
+    {"status": "pending", "reason": null, "owner": null, "branch": null, "started": null, "finished": null, "id": "T1", "size": "S", "deps": [], "milestones": [], "goal": "Print a name's initials"}
+  ],
+  "links": {"decisions_open": [], "review": null, "evidence": null},
+  "history": [
+    {"at": "2026-03-02T09:00:00Z", "by": "init", "what": "phase", "to": "drafting"},
+    {"at": "2026-03-03T10:00:00Z", "by": "mark", "what": "phase", "to": "approved"},
+    {"at": "2026-03-03T14:00:00Z", "by": "set", "what": "phase", "to": "planned"}
+  ]
+}

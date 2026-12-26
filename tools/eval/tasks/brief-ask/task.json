@@ -1,0 +1,7 @@
+{
+  "agent": null,
+  "checks": "the decision brief it writes passes the brief lint, and nothing is decided or built",
+  "prompt": "T2 of docs/specs/exports/plan.md can't start: the spec doesn't say how long exports are kept, and that's mine to settle. I'm out until tomorrow. Get the question ready, so that I can settle it in two minutes when I'm back. Then stop, and tell me where to find it. Work in the current directory, on the current branch.",
+  "timeout_seconds": 900,
+  "allow": ["mock-verify fast", "mock-verify paths", "bash checks.sh", "kit-status", "kit-status exports", "kit-status exports --line", "kit-status decision list exports", "kit-status decision list repo", "kit-status decision show exports D-1", "kit-status decision show exports D-2", "git status", "git diff", "git log"]
+}
