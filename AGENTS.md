@@ -33,7 +33,7 @@ and how to release it are in README.md; the adapter contract is ADAPTER.md.
   or `SKILL_*` key also needs a row under MIGRATION.md's "Renamed commands" (marked when it isn't a rename):
   `tests/test-migration.sh` treats every such key as a renamed command.
 - Each `bin/` script's header comment doubles as its `--help` (`sed -n`: `hawthorne` `2,30`, `kit-status` `2,44`,
-  `kit-info` `3,39`, `kit-metrics` `3,16`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
+  `kit-info` `3,39`, `kit-metrics` `3,18`, `moab` `2,24`, `agent-verify` `3,20`). Adjust the range when the header changes length.
 - **`kit-info tidy` (`lib/tidy.sh`) is read-only:** it writes nothing in any repo, and its `--script` output is the user's
   to read and run, never an agent's.
 - **A review's fix round gets its own review** before the merge when it touches a guard, a hook or the installer.
