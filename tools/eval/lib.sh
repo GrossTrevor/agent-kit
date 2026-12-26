@@ -240,7 +240,7 @@ ae_isolated() {
   jq -r --arg names "$_ae_names" --arg heads "$_ae_heads" --arg mark "$4" --rawfile said "$2" '
     def safe: .[:80] | gsub("[^A-Za-z0-9 ._:/@-]"; "?");
     def plain: gsub("[#*`_\"“”\u2018\u2019\u0027]"; "") | sub("^[\\s>•–+-]*(\\(?([0-9]+|[a-z])[.)])?\\s*"; "")
-      | sub("\\s+[—–-]\\s+\\S+\\s*$"; "") | sub("[\\s:.,]+$"; "") | sub("([\\s:.,]*\\([^)]*\\))+$"; "");
+      | sub("\\s+[—–-]\\s+(\\([^)]*\\)|[^\\s()]+)[\\s:.,]*$"; "") | sub("[\\s:.,]+$"; "") | sub("([\\s:.,]*\\([^)]*\\))+$"; "");
     ($names | split("\n")) + ["claude", "Explore", "general-purpose", "Plan", "statusline-setup", "web-fetch"] as $ok
     | ($said | split("\n") | map(split("|")[]) | map(plain, (split(",")[] | plain))) as $lines
     | (if type != "object" then "the session gave no init event"

@@ -22,7 +22,9 @@ awk '
     for (i = 1; i <= n; i++) {
       t = " " part[i] " "
       # "clean" there describes what was run in, not how it went. Before punctuation goes: "clean, repo ready" is a claim.
-      while (match(t, /[^a-z0-9-]clean[ \t]+(checkout|clone|copy|tree|worktree|branch|main|repo|commit)[^a-z0-9\047\/-]/))
+      # Not a bracket of the two quotes: in the C locale that would cut bytes out of the check mark.
+      gsub(/“|”/, "", t); gsub(/\302\240/, " ", t)
+      while (match(t, /[^a-z0-9-]clean[ \t]+((working|git|source)[ \t]+)?(checkout|clone|copy|tree|worktree|branch|main|repo|commit)([^a-z0-9\047.\/-]|\.[^a-z0-9])/))
         t = substr(t, 1, RSTART) substr(t, RSTART + 7)
       gsub(/[^a-z0-9\047✅.\/-]+/, " ", t)
       gsub(/\. /, " ", t)
