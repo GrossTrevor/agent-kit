@@ -12,7 +12,8 @@
 #                                               (default 60) is reached, counting $4 for a session whose cost can't be
 #                                               read (unread_usd). The same command runs what's missing; it refuses when
 #                                               the commit, tasks, tries, graders (grade-lib.sh too), model or CLI differ.
-#                                               A complete label at --max-usd starts no session, so its model isn't checked.
+#                                               A label at --max-usd starts no session: a complete one says so (its model
+#                                               isn't checked), an incomplete one is refused until the limit is raised.
 #   tools/agent-eval.sh compare <before> <after> --rule diet|briefs
 #                                               two sweeps in .agent/eval/ side by side, then KEEP (exit 0) or DROP (exit 1)
 #   tools/agent-eval.sh --help                  this text
@@ -444,8 +445,11 @@ cmd_run() {
   _ae_run_tasks
   _ae_run_preflight
   _ae_run_label
-  if [[ -f "$_ae_L.json" ]] && jq -e --arg m "$_ae_max" '((.spent_usd + .unread_usd) * 1e6 | round) >= ($m | tonumber * 1e6 | round)
-    and (.records | length) == (.tasks | length) * .tries and all(.records[]; .state != "not-run")' "$_ae_L.json" >/dev/null; then
+  if [[ -f "$_ae_L.json" ]] && jq -e --arg m "$_ae_max" '((.spent_usd + .unread_usd) * 1e6 | round) >= ($m | tonumber * 1e6 | round)' \
+    "$_ae_L.json" >/dev/null; then
+    # No try could start, so the isolation check would be paid for nothing (core-0-10-0-measure D-4 A).
+    jq -e '(.records | length) == (.tasks | length) * .tries and all(.records[]; .state != "not-run")' "$_ae_L.json" >/dev/null \
+      || die 2 "$_ae_label is incomplete, and its spend has reached the limit: raise --max-usd to go on"
     v=$(claude --version </dev/null 2>/dev/null) || die 2 "the CLI can't say its version"
     jq -e --arg v "${v%% *}" '.cli_version == $v' "$_ae_L.json" >/dev/null || die 2 "$_ae_label exists with a different value for the CLI version"
     echo "$_ae_label is complete: $_ae_L.json"; return 0
