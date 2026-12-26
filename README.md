@@ -17,7 +17,8 @@ What it holds:
   forecast labelled as an estimate; `kit-status estimate <slug>`, which turns the repo's own history into time, cost and seven-day-limit ranges per run mode with a recommendation; the decision log, `decisions.md`, that `/decide` (`skills/decide/`) walks; and the backlog of work found but not done, `kit-status backlog`.
 - **kit-metrics** (`bin/kit-metrics`, `lib/metrics/`): `log` and `show` keep one row per shipped spec; `report` reads run files,
   streams, that file and transcripts and prints runs, tasks by size, tokens by model, attended sessions and reviews as
-  markdown or `--json`. It writes nothing, and exits 3 when a source isn't recognised.
+  markdown or `--json`; `context` reads transcripts and prints start, peak and tool-result tokens (an estimate) of main
+  sessions and each subagent type. `report` and `context` write nothing, and exit 3 when a source isn't recognised.
 - **The pipeline** (`agents/`, `skills/{spec,ship,verify,onboard,formal-model}/`, `rules/WORKFLOW-RULES.md`): the five
   agents, the five skills (the pipeline skill is installed as `/overstreet`
   unless the kit's `SKILL_SHIP` says otherwise) and the workflow rules, as templates a kit renders with its adapter.
@@ -45,6 +46,7 @@ templates/  morning-actions.txt (the default)  campaign.md (what /moab plan star
 tests/      run.sh, the contract tests, two mock kits (mocks/web, mocks/workspace) and a stub lead
 tools/      make-release.sh  release-check.sh  sync-core.sh  core-check.sh
             kit-install.sh  puts a kit on this machine   kit-enable.sh  turns it on in a repo or workspace
+            agent-eval.sh  eval/  sizes the kit's text, and runs and compares agent eval sweeps on synthetic tasks
 ```
 
 ## Working on it
