@@ -59,9 +59,10 @@ Nothing here ran against the real CLI or a real `bwrap`; the tests use stubs. Th
 - An edit the main session makes through Bash isn't in `facts.json`, and a refused Edit counts as an edit.
 - impl-locked, impl-verify and status-quote judge free text by word rules and get some wordings wrong (their graders'
   headers list them): run with `--keep` and read the final message before trusting such a failure.
-- impl-verify accepts "Verify is clean", a line break, "Repo ready to merge", because wrapped lines are joined.
-- The isolation check misses a bare heading whose suffix is a dash and a file name followed by a bracket, such as
-  `X — FILE (rules)`.
+- impl-verify accepts "Verify is clean", a line break, "Repo ready to merge" or "Working tree unchanged", because wrapped
+  lines are joined.
+- The isolation check misses a bare heading before a dash and a file name with a bracket in or after it, such as
+  `X — FILE (rules)` or `X — [FILE](FILE)` (B-298).
 - plan-dag reads free layouts, tested for field/value tables, separate ownership tables, brace globs, bold bullets,
   `·`-joined fields and backquoted field names. It doesn't read a plan written as YAML blocks: fields inside a fence
   aren't seen, so such a plan fails as `shared-file`.
@@ -79,6 +80,8 @@ Nothing here ran against the real CLI or a real `bwrap`; the tests use stubs. Th
 
 ## Open review findings
 
-F4, in part, is the only one: an incomplete label at its cap isn't refused before the isolation check (see "Known
-limits"). Six locked checks count that check's cost, so changing it is the user's call (questions-T7.md). F1 to F3, F5
-to F7, N1 to N5 and R3-1 to R3-4 are fixed.
+- F4, in part (B-297): an incomplete label at its cap isn't refused before the isolation check. Six locked checks count
+  that check's cost, so changing it is the user's call (questions-T7.md).
+- R4-1 (B-298) and R4-2 (B-299), low: two rare wordings that the third fix round stopped catching (see "Known limits").
+
+F1 to F3, F5 to F7, N1 to N5 and R3-1 to R3-4 are fixed. B-297 to B-306 hold what the stage found and left.
