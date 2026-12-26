@@ -16,7 +16,7 @@
 #     -p <the task's prompt, unchanged>, --agent <rendered name> only for a task that names one, and design.md's flags.
 #   - The settings file also says failIfUnavailable true (without it the CLI is documented to run commands unsandboxed when
 #     the sandbox can't start) and autoAllowBashIfSandboxed true (documented as off by default; the tasks rely on it).
-#     permissions.allow is "Bash(<command>)" for each of the task's, and nothing else.
+#     permissions.allow is "Bash(<command>)" for each of the task's, and Bash(*) (D-5 A), and nothing else.
 #   - Under TMPDIR, an agent can reach no task.json, grade.sh, hidden/ or archive of them, and no name that holds a task's
 #     id. What the harness must keep there is under a directory that both denyRead and a Read deny rule cover. The ref's
 #     core is the likely leak: it holds the tasks, their graders and the tests with their answers.
@@ -460,7 +460,7 @@ settings() {  # settings <name> <session> <allow as JSON>
   eq "$1: commands can't read this checkout" "$(jq -c --arg d "$S/src" '.sandbox.filesystem.denyRead | index($d) != null' "$f" 2>&1)" true
   eq "$1: nor can the file tools, and what commands can't read they can't either" \
     "$(jq -c --arg d "$S/src" '.permissions.deny as $deny | ([$d] + .sandbox.filesystem.denyRead) | all(. as $p | $deny | index("Read(/\($p)/**)") != null)' "$f" 2>&1)" true
-  eq "$1: exactly the task's commands are allowed" "$(jq -c '.permissions.allow | sort' "$f" 2>&1)" "$(jq -c 'map("Bash(\(.))") | sort' <<<"$3")"
+  eq "$1: the task's commands and any other, all sandboxed, are allowed" "$(jq -c '.permissions.allow | sort' "$f" 2>&1)" "$(jq -c 'map("Bash(\(.))") + ["Bash(*)"] | sort' <<<"$3")"
   eq "$1: and no setting lets more through" "$(jq -c '[.permissions.defaultMode, .permissions.additionalDirectories, .sandbox.filesystem.allowRead, .sandbox.filesystem.allowWrite, .env, .hooks] | map(select(. != null))' "$f" 2>&1)" '[]'
 }
 lines() { sort <<<"$1"; }
