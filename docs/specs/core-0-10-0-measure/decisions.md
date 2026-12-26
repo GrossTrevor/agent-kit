@@ -81,3 +81,22 @@ The money checks count the extra check's $0.01, so refusing with exit 1 fails th
 **Recommendation:** A, at the check-in, with B until then, because only the user edits a locked test. Confidence: high.
   What would change it: the user wants the check's version and model test even at the cap. If it turns out wrong: revert one condition and the six values.
 **Timeline impact:** none for either; A takes a few minutes of the check-in.
+
+### D-5: Should the harness let agents run any Bash command inside the sandbox?            [blocks: the baseline sweep, S2]  [reversible: costly]
+**Status:** decided · **Raised:** 2026-12-26 by lead · **Decided:** 2026-12-26
+**Answer (user):** A: allow every Bash command in a try, sandboxed, with the Read deny rules kept; the user makes the one locked edit. By the user.
+**Unblocked:** the baseline sweep, S2
+**Why it matters now:** the kit's code is shell functions, so agents check their work by sourcing files. Changing this after the baseline means running the baseline again.
+**Context:**
+- The first short run (2026-12-26) refused four commands: a `bash -uc`, a script run after a heredoc, and two that source a file. Both tries reported cases they couldn't check.
+- A probe with the harness's flags: sourcing a file is refused as the settings are, and still refused without the Read deny rules. It runs with `Bash(*)` allowed. Reading the checkout, writing outside the scratch repo and the network stayed blocked in every variant.
+- R12 asks for no prompt to wait on, and no flag that skips permission checks. An allow rule keeps to both.
+- `tests/test-agent-eval-run-0-10-0.sh:463` pins "exactly the task's commands", so it needs the user's edit.
+
+**Options:**
+  A. Allow `Bash(*)` in each try's settings, and keep the sandbox and the Read deny rules. One line of code, one locked check, a second short run.
+  B. Keep the settings. No work, but test-bug and review-bug may fail because of refusals, not because of the text being measured.
+  (C. defer: same as B.)
+**Recommendation:** A, because refusals add noise to a comparison that only catches clear losses. Confidence: medium.
+  What would change it: refusals still showing in the second short run. If it turns out wrong: revert one line before the baseline.
+**Timeline impact:** A: the baseline starts about an hour later. B: none.
