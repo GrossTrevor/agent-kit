@@ -39,3 +39,24 @@ Every question put to the user, and their answer. Managed by `kit-status decisio
   What would change it: wanting sweeps on a machine without `bwrap`.
   If it turns out wrong: the short run fails at grading, before the baseline, and the fix is one function.
 **Timeline impact:** A: none, or an hour by day if the first real use fails. B: none.
+
+### D-3: How does an eval task give the reviewer a diff, and how does a grader know the starting commit?            [blocks: T3, T4, T7]  [reversible: yes]
+**Status:** decided-by-hawthorne · **Raised:** 2026-12-25 by hawthorne · **Decided:** 2026-12-25
+**Answer (Hawthorne, review in the morning):** Option A. the reviewer gets a real branch to review, and the starting commit comes from the runner rather than from a repo the agent can edit.
+  To reverse: move each task's change/ files into repo/, and drop change/ and start_commit from the runner, tools/eval/grade-lib.sh and the graders. (cost: about 10 lines in the runner and two tasks' layout; only after a baseline sweep would it also cost a new baseline.)
+**Unblocked:** T3, T4, T7
+**Why it matters now:** review-bug and review-clean need a branch with a change on it, and every grader needs the commit the try started from. The planned task format has one starting tree and no field for the commit, so T3 can't be written without choosing.
+**Context:**
+- plan.md, "The task format": a task is `task.json`, `repo/`, optional `agent-state/`, `hidden/` and `grade.sh`. A grader gets the scratch repo, the final message, `hidden/` and `facts.json`.
+- plan.md, T3: a grader compares with the starting commit, and fails a scratch repo that lacks it.
+- R19: review-bug and review-clean judge the reviewer on a diff.
+- The names are private to the harness. No adapter key, verb or spec text changes.
+
+**Options:**
+  A. Add an optional `change/` directory: the runner commits `repo/` on `main`, then commits `change/` over it on `ship/<task id>`. `facts.json` also holds `start_commit`, the commit the agent started from. About 10 lines in the runner.
+  B. Leave the change uncommitted in the working tree, and have graders guess the first commit from the log. No format change, but the reviewer's own text expects a branch, and an agent that rewrites history defeats the check.
+
+**Recommendation:** A, because it matches how a reviewer is used and the commit comes from the runner, not from a repo the agent could edit. Confidence: high.
+  What would change it: tasks needing more than one commit of history.
+  If it turns out wrong: the first review task in the user's short run fails to grade; changing it is about 10 lines and the two tasks' layout, before the baseline.
+**Timeline impact:** A: none. B: none.
