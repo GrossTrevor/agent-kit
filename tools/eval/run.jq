@@ -37,7 +37,9 @@ def inside: norm | if startswith($root + "/") then .[($root | length) + 1:] else
     final: (($r.result | strings) // ""),
     class: (
       if $bad and ($rejected or $r.api_error_status == 429) then "limit"
-      elif $timed then (if ($all[-1] | obj | .subtype) == "api_retry" then "not-run" else "time-limit" end)
+      elif $timed then ($all[-1] | obj
+        | if .subtype == "api_retry" or (.type == "result" and .is_error == true and .api_error_status != null)
+          then "not-run" else "time-limit" end)
       elif ($results | length) == 0 then "not-run"
       elif $r.subtype == "error_max_budget_usd" then "over-budget"
       elif $r.is_error == true and ($r.api_error_status != null or $r.subtype == "success") then "not-run"

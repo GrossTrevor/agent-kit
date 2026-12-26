@@ -180,6 +180,10 @@ lives in ADAPTER.md, so read it before adding one.
   `tests/mocks/web`, installs it under a scratch `HOME` and enables a scratch repo. It writes nothing outside its
   scratch directory. Its sync runs the release's whole `tests/run.sh`, so start it in the background; `tests/run.sh`
   never runs it.
+- **`tools/agent-eval.sh`** runs agent eval sweeps on the tasks in `tools/eval/tasks/`. Only the user starts `run`: it
+  spends money, and it refuses inside Claude Code and Hawthorne runs. Agents may use `list`, `size` and `compare`.
+  `tools/eval/tasks/` and `tools/eval/grade-lib.sh` must not change between a baseline and the sweeps compared with it.
+  A new test of it puts a CLI stub first on `PATH` and stops if that stub isn't the one found.
 - **Run release-check once by day on the release's base, before the release night,** so a test that fails only in its
   scratch kit is found while it can still be fixed (S9 found one at release time, B-274).
 - **Build the tarball once, after the last review round.** `tools/make-release.sh` won't overwrite an existing
