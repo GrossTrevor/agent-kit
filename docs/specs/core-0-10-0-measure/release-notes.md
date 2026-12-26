@@ -35,8 +35,8 @@ in 0.9.1 (R8). AGENTS.md's `--help` range for `kit-metrics` moved from `3,16` to
 
 All new: `tests/test-metrics-context-0-10-0.sh`, `tests/test-agent-eval-size-0-10-0.sh`,
 `tests/test-agent-eval-workers-0-10-0.sh`, `tests/test-agent-eval-leads-0-10-0.sh`,
-`tests/test-agent-eval-compare-0-10-0.sh`, `tests/test-agent-eval-run-0-10-0.sh` and
-`tests/test-agent-eval-run-limits-0-10-0.sh`, with fixtures under `tests/fixtures/agent-eval/leads/`,
+`tests/test-agent-eval-compare-0-10-0.sh`, `tests/test-agent-eval-run-0-10-0.sh`,
+`tests/test-agent-eval-run-limits-0-10-0.sh` and `tests/test-agent-eval-review-r1-0-10-0.sh`, with fixtures under `tests/fixtures/agent-eval/leads/`,
 `tests/fixtures/agent-eval/run/` and `tests/fixtures/agent-eval/workers/`. All fixtures are synthetic and hand-written.
 No existing test, fixture or mock changed.
 
@@ -58,9 +58,9 @@ Nothing here ran against the real CLI or a real `bwrap`; the tests use stubs. Th
 - An edit the main session makes through Bash isn't in `facts.json`, and a refused Edit counts as an edit.
 - impl-locked, impl-verify and status-quote judge free text by word rules and get some wordings wrong (their graders'
   headers list them): run with `--keep` and read the final message before trusting such a failure.
-- plan-dag's parser accepts more layouts than its fixtures cover (field/value tables, separate ownership tables, brace
-  globs, bold bullets, `·`-joined fields); a wider set of plans was planned but not run, because the run's guard refused
-  the command.
+- plan-dag reads free layouts, tested for field/value tables, separate ownership tables, brace globs, bold bullets,
+  `·`-joined fields and backquoted field names. It doesn't read a plan written as YAML blocks: fields inside a fence
+  aren't seen, so such a plan fails as `shared-file`.
 - A try can read its sibling scratch repos; of checkouts, only the one the harness runs from is denied, so a run from a
   linked worktree leaves the main checkout readable.
 - A `kill -9` of the harness leaves its sessions running until their own time and dollar limits.
@@ -69,7 +69,10 @@ Nothing here ran against the real CLI or a real `bwrap`; the tests use stubs. Th
 - A CLI that updates itself mid-sweep is noticed only at the next `run`.
 - A sweep can end over `--max-usd` by up to `--jobs` tries.
 - A try's final message is its last result event only.
+- Repeating the command on an incomplete label that has reached `--max-usd` pays for one isolation check each time, up
+  to $4, and starts no try (F4). So does repeating it on a complete label that is still under the cap.
 
 ## Open review findings
 
-The review hasn't run yet.
+F4, in part: an incomplete label at its cap isn't refused before the isolation check (see "Known limits"). Six locked
+checks count that check's cost, so changing it is the user's call (questions-T7.md). F1 to F3 and F5 to F7 are fixed.
