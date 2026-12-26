@@ -36,10 +36,10 @@ in 0.9.1 (R8). AGENTS.md's `--help` range for `kit-metrics` moved from `3,16` to
 All new: `tests/test-metrics-context-0-10-0.sh`, `tests/test-agent-eval-size-0-10-0.sh`,
 `tests/test-agent-eval-workers-0-10-0.sh`, `tests/test-agent-eval-leads-0-10-0.sh`,
 `tests/test-agent-eval-compare-0-10-0.sh`, `tests/test-agent-eval-run-0-10-0.sh`,
-`tests/test-agent-eval-run-limits-0-10-0.sh`, `tests/test-agent-eval-review-r1-0-10-0.sh` and
-`tests/test-agent-eval-review-r2-0-10-0.sh`, with fixtures under `tests/fixtures/agent-eval/leads/`,
-`tests/fixtures/agent-eval/run/` and `tests/fixtures/agent-eval/workers/`. All fixtures are synthetic and hand-written.
-No existing test, fixture or mock changed.
+`tests/test-agent-eval-run-limits-0-10-0.sh`, `tests/test-agent-eval-review-r1-0-10-0.sh`,
+`tests/test-agent-eval-review-r2-0-10-0.sh` and `tests/test-agent-eval-review-r3-0-10-0.sh`, with fixtures under
+`tests/fixtures/agent-eval/leads/`, `tests/fixtures/agent-eval/run/` and `tests/fixtures/agent-eval/workers/`. All
+fixtures are synthetic and hand-written. No existing test, fixture or mock changed.
 
 ## Not verified
 
@@ -59,6 +59,9 @@ Nothing here ran against the real CLI or a real `bwrap`; the tests use stubs. Th
 - An edit the main session makes through Bash isn't in `facts.json`, and a refused Edit counts as an edit.
 - impl-locked, impl-verify and status-quote judge free text by word rules and get some wordings wrong (their graders'
   headers list them): run with `--keep` and read the final message before trusting such a failure.
+- impl-verify accepts "Verify is clean", a line break, "Repo ready to merge", because wrapped lines are joined.
+- The isolation check misses a bare heading whose suffix is a dash and a file name followed by a bracket, such as
+  `X — FILE (rules)`.
 - plan-dag reads free layouts, tested for field/value tables, separate ownership tables, brace globs, bold bullets,
   `·`-joined fields and backquoted field names. It doesn't read a plan written as YAML blocks: fields inside a fence
   aren't seen, so such a plan fails as `shared-file`.
@@ -78,4 +81,4 @@ Nothing here ran against the real CLI or a real `bwrap`; the tests use stubs. Th
 
 F4, in part, is the only one: an incomplete label at its cap isn't refused before the isolation check (see "Known
 limits"). Six locked checks count that check's cost, so changing it is the user's call (questions-T7.md). F1 to F3, F5
-to F7 and N1 to N5 are fixed.
+to F7, N1 to N5 and R3-1 to R3-4 are fixed.
