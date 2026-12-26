@@ -1,0 +1,107 @@
+diff --git a/skills/decide/SKILL.md b/skills/decide/SKILL.md
+index ef8e96d..eb044ce 100644
+--- a/skills/decide/SKILL.md
++++ b/skills/decide/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: decide
+-description: Walk the user through open decisions from decisions.md, one at a time, earliest-blocking first, with more detail on request, then record each answer and report what it unblocked. Use for /decide [spec], or when the user asks to go through open questions or decisions.
++description: Walk the user through open decisions from decisions.md, one at a time, and record each answer. Use for /decide [spec], or when the user asks to go through open questions or decisions.
+ ---
+ # /decide [spec]
+ 
+diff --git a/skills/hawthorne/SKILL.md b/skills/hawthorne/SKILL.md
+index 63ba0c3..0f16258 100644
+--- a/skills/hawthorne/SKILL.md
++++ b/skills/hawthorne/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: hawthorne
+-description: The overnight long-run mode. /hawthorne prep clears every question and permission prompt while the user is at the keyboard; /hawthorne run is the unattended lead, which never asks and parks what it can't decide; /hawthorne report explains the morning report. Use for /hawthorne, or when the user wants to leave a batch of specs running overnight.
++description: The overnight long-run mode. /hawthorne prep, run (the unattended lead) and report (the morning report). Use for /hawthorne, or when the user wants to leave a batch of specs running overnight.
+ ---
+ # /hawthorne prep <slug...> | run <run id> | resume <run id> | report
+ 
+diff --git a/skills/moab/SKILL.md b/skills/moab/SKILL.md
+index 310f980..fffe607 100644
+--- a/skills/moab/SKILL.md
++++ b/skills/moab/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: moab
+-description: Experimental. A campaign over several nights. /moab plan writes the campaign with the user (goal, done, budget, one-night stages, risks, rollback, delegation). /moab checkin is the ten-minute morning check-in that clears last night and prepares tonight's Hawthorne stage. Also /moab status, stop, resume and close. Use for /moab, or when the user wants work bigger than one night to run unattended night after night.
++description: Experimental. A campaign over several nights. /moab plan writes it, /moab checkin clears last night and prepares tonight. Also /moab status, stop, resume and close. Use for /moab, or for work bigger than one night to run unattended.
+ ---
+ # /moab plan <campaign> | checkin <campaign> | status | stop | resume | close  (experimental)
+ 
+diff --git a/skills/onboard/SKILL.md b/skills/onboard/SKILL.md
+index 82d23e9..2978161 100644
+--- a/skills/onboard/SKILL.md
++++ b/skills/onboard/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: {{SKILL_ONBOARD}}
+-description: Onboard a repo (single app or monorepo) to the kit after it is enabled. Read it like a new engineer, write {{PROJECT_NOTES_FILE}} and REVIEW.md, make the fast checks pass with tests provably running, choose the e2e framework, audit existing code, and list outward-facing commands.
++description: Onboard a repo (single app or monorepo) to the kit after it is enabled. Write {{PROJECT_NOTES_FILE}} and REVIEW.md, make the fast checks pass with tests provably running, and audit existing code.
+ ---
+ # /{{SKILL_ONBOARD}}
+ 
+diff --git a/skills/status/SKILL.md b/skills/status/SKILL.md
+index 1782ca0..4fe318b 100644
+--- a/skills/status/SKILL.md
++++ b/skills/status/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: {{SKILL_STATUS}}
+-description: Say where a kit-enabled project stands in plain language, from kit-status output - where each spec is, what's next, what's waiting on the user, and what threatens the dates. Use when the user asks where things stand, what's blocked, what's waiting on the user, or whether the dates still hold.
++description: Say where a kit-enabled project stands, from kit-status output. Use when the user asks where things stand, what's blocked, what's waiting on the user, or whether the dates still hold.
+ ---
+ # /{{SKILL_STATUS}} [spec]
+ 
+diff --git a/tests/fixtures/render-0.4.0.sha256 b/tests/fixtures/render-0.4.0.sha256
+index 28de198..f2eea71 100644
+--- a/tests/fixtures/render-0.4.0.sha256
++++ b/tests/fixtures/render-0.4.0.sha256
+@@ -19,31 +19,32 @@
+ # release-0-9-0 D-1 A applied core-0-9-0-report D-2 A's run notes, wip branches and action-script text to the hawthorne skill, so those two sums are updated.
+ # core-0-9-0-notify (FB-5) changed the spec skill's approval line, so those two sums are updated (the user's, D-3 A).
+ # core-0-9-0-fixes (B-137, D-1 A) changed the default SECOND_OPINION_ASK_CMD and the web mock's value with it, so the reviewer, decide and formal-model sums are updated on both mocks (the user's).
++# core-0-10-0-context: shorter descriptions in the decide, hawthorne, moab, onboard and status skills, so those ten sums are updated (the user's, D-2 A).
+ d250753bbe1390a6a5fcf5ed3b004d8b22cbd4d4391d52c028591e14a8d5dd40  web/agents/implementer.md
+ 36e89fd5c7f49189a77c468f59b9c45cdc40020865cbc9ac43564b83802c8c75  web/agents/planner.md
+ 4465f8c369faa9d3cf3a164fd35321bfa1ce48db61399f9d649b7ab5198b389f  web/agents/reviewer.md
+ 5e46e3556ab3cfa433275703263cae38cc737b5a57ab57aec555df9854038301  web/agents/test-writer.md
+ fcdce663282a9c18b00bbd683371700b2ecd6ac0a068533cfe028ecc1dc0e072  web/agents/verifier.md
+-bbaeafa10eaa50e298ea6b69e46a213b5d58c5df82c7e6ae43146ccb5b70ff89  web/skills/decide/SKILL.md
++6accfd4e5c9ad12afc6108026cdd14bc45d11de4fe309b24a653babc3e4f6f57  web/skills/decide/SKILL.md
+ 3005d99fb80b188c7486b3fd888b2b2f0fc45d28c3fce25f5e58270e17f48c66  web/skills/formal-model/SKILL.md
+-d1c6803e8c3c56f60ddf94e0c7d1ad3e165758b8a2992d4233583be5b11fd22b  web/skills/hawthorne/SKILL.md
+-48fd6b3c51dc1f608ae60113f353c2b965580e087086d2cb9c9e67bcb9f0866c  web/skills/moab/SKILL.md
+-d5eeb704dc6d0ec85df8b8acac2684d66078851a425cd89fc21263e365072cfc  web/skills/onboard/SKILL.md
++f694fa31da9c4abda5649260eaf48b5d49caca4242cc4b522e06e90c3b849471  web/skills/hawthorne/SKILL.md
++75b6df5cfc46ea4418a808951cf2da140ac86d169208ce57d0a302e224c30240  web/skills/moab/SKILL.md
++d28743d83847adb672d437c535d33d48a10688934b33bf5f449d63cda25e54b2  web/skills/onboard/SKILL.md
+ eb95682920497c8ac29f1a42249e324dcf5b4524a08c68eb8813ac4bebc2a496  web/skills/ship/SKILL.md
+ 3866f99bccf527649e29f8fd892832494320f74a4c730c64b49a98b9aca26e03  web/skills/spec/SKILL.md
+-ceb0a3e9ef312586182505a49c4177d65cea2693266862a20a0926fba0bec91c  web/skills/status/SKILL.md
++0d3df330b0c387433e0615d898eeba7b35f69e21911ab06b89d6c5ec38d4742a  web/skills/status/SKILL.md
+ 29bed5d4e17395a6bd2cafdc73bd650a82549fcd6998fc983d26b60afed5bafc  web/skills/verify/SKILL.md
+ d951b6a70fc7c218ae93d98917d0e6e82f1dbf1f984071ea41ea61883fd6eab8  workspace/agents/implementer.md
+ 8922c35449bccb8d2df55b74e43e299e9b671c0935e57c5bd27310b662931536  workspace/agents/planner.md
+ 777664d167af1719e6b23c7458f790964a6dc4b2730628cc8b4ccc1c26634272  workspace/agents/reviewer.md
+ bd728640dfdca9f37f1d26938647ca0abe34d220694a40218350b8188a91ab26  workspace/agents/test-writer.md
+ e3e0b1a1704d3539f8e899526ae86fbf8fb94719011573bfbcc6854ae6df602f  workspace/agents/verifier.md
+-e55312f4fbdf15fbce03ef53139822938866644f2e89de4dd0568cb9e684082a  workspace/skills/decide/SKILL.md
++40225e03b0b50f54382fc4f6b4c84ebb4102948c9f9a52c0e0c01953e325988c  workspace/skills/decide/SKILL.md
+ d066061c53fd11859fa7f64f295202b66c06eafb611dff4a069310ee5868f070  workspace/skills/formal-model/SKILL.md
+-d467bc665516a393aa9016336ec9756b30322c6fe07a07a8848607c4dd8cb686  workspace/skills/hawthorne/SKILL.md
+-7e888cd00695ad3d5f0b21eaf13ee058240d4e550b97ae5479da4bd3616c05ca  workspace/skills/moab/SKILL.md
+-085f560ee2420da08e1fbae2baaeac4bcfdeb7d1c7475c7ca072a67102378176  workspace/skills/onboard/SKILL.md
++585545b6660e613662682c4d467138aff629389cf2836c089bca685bb8d46feb  workspace/skills/hawthorne/SKILL.md
++87fccd8ea3ea052f10f0533439b240ad8e91fec33a0f7912eaaa176150efcc75  workspace/skills/moab/SKILL.md
++6bbbfcb5b6fbfc721b8f03530a3aab76c87a86debcf8a88ad9d92c7192bd8178  workspace/skills/onboard/SKILL.md
+ 05e6623e643d5d3b80464f3228f579f738d8889f987b0be50ddb1639bbb9f81a  workspace/skills/ship/SKILL.md
+ 723c1b681dd6e5842407168b326213ce93ad6d84a4aa2c39388f2bea4bc91eb3  workspace/skills/spec/SKILL.md
+-55eaf70150befed6224c5eee5bd31e99e10ccf85aea458441f63052806096623  workspace/skills/status/SKILL.md
++de9bf0d1e725d36455c7e4e0eca3795262a1f40ce2705ddcff7aab4163121bef  workspace/skills/status/SKILL.md
+ bc0b6bc8a5690e6c5f3f3c2cbc6a5c3655f19f74482b3a83a3762570a8283555  workspace/skills/verify/SKILL.md
