@@ -72,7 +72,7 @@ SP="$R/docs/specs"
 SEED="$SP/core-0-7-0-backlog/seed.tsv" BLF="$SP/backlog.md"
 RT="$SP/roadmap-1-0/tasks.md" RP="$SP/roadmap-1-0/plan.md"
 FUS=("$R/docs/proposals/core-0-4-0-followups.md" "$R/docs/proposals/capability-slots-followups.md")
-LATER="v0.8.0 v0.9.0 v0.10.0 v1.0.0 v1.x"
+LATER="v0.8.0 v0.9.0 v0.10.0 v0.11.0 v1.0.0 v1.x"
 KS="$CORE/bin/kit-status"
 none() {  # none <label> <problems>: passes when there are none, else prints them
   if [[ -z "$2" ]]; then ok; else out=$2; bad "$1"; fi

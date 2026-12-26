@@ -35,7 +35,7 @@ every id here has that shape:
 - **R1.** Every open item from the sources is a row in plan.md's Task index, or merged into one, with the merge named in
   its goal. An item the audits found done is a ticked box in tasks.md, under milestone `shipped`.
 - **R2.** A **patch** release (0.6.x) only fixes or tightens and adds no adapter key, as 0.3.1 did. A **minor** release
-  (0.7.0 to 0.10.0) adds keys, verbs and skills. Every new key's default keeps the previous release's behaviour, and a
+  (0.7.0 to 0.11.0) adds keys, verbs and skills. Every new key's default keeps the previous release's behaviour, and a
   renamed command has a row in MIGRATION.md's "Renamed commands".
 - **R3.** Releases go in this order: what 0.6.0 left behind (0.6.1, 0.6.2), then what makes daily work safe and
   trackable (0.7.0), then what the work kit still needs from the 0.4.0 plan's tier 2 (0.7.0 to 0.9.0), then the
@@ -68,7 +68,8 @@ every id here has that shape:
 | v0.8.3 | The two Stop gate holes: fixes only | 2026-12-17 |
 | v0.9.0 | Runs: Hawthorne tier 2, metrics and estimates, notifications | 2026-12-29 |
 | v0.9.1 | The `EXTRA_FAST_CMD` guard holes, and release-check in the sandbox: fixes only | 2026-12-27 |
-| v0.10.0 | Agents: context diet, agent briefs, second opinions, ideation, a Codex host; mode entry and heads-up | 2027-01-06 |
+| v0.10.0 | Agents: context diet, agent briefs, second opinions, ideation; mode entry and heads-up | 2027-01-08 |
+| v0.11.0 | The Codex host adapter and plugin packages | none |
 | v1.0.0 | Open source under the official name | 2027-01-21 |
 | v1.x | After 1.0, when each item's trigger fires | none |
 

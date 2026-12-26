@@ -108,13 +108,18 @@ release-check can pass in the sandbox. B-272's two pushes moved to v0.10.0, as t
 (core-0-9-1 D-2 A). No new keys, commands or flags, and no default changes. Guard change: +1 review for every fix round.
 Two nights, target 2026-12-27 (core-0-9-1 D-3 A). Spec: `docs/specs/core-0-9-1/`.
 
-### 0.10.0: agents: context, briefs, second opinions, other hosts (minor)
+### 0.10.0: agents: context, briefs, second opinions, mode entry (minor)
 
 Agent quality, measured. Context diet (IA-2) needs IA-7's baseline. Agent briefs (IB-13) reuse its eval harness. The
-decision second opinion (IB-1) needs IB-13, IA-6.1 and IA-11.1. Ideation (IB-11) needs the backlog as its sink. The
-Codex host adapter (IA-11.2) also produces the plugin packages (IA-6.2), which 1.0's install step uses. Mode entry
+decision second opinion (IB-1) needs IB-13, IA-6.1 and IA-11.1. Ideation (IB-11) needs the backlog as its sink. Mode entry
 (IB-8, with IB-4 as its phase 1) and heads-up (IB-2), which needs mode entry's owner record, moved here from 0.9.0
 (core-0-9-0 D-1 A); where they sit in 0.10.0 is settled when it's planned.
+
+### 0.11.0: the Codex host (minor)
+
+The Codex host adapter (IA-11.2), which also produces the plugin packages (IA-6.2) that 1.0's install step uses. It moved
+here from 0.10.0 (core-0-10-0 D-1 A), so it ports the text and hooks 0.10.0 changes once, after they settle. Its
+REL row and target date are added when it is planned.
 
 ### 1.0.0: open source, under the official name (major)
 
@@ -235,13 +240,13 @@ Items that wait on something outside the kit. D-2 decides whether any of them sh
 | IB-1 | M | IB-13,IA-11.1,IA-6.1 | v0.10.0 | Decision second opinion (INBOX-2 1): a judge that may only add refusals to overnight decisions |
 | IB-11 | M | IB-12 | v0.10.0 | Ideation round (INBOX-2 11): a capped skill that files ideas into the backlog |
 | IA-5.2 | M | - | v0.10.0 | Change spec type (INBOX.md 5b): a spec shape for changing existing code |
-| IA-11.2 | L | IA-11.1 | v0.10.0 | Codex host adapter (INBOX.md 11b), which also builds the plugin packages (INBOX.md 6b) |
 | IB-8 | L | IB-7,IB-10,K-11,FB-5 | v0.10.0 | Mode entry (INBOX-2 8, with 4 as phase 1): you pick overstreet, Hawthorne or Moab and the kit runs the steps; an owner record per spec |
 | IB-2 | M | IB-8 | v0.10.0 | Heads-up to a live run (INBOX-2 2): a `hawthorne headsup` verb that never alters the approved plan |
-| REL-0.10.0 | S | REL-0.9.0,IB-1,IB-11,IA-5.2,IA-11.2,IB-2 | v0.10.0 | VERSION 0.10.0, CHANGELOG, MIGRATION, release-check, tarball |
+| REL-0.10.0 | S | REL-0.9.0,IB-1,IB-11,IA-5.2,IB-2 | v0.10.0 | VERSION 0.10.0, CHANGELOG, MIGRATION, release-check, tarball |
+| IA-11.2 | L | IA-11.1,REL-0.10.0 | v0.11.0 | Codex host adapter (INBOX.md 11b), which also builds the plugin packages (INBOX.md 6b) |
 | O-1 | S | - | v1.0.0 | The official name: D-1, then the trademark and package-name check (INBOX.md 10, step 10) |
 | O-2 | S | - | v1.0.0 | Layout (one repo or two) and history and authorship, decided as briefs (INBOX.md 10, steps 2 and 4) |
-| O-3 | M | O-1,O-2,REL-0.10.0 | v1.0.0 | The rename: kit name, install paths, MIGRATION rows, old names kept for a compatibility period |
+| O-3 | M | O-1,O-2,REL-0.10.0,IA-11.2 | v1.0.0 | The rename: kit name, install paths, MIGRATION rows, old names kept for a compatibility period |
 | O-4 | M | O-1 | v1.0.0 | LICENSE, SECURITY.md, CONTRIBUTING.md and a quickstart README (INBOX.md 10, steps 3 and 9) |
 | O-5 | M | - | v1.0.0 | CI: `tests/run.sh` and shellcheck on every pull request (INBOX.md 10, step 8; INBOX-2 9's notes for CI) |
 | O-6 | M | O-2 | v1.0.0 | Personal-content scrub in the kit, plus a clean-check word list for it (INBOX.md 10, step 5) |

@@ -267,7 +267,7 @@ IB-11 Ideation round (INBOX-2 11): a capped skill that files ideas into the back
 IA-5.2 Change spec type (INBOX.md 5b): a spec shape for changing existing code Detail: docs/specs/roadmap-1-0/plan.md, row IA-5.2, and the row's source.
 
 ### B-34: IA-11.2: Codex host adapter (INBOX.md 11b), which also builds the plugin packages (INBOX.md 6b)
-- **Kind:** idea · **Size:** L · **Target:** v0.10.0
+- **Kind:** idea · **Size:** L · **Target:** v0.11.0
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** roadmap-1-0 IA-11.2
 - **Revisit when:** none
@@ -435,7 +435,7 @@ Reconcile the 32 unticked v0.6.1 and v0.6.2 rows of docs/specs/roadmap-1-0/tasks
 Name the backlog in the pinned texts: the reviewer's step 8, Hawthorne's "anything else in a subagent's output", Moab's "Still open" and the ship skill's review step. Each needs its render sums, a locked edit (see the D-7 A entry).
 
 ### B-55: Record kit issues automatically from halts, infra failures, gate.log and quirks
-- **Kind:** follow-up · **Size:** M · **Target:** v0.10.0
+- **Kind:** follow-up · **Size:** M · **Target:** none
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog out of scope
 - **Revisit when:** none
@@ -443,7 +443,7 @@ Name the backlog in the pinned texts: the reviewer's step 8, Hawthorne's "anythi
 Record kit issues automatically from `hawthorne halt verify-broken`, `task fail --infra`, gate.log and Moab quirk lines, with counts in the report and the check-in (INBOX-2 item 9, step 3).
 
 ### B-56: Collect kit-issue exports across repos and turn fixed issues into tests
-- **Kind:** follow-up · **Size:** M · **Target:** v0.10.0
+- **Kind:** follow-up · **Size:** M · **Target:** none
 - **Status:** open · **Filed:** 2026-12-09 by lead
 - **Source:** core-0-7-0-backlog out of scope
 - **Revisit when:** none
@@ -759,7 +759,7 @@ Regression tests go in a new file (review-r2 suggests tests/test-verify-guard-ke
 Review r3 of core-0-8-0-verify: about 2000 nested ${ after a key (4014 bytes, under the 4096-byte cap) overflows bash's stack, and the guard and agent-verify fast exit 139 instead of 2 (fail-closed: the step doesn't run). Lines just under the cap take 15 to 30 s; a 1024-byte cap measured under 1 s. Campaign core-0-8-0 D-6 A: the guard spec before S6 adds a depth limit (deeper reads as unsure) and a 1 KiB cap.
 
 ### B-91: verify skill: list agent-verify ratchet once its render sums can move
-- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-11
 - **Source:** none
 - **Revisit when:** none
@@ -891,7 +891,7 @@ INBOX.md 8 proposed knip (unused files, exports and dependencies) in agent-verif
 core-0-8-0-review r2 (docs/specs/core-0-8-0-review/review-r2.md) confirmed four low findings in the fix round: control characters in a failing step's label (lib/verify/run.sh av_json), a failing-step summary that can span lines (run.sh av_result), a non-definition $ref accepted (lib/result/check.jq badrefs), and number forms 01, +1, 1. accepted (bin/kit-info cmd_result_check). D-3 C: merged as known limits, fixed in core-0-8-0-lean T10/T11 (R17-R20).
 
 ### B-105: Workspace health WARN for a SECOND_OPINION_CMD without <repo> (core-0-8-0-lean R13, D-2 B)
-- **Kind:** follow-up · **Size:** S · **Target:** v0.10.0
+- **Kind:** follow-up · **Size:** S · **Target:** none
 - **Status:** open · **Filed:** 2026-12-12 by lead
 - **Source:** core-0-8-0-lean D-2
 - **Revisit when:** none
@@ -1046,7 +1046,7 @@ From core-0-8-0-guard review r5 (codex review P2). tests/test-verify-guard-r4-0-
 The shell guard's G-8 rule (`hooks/kit-guard-bash.sh`, the user's Hawthorne and Moab verbs behind a scheduler) strips quotes before it cuts a command into simple commands at `;` and `(`, so prose inside a quoted argument to an allowed Moab verb is read as commands. At the 2026-12-14 check-in, `moab checkin core-0-8-0 --record --verdict on-track --why "..."` was refused twice: once for the word `at` in the reason ("... day 5 of 8 at ..."), read as the `at` scheduler after the cut, and once for `(4/4, release-check PASS, ...)`, where the comma in a word after a `(` or `;` cut marks the command word as an expansion. The rule fails closed, as it should; the cost is that a lead's `--why` must avoid `;`, `(`, commas and scheduler words. A `--why-file` on `moab checkin --record` (as `--reason-file` elsewhere) would let a reason carry any text. Workaround: plain words and full stops.
 
 ### B-124: A second-opinion default that never reads stdin (codex exec appends piped stdin)
-- **Kind:** follow-up · **Size:** S · **Target:** v0.10.0
+- **Kind:** follow-up · **Size:** S · **Target:** none
 - **Status:** open · **Filed:** 2026-12-15 by lead
 - **Source:** core-0-8-1 release (R17)
 - **Revisit when:** none
@@ -1062,7 +1062,7 @@ codex 0.172.0's `codex exec` appends piped stdin to the prompt and has no flag t
 `lib/adapter.sh:12` reads `read -r CORE_VERSION < "$CORE_HOME/VERSION" 2>/dev/null`. Bash applies redirections left to right, so when VERSION is missing the failed `<` prints "No such file or directory" on stderr before `2>/dev/null` takes effect, and every command that sources the adapter shows it (seen by core-0-8-1's T5 test-writer in a scratch core without VERSION). Swapping the order (`2>/dev/null < "$CORE_HOME/VERSION"`) silences it; CORE_VERSION still falls back to `unknown`.
 
 ### B-126: kit-status --check reads a stage's spec files from ship/<slug> only
-- **Kind:** limit · **Size:** M · **Target:** none
+- **Kind:** limit · **Size:** M · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-15 by lead
 - **Source:** core-0-8-1 release review r1
 - **Revisit when:** none
@@ -1577,7 +1577,7 @@ B-71 (core-0-9-0-overlay) gives a run's guard `onFailure: block`, but the gate h
 The morning report (and the Moab check-in that quotes it) runs its cleanup step through the redaction in lib/redact.sh, whose REDACT_ID12_SED turns any run of <twelve digits> into [id]. Worktree names like agent-a<hex> often hold such a run, so S1b of core-0-9-0 (report-20261218T063228Z) printed `git worktree remove .claude/worktrees/agent-a[id]d106` and a matching `git branch -D`, which fail when run. Paths and branch names in a morning action must not be redacted, or the report must say a name was redacted and print the step from git's own list. A test pins a worktree name holding twelve digits.
 
 ### B-179: A campaign stage's spec finishes without a review when the review isn't at the stage-branch path
-- **Kind:** kit-issue · **Size:** ? · **Target:** none
+- **Kind:** kit-issue · **Size:** ? · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-18 by lead
 - **Versions:** core 0.8.3, web-agent-kit 2026.11.25
 - **Source:** core-0-9-0 S1b journal
@@ -1762,7 +1762,7 @@ The test guard checks that the approved copy is under approved/, not that it bel
 Two-byte C1 control characters (U+0080 to U+009F) and Unicode direction marks aren't stripped from printed pinned rows. Related: B-186 (hw_clean lets C1 through) (core-0-9-0-locked release-notes.md Known limits).
 
 ### B-202: agents/planner.md should write the pinned table
-- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-20 by lead
 - **Source:** core-0-9-0-locked release notes
 - **Revisit when:** none
@@ -2300,7 +2300,7 @@ Warn on a `change` cell that nearly starts `sum lines:`, such as `Sum lines:`. I
 A journal follow-up is recognised as filed by its campaign, journal line and stage. If a closed campaign's archive is moved away and its name reused, a new follow-up on the same line and stage is taken as filed. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
 
 ### B-269: The hawthorne and moab skills still name four journal kinds, not follow-up
-- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-23 by lead
 - **Source:** S8 core-0-9-0-fixes release notes
 - **Revisit when:** none
@@ -2324,7 +2324,7 @@ The next action's backlog-row check reads only a row's first line, so a `(B-<n>)
 When only backlog rows are ready, the `<slug>: N rows in the backlog` next action does not mention an untagged task that waits only on one of them. From S8 (core-0-9-0-fixes) release-notes.md Known limits.
 
 ### B-272: Action-notify pushes from the Stop hook (Your turn) and the test guard (Test edit needs your OK)
-- **Kind:** follow-up · **Size:** ? · **Target:** v0.10.0
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.11.0
 - **Status:** open · **Filed:** 2026-12-23 by lead
 - **Source:** core-0-9-0-notify D-1 A
 - **Revisit when:** none
@@ -2332,7 +2332,7 @@ When only backlog rows are ready, the `<slug>: N rows in the backlog` next actio
 Two action-notify pushes that core-0-9-0-notify D-1 A moved to 0.9.1 (notify requirements.md Out of scope): the Stop hook's "Your turn" push and the test guard's "Test edit needs your OK" push. Each changes the Stop gate or a guard, so each is a "+1 review" task of its own. B-27 (IA-14) closes in 0.9.0 with the sender, the Notification hook behind NOTIFY_ACTIONS and halftime; these two are its deferred part. From release-0-9-0 plan.md Needs attention 22.
 
 ### B-273: Planner and --check flag a task that owns an agents/*.md or skills/*/SKILL.md source
-- **Kind:** follow-up · **Size:** ? · **Target:** none
+- **Kind:** follow-up · **Size:** ? · **Target:** v0.10.0
 - **Status:** open · **Filed:** 2026-12-23 by lead
 - **Source:** release-0-9-0 plan, B-50
 - **Revisit when:** none
