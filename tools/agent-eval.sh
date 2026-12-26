@@ -4,9 +4,11 @@
 #   tools/agent-eval.sh list                    the tasks: <id>, the agent it drives or "main session", what it checks
 #   tools/agent-eval.sh size [--core <git ref>] bytes and estimated tokens (bytes / 4) of the text that ref's core loads in
 #                                               every session, rendered for the web mock (default HEAD)
+#   tools/agent-eval.sh compare <before> <after> --rule diet|briefs
+#                                               two sweeps in .agent/eval/ side by side, then KEEP (exit 0) or DROP (exit 1)
 #   tools/agent-eval.sh --help                  this text
 #
-# size needs the core's own repo, for its history. Exit: 0 fine, 1 it couldn't be done, 2 usage or a refusal.
+# size needs the core's own repo, for its history. Exit: 0 fine, 1 it couldn't be done (compare: DROP), 2 usage or a refusal.
 set -uo pipefail
 here=$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd -P)
 core=${here%/tools}
@@ -66,8 +68,34 @@ cmd_size() {
   printf 'core %s: bytes, and estimated tokens (bytes / 4)\n%s%-32s %8d %8d\n' "$sha" "$rows" total "$total" "$((total / 4))"
 }
 
+cmd_compare() {
+  local rule="" l r why LC_ALL=C
+  local -a labels=()
+  while (( $# )); do
+    case "$1" in
+      --rule) (( $# >= 2 )) || die 2 "--rule needs diet or briefs"; rule=$2; shift 2 ;;
+      -*) die 2 "compare: unknown argument (see --help)" ;;
+      *) labels+=("$1"); shift ;;
+    esac
+  done
+  (( ${#labels[@]} == 2 )) || die 2 "compare needs two labels, before and after"
+  [[ "$rule" == diet || "$rule" == briefs ]] || die 2 "--rule needs diet or briefs"
+  # A bad label isn't echoed: a refusal must never hold a verdict word, whatever was typed.
+  for l in "${labels[@]}"; do
+    [[ "$l" =~ ^[a-z0-9][a-z0-9.-]{0,63}$ ]] || die 2 "not a label: [a-z0-9][a-z0-9.-]{0,63}"
+    [[ -f "$core/.agent/eval/$l.json" && -r "$core/.agent/eval/$l.json" ]] || die 2 "no results for $l in .agent/eval"
+  done
+  r=$(jq -n --rawfile b "$core/.agent/eval/${labels[0]}.json" --rawfile a "$core/.agent/eval/${labels[1]}.json" \
+    --arg bl "${labels[0]}" --arg al "${labels[1]}" --arg rule "$rule" -f "$here/eval/compare.jq" 2>/dev/null) \
+    || die 2 "can't read the results"
+  why=$(jq -r '.error // empty' <<<"$r") || die 2 "can't read the results"
+  [[ -z "$why" ]] || die 2 "no verdict: $why"
+  jq -r '.lines[]' <<<"$r" || die 2 "can't read the results"
+  jq -e '.drop | not' <<<"$r" >/dev/null
+}
+
 case "${1:-}" in
-  list|size) verb=$1; shift; "cmd_$verb" "$@" ;;
+  list|size|compare) verb=$1; shift; "cmd_$verb" "$@" ;;
   --help|-h) usage ;;
   "") usage >&2; exit 2 ;;
   *) die 2 "unknown command: $1 (see --help)" ;;
