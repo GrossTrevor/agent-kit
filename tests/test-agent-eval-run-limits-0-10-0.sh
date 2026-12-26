@@ -239,8 +239,8 @@ for c in 'noresult:no result event:10' 'timedout:a time limit:10' 'badcost:an un
 done
 at timedout one; eq "a session at its time limit is a failed try" "$(states)" '[["failed","time-limit"]]'
 at down one; eq "an exit 127 with no output spent nothing" "$(money one)" '[10,0]'; eq "so every try starts under the same cap" "$(file one.tries)" 3
-at noresult two; code "a resume at the same cap: still incomplete" 1; eq "it kept unread_usd" "$(money two)" '[20,4]'; eq "and starts nothing" "$(file two.tries)" 0
-at noresult three; code "a resume above it finishes" 0; eq "with unread_usd as it was" "$(money three)" '[780,4]'; eq "and three tries" "$(file three.tries)" 3
+at noresult two; code "a resume at the same cap: refused" 2; eq "it kept unread_usd" "$(money two)" '[10,4]'; eq "and starts nothing" "$(file two.tries)" 0
+at noresult three; code "a resume above it finishes" 0; eq "with unread_usd as it was" "$(money three)" '[770,4]'; eq "and three tries" "$(file three.tries)" 3
 at noresult cmp; if [[ "$rc" == 0 || "$rc" == 1 ]]; then ok; else bad "compare accepts a complete file with unread_usd (exit $rc)"; fi
 
 # ---- 2 and 4. signals
@@ -255,8 +255,8 @@ done
 at sigTERM one; eq "the second TERM came during the cleanup" "$(file second)" yes
 at sigHUP check; if [[ "$rc" =~ ^[1-9][0-9]*$ ]]; then ok; else bad "a resume's check cut off: not 0 (exit $rc)"; fi
 eq "a resume's check cut off adds \$4 to the label" "$(money check)" '[260,16]'; eq "and is gone" "$(file check.survivors)" ""
-at sigHUP two; code "a resume at that spend: incomplete" 1; eq "it starts nothing" "$(file two.tries)" 0
-at sigHUP three; code "a resume above it finishes" 0; eq "with the four that were missing" "$(file three.tries)" 4; eq "and what the interrupts cost" "$(money three)" '[1280,16]'
+at sigHUP two; code "a resume at that spend: refused" 2; eq "it starts nothing" "$(file two.tries)" 0
+at sigHUP three; code "a resume above it finishes" 0; eq "with the four that were missing" "$(file three.tries)" 4; eq "and what the interrupts cost" "$(money three)" '[1270,16]'
 at child one; code "a session that left children: the sweep completes" 0; eq "two were started" "$(wc -l < "$S/pids")" 2; eq "and both are gone" "$(file one.survivors)" ""
 
 # ---- 3. only the harness's own limit is time-limit (R16); the timed-out neighbour is above

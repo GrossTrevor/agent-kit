@@ -223,12 +223,13 @@ ae_scratch() {
 }
 
 # Without failIfUnavailable the CLI runs commands unsandboxed when the sandbox can't start. The Read rules are there
-# because the sandbox holds commands only, not the file tools.
+# because the sandbox holds commands only, not the file tools. Bash(*) is there because autoAllowBashIfSandboxed still
+# asks about some commands, such as one that sources a file, and a try has nobody to ask (D-5 A).
 ae_settings() {
   jq -n --arg c "$_ae_core" --arg p "$2" --argjson a "$3" '{
     sandbox: { enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
       network: { allowedDomains: [], strictAllowlist: true }, filesystem: { denyRead: [$c, $p] } },
-    permissions: { allow: ($a | map("Bash(\(.))")), deny: ["Read(/\($c)/**)", "Read(/\($p)/**)"] } }' > "$1"
+    permissions: { allow: ($a | map("Bash(\(.))") + ["Bash(*)"]), deny: ["Read(/\($c)/**)", "Read(/\($p)/**)"] } }' > "$1"
 }
 
 ae_isolated() {

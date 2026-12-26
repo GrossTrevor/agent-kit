@@ -16,7 +16,7 @@
 #     -p <the task's prompt, unchanged>, --agent <rendered name> only for a task that names one, and design.md's flags.
 #   - The settings file also says failIfUnavailable true (without it the CLI is documented to run commands unsandboxed when
 #     the sandbox can't start) and autoAllowBashIfSandboxed true (documented as off by default; the tasks rely on it).
-#     permissions.allow is "Bash(<command>)" for each of the task's, and nothing else.
+#     permissions.allow is "Bash(<command>)" for each of the task's, and Bash(*) (D-5 A), and nothing else.
 #   - Under TMPDIR, an agent can reach no task.json, grade.sh, hidden/ or archive of them, and no name that holds a task's
 #     id. What the harness must keep there is under a directory that both denyRead and a Read deny rule cover. The ref's
 #     core is the likely leak: it holds the tasks, their graders and the tests with their answers.
@@ -460,7 +460,7 @@ settings() {  # settings <name> <session> <allow as JSON>
   eq "$1: commands can't read this checkout" "$(jq -c --arg d "$S/src" '.sandbox.filesystem.denyRead | index($d) != null' "$f" 2>&1)" true
   eq "$1: nor can the file tools, and what commands can't read they can't either" \
     "$(jq -c --arg d "$S/src" '.permissions.deny as $deny | ([$d] + .sandbox.filesystem.denyRead) | all(. as $p | $deny | index("Read(/\($p)/**)") != null)' "$f" 2>&1)" true
-  eq "$1: exactly the task's commands are allowed" "$(jq -c '.permissions.allow | sort' "$f" 2>&1)" "$(jq -c 'map("Bash(\(.))") | sort' <<<"$3")"
+  eq "$1: the task's commands and any other, all sandboxed, are allowed" "$(jq -c '.permissions.allow | sort' "$f" 2>&1)" "$(jq -c 'map("Bash(\(.))") + ["Bash(*)"] | sort' <<<"$3")"
   eq "$1: and no setting lets more through" "$(jq -c '[.permissions.defaultMode, .permissions.additionalDirectories, .sandbox.filesystem.allowRead, .sandbox.filesystem.allowWrite, .env, .hooks] | map(select(. != null))' "$f" 2>&1)" '[]'
 }
 lines() { sort <<<"$1"; }
@@ -584,7 +584,7 @@ eq "it stops the sweep" "$(tries)" 1; eq "and the try has no verdict" "$(res bro
 # ---- the cap (R15)
 at cap one; code "the cap: exits 1" 1; has "names the flag to raise" '--max-usd'; has "is incomplete" incomplete; clean_tmp cap one
 eq "the check counts, and a spend that equals the cap has reached it" "$(cat "$S/one.n"; jq -c '[.spent_usd, (.records | length)]' "$S/one.json")" $'3\n[2,2]'
-at cap two; code "the same cap again: exits 1" 1; has "names the flag again" '--max-usd'; eq "an earlier run's spend counts" "$(cat "$S/two.n")" 2
+at cap two; code "the same cap again: refused" 2; has "names the flag again" '--max-usd'; eq "an earlier run's spend counts" "$(cat "$S/two.n")" 2
 at cap three; code "a higher cap finishes it" 0; eq "with the two that were missing" "$(tries)" 4; spent cap cap
 at capjobs one; code "a cap reached beside a running try: exits 1" 1; has "the default cap is 60" '--max-usd'
 eq "no further try starts, and the running one finishes" "$(tries) $(res capjobs '[.records[].state]')" '2 ["passed","passed"]'

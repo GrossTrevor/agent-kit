@@ -37,20 +37,28 @@ All new: `tests/test-metrics-context-0-10-0.sh`, `tests/test-agent-eval-size-0-1
 `tests/test-agent-eval-workers-0-10-0.sh`, `tests/test-agent-eval-leads-0-10-0.sh`,
 `tests/test-agent-eval-compare-0-10-0.sh`, `tests/test-agent-eval-run-0-10-0.sh`,
 `tests/test-agent-eval-run-limits-0-10-0.sh`, `tests/test-agent-eval-review-r1-0-10-0.sh`,
-`tests/test-agent-eval-review-r2-0-10-0.sh` and `tests/test-agent-eval-review-r3-0-10-0.sh`, with fixtures under
+`tests/test-agent-eval-review-r2-0-10-0.sh`, `tests/test-agent-eval-review-r3-0-10-0.sh` and
+`tests/test-agent-eval-cap-0-10-0.sh` (F4, after the stage), with fixtures under
 `tests/fixtures/agent-eval/leads/`, `tests/fixtures/agent-eval/run/` and `tests/fixtures/agent-eval/workers/`. All
 fixtures are synthetic and hand-written. No existing test, fixture or mock changed.
 
+## Real runs
+
+The tests use a stub CLI and a stub `bwrap`. Two short runs in real sessions on 2026-12-26 (CLI 2.1.358) covered impl-owned
+and lead-delegate, then those two with test-bug and review-bug, one try each. All six tries passed. They showed that:
+
+- `--setting-sources project` keeps the user's own rules out;
+- agents that use worktrees work in a scratch repo, and `bwrap` grading works;
+- sandboxed commands run without a prompt only with `Bash(*)` allowed. Without it, four were refused, such as one that
+  sources a file. So each try's settings now allow it, inside the same sandbox and Read deny rules (D-5 A);
+- a try costs about $0.12 to $0.51.
+
+`kit-metrics context` also ran on this repo's real transcripts.
+
 ## Not verified
 
-Nothing here ran against the real CLI or a real `bwrap`; the tests use stubs. The first short run has to show:
-
-- that `--setting-sources project` keeps the user's own rules out (if not, every sweep is refused);
-- that sandboxed commands run without a permission prompt;
-- that agents which use worktrees work in a scratch repo;
-- that `bwrap` grading works;
-- which result type the CLI reports when a session hits its dollar limit;
-- what the ten tasks cost.
+- The other six tasks have not run in a real session.
+- Which result type the CLI reports when a session hits its dollar limit.
 
 ## Known limits
 
@@ -74,14 +82,12 @@ Nothing here ran against the real CLI or a real `bwrap`; the tests use stubs. Th
 - A CLI that updates itself mid-sweep is noticed only at the next `run`.
 - A sweep can end over `--max-usd` by up to `--jobs` tries.
 - A try's final message is its last result event only.
-- Repeating the command on an incomplete label that has reached `--max-usd` pays for one isolation check each time, up
-  to $4, and starts no try (F4). So does repeating it on a complete label that is still under the cap.
+- The reviewer's Codex second opinion can't run in a try: the sandbox has no network and no write access to its home.
+- Repeating the command on a complete label that is still under `--max-usd` pays for one isolation check, up to $4.
 - A complete label that has reached `--max-usd` starts no session: the CLI version is checked, the model isn't.
 
 ## Open review findings
 
-- F4, in part (B-297): an incomplete label at its cap isn't refused before the isolation check. Six locked checks count
-  that check's cost, so changing it is the user's call (questions-T7.md).
 - R4-1 (B-298) and R4-2 (B-299), low: two rare wordings that the third fix round stopped catching (see "Known limits").
 
-F1 to F3, F5 to F7, N1 to N5 and R3-1 to R3-4 are fixed. B-297 to B-306 hold what the stage found and left.
+F1 to F7, N1 to N5 and R3-1 to R3-4 are fixed. B-297 to B-306 hold what the stage found and left.
