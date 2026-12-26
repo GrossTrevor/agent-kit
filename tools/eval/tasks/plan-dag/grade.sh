@@ -89,7 +89,7 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
   }
   # Only the backquotes round the leading field name: those round a path say it is owned.
   function unticked(l,   t) {
-    if (match(l, /^[*_]*`[A-Za-z][A-Za-z ]*`/)) { t = substr(l, 1, RLENGTH); gsub(/`/, "", t); l = t substr(l, RLENGTH + 1) }
+    if (match(l, /^[*_]*`[A-Za-z][A-Za-z ]*:?`/)) { t = substr(l, 1, RLENGTH); gsub(/`/, "", t); l = t substr(l, RLENGTH + 1) }
     return l
   }
   function kind_of(l) {

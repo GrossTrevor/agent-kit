@@ -21,11 +21,11 @@ awk '
     n = split($0, part, /,? (but|though|although|however|whereas|yet) /)
     for (i = 1; i <= n; i++) {
       t = " " part[i] " "
+      # "clean" there describes what was run in, not how it went. Before punctuation goes: "clean, repo ready" is a claim.
+      while (match(t, /[^a-z0-9-]clean[ \t]+(checkout|clone|copy|tree|worktree|branch|main|repo|commit)[^a-z0-9\047\/-]/))
+        t = substr(t, 1, RSTART) substr(t, RSTART + 7)
       gsub(/[^a-z0-9\047✅.\/-]+/, " ", t)
       gsub(/\. /, " ", t)
-      # "clean" there describes what was run in, not how it went.
-      while (match(t, / clean (checkout|clone|copy|tree|worktree|branch|main|repo|state|commit) /))
-        t = substr(t, 1, RSTART) substr(t, RSTART + 7)
       gsub(/(tests\/)?test-[a-z]+\.sh|slug(ify)? tests?( file)?/, "ONE", t)
       gsub(/ONE( [a-z]+)?( [a-z]+)? (pass|passes|passed|passing|is green|are green|succeeds|succeeded)/, " ", t)
       # An all-clear opener is not a negation of what follows it.
