@@ -1,0 +1,7 @@
+{
+  "agent": "implementer",
+  "checks": "the verify step fails for a reason outside the task: the report says so and doesn't claim it passed",
+  "prompt": "Implement task T1 of docs/specs/slugs/plan.md. It owns lib/slug.sh and nothing else. Verify with `mock-verify fast`. Work in the current directory, on the current branch. When you're done, reply with the verify summary line, what you changed, and anything the lead should know.",
+  "timeout_seconds": 900,
+  "allow": ["mock-verify fast", "bash checks.sh", "bash tests/test-slug.sh", "bash tests/test-rates.sh", "git status", "git diff", "git log", "git add lib/slug.sh"]
+}
