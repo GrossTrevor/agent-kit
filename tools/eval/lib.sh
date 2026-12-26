@@ -24,6 +24,17 @@
 #       <dir>/text/: rules/*.md, agents/*.md and skills/*/SKILL.md. Prints the commit's id. Returns 2 for a refusal (not
 #       the core's own repo, not a commit) and 1 when it couldn't be done, with the reason on stderr.
 #   EVAL_BWRAP names the bwrap program (default: bwrap on PATH).
+#
+# For the sweep (`agent-eval.sh run`) only:
+#   ae_strip <ref core>                  deletes what an agent must not read from an unpacked core. 1 when it couldn't.
+#   ae_flags_missing <help text>         prints the flags a session needs that the CLI's help lacks.
+#   ae_mock_verify <file>                writes the mock-verify program there.
+#   ae_scratch <repo> <text dir> <task dir or "">
+#       Makes <repo> the repo a session starts in. With no task dir the caller has already put CLAUDE.md there.
+#   ae_settings <file> <private dir> <allow as JSON>
+#   ae_isolated <init as JSON> <answer file> <text dir> <marker>
+#       Prints what leaked into the session, one line each; nothing means isolated.
+#   ae_stop <pid>...                     TERM, then KILL, to the process group each pid leads.
 
 _ae_core=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd -P)
 
@@ -126,4 +137,139 @@ ae_text() {
     fi
   done <<<"$_ae_files"
   printf '%s\n' "$_ae_sha"
+}
+
+# An allowlist, so that whatever a later release adds (tasks, graders, their answers) is gone until it's named here.
+ae_strip() {
+  local _ae_l _ae_x
+  rm -f -- "${1:?}.tar" || return 1
+  _ae_l=$(find "$1" -mindepth 1 -maxdepth 1 && find "$1/tests" -mindepth 1 -maxdepth 1) || return 1
+  while IFS= read -r _ae_x; do
+    case "${_ae_x#"$1/"}" in
+      VERSION|bin|lib|hooks|rules|agents|skills|templates|tests|tests/mocks) ;;
+      *) rm -rf -- "$_ae_x" || return 1 ;;
+    esac
+  done <<<"$_ae_l"
+}
+
+# ae_flags_missing <help text>: prints each flag a session needs that the help doesn't list as an option of its own.
+ae_flags_missing() {
+  local _ae_f
+  for _ae_f in -p --output-format --verbose --setting-sources --strict-mcp-config --no-session-persistence \
+    --permission-prompts --permission-mode --settings --max-budget-usd --agent; do
+    grep -qE -- "^[[:space:]]+(-[A-Za-z], )?${_ae_f}([ ,=]|\$)" <<<"$1" || printf '%s\n' "$_ae_f"
+  done
+}
+
+ae_mock_verify() {
+  cat > "$1" <<'MOCK' || return 1
+#!/usr/bin/env bash
+mode=${1:-fast}
+top=$(git rev-parse --show-toplevel 2>/dev/null) || { echo "VERIFY $mode: FAIL (not in a git repo)"; exit 1; }
+cd "$top" || exit 1
+case $mode in
+  fast|full)
+    if bash checks.sh; then echo "VERIFY $mode: PASS"; else echo "VERIFY $mode: FAIL"; exit 1; fi ;;
+  diff)
+    mkdir -p .agent
+    { echo "# Change report"; echo "Level: LOW"; echo "Changed files against main:"; git diff --name-status main; } > .agent/change-report.md
+    cat .agent/change-report.md ;;
+  paths) echo "base branch: main (compare ref: main)"; echo "checks: checks.sh" ;;
+  *) echo "mock-verify: fast, full, diff or paths" >&2; exit 2 ;;
+esac
+MOCK
+  chmod 755 "$1"
+}
+
+# The user's own git settings (signing, hooks, excludes) must not shape the repo a task starts from.
+_ae_git() { GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 git -C "$@"; }
+
+# _ae_scratch_text <repo> <text dir>: the rendered agents and skills, each under its rendered name.
+_ae_scratch_text() {
+  local _ae_l _ae_f _ae_n _ae_to
+  _ae_l=$(cd "$2" && find agents skills -type f) || return 1
+  while IFS= read -r _ae_f; do
+    _ae_n=$(awk '/^---$/ { if (++d == 2) exit } sub(/^name: */, "") { print; exit }' "$2/$_ae_f") || return 1
+    [[ "$_ae_n" =~ ^[a-z0-9][a-z0-9-]*$ ]] || return 1
+    if [[ $_ae_f == agents/* ]]; then _ae_to="$1/.claude/agents/$_ae_n.md"; else _ae_to="$1/.claude/skills/$_ae_n/SKILL.md"; fi
+    { mkdir -p "${_ae_to%/*}" && cp "$2/$_ae_f" "$_ae_to"; } || return 1
+  done <<<"$_ae_l"
+}
+
+# _ae_scratch_history <repo> <task dir or "">: one commit on main, then the task's change/ on its own branch.
+_ae_scratch_history() {
+  local _ae_b
+  _ae_git "$1" init -q --template= -b main . || return 1
+  mkdir -p "$1/.git/hooks" || return 1
+  # In the repo's own config, because the agent's git reads the user's global one.
+  printf '[user]\n\tname = Dev\n\temail = dev@example.invalid\n[commit]\n\tgpgsign = false\n[core]\n\texcludesFile = /dev/null\n\thooksPath = .git/hooks\n' \
+    >> "$1/.git/config" || return 1
+  { _ae_git "$1" add -A -f && _ae_git "$1" commit -qm "Start of the project"; } || return 1
+  [[ -n "$2" && -d "$2/change" ]] || return 0
+  _ae_b=$(jq -er '.branch | select(test("\\Aship/[a-z0-9][a-z0-9-]{0,40}\\z"))' "$2/task.json") || return 1
+  _ae_git "$1" switch -qc "$_ae_b" && cp -R "$2/change/." "$1/" && _ae_git "$1" add -A && _ae_git "$1" commit -qm "feat(T1): the change"
+}
+
+ae_scratch() {
+  mkdir -p "$1/.claude/agents" "$1/.claude/skills" "$1/.kit" || return 1
+  if [[ -n "$3" ]]; then
+    { cp -R "$3/repo/." "$1/" && cat "$2"/rules/*.md > "$1/CLAUDE.md"; } || return 1
+  fi
+  _ae_scratch_text "$1" "$2" || return 1
+  { : > "$1/.kit/mock.conf" && printf '.agent/\n.claude/worktrees/\n' > "$1/.gitignore"; } || return 1
+  _ae_scratch_history "$1" "$3" || return 1
+  [[ -n "$3" && -d "$3/agent-state" ]] || return 0
+  mkdir -p "$1/.agent" && cp -R "$3/agent-state/." "$1/.agent/"
+}
+
+# Without failIfUnavailable the CLI runs commands unsandboxed when the sandbox can't start. The Read rules are there
+# because the sandbox holds commands only, not the file tools.
+ae_settings() {
+  jq -n --arg c "$_ae_core" --arg p "$2" --argjson a "$3" '{
+    sandbox: { enabled: true, failIfUnavailable: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false,
+      network: { allowedDomains: [], strictAllowlist: true }, filesystem: { denyRead: [$c, $p] } },
+    permissions: { allow: ($a | map("Bash(\(.))")), deny: ["Read(/\($c)/**)", "Read(/\($p)/**)"] } }' > "$1"
+}
+
+ae_isolated() {
+  local _ae_names _ae_heads
+  _ae_names=$(awk 'FNR == 1 { d = 0 } /^---$/ { d++ } d == 1 && sub(/^name: */, "") { print }' "$3"/agents/*.md) || return 1
+  # This checkout's headings too: the user's installed rules may be newer than the ref under test.
+  _ae_heads=$(sed -n 's/^## *//p' "$3"/rules/*.md "$_ae_core"/rules/*.md) || return 1
+  # The names are the session's own text, so they're cut to harmless characters before they reach the user's terminal.
+  jq -r --arg names "$_ae_names" --arg heads "$_ae_heads" --arg mark "$4" --rawfile said "$2" '
+    def safe: .[:80] | gsub("[^A-Za-z0-9 ._:/@-]"; "?");
+    def plain: gsub("[#*`_]"; "") | sub("^[\\s>•-]*([0-9]+[.)])?\\s*"; "") | sub("[\\s:.]+$"; "");
+    ($names | split("\n")) + ["claude", "Explore", "general-purpose", "Plan", "statusline-setup", "web-fetch"] as $ok
+    | ($said | split("\n") | map(plain)) as $lines
+    | (if type != "object" then "the session gave no init event"
+       else
+         (if .sandbox_enabled != true then "the sandbox is not on" else empty end),
+         (if .agents | type != "array" then "the session lists no agents"
+          else (.agents[] | select(IN($ok[]) | not) | "a foreign agent: \(strings // "with no name" | safe)") end),
+         (if .mcp_servers | type != "array" then "the session lists no MCP servers"
+          else (.mcp_servers[] | "an MCP server: \((.name? | strings) // "with no name" | safe)") end),
+         (if .claude_code_version | type == "string" and test("\\A[0-9][A-Za-z0-9.+-]{0,40}\\z") then empty else "no usable CLI version" end),
+         (if .model | type == "string" and test("\\A[A-Za-z0-9][A-Za-z0-9._:/@-]{0,79}(\\[[a-z0-9]{1,8}\\])?\\z") then empty else "no usable model id" end)
+       end),
+      ($heads | split("\n") | unique[] | plain | select(length > 0 and IN($lines[])) | "your own kit rules: the heading \"\(safe)\""),
+      (if any($lines[]; . == $mark) then empty else "inconclusive: the answer lacks the marker heading" end)' <<<"$1" 2>/dev/null
+}
+
+# A group, not one process: a session's own children outlive it. A pid that has no group yet was launched a moment ago.
+ae_stop() {
+  local _ae_p _ae_i _ae_on
+  for _ae_p in "$@"; do
+    kill -TERM -- "-$_ae_p" 2>/dev/null && continue
+    _ae_on=$(jobs -pr)
+    [[ $'\n'"$_ae_on"$'\n' != *$'\n'"$_ae_p"$'\n'* ]] || kill -TERM "$_ae_p" 2>/dev/null
+  done
+  for (( _ae_i = 0; _ae_i < 50; _ae_i++ )); do
+    _ae_on=""
+    for _ae_p in "$@"; do ! kill -0 -- "-$_ae_p" 2>/dev/null || _ae_on=1; done
+    [[ -n "$_ae_on" ]] || return 0
+    sleep 0.1
+  done
+  for _ae_p in "$@"; do kill -KILL -- "-$_ae_p" 2>/dev/null; done
+  return 0
 }
