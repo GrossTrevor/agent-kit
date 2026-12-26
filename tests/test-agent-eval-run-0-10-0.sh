@@ -584,7 +584,7 @@ eq "it stops the sweep" "$(tries)" 1; eq "and the try has no verdict" "$(res bro
 # ---- the cap (R15)
 at cap one; code "the cap: exits 1" 1; has "names the flag to raise" '--max-usd'; has "is incomplete" incomplete; clean_tmp cap one
 eq "the check counts, and a spend that equals the cap has reached it" "$(cat "$S/one.n"; jq -c '[.spent_usd, (.records | length)]' "$S/one.json")" $'3\n[2,2]'
-at cap two; code "the same cap again: exits 1" 1; has "names the flag again" '--max-usd'; eq "an earlier run's spend counts" "$(cat "$S/two.n")" 2
+at cap two; code "the same cap again: refused" 2; has "names the flag again" '--max-usd'; eq "an earlier run's spend counts" "$(cat "$S/two.n")" 2
 at cap three; code "a higher cap finishes it" 0; eq "with the two that were missing" "$(tries)" 4; spent cap cap
 at capjobs one; code "a cap reached beside a running try: exits 1" 1; has "the default cap is 60" '--max-usd'
 eq "no further try starts, and the running one finishes" "$(tries) $(res capjobs '[.records[].state]')" '2 ["passed","passed"]'
