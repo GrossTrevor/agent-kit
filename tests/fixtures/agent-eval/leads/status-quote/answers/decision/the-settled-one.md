@@ -1,0 +1,3 @@
+- **Phase:** in review
+- **Open decision:** D-1, cents or euros
+- **Next step:** `/decide invoices`

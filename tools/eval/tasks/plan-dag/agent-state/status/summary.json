@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "slug": "summary",
+  "title": "Sales summary",
+  "phase": "approved",
+  "created": "2026-03-02T09:00:00Z",
+  "updated": "2026-03-03T10:00:00Z",
+  "milestones": [{"id": "M1", "name": "The summary works on a day's file", "target": null, "done_at": null}],
+  "stages": [],
+  "deployed": {},
+  "tasks": [],
+  "links": {"decisions_open": [], "review": null, "evidence": null},
+  "history": [
+    {"at": "2026-03-02T09:00:00Z", "by": "init", "what": "phase", "to": "drafting"},
+    {"at": "2026-03-03T10:00:00Z", "by": "mark", "what": "phase", "to": "approved"}
+  ]
+}
