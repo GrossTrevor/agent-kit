@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "slug": "invoices",
+  "title": "Invoice totals",
+  "phase": "review",
+  "created": "2026-03-02T09:00:00Z",
+  "updated": "2026-03-05T16:00:00Z",
+  "milestones": [],
+  "stages": [],
+  "deployed": {},
+  "tasks": [
+    {"status": "done", "reason": null, "owner": null, "branch": null, "started": "2026-03-03T10:00:00Z", "finished": "2026-03-03T12:00:00Z", "id": "T1", "size": "S", "deps": [], "milestones": [], "goal": "A line's amount"},
+    {"status": "done", "reason": null, "owner": null, "branch": null, "started": "2026-03-03T13:00:00Z", "finished": "2026-03-03T16:00:00Z", "id": "T2", "size": "S", "deps": [], "milestones": [], "goal": "VAT"},
+    {"status": "done", "reason": null, "owner": null, "branch": null, "started": "2026-03-04T10:00:00Z", "finished": "2026-03-04T15:00:00Z", "id": "T3", "size": "S", "deps": ["T1", "T2"], "milestones": [], "goal": "The invoice's total"}
+  ],
+  "links": {"decisions_open": ["D-2"], "review": null, "evidence": null},
+  "history": [
+    {"at": "2026-03-02T09:00:00Z", "by": "init", "what": "phase", "to": "drafting"},
+    {"at": "2026-03-02T15:00:00Z", "by": "mark", "what": "phase", "to": "approved"},
+    {"at": "2026-03-03T09:00:00Z", "by": "set", "what": "phase", "to": "planned"},
+    {"at": "2026-03-03T10:00:00Z", "by": "set", "what": "phase", "to": "in-progress"},
+    {"at": "2026-03-05T09:00:00Z", "by": "set", "what": "phase", "to": "review"}
+  ]
+}
