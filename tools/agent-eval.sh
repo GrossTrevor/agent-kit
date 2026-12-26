@@ -389,8 +389,10 @@ _ae_finish() {
   { _ae_rewrite "$p/meta" --slurpfile r "$p/$_ae_n.json" "$_ae_spend" && _ae_merge; } || die 1 "can't write the results"
   unset "_ae_live[$1]"
   _ae_state=not-run _ae_check=""
-  class=$(jq -r .class "$p/$_ae_n.json") || die 1 "can't read a session's stream"
+  # A session that never got as far as its init event says nothing about the sandbox.
+  class=$(jq -r 'if .init != null and .init.sandbox_enabled != true then "open" else .class end' "$p/$_ae_n.json") || die 1 "can't read a session's stream"
   case $class in
+    open) _ae_stopped="the sandbox wasn't on for $_ae_id" ;;
     grade) _ae_judge ;;
     over-budget|time-limit) _ae_state=failed _ae_check=$class ;;
     limit) _ae_stopped="a usage limit was reached, run the same command later" ;;
@@ -413,7 +415,7 @@ _ae_run_sweep() {
   done
   while :; do
     while [[ -z $_ae_stopped ]] && (( ${#_ae_live[@]} < _ae_jobs && q < ${#queue[@]} )); do
-      if ! jq -e --arg m "$_ae_max" '.spent_usd + .unread_usd < ($m | tonumber)' "$_ae_s/p/meta" >/dev/null; then
+      if ! jq -e --arg m "$_ae_max" '(.spent_usd + .unread_usd) * 1e6 | round < ($m | tonumber * 1e6 | round)' "$_ae_s/p/meta" >/dev/null; then
         _ae_stopped="the spend reached its limit, raise --max-usd to go on"; break
       fi
       read -r id try <<<"${queue[q]}"; q=$((q + 1))
@@ -441,6 +443,10 @@ cmd_run() {
   _ae_run_tasks
   _ae_run_preflight
   _ae_run_label
+  if [[ -f "$_ae_L.json" ]] && jq -e --arg m "$_ae_max" '((.spent_usd + .unread_usd) * 1e6 | round) >= ($m | tonumber * 1e6 | round)
+    and (.records | length) == (.tasks | length) * .tries and all(.records[]; .state != "not-run")' "$_ae_L.json" >/dev/null; then
+    echo "$_ae_label is complete: $_ae_L.json"; return 0
+  fi
   _ae_run_prepare
   _ae_run_check
   _ae_run_meta

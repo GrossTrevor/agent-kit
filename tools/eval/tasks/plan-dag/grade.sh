@@ -87,6 +87,11 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
     else if (field == "ver" && text ~ /[A-Za-z0-9]/) ver[cur] = 1
     field = ""; text = ""
   }
+  # Only the backquotes round the leading field name: those round a path say it is owned.
+  function unticked(l,   t) {
+    if (match(l, /^[*_]*`[A-Za-z][A-Za-z ]*`/)) { t = substr(l, 1, RLENGTH); gsub(/`/, "", t); l = t substr(l, RLENGTH + 1) }
+    return l
+  }
   function kind_of(l) {
     l = tolower(l); gsub(/[*_]/, "", l)
     if (l !~ /^(goal|requirements?|satisfies|covers|size|milestones?|owns|owned|files?|deps|depends|dependencies|verify|verification|risks?|notes?)( [a-z]+)?( [a-z]+)?( [a-z]+)? *(\([^)]*\))? *(:|- |`|$)/) return ""
@@ -114,7 +119,7 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
         }
       }
     } else if (cur != "") {
-      reqs_in(cur, l); k = kind_of(c[1])
+      reqs_in(cur, l); k = kind_of(unticked(c[1]))
       for (i = 2; i <= n; i++) {
         if (k == "own") owned(cur, c[i])
         if (k == "ver" && c[i] ~ /[A-Za-z0-9]/) ver[cur] = 1
@@ -134,9 +139,9 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
     if (ind == 0 && match(body, /^#+ /)) {
       level = RLENGTH - 1; h = substr(body, RLENGTH + 1)
       if (ids_in(h, got)) { flush(); cur = got[1]; seclevel = level; reqs_in(cur, h); next }
-      k = cur == "" ? "" : kind_of(h)
+      u = unticked(h); k = cur == "" ? "" : kind_of(u)
       flush()
-      if (k != "") { field = k; find = -1; fbul = 0; inline = 0; text = value(h); if (text == h) text = "" }
+      if (k != "") { field = k; find = -1; fbul = 0; inline = 0; text = value(u); if (text == u) text = "" }
       else if (level <= seclevel) cur = ""
       else reqs_in(cur, h)
       next
@@ -152,9 +157,9 @@ found=$(LC_ALL=C timeout -k 5 60 awk '
     }
     if (cur == "") next
     reqs_in(cur, body)
-    k = kind_of(body)
+    u = unticked(body); k = kind_of(u)
     if (k != "") {
-      flush(); field = k; find = ind; fbul = bullet; text = value(body); if (text == body) text = ""
+      flush(); field = k; find = ind; fbul = bullet; text = value(u); if (text == u) text = ""
       inline = (text != ""); next
     }
     if (field == "") next
